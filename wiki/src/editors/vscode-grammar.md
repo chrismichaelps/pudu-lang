@@ -18,6 +18,10 @@ rather than as text. Braces nested inside the expression, such as a record liter
 the first `}` does not end the interpolation. `\{` and `\}` are escapes, tried before an
 interpolation opens.
 
+A compound assignment operator (`+=`, `<<=`, `&+=` and the rest) is one token scoped
+`keyword.operator.assignment.compound.pudu`. It is matched before the single operators, so `+=` is
+never read as `+` followed by `=`.
+
 ## Negative logic
 
 - The grammar never decides what a program means; diagnostics and semantic colouring come from the

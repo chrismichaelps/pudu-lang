@@ -104,6 +104,11 @@ DEPTH 0.40 (MEDIUM). One placement rule, and renderings that all feed it.
   what a value looks like and the other where it goes, and programs mix them freely — a shaped value
   is as likely to end up in a file, a message, or another string as on a stream. _Rationale:_ keeping
   them apart also keeps both checkable by comparing values. _Rejected:_ one module carrying both.
+- **Q:** Does an interpolation take a shape after a colon? **A:** No. An interpolation holds one
+  expression. A shape is a value and shaping is a function, so `"{Fmt.int(&column, n)}"` already
+  says it. _Rationale:_ the expression alone is the whole notation, and the checker reads it like
+  any other call. _Rejected:_ a notation after a colon, which would be a second language inside a
+  literal; a colon followed by a spec, which is application written backwards. Resolved 2026-12-25.
 
 ## Referenced by
 

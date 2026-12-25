@@ -5,6 +5,27 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Dropped values (#1398)
+
+- The value of a statement, of a loop body, and of an `if` without `else` is dropped. An `if` with `else`, an `if let`, a `match` or a block in statement position drops each branch, so the branches need not share one type. See [[Syntax Dropped]]. refs #1398
+- A function declared `-> ()` drops what a call, an `await`, a conditional or a match at its end answers. Any other final expression must still be `()`. refs #1398
+- A plain value in a dropped branch is reported as `W3004`, and a discarded collection result as `W3002`. refs #1398
+- The rewrite is made on the parsed tree, so no later phase learns a new form. A match arm's block takes the arm's span, because types are recorded by span. refs #1398
+- A new spec, [[Type Check Dropped Branch Spec]], covers branches that need not agree, `-> ()` bodies, plain values, and branches that are read. refs #1398
+
+## Unreleased — Compound assignment (#1399)
+
+- Compound assignment is supported: `+= -= *= /= %= &= |= ^= <<= >>= &+= &-= &*= +|= -|= *|=`. `place op= value` means `place = place op value`, and it has type `()` with no value. See [[Syntax Compound]]. refs #1399
+- Each index of the place is worked out once and before the value. An index that reads only names and literals is written twice; any other is bound to a fresh name first. Types, overflow checks and errors are those of the written-out form. refs #1399
+- `++` and `--` remain refused. The loop engine's own compound code in [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Reason]] is removed, because the engine now sees only `=`. refs #1399
+- A new spec, [[Test Eval Compound Assignment]], covers every operator, places, indexes worked out once, refusals, and loops against the evaluator. refs #1399
+- Editors colour the compound operators as one operator token. refs #1399
+
+## Unreleased — Interpolation holds one expression (#1400)
+
+- An interpolation holds one expression. Text after that expression inside the braces is `E1080`, where it was ignored before. A `:` there points to `Std.Fmt`. refs #1400
+- A diagnostic found twice at one place is reported once. refs #1400
+
 ## Unreleased — Loops run over nested values on the register engine (#1379)
 
 - Arrays, records, tuples, text and bytes may hold one another in a loop on the register engine. A map may not, because a lookup may index it in place. An aggregate read out of another now shares its storage with that other, so a write copies before it changes storage another name holds. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged State]]. refs #1379

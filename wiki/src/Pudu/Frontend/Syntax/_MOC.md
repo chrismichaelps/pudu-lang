@@ -11,6 +11,8 @@ tags: [moc, module]
 - [[Syntax Name]] — dotted module/name paths.
 - [[Syntax Printer]] — checked syntax rendered back to Pudu source.
 - [[Statement Inlining]] — splices statement blocks that bind nothing.
+- [[Syntax Compound]] — `place op= value` written as the assignment it stands for, with each index worked out once.
+- [[Syntax Dropped]] — the values nothing reads are dropped by rewriting the branches of statements, loop bodies and `-> ()` bodies.
 - [[Syntax Walk]] — every expression a declaration holds, found with an explicit work stack; shared by lint and lifecycle uses.
 - [[Syntax Tree]] — mutually recursive untyped declarations, blocks, statements, types, and expressions.
 

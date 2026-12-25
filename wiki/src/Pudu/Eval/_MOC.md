@@ -110,6 +110,8 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Test Eval Variant Values]] — variants with several parts, `Result` with `?`, nested patterns, and values that hold their own type, against the evaluator.
 - [[Test Eval Map Values]] — maps keyed by text, characters or integers, values of any kind, `toInt` on text, and writes whose value assigns, against the evaluator.
 - [[Test Eval Nested Writes]] — writes, pushes and pops into an array or record inside another, and values given away before a write, against the evaluator.
+- [[Test Eval Compound Assignment]] — every compound operator against its written-out form, places, indexes worked out once, refusals, and the loop engine against the evaluator.
+- [[Type Check Dropped Branch Spec]] — dropped values: branches of statements, `-> ()` bodies, plain values reported, branches that are read still agree.
 - [[Test Eval Shared Storage]] — names that share one array or record inside a loop never see each other's writes, against the evaluator.
 - [[Eval Vm Residency Tests]] — every corpus loop runs inside a register VM; shapes that do not are listed in `knownGaps` (#1212).
 - [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.

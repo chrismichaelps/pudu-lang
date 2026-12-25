@@ -79,7 +79,7 @@ parseScrutinee :: BlockParser -> Parser (Located Expression)
 - The future declaration parser injects its block parser, avoiding a module cycle.
 - Prefix parses literals, single-segment names, parentheses/grouping, blocks, array literals `[a, b, c]`, `if`, and `!`/`-`/`&`/`&mut`/`~` unary forms.
 - The postfix family is call, member, index, `?` failure propagation, and `.await`; every member of it binds tighter than every unary and binary operator, matching [[grammar/pudu]]'s precedence table.
-- Binary precedence levels (tightest to loosest): multiplicative `* / % &* *|` (11); additive `+ - &+ &- +| -|` (10); shift `<< >>` (9); bitwise AND `&` (8); bitwise XOR `^` (7); bitwise OR `|` (6); range `.. ..=` (5); comparison `< <= > >= in` (4); equality `== !=` (3); `&&` (2); `||` (1); assignment `=` (0, right-associative). Prefix operators bind above level 11 (`highestBinaryPrecedence = 11`). `equalityPrecedence` and `orderingPrecedence` name levels 3 and 4. Ranges and comparisons do not chain: `refuseChainedComparison` reports a second operator from the same comparison level on the same line as `E1076` and parsing continues left to right, so `a < b < c` is refused and `(a < b) == c` is not. Bitwise operators sit above comparisons, so `1 | 2 == 3` is `(1 | 2) == 3`.
+- Binary precedence levels (tightest to loosest): multiplicative `* / % &* *|` (11); additive `+ - &+ &- +| -|` (10); shift `<< >>` (9); bitwise AND `&` (8); bitwise XOR `^` (7); bitwise OR `|` (6); range `.. ..=` (5); comparison `< <= > >= in` (4); equality `== !=` (3); `&&` (2); `||` (1); assignment `=` and the compound assignment forms (0, right-associative). Prefix operators bind above level 11 (`highestBinaryPrecedence = 11`). `equalityPrecedence` and `orderingPrecedence` name levels 3 and 4. Ranges and comparisons do not chain: `refuseChainedComparison` reports a second operator from the same comparison level on the same line as `E1076` and parsing continues left to right, so `a < b < c` is refused and `(a < b) == c` is not. Bitwise operators sit above comparisons, so `1 | 2 == 3` is `(1 | 2) == 3`.
 - A loop may be prefixed by `@name`, which parses as part of that loop rather than as an expression of its own. The sigil is required: with bare names, `break outer` could equally name a label or carry the value of a binding called `outer`, and no amount of lookahead settles which.
 - `comptime` followed by `for` opens a compile-time loop; any other `comptime` in expression position keeps its existing diagnostic, because `comptime` alone starts no expression.
 - Both function literal spellings accept a `where` clause between the return type and the body, so a compile-time callback states its bounds the way any generic function does.
@@ -87,7 +87,7 @@ parseScrutinee :: BlockParser -> Parser (Located Expression)
 - `while`, `loop`, and `for` are expressions whose bodies are blocks; `for` binds a pattern before `in`. Their `()` value and the validity of `break`/`continue` inside them are semantic rules.
 - Line breaks are significant to continuation, matching [[grammar/pudu]]: a binary operator with no prefix form may begin a continuation line, as may `.`, `?`, or `.await`; a postfix `(`/`[` and the binary/prefix spellings `-`, `&`, and `*` ordinarily begin a new statement. Continuation is decided from the token vocabulary and its preserved leading trivia, never indentation, so no synthetic terminator token is inserted.
 - Binary parsing carries one internal fact: whether this expression has already consumed a line-leading binary continuation. If that fact is true and the next line begins with `-`, `&`, or `*`, the outer expression reports `E1055` once. At block scope it leaves the token unconsumed for ordinary statement recovery. Inside an enclosing expression construct it parses and discards the ambiguous prefix expression, then repeats under the shared budget while another line-leading `-`, `&`, or `*` follows, with further ambiguity reporting suppressed. Ordinary parsing therefore leaves the actual owner token—comma, closer, block opener, match arrow, or next arm—without guessing it from punctuation. That is the only ambiguous shape refused: it catches `1\n+ 2\n- 3` without guessing that an unrelated `*borrowed` or `while { ... }\n-1` was intended as a continuation.
-- Assignment is right-associative; every other admitted binary operator is left-associative, matching [[grammar/pudu]].
+- Assignment, plain and compound, is right-associative; every other admitted binary operator is left-associative, matching [[grammar/pudu]]. A compound spelling is read through `compoundOperators` in [[Token]] and built by [[Syntax Compound]] as the written-out assignment, not as a binary node.
 - Calls admit empty arguments and one trailing comma; member access requires an identifier.
 - Parentheses group one expression, and a comma makes the same syntax a tuple, mirroring the type grammar's `(T)` and `(T, U)`.
 - An uppercase path directly followed by `{` builds a record. A field written without `:` takes the binding with the field's own name, mirroring the record pattern's shorthand.
@@ -95,6 +95,7 @@ parseScrutinee :: BlockParser -> Parser (Located Expression)
 - Every recursive prefix, nested `else if`, postfix, argument-list, and binary-tail descent uses [[Parser State]]'s shared budget.
 - Argument parsing distinguishes a consumed closing delimiter from budget/progress exhaustion so one `E1099` does not cascade into a synthetic missing-`)` diagnostic.
 - Unknown expression starts emit `E1040`; malformed `else` emits `E1042`; a `match` with no arms emits `E1051`; a label followed by anything but `loop`, `while`, or `for` emits `E1053` at the label, because the label is the part the reader can delete to make the program legal again; a mixed leading-operator chain emits `E1055` at the first prefix-capable operator that could silently terminate it; a syntactically irrefutable `if let` pattern emits `E1056` at that pattern.
+- An interpolation holds one expression. Tokens left inside its braces after that expression emit `E1080` at the first of them; a `:` there gets a pointer to `Std.Fmt`. An expression that was already malformed is not reported again.
 - Reserved keywords (`enum`, `struct`, `task`, `spawn`, `module`, `mut`) in expression position emit `E1041` with targeted guidance: `enum`/`struct` point to `type`, `task`/`spawn` point to `async fn` and `scope`, `module` explains it is file-only, and `mut` points to `var`. Recovery skips to the line boundary so one keyword produces one diagnostic instead of a cascade.
 
 ### Linkage
@@ -166,14 +167,12 @@ written; a failure of the wrapper itself points at the braces.
 
 ## Targeted guidance for unsupported familiar syntax
 
-`parseOperatorTail` recognises three common cross-language mistakes and emits
+`parseOperatorTail` recognises two common mistakes from other notations and emits
 `E1040` with concrete Pudu replacements instead of generic operator or
-two-statements-on-one-line cascades:
+two-statements-on-one-line cascades. Compound assignment is an operator in Pudu and is not refused:
 
-- Compound assignment (`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`,
-  `>>=`) points to explicit `x = x <op> value`.
 - Adjacent postfix `++` and `--` (requiring no intervening trivia so `a - -b`
-  stays valid subtraction of a negated value) point to `x = x + 1` / `x = x - 1`.
+  stays valid subtraction of a negated value) point to `x += 1` / `x -= 1`.
 - Arrow-function `=>` following an expression outside a `match` arm guard
   (gated by `inMatchGuard` in [[Parser State]]) points to `|x| ...` or
   `fn(x) => ...`.

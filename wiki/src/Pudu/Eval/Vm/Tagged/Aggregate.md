@@ -77,7 +77,7 @@ A `let` of an aggregate copies it into a register of its own and marks both name
 a freshly built record, tuple or array, which keeps its register. An array is fresh when it is `[]` or a literal with a computed item. Without a copy, the VM's push, set, and insert would write
 through to every register that shares the storage. The declaration case of [[Eval Vm Tagged Emit]] enforces the rule.
 
-A write to a borrowed but unpinned array (element set, compound element assignment, push, pop, or the set helper)
+A write to a borrowed but unpinned array (element set, push, pop, or the set helper)
 first emits `ARRAY_COPY` ([[Eval Vm Tagged Isa]], code 69), which gives the array storage of its own. The write then
 stays in the VM. The register stays borrowed, because a branch not taken leaves it shared. A pinned register still
 declines; see [[Eval Vm Tagged State]].

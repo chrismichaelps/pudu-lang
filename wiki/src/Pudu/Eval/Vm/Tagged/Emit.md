@@ -127,7 +127,7 @@ A call to `display` or `show` whose argument is a value of the tagged engine is 
 An `=` whose target is a chain of fields and elements is handled first. When the target is two or more steps from its
 name, `emitPathGrow` is tried for a push or pop of the same place, then `emitPathAssign` for a plain store, both from
 [[Eval Vm Tagged Path]]. A one-step field or element target tries `emitPathGrow` first and falls back to the one-step
-writes of [[Eval Vm Tagged Aggregate]]. Compound assignments to a nested place are not planned here.
+writes of [[Eval Vm Tagged Aggregate]]. A compound assignment never reaches this module: the parser has already written it as a plain `=` ([[Syntax Compound]]), so only the plain form is planned here.
 
 Indexes of a nested place are evaluated before the value, as in [[Eval Vm Tagged Path]]. A write the planner declines
 returns `Nothing`, and the statement falls back as any other construct does.

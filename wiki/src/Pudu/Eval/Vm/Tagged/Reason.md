@@ -39,7 +39,7 @@ covers every subexpression: calls, members, indices, tuples, arrays, records, br
 
 Assignment and read scans share one generic walk, `walkBlock` and `walkExpression`, driven by a `Visit`
 record. The record holds two collectors: what an assignment contributes, and what a binding's value contributes.
-`assignedNames` and `expressionAssigns` are that walk with the assigning visit.
+`assignedNames` and `expressionAssigns` are that walk with the assigning visit. Only a plain `=` is an assignment here: a compound assignment is written as `=` by [[Syntax Compound]] before the engine sees it, so the walk has no compound operator to match.
 
 `aliasedNames :: Located Block -> Set (Text, Text)` returns the (holder, source) pairs a block may make share
 storage. It covers a whole `=` assignment of a name, field, or element to a name, and a binding that copies a

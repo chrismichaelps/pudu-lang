@@ -50,6 +50,10 @@ data SymbolKind
   | SymLeftShift | SymRightShift | SymCaret | SymTilde | SymAt
   | SymLess | SymLessEqual | SymGreater | SymGreaterEqual
   | SymEqual | SymNotEqual | SymLogicalAnd | SymLogicalOr
+  | SymAssignAdd | SymAssignSubtract | SymAssignMultiply | SymAssignDivide | SymAssignRemainder
+  | SymAssignBitAnd | SymAssignBitOr | SymAssignBitXor | SymAssignShiftLeft | SymAssignShiftRight
+  | SymAssignWrapAdd | SymAssignWrapSubtract | SymAssignWrapMultiply
+  | SymAssignSaturatingAdd | SymAssignSaturatingSubtract | SymAssignSaturatingMultiply
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 data TokenKind
@@ -87,6 +91,7 @@ keywordFromText :: Text -> Maybe Keyword
 keywordText :: Keyword -> Text
 symbolFromText :: Text -> Maybe SymbolKind
 symbolText :: SymbolKind -> Text
+compoundOperators :: Map SymbolKind SymbolKind
 ```
 
 ### Governance
@@ -96,6 +101,7 @@ symbolText :: SymbolKind -> Text
 
 - `Keyword` exactly matches the reserved ASCII words in [[grammar/pudu]]; matching is case-sensitive and performs no normalization.
 - `SymbolKind` exactly matches punctuation and operators admitted by the v0.1 grammar. Unknown punctuation is not a symbol and is handled later as invalid input.
+- `compoundOperators` pairs each compound assignment symbol (`+=` through `*|=`) with the operator it applies. The parser, the recovery spellings and the continuation spellings read this one table. A compound spelling is a longer symbol, so the longest-match scanner reads it whole, as it reads `<<` against `<`.
 - Literal payloads preserve decoded or category-specific data only where later scanners define it; `tokenLexeme` always preserves exact source spelling.
 - Trivia text and spans are lossless. Leading trivia belongs to the following token; the later cursor makes EOF own final trailing trivia.
 - Data constructors are phase-owned and exported for efficient exhaustive parser/scanner matching. Relational source/span invariants are centralized by the later cursor rather than duplicated in shallow token constructors.

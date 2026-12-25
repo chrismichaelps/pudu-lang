@@ -249,6 +249,8 @@ Compiler, evaluator, and harness test modules.
 - [[Type Check Bitwise Spec]]
 - [[Type Check Control Flow Spec]]
 - [[Type Check Discard Spec]]
+- [[Test Eval Compound Assignment]]
+- [[Type Check Dropped Branch Spec]]
 - [[Type Check Function Generic Spec]]
 - [[Type Check Import Spec]]
 - [[Type Check Member Spec]]
