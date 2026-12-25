@@ -36,6 +36,8 @@ testProtocolEvaluation = do
   printers <- runEntry "test-fixtures/stdlib/UsesOut.pudu"
   shaping <- runEntry "test-fixtures/stdlib/UsesFmt.pudu"
   shapingLaws <- runEntry "test-fixtures/stdlib/UsesFmtLaws.pudu"
+  graphemes <- runEntry "test-fixtures/stdlib/UsesGrapheme.pudu"
+  graphemeCases <- runEntry "test-fixtures/stdlib/UsesGraphemeCases.pudu"
   byteSequences <- runEntry "test-fixtures/stdlib/UsesBytes.pudu"
   separated <- runEntry "test-fixtures/stdlib/UsesCsv.pudu"
   configured <- runEntry "test-fixtures/stdlib/UsesToml.pudu"
@@ -126,6 +128,8 @@ testProtocolEvaluation = do
         (shaping === Just "47")
     -- Placement and numerals keep their laws over bodies, widths and the ends of the range.
     , counterexample "no law of shaping is broken" (shapingLaws === Just "0")
+    , counterexample "texts are split, measured and placed by columns" (graphemes === Just "0")
+    , counterexample "every published cluster boundary is found" (graphemeCases === Just "0")
     {-| A byte sequence answers for what it holds, and the two formats that
         travel as text answer against their own published vectors rather than
         against each other: a round trip through an encoder and its own decoder

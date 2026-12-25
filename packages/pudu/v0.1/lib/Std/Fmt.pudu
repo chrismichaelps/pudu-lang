@@ -6,6 +6,7 @@ import Std.Decimal as Decimal
 import Std.List as List
 import Std.Option as Option
 import Std.Set as Set
+import Std.Text.Grapheme as Grapheme
 import Std.Text as Text
 
 /// Where the content sits when it is narrower than the width asked for.
@@ -115,21 +116,31 @@ export fn alignOf(value: &Spec) -> Align { value.align }
 
 /// Text placed within the spec's width.
 ///
-/// Content at least as wide as the width is answered unchanged, so shaping a
-/// column never costs a character that was there.
+/// Widths are columns, as `Grapheme.width` counts them, so text in any script
+/// lines up. Content at least as wide as the width is answered unchanged, so
+/// shaping a column never costs a character that was there.
 export fn text(value: &Spec, body: Str) -> Str {
-  let short = value.width - body.length()
-  if short <= 0 { body } else {
-    let filler = value.fill.toText()
-    match value.align {
-      case Left => body + filler.repeat(short)
-      case Right => filler.repeat(short) + body
-      case Centre => {
-        let before = short / 2
-        filler.repeat(before) + body + filler.repeat(short - before)
-      }
+  if value.width <= 0 { return body }
+  let short = value.width - Grapheme.width(body)
+  if short <= 0 { return body }
+  match value.align {
+    case Left => body + filling(value.fill, short)
+    case Right => filling(value.fill, short) + body
+    case Centre => {
+      let before = short / 2
+      filling(value.fill, before) + body + filling(value.fill, short - before)
     }
   }
+}
+
+/// Exactly `short` columns of a filler. Spaces stand in for a filler that
+/// takes no column, and for the column a wide one leaves over.
+fn filling(filler: Char, short: Int) -> Str {
+  let written = filler.toText()
+  let each = Grapheme.width(written)
+  if each == 1 { return written.repeat(short) }
+  if each == 0 { return " ".repeat(short) }
+  written.repeat(short / each) + " ".repeat(short % each)
 }
 
 /// A number's digits split into groups of three from the right.
@@ -172,7 +183,7 @@ export fn int(value: &Spec, held: Int) -> Str { text(value, signedDigits(held, v
 /// answer `00-42`, which is not a number. This keeps the sign leading.
 export fn zeroPadded(value: &Spec, held: Int) -> Str {
   let rendered = signedDigits(held, value)
-  let short = value.width - rendered.length()
+  let short = value.width - Grapheme.width(rendered)
   if short <= 0 { rendered } else {
     if rendered.startsWith("-") || rendered.startsWith("+") {
       rendered.take(1) + "0".repeat(short) + rendered.drop(1)
@@ -236,17 +247,20 @@ export fn list(value: &Spec, held: &Array[Str], separator: Str) -> Str {
   Text.join(&List.map(held, fn(item: Str) -> Str => text(value, item)), separator)
 }
 
-/// Text cut to a width, ending in a marker when anything was removed.
+/// Text cut to a width in columns, ending in a marker when anything was removed.
+///
+/// Text is cut between the characters a reader sees, so an accent or a joined
+/// emoji is never left half written; before a wide character the answer may be
+/// one column short.
 ///
 /// The marker is counted inside the width, so the answer is never wider than
 /// asked for. A width too small to hold the marker answers the marker cut to
 /// the width, because a caller who asked for three columns gets three.
 export fn truncated(body: Str, limit: Int, marker: Str) -> Str {
   if limit <= 0 { "" } else {
-    if body.length() <= limit { body } else {
-      if marker.length() >= limit { marker.take(limit) } else {
-        body.take(limit - marker.length()) + marker
-      }
+    if Grapheme.width(body) <= limit { body } else {
+      let kept = limit - Grapheme.width(marker)
+      if kept <= 0 { Grapheme.fitting(marker, limit) } else { Grapheme.fitting(body, kept) + marker }
     }
   }
 }
@@ -262,8 +276,9 @@ export fn columns(rows: &Array[Array[Str]], separator: Str) -> Array[Str] {
   for row in rows {
     var index = 0
     for cell in row {
-      if index >= widest.length() { widest = widest.push(cell.length()) } else {
-        if cell.length() > widest[index] { widest = List.set(&widest, index, cell.length()) }
+      let size = Grapheme.width(cell)
+      if index >= widest.length() { widest = widest.push(size) } else {
+        if size > widest[index] { widest = List.set(&widest, index, size) }
       }
       index = index + 1
     }
@@ -327,7 +342,7 @@ fn shapeOf(d: &Directive) -> Spec {
 
 fn textVerb(d: &Directive, raw: Str) -> Str {
   let body = match d.precision {
-    case Some(p) => if raw.length() > p { raw.take(p) } else { raw }
+    case Some(p) => Grapheme.fitting(raw, p)
     case None => raw
   }
   text(&shapeOf(d), body)

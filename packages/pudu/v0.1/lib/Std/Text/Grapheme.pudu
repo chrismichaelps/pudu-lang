@@ -1,0 +1,174 @@
+@since("0.1.6")
+module Std.Text.Grapheme
+
+import Std.Text.Grapheme.Table as Table
+
+/// The number of columns `text` takes in a terminal or a fixed-width font.
+///
+/// A cluster takes the columns of its widest character: two for a wide or
+/// full-width character and for an emoji, one for any other that shows, and none
+/// for a control character or a mark standing alone. Two flag letters make one
+/// flag of two columns, and an emoji selector makes a narrow emoji wide. A
+/// character whose width depends on the font takes one. A line break takes none.
+///
+/// ## Examples
+///
+/// ```
+/// Grapheme.width("abc")       // 3
+/// Grapheme.width("日本")       // 4
+/// Grapheme.width("e\u{301}")  // 1
+/// ```
+export fn width(text: Str) -> Int {
+  if isPlain(text) { return text.length() }
+  measured(&text.toBytes(), NO_LIMIT, &Table.BLOCKS, &Table.CLASSES, &Table.STEPS, &Table.COLUMNS).columns
+}
+
+/// The number of characters a reader sees in `text`.
+///
+/// A letter with its marks, a flag, an emoji joined from several and a line
+/// break of two characters each count once. `text.length()` counts the
+/// characters they are made of.
+///
+/// ## Examples
+///
+/// ```
+/// Grapheme.count("e\u{301}")       // 1
+/// Grapheme.count("👩\u{200d}💻!")  // 2
+/// ```
+export fn count(text: Str) -> Int {
+  if isPlain(text) { return text.length() }
+  measured(&text.toBytes(), NO_LIMIT, &Table.BLOCKS, &Table.CLASSES, &Table.STEPS, &Table.COLUMNS).clusters
+}
+
+/// The characters a reader sees in `text`, in order. Joined again they are `text`.
+///
+/// ## Examples
+///
+/// ```
+/// Grapheme.clusters("ae\u{301}")  // ["a", "e\u{301}"]
+/// ```
+export fn clusters(text: Str) -> Array[Str] {
+  let ends = endsOf(&text.toBytes(), &Table.BLOCKS, &Table.CLASSES, &Table.STEPS)
+  var found: Array[Str] = []
+  var rest = text
+  for size in ends {
+    found = found.push(rest.take(size))
+    rest = rest.drop(size)
+  }
+  found
+}
+
+/// The longest start of `text` that takes at most `columns` columns.
+///
+/// A cluster is kept whole or left out, so the answer may be one column short
+/// of the limit.
+///
+/// ## Examples
+///
+/// ```
+/// Grapheme.fitting("日本語", 5)  // "日本"
+/// ```
+export fn fitting(text: Str, columns: Int) -> Str {
+  if columns <= 0 { return "" }
+  if isPlain(text) { return text.take(columns) }
+  text.take(measured(&text.toBytes(), columns, &Table.BLOCKS, &Table.CLASSES, &Table.STEPS, &Table.COLUMNS).characters)
+}
+
+/// What a start of a text comes to.
+type Measure = { characters: Int, clusters: Int, columns: Int }
+
+const NO_LIMIT: Int = 9223372036854775807
+
+const PRINTABLE: Str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz\{|\}~"
+
+/// Whether every character is one cluster of one column.
+fn isPlain(text: Str) -> Bool { text.spanOf(PRINTABLE) == text.length() }
+
+/// The written form of the tables.
+const FIRST_CLASS: Int = 65
+const FIRST_DIGIT: Int = 48
+const BLOCK_BASE: Int = 40
+const BLOCK_SIZE: Int = 128
+
+fn octet(source: &Bytes, index: Int) -> Int {
+  match source.at(index) {
+    case Some(held) => match convertInteger[Int](held) {
+      case Some(number) => number
+      case None => 0
+    }
+    case None => 0
+  }
+}
+
+/// How many octets the character beginning with `first` is written in.
+fn sizeOf(first: Int) -> Int { if first < 0x80 { 1 } else if first < 0xe0 { 2 } else if first < 0xf0 { 3 } else { 4 } }
+
+/// The character of `size` octets at `index`.
+fn codeAt(source: &Bytes, index: Int, first: Int, size: Int) -> Int {
+  if size == 1 { return first }
+  let second = octet(source, index + 1) & 0x3f
+  if size == 2 { return (first & 0x1f) << 6 | second }
+  let third = octet(source, index + 2) & 0x3f
+  if size == 3 { return (first & 0x0f) << 12 | second << 6 | third }
+  (first & 0x07) << 18 | second << 12 | third << 6 | octet(source, index + 3) & 0x3f
+}
+
+fn classOf(code: Int, blocks: &Bytes, classes: &Bytes) -> Int {
+  let entry = code / BLOCK_SIZE * 2
+  let block = (octet(blocks, entry) - FIRST_DIGIT) * BLOCK_BASE + octet(blocks, entry + 1) - FIRST_DIGIT
+  octet(classes, block * BLOCK_SIZE + code % BLOCK_SIZE) - FIRST_CLASS
+}
+
+/// Counts the start of a text whose clusters together take at most `limit` columns.
+fn measured(source: &Bytes, limit: Int, blocks: &Bytes, classes: &Bytes, steps: &Bytes, widths: &Bytes) -> Measure {
+  let length = source.length()
+  var state = Table.START
+  var at = 0
+  var read = 0
+  var began = 0
+  var begun = 0
+  var before = 0
+  var current = 0
+  while at < length {
+    let first = octet(source, at)
+    let size = sizeOf(first)
+    let class = classOf(codeAt(source, at, first, size), blocks, classes)
+    state = octet(steps, state * Table.CLASS_COUNT + class) - FIRST_DIGIT
+    if state < Table.JOINED {
+      before += current
+      began = read
+      begun += 1
+    }
+    current = octet(widths, state) - FIRST_DIGIT
+    if current > limit - before {
+      read = began
+      begun -= 1
+      current = 0
+      break
+    }
+    at += size
+    read += 1
+  }
+  Measure{characters: read, clusters: begun, columns: before + current}
+}
+
+/// How many characters each cluster of a text holds.
+fn endsOf(source: &Bytes, blocks: &Bytes, classes: &Bytes, steps: &Bytes) -> Array[Int] {
+  let length = source.length()
+  var sizes: Array[Int] = []
+  var state = Table.START
+  var at = 0
+  var held = 0
+  while at < length {
+    let first = octet(source, at)
+    let size = sizeOf(first)
+    state = octet(steps, state * Table.CLASS_COUNT + classOf(codeAt(source, at, first, size), blocks, classes)) - FIRST_DIGIT
+    if state < Table.JOINED && held > 0 {
+      sizes = sizes.push(held)
+      held = 0
+    }
+    held += 1
+    at += size
+  }
+  if held > 0 { sizes.push(held) } else { sizes }
+}

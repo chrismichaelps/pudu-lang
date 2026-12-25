@@ -2,6 +2,7 @@
 module Std.Term
 
 import Std.Env as Env
+import Std.Text.Grapheme as Grapheme
 
 /// A terminal colour: one of the sixteen named colours (0 to 15), a
 /// 256-colour palette index, or a 24-bit value.
@@ -86,6 +87,7 @@ export fn colorEnabled() -> Bool {
 
 /// `text` with every control sequence introduced by `ESC [` removed.
 export fn strip(text: Str) -> Str {
+  if !text.contains("\u{1b}") { return text }
   var out = ""
   var inside = false
   var introduced = false
@@ -109,9 +111,9 @@ export fn strip(text: Str) -> Str {
   out
 }
 
-/// The number of characters `text` occupies once control sequences are removed.
+/// The number of columns `text` occupies once control sequences are removed.
 export fn visibleLength(text: Str) -> Int {
-  strip(text).length()
+  Grapheme.width(strip(text))
 }
 
 /// Erases the current line and returns the cursor to its start.
