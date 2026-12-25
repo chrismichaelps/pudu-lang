@@ -11,6 +11,7 @@ module Pudu.Compiler.Program
   , programFolded
   , programIntegerKinds
   , programDocs
+  , readSource
   , rootCompileResult
   , sourceRootFor
   , modulePath
@@ -39,13 +40,16 @@ import Pudu.Compiler
   )
 import Pudu.Compiler.Cache
   ( ProductCache
+  , checkedName
   , disabledCache
+  , hostedName
   , interfaceKey
   , sourceWords
   , pruneProducts
   , sourceFingerprint
   )
-import Pudu.Compiler.Product (ProductUse (..), checkedFor, frontendFor, publishProduct)
+import Pudu.Cache.Persist (Sources (..))
+import Pudu.Compiler.Product (ProductPlace (..), ProductUse (..), checkedFor, frontendFor, publishProduct)
 import Pudu.Compiler.Program.Kept
   ( KeptProgram (..)
   , keepProgram
@@ -75,7 +79,7 @@ import Pudu.Frontend.Expand.Hygiene
 import Pudu.Frontend.Expand.Template (collectExportedTypes)
 import Pudu.Lifecycle.Ledger (explainRemoved)
 import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
-import Pudu.Derive.Graph (elaborateGraph)
+import Pudu.Derive.Graph (Guests (..), elaborateGraph)
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Diagnostic
   ( Diagnostic
@@ -114,6 +118,9 @@ data ProgramResult = ProgramResult
       is the only part of a file's location that has to travel with it. -}
   , programNamedSources :: !(Map ModuleName Source)
   , programOrder :: ![ModuleName]
+  {-| The modules whose checked product is stored, by the name it is stored
+      under and the modules its spans also point into. -}
+  , programStored :: !(Map ModuleName (Text.Text, [ModuleName]))
   , programDiagnostics :: ![Diagnostic]
   {-| Built only when something needs it: a run whose every module was
       reused never prepares the interfaces it had no module to check. -}
@@ -189,14 +196,14 @@ compileProgramWith products cache resolve rootPath = do
   case rootRead of
     Left _ -> do
       source <- newSource (SourceName (Text.pack rootPath)) Text.empty
-      pure (ProgramResult Nothing Map.empty [source] Map.empty [] (rootReadFailure rootPath source)
+      pure (ProgramResult Nothing Map.empty [source] Map.empty [] Map.empty (rootReadFailure rootPath source)
         (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
     Right rootSource -> do
       rootFrontend <- frontendFor products cache rootSource
       case frontendModule rootFrontend of
         Nothing ->
           pure
-            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] (frontendDiagnostics rootFrontend) (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
+            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] Map.empty (frontendDiagnostics rootFrontend) (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
         Just rootModule -> do
           let rootName = locatedValue (moduleName rootModule)
               (sourceRoot, rootMismatch) = deriveSourceRoot rootPath rootModule
@@ -207,7 +214,7 @@ compileProgramWith products cache resolve rootPath = do
               compiled <- compileFrontendWith emptyContext rootFrontend
               pure
                 (ProgramResult (Just rootName) (Map.singleton rootName (publishProduct products compiled))
-                  [rootSource] (Map.singleton rootName rootSource) [rootName]
+                  [rootSource] (Map.singleton rootName rootSource) [rootName] Map.empty
                   (sortDiagnostics (frontendDiagnostics rootFrontend <> mismatch)) emptyContext)
             else do
               resolution <- resolve sourceRoot
@@ -249,7 +256,7 @@ compileProgramSourceKeeping kept overlay sourceRoot rootSource = do
   case frontendModule rootFrontend of
     Nothing ->
       pure
-        ( ProgramResult Nothing Map.empty [rootSource] Map.empty []
+        ( ProgramResult Nothing Map.empty [rootSource] Map.empty [] Map.empty
             (frontendDiagnostics rootFrontend)
             (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings)
         , kept
@@ -370,7 +377,7 @@ finish kept products cache settings rootName Discovery{discoveredFrontends, disc
         Nothing -> expandImported discoveredFrontends
       originalModules = Map.mapMaybe frontendModule expandedFrontends
       (validModules, deriveErrors, hosts) = case (reused, Map.lookup rootName originalModules) of
-        (Just whole, Just root) | not (implements root) -> (Map.insert rootName root (keptModules whole), Map.empty, Set.empty)
+        (Just whole, Just root) | not (implements root) -> (Map.insert rootName root (keptModules whole), Map.empty, Map.empty)
         _ -> elaborateGraph originalModules
       elaboratedRoot = Map.lookup rootName validModules
       standing = fromMaybe Map.empty (keptResult <$> elaboratedRoot <*> pure validModules <*> reused)
@@ -398,24 +405,37 @@ finish kept products cache settings rootName Discovery{discoveredFrontends, disc
       pure (Unit authored expanded held interface (sourceFingerprint source)))
     discoveredSources (Map.intersectionWith (,) originalModules validModules)
   let keys = observedKeys (Encoding.encodeUtf8 (Text.pack (show settings))) units
-      compileOne compiled (name, frontend) = do
+      {-| A module given another's implementations is not what its text says,
+          so it is kept under what it was given as well. -}
+      placeOf name source = case Map.lookup name hosts of
+        Nothing -> Just (ProductPlace (checkedName key source) (Sources source []), [])
+        Just guests ->
+          let requesters = Set.toList (guestRequesters guests)
+              sources = Sources source [held | Just held <- map (`Map.lookup` discoveredSources) requesters]
+              asked = [(moduleNameText requester, Map.findWithDefault "" requester keys) | requester <- requesters]
+           in (\stored -> (ProductPlace stored sources, requesters)) <$> hostedName key asked sources (guestDeclarations guests)
+       where
+        key = Map.findWithDefault "" name keys
+      compileOne (compiled, stored) (name, frontend) = do
         let (folded, kinds, modules) = foldingInputs validModules order name compiled
             compile = compileFrontendWithDependencies folded kinds modules context frontend
-        result <- case Map.lookup name discoveredSources of
-          Nothing -> publishProduct products <$> compile
-          {-| A module given another's implementation is not what its text
-              says, so neither it nor the stored one stands for the other. -}
-          Just source -> checkedFor products (if Set.member name hosts then disabledCache else cache) (Map.findWithDefault "" name keys) source frontend compile
+            place = Map.lookup name discoveredSources >>= placeOf name
+        (result, kept') <- checkedFor products cache (fst <$> place) compile
         let documented = case (products, Map.lookup name originalModules, compileDocs result) of
               (AnalysisProducts, Just authored, Just _) -> result
                 { compileDocs = Just (buildIndexFrom (frontendTokens frontend)
                     (compileSchemes result) (fst (expandModule authored))) }
               _ -> result
-        pure (Map.insert name documented compiled)
-  compiled <- if any hasErrors (Map.elems deriveErrors)
+        pure
+          ( Map.insert name documented compiled
+          , case place of
+              Just (held, guests) | kept' -> Map.insert name (Text.pack (placeName held), guests) stored
+              _ -> stored
+          )
+  (compiled, stored) <- if any hasErrors (Map.elems deriveErrors)
     then pure (Map.mapWithKey (\name frontend -> publishProduct products
-      (rejectFrontend frontend (Map.findWithDefault [] name deriveErrors))) discoveredFrontends)
-    else foldM compileOne standing [unit | unit@(name, _) <- pending, Map.notMember name standing]
+      (rejectFrontend frontend (Map.findWithDefault [] name deriveErrors))) discoveredFrontends, Map.empty)
+    else foldM compileOne (standing, Map.empty) [unit | unit@(name, _) <- pending, Map.notMember name standing]
   pruneProducts cache
   diagnostics <- sortDiagnostics <$> explainRemoved (Map.lookup rootName discoveredSources) originalModules discoveredSources
     (preliminary <> concatMap compileDiagnostics (Map.elems compiled))
@@ -432,7 +452,7 @@ finish kept products cache settings rootName Discovery{discoveredFrontends, disc
     ( ProgramResult (Just rootName) compiled
         (Map.elems discoveredSources)
         discoveredSources
-        order diagnostics context
+        order stored diagnostics context
     , next
     )
 

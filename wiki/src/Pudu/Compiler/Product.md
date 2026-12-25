@@ -90,3 +90,9 @@ syntax selected by checking and do not need the widening metadata.
 ## Referenced by
 
 [[Compiler Program]] · [[Program Cache Spec]] · [[Program Compiler Module Map]] · [[Pudu Cabal Manifest]]
+
+## Places and reuse (#1349)
+
+- `ProductPlace` names where a module's checked product is kept and the `Sources` it is read with.
+- `checkedFor` takes an optional place and returns the result with whether the product is stored or was reused. A module with no place is compiled and not stored.
+- `reusedResult` is exported, turning a stored product into the result a run reads. It is also used when an image restores a program.

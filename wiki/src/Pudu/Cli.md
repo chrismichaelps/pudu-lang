@@ -490,3 +490,8 @@ Resolved Grill Log: `check` asks for a verdict before compiling and prints the s
 that was clean before, so an unchanged file is answered without parsing or checking it. _Rationale:_
 the answer is the one the last clean run recorded, and a changed input is a miss. _Rejected:_ a
 separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdict are compiled concurrently through [[Cli Judge]], and their results appear in the order of the files.
+
+## Image start (#1349)
+
+- `pudu` runs start through [[Compiler Image]]: `startProgram` for a program path and `startBundled` for a bundle, instead of compiling directly. `buildProgram` calls `recordBundled` after the compile so a bundle built from the program keeps its image.
+- `compileBundledProgram` is no longer imported here; it is called from [[Compiler Image]].

@@ -36,8 +36,9 @@ failDecode :: Decode a
 ## Governance
 
 - **A span is two offsets in the source being written**, rebound on reading to the `Source` this run
-  read, so a stored tree can never point into other text. A span into another source is written as a
-  marker that makes the read fail; such a value is never stored as a hit.
+  read, so a stored tree can never point into other text. A span into a source listed with the value is
+  written with that source's position in the list and its offsets. A span into a source not listed is
+  written as a marker that makes the read fail; such a value is never stored as a hit.
 - **Reading never throws.** A short, foreign, or malformed buffer is `Nothing`, which a cache treats
   as a miss. A buffer must be consumed exactly.
 - **A sum is its constructor's position, then its fields.** How many constructors each side of a
@@ -62,7 +63,7 @@ failDecode :: Decode a
 
 ## Negative Logic (Prohibited Paths)
 
-- No file access, no hashing, no exceptions on malformed input, no spans from other sources.
+- No file access, no hashing, no exceptions on malformed input, no spans into sources not listed with the value.
 
 ## Grill Log
 
@@ -86,6 +87,16 @@ Span persistence compares actual snapshot identity, not the display name.
 Generated spans use the existing invalid-span marker and decode as a miss until
 external source provenance can be rebound. Ordinary span bytes remain unchanged.
 
+Superseded 2026-12-25, refs #1349: a generated span is written after the position of the source it
+points into, with its definition span, request span and ordinal, and decodes as a miss only when that
+source is not listed with the value. See the Sources and guests section.
 - **Q:** Serialize only the authored offsets of a generated span? **A:** No.
   _Rationale:_ that loses instantiation identity and diagnostic origins. _Rejected:_
   a misleading cache hit or matching foreign snapshots by file name.
+
+## Sources and guests (#1349)
+
+- `Sources` names the module a value is stored for and the guest modules whose text its spans may point into. `encodeAmong` and `decodeAmong` take it; `encodeFor` and `decodeWith` are the one-source case.
+- A span into the module's own source is written as before. A span into a guest, or one the compiler generated, is written after a marker no offset reaches, with the source it points into and, for a generated span, its definition span, request span and ordinal. A span into a source not listed is written as a marker that makes the read fail.
+- This replaces the earlier rule that a span into another source is a marker that fails the read. Reads of guest spans now succeed when the guest is among the sources given to the decoder.
+- `Persist` takes `Sources` instead of `Source` in every method, and `Decode` carries `Sources`.

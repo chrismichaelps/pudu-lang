@@ -1,5 +1,5 @@
 {-| @Derive.Graph — admits definition-scoped generated evidence before body checking. -}
-module Pudu.Derive.Graph (elaborateGraph) where
+module Pudu.Derive.Graph (Guests (..), elaborateGraph) where
 
 import Data.List (nub)
 import Data.Map.Strict (Map)
@@ -46,11 +46,21 @@ data Generated = Generated
   , generatedBounds :: !Bounds
   }
 
+{-| The implementations a module was given because other modules asked for
+    them, and which modules those are. -}
+data Guests = Guests
+  { guestRequesters :: !(Set.Set ModuleName)
+  , guestDeclarations :: ![Located Declaration]
+  }
+
+instance Semigroup Guests where
+  Guests asked given <> Guests asked' given' = Guests (asked <> asked') (given <> given')
+
 {-| The modules with every requested implementation added, the findings, and
-    which modules were given one that another module asked for. An
+    the guests of each module that was given one another module asked for. An
     implementation belongs to the module of its strategy, so what such a module
     holds depends on the program and not on its text alone. -}
-elaborateGraph :: Map ModuleName Module -> (Map ModuleName Module, Findings, Set.Set ModuleName)
+elaborateGraph :: Map ModuleName Module -> (Map ModuleName Module, Findings, Map ModuleName Guests)
 elaborateGraph modules
   | not (any containsDerive (Map.elems modules)) = unchanged modules Map.empty
   | failed expansionErrors = unchanged expanded expansionErrors
@@ -65,12 +75,15 @@ elaborateGraph modules
             Left errors -> unchanged expanded (combine expansionErrors errors)
             Right settled -> (publish settled, combine expansionErrors definitionErrors, hosts settled)
  where
-  unchanged held findings = (held, findings, Set.empty)
-  hosts generated = Set.fromList
-    [ generatedOwner value
+  unchanged held findings = (held, findings, Map.empty)
+  {-| Every implementation of such a module is among its guests, its own
+      requests included: their bounds were settled together. -}
+  hosts generated = Map.filter (not . Set.null . guestRequesters) $ Map.fromListWith (flip (<>))
+    [ (owner, Guests asked [generatedDeclaration value])
     | value <- generated
-    , let request = generatedRequest value
-    , any (/= generatedOwner value) [requestModule request, requestDeclarationModule request]
+    , let owner = generatedOwner value
+          request = generatedRequest value
+          asked = Set.delete owner (Set.fromList [requestModule request, requestDeclarationModule request])
     ]
   products = Map.map expandModule modules
   expanded = Map.map fst products

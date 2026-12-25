@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A program none of whose files changed starts from a stored image (#1349)
+
+- A program whose text, project files and search roots are unchanged since its last clean run starts from a stored image: the modules in link order, each with the digest of its text, its checked product's name and its guests. Nothing is parsed, elaborated or keyed. A program with any diagnostic leaves no image, and a project file edited during the compile leaves none either. See [[Compiler Image]].
+- A bundle keeps its image among its products, and starts from it without looking outside itself. See [[Compiler Image]] and [[Compiler Cache]].
+- A module given implementations another module asked for is now stored under a name keyed by its requesters' texts, instead of being compiled and never stored. Its spans may point into the requesters' text, which the stored product records by name. See [[Compiler Program]], [[Cache Persist]] and [[Syntax Cache Provenance]].
+- Spans into a guest module, and generated spans whose definition and request lie in stored modules, are written with their source and origin, so a stored tree is read back with its origins. See [[Cache Persist]] and [[Source]].
+
 ## Unreleased — A program reuses the library's checks (#1334)
 
 - A checked module's stored product is keyed by the modules its check can observe: the modules it imports, and the modules that introduce a bare name it or a reached module mentions. Bare names are installed for the whole program, so unimported modules are included where they are mentioned. The set is computed once per program by [[Compiler Reach]], from the words of each module held by [[Compiler Vocabulary]]. The key also holds the lifecycle settings. See [[Compiler Cache]].

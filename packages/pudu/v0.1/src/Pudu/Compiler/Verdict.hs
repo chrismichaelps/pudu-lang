@@ -1,11 +1,18 @@
 {-| @Compiler.Verdict — answers files that were clean before while nothing they were judged from has changed. -}
 module Pudu.Compiler.Verdict
-  ( Verdicts
+  ( Place
+  , Verdicts (verdictCache)
   , cleanBefore
   , openVerdicts
   , openVerdictsWith
+  , placeOf
+  , placedPaths
+  , projectBefore
+  , projectNow
   , pruneVerdicts
   , recordClean
+  , surroundingsOf
+  , verdictKey
   ) where
 
 import Control.Exception (IOException, try)
@@ -84,7 +91,7 @@ recordClean verdicts purpose path program = case programRoot program of
     when (not mismatch) $ do
       place <- placeOf verdicts sourceRoot
       before <- projectBefore verdicts path
-      after <- projectDigest readProject path
+      after <- projectNow path
       when (before == after) $
         storeVerdict (verdictCache verdicts) (verdictKey verdicts purpose path) (surroundingsOf place before, judged)
   _ -> pure ()
@@ -121,6 +128,10 @@ programProbe = ModuleName ("Verdict" NonEmpty.:| [])
 projectBefore :: Verdicts -> FilePath -> IO ByteString
 projectBefore verdicts = projectDigest (\directory -> remembered (verdictProjects verdicts) directory (readProject directory))
 
+{-| The same files as they are now. -}
+projectNow :: FilePath -> IO ByteString
+projectNow = projectDigest readProject
+
 {-| The project files of every directory above a file. The manifest that governs
     the file and the one that governs its source root are both among them, and
     they need not be the same one. -}
@@ -150,12 +161,15 @@ projectFiles = ["pudu.toml", "pudu.lock"]
     it: the first root that has the module answers. -}
 moduleDigest :: Place -> Text -> IO (Maybe ByteString)
 moduleDigest place name = remembered (placeModules place) name $
-  firstOf [modulePath root requested | root <- resolutionSearchRoots (placeContext place) requested]
+  firstOf (placedPaths place (nameOf name))
  where
-  requested = nameOf name
   firstOf paths = case paths of
     [] -> pure Nothing
     path : rest -> readBytes path >>= maybe (firstOf rest) (pure . Just . digested)
+
+{-| Where a module is looked for, in the order it is looked for. -}
+placedPaths :: Place -> ModuleName -> [FilePath]
+placedPaths place name = [modulePath root name | root <- resolutionSearchRoots (placeContext place) name]
 
 nameOf :: Text -> ModuleName
 nameOf name = case Text.splitOn "." name of

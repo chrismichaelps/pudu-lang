@@ -1,11 +1,12 @@
 {-# LANGUAGE DefaultSignatures, FlexibleContexts, TypeOperators #-}
 {-| @Syntax.Provenance — checks source ownership before deferred cache storage. -}
-module Pudu.Frontend.Syntax.Provenance (cacheableModule, cacheableSpan) where
+module Pudu.Frontend.Syntax.Provenance (cacheableDeclarations, cacheableModule, cacheableSpan) where
 
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import GHC.Generics
   ( Generic, K1 (..), M1 (..), Rep, U1, (:+:) (..), (:*:) (..), from )
+import Pudu.Cache.Persist (Sources (..))
 import Pudu.Foreign.Extent (ExtentUnit)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName)
@@ -19,21 +20,32 @@ import Pudu.Frontend.Syntax.Tree
   , Module, Parameter, Pattern, Statement, Template, TemplateBody, TemplateFieldFilter, TemplateKeyTarget, TemplateMatchArm, TemplateParam, TemplatePattern, TemplateTypeExpr, Trait, TypeDeclarationValue
   , TypeDefinition, TypeParam, TypeSyntax, Variant, VariantPayload, Visibility )
 import Pudu.IntegerLiteral (IntegerKind)
-import Pudu.Source (Source, Span, emptySpan, sameSpanSource, spanOrigin)
+import Pudu.Source (Span, emptySpan, sameSpanSource, spanOrigin)
 
-cacheableModule :: Source -> Module -> Bool
-cacheableModule source = ownedBy (emptySpan source)
+cacheableModule :: Sources -> Module -> Bool
+cacheableModule = ownedBy . anchorsOf
 
-cacheableSpan :: Source -> Span -> Bool
-cacheableSpan source = ownedBy (emptySpan source)
+cacheableSpan :: Sources -> Span -> Bool
+cacheableSpan = ownedBy . anchorsOf
+
+cacheableDeclarations :: Sources -> [Located Declaration] -> Bool
+cacheableDeclarations = ownedBy . anchorsOf
+
+{-| Where a stored span may point. A module stored for its own text alone holds
+    no generated span; one stored with guests may, when both the definition
+    and the request are among them. -}
+data Anchors = Anchors ![Span] !Bool
+
+anchorsOf :: Sources -> Anchors
+anchorsOf sources = Anchors (map emptySpan (ownSource sources : guestSources sources)) (not (null (guestSources sources)))
 
 class Owned a where
-  ownedBy :: Span -> a -> Bool
-  default ownedBy :: (Generic a, GOwned (Rep a)) => Span -> a -> Bool
+  ownedBy :: Anchors -> a -> Bool
+  default ownedBy :: (Generic a, GOwned (Rep a)) => Anchors -> a -> Bool
   ownedBy anchor = gowned anchor . from
 
 class GOwned f where
-  gowned :: Span -> f a -> Bool
+  gowned :: Anchors -> f a -> Bool
 
 instance GOwned U1 where
   gowned _ _ = True
@@ -52,7 +64,11 @@ instance (GOwned f, GOwned g) => GOwned (f :+: g) where
   gowned anchor (R1 value) = gowned anchor value
 
 instance Owned Span where
-  ownedBy anchor value = sameSpanSource anchor value && spanOrigin value == Nothing
+  ownedBy (Anchors anchors generated) value = among value && case spanOrigin value of
+    Nothing -> True
+    Just (definition, request, _) -> generated && among definition && among request
+   where
+    among found = any (sameSpanSource found) anchors
 
 instance Owned a => Owned (Located a) where
   ownedBy anchor (Located at value) = ownedBy anchor at && ownedBy anchor value

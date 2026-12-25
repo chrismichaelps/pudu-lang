@@ -152,6 +152,9 @@ performs no provenance traversal, since it stores no product.
   turn generated locations into a latent host fault. _Rejected:_ losing origins,
   byte-pattern scanning or eager decoding on every warm read.
 
+Superseded 2026-12-25, refs #1349: generated locations are stored when every source they point into is
+listed as a guest of the module, and refused otherwise.
+
 ## Compile-time dependency content
 
 The position-free fingerprint includes each derive definition's full body and
@@ -184,3 +187,10 @@ a verdict.
 - **Q:** Why a separate bound? **A:** A check of a large project writes several products for every
   file, enough to pass the bound on products, and one shared bound would remove the verdicts that
   same run had just reached. _Rejected:_ one shared bound over products and verdicts.
+
+## Images and hosted products (#1349)
+
+- New exports: `StoredImage`, `StoredModule`, `checkedName`, `hostedName`, `lookupImage` and `storeImage`. `StoredModule` holds the module name, the digest of its text, its product's name and its guests.
+- `lookupChecked` and `storeChecked` take a product name and `Sources` in place of a graph key and a source. `storeChecked` answers whether the product was stored.
+- An image is kept under the detached cache of [[Compiler Image]], named with the verdict prefix, so it is bounded with verdicts.
+- `hostedName` gives a module that holds implementations other modules asked for its own product name, keyed by the graph, the requesters' keys and the declarations given. This changes the earlier rule that such a module is neither read from nor written to the product cache; see [[Compiler Program]].

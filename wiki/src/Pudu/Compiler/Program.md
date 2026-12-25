@@ -219,14 +219,18 @@ Resolved Grill Log: elaborate a root that generates code with the whole graph, a
 ## Strategy hosts (#1334)
 
 `elaborateGraph` also returns the hosts: the modules given an implementation that another module
-asked for. `finish` checks a host without the product cache, both reading and writing it, for that
-program only. A host's contents depend on the program that asked, so its stored product would not
-describe the text of the module.
+asked for. `finish` checks a host under a hosted name, reading and writing that product, keyed by the texts of
+the modules that asked for its implementations. A host's contents depend on the program that asked, so
+its stored product is keyed by those requesters as well.
 
 Resolved Grill Log: a host is neither looked up in nor written to the cache. _Rationale:_ without
 this, a program importing a strategy's module stored it bare, and a later program deriving with
 that strategy then lost its implementation, because the bare product was reused. _Rejected:_ keying
 the host by the requesting program, which would make every such program a miss for every other.
+
+Superseded 2026-12-25, refs #1349: a host is neither looked up nor written under its bare name. It is
+stored under its hosted name and read with its requesters' texts as its sources, so each requester set
+has its own product.
 
 ## Referenced by
 
@@ -247,3 +251,9 @@ unrelated modules compiled earlier. The evaluator retains capability denial whil
 Analysis products use [[Macro Expansion]] to rebuild documentation from authored modules and settled checked schemes, after graph elaboration. This retains strategy headers and definition comments without exposing generated implementations as authored declarations. Execution products retain no additional documentation or tree traversal.
 
 Resolved Grill Log: [[Doc Index]] is rebuilt only for admitted analysis documentation; ordinary compilation, diagnostics and execution retention remain unchanged.
+
+## Images and hosted products (#1349)
+
+- `ProgramResult` gains `programStored`, the modules whose checked product is stored, by product name and guests. `readSource` is exported for [[Compiler Image]].
+- A host is stored under its name from `hostedName`, read and written with its requesters' texts as `Sources`, and recorded in `programStored` with its guests.
+- A module whose check reports a diagnostic is not stored, so no product of it is kept for a later start.

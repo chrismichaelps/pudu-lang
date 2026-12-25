@@ -46,6 +46,7 @@ aliases: [Program Compiler Module Map]
 - [[Compiler Vocabulary]] — identifiers a module's text holds, as sorted hashes, for reach (#1334).
 - [[Compiler Reach]] — modules whose checks a module can observe, computed once per program (#1334).
 - [[Compiler Verdict]] — clean verdicts replayed under the same inputs, answering a file without checking it (#1258).
+- [[Compiler Image]] — stored program images, starting a program whose files and surroundings are unchanged from its last clean run (#1349).
 - [[Cache Location]] — cache root, compiler identity and hex digests shared by the product and native caches.
 - [[Compiler Manifest]] — one-read project snapshots, ordered dependency roots, version diagnostics,
   and setup-operation evidence.

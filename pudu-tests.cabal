@@ -54,6 +54,7 @@ test-suite pudu-test
     Pudu.VersionSpec
     Pudu.DiagnosticSpec
     Pudu.GeneratedIdentitySpec
+    Pudu.ProgramImageSpec
     Pudu.Derive.RecordSpec
     Pudu.Derive.CatalogueSpec
     Pudu.Derive.RequirementsSpec

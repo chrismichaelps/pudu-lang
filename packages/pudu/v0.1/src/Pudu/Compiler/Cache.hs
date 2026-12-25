@@ -2,13 +2,18 @@
 module Pudu.Compiler.Cache
   ( ProductCache
   , CheckedProduct (..)
+  , StoredImage
+  , StoredModule (..)
+  , checkedName
   , disabledCache
   , graphFingerprint
+  , hostedName
   , interfaceFingerprint
   , interfaceKey
   , libraryPack
   , lookupChecked
   , lookupFrontend
+  , lookupImage
   , openProductCache
   , openProductCacheAt
   , openCollectingCache
@@ -19,6 +24,7 @@ module Pudu.Compiler.Cache
   , sourceWords
   , storeChecked
   , storeFrontend
+  , storeImage
   , lookupVerdict
   , storeVerdict
   ) where
@@ -37,15 +43,17 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import Pudu.Cache.Location (cacheRoot, compilerIdentity, hexDigest)
 import Pudu.Cache.Pack (Pack, openPack, readPacked)
-import Pudu.Cache.Persist (decodeWith, encodeFor)
+import GHC.Generics (Generic)
+import Pudu.Cache.Persist (Persist, Sources (..), decodeAmong, decodeWith, encodeAmong, encodeFor)
 import Pudu.Compiler.Library (libraryRoots)
 import Pudu.Compiler.Vocabulary (Words)
 import Data.Maybe (isJust, isNothing, listToMaybe)
 import qualified Data.Set as Set
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Frontend.Syntax.Stored ()
-import Pudu.Frontend.Syntax.Provenance (cacheableModule, cacheableSpan)
+import Pudu.Frontend.Syntax.Provenance (cacheableDeclarations, cacheableModule, cacheableSpan)
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Name (ModuleName)
 import Pudu.Frontend.Syntax.Tree (Declaration (..), Function (..), Impl (..), Module (..), Trait (..))
 import Pudu.Semantic.Interface (moduleExportKeys, moduleExports)
 import Pudu.Type.Interface
@@ -224,7 +232,7 @@ storeFrontend cache source held parsed = case interfaceFingerprint cache parsed 
   Nothing -> pure ()
   Just key -> do
     recordKey cache source key
-    when (cacheableModule source parsed) $
+    when (cacheableModule (Sources source []) parsed) $
       writeEntry cache (entryName "frontend" [sourceFingerprint source]) (encodeFor source ((key, held), parsed))
 
 recordKey :: ProductCache -> Source -> ByteString -> IO ()
@@ -298,14 +306,31 @@ compiletimeDeclarations = foldr keep [] . moduleDeclarations
       , not (null members) -> Located at (TraitDeclaration value{traitMembers = members}) : rest
     _ -> rest
 
-lookupChecked :: ProductCache -> ByteString -> Source -> IO (Maybe CheckedProduct)
-lookupChecked cache graph source =
-  withEntry cache (entryName "checked" [graph, sourceFingerprint source]) $ \bytes ->
+{-| The name a module's checked product is kept under. -}
+checkedName :: ByteString -> Source -> String
+checkedName graph source = entryName "checked" [graph, sourceFingerprint source]
+
+{-| The name for a module holding implementations other modules asked for, or
+    nothing when one of them cannot be stored. It stands for the module's own
+    text and what its check observes, for what each requester's check observes,
+    and for the implementations themselves with their positions in the
+    requesters' texts. -}
+hostedName :: ByteString -> [(Text, ByteString)] -> Sources -> [Located Declaration] -> Maybe String
+hostedName graph requesters sources given
+  | cacheableDeclarations sources given = Just $ entryName "hosted"
+      [ graphFingerprint (("", graph) : requesters <> [("\0given", encodeAmong sources given)])
+      , sourceFingerprint (ownSource sources)
+      ]
+  | otherwise = Nothing
+
+lookupChecked :: ProductCache -> String -> Sources -> IO (Maybe CheckedProduct)
+lookupChecked cache name sources =
+  withEntry cache name $ \bytes ->
     {-| Read only when used. The entry's digest was checked before this runs,
         so what is read is what was written by this compiler. A check never
         reads the tree it would run; a run reads it as it loads. -}
     let decoded :: ((Module, [(Span, Text)]), [(Text, Frozen)])
-        decoded = case decodeWith source bytes of
+        decoded = case decodeAmong sources bytes of
           Just value -> value
           Nothing -> error "pudu: a stored module could not be read; run with PUDU_CACHE=off"
      in Just
@@ -315,17 +340,47 @@ lookupChecked cache graph source =
               (Map.fromList (snd decoded))
           )
 
-storeChecked :: ProductCache -> ByteString -> Source -> CheckedProduct -> IO ()
-storeChecked cache graph source stored = case (cacheMemory cache, cacheDirectory cache) of
-  (Nothing, Nothing) -> pure ()
-  _ -> when (cacheableModule source (checkedModule stored)
-      && all (cacheableSpan source) (Map.keys (checkedIntegerKinds stored))) $
-    writeEntry cache (entryName "checked" [graph, sourceFingerprint source])
-      ( encodeFor source
-        ( (checkedModule stored, Map.toList (checkedIntegerKinds stored))
-        , Map.toList (checkedFolded stored)
-        )
-      )
+{-| Store a checked product when every span in it can be read back, answering
+    whether it could. -}
+storeChecked :: ProductCache -> String -> Sources -> CheckedProduct -> IO Bool
+storeChecked cache name sources stored = case (cacheMemory cache, cacheDirectory cache) of
+  (Nothing, Nothing) -> pure False
+  _ | cacheableModule sources (checkedModule stored)
+      && all (cacheableSpan sources) (Map.keys (checkedIntegerKinds stored)) ->
+        True <$ writeEntry cache name
+          ( encodeAmong sources
+            ( (checkedModule stored, Map.toList (checkedIntegerKinds stored))
+            , Map.toList (checkedFolded stored)
+            )
+          )
+    | otherwise -> pure False
+
+{-| How a program starts again without being compiled: each module in link
+    order, the root last, after a digest of what the search for them depended
+    on. -}
+type StoredImage = (ByteString, [StoredModule])
+
+{-| One module of an image: the digest of its text, the name of the product it
+    was settled as, and the modules that product's spans also point into. -}
+data StoredModule = StoredModule
+  { storedName :: !ModuleName
+  , storedDigest :: !ByteString
+  , storedProduct :: !Text
+  , storedGuests :: ![ModuleName]
+  }
+  deriving stock (Generic)
+
+instance Persist StoredModule
+
+lookupImage :: ProductCache -> [ByteString] -> IO (Maybe StoredImage)
+lookupImage cache key = case cacheDetached cache of
+  Nothing -> pure Nothing
+  Just detached -> withEntry cache (imageName key) (decodeWith detached)
+
+storeImage :: ProductCache -> [ByteString] -> StoredImage -> IO ()
+storeImage cache key image = case cacheDetached cache of
+  Nothing -> pure ()
+  Just detached -> writeEntry cache (imageName key) (encodeFor detached image)
 
 {-| What a clean verdict was judged from, under the key of what was judged. -}
 lookupVerdict :: ProductCache -> [ByteString] -> IO (Maybe (ByteString, [(Text, ByteString)]))
@@ -341,6 +396,11 @@ storeVerdict cache key judged = case cacheDetached cache of
 {-| Verdicts are named apart from products, so each kind has its own bound. -}
 verdictName :: [ByteString] -> String
 verdictName key = verdictPrefix <> entryName "verdict" [ByteString.intercalate "\0" key]
+
+{-| An image holds names and digests as a verdict does, and is bounded with
+    them. -}
+imageName :: [ByteString] -> String
+imageName key = verdictPrefix <> entryName "image" [ByteString.intercalate "\0" key]
 
 verdictPrefix :: String
 verdictPrefix = "verdict-"

@@ -3,8 +3,9 @@ module Pudu.GeneratedIdentitySpec (generatedIdentityProperties) where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Pudu.Cache.Persist (decodeWith, encodeFor)
+import Pudu.Cache.Persist (Sources (..))
 import Pudu.Compiler.Cache
-  ( CheckedProduct (..), collectedEntries, lookupChecked, openCollectingCache
+  ( CheckedProduct (..), checkedName, collectedEntries, lookupChecked, openCollectingCache
   , storeChecked )
 import Pudu.Diagnostic
   ( Related (..), Severity (Error), diagnostic, diagnosticRelated, mkDiagnosticCode )
@@ -165,10 +166,12 @@ testDeferredCache = do
     Nothing -> pure (counterexample "cache fixture did not parse" False)
  where
   stored source (unit, kinds, expected) = do
+    let name = checkedName "graph" source
+        own = Sources source []
     cache <- openCollectingCache Map.empty
-    storeChecked cache "graph" source (CheckedProduct unit kinds Map.empty)
+    _ <- storeChecked cache name own (CheckedProduct unit kinds Map.empty)
     entries <- collectedEntries cache
-    loaded <- lookupChecked cache "graph" source
+    loaded <- lookupChecked cache name own
     pure $ conjoin
       [ Map.size entries === if expected then 1 else 0
       , fmap checkedModule loaded === if expected then Just unit else Nothing

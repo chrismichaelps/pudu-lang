@@ -96,3 +96,9 @@ Requires [[Compiler Cache]] and [[Compiler Program]]. Consumed by [[Pudu CLI Lin
 `check` command of [[Pudu CLI]], both through [[Cli Judge]]. Specified by [[Compiler Verdict Spec]].
 
 [[src/Pudu/Compiler/_MOC]]
+
+## Shared surroundings (#1349)
+
+- Exports added for [[Compiler Image]]: `Place`, `placeOf`, `placedPaths`, `projectBefore`, `projectNow`, `surroundingsOf` and `verdictKey`. `Verdicts` exports its `verdictCache` field.
+- `placedPaths` lists the paths a module is looked for at, in search order. The verdict's module digests read the same list.
+- `recordClean` reads the project files with `projectNow`, the same reader the image uses.
