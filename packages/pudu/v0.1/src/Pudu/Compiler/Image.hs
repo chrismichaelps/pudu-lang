@@ -117,7 +117,7 @@ restore cache pathsOf image = do
     , programOrder = map storedName image
     , programStored = Map.fromList [(storedName held, (storedProduct held, storedGuests held)) | held <- image]
     , programDiagnostics = []
-    , programContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings
+    , programContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings Nothing
     }
 
 {-| The text the first of these paths holds, when it is the expected one. A
