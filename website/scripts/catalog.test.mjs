@@ -31,6 +31,8 @@ test("batch mode merges, filters, deduplicates, and sorts every declaration", (t
       declaration("Std.B", "b"),
       declaration("Std.A", "a"),
       declaration("Std.Hidden", "hidden"),
+      declaration("Std.A", "a", { kind: "template", template: { exported: false } }),
+      declaration("Std.B", "Kept", { kind: "template", signature: "template Kept[T, K]", template: { exported: true } }),
     ],
   });
   write(join(directory, "api-1.json"), {
@@ -39,6 +41,7 @@ test("batch mode merges, filters, deduplicates, and sorts every declaration", (t
     exports: [
       { module: "Std.B", name: "b" },
       { module: "Std.A", name: "a" },
+      { module: "Std.B", name: "Kept" },
     ],
   });
   write(join(directory, "doc-2.json"), {
@@ -68,12 +71,14 @@ test("batch mode merges, filters, deduplicates, and sorts every declaration", (t
     [
       ["Std.A", "a"],
       ["Std.B", "b"],
+      ["Std.B", "Kept"],
       ["Std.C", "c"],
     ],
   );
   assert.deepEqual(catalogue.entries[0].doc, ["a"]);
-  assert.equal(catalogue.entries[2].since, "0.1.4");
-  assert.equal(catalogue.entries[2].stability, "unstable (catalog)");
+  assert.equal(catalogue.entries[2].signature, "template Kept[T, K]");
+  assert.equal(catalogue.entries[3].since, "0.1.4");
+  assert.equal(catalogue.entries[3].stability, "unstable (catalog)");
 });
 
 test("batches from different compiler versions are refused", (t) => {

@@ -48,7 +48,7 @@ Read the lifecycle attributes of one module and return the effective lifecycle o
 
 1. Build the reader table: `since`, `unstable`, `stabilized`, `deprecated`, `use_instead`, each a function from an attribute's arguments to a partial value plus diagnostics.
 2. For the module header, read its attributes into a header lifecycle. Start from `unannotated`.
-3. For each declaration (constant, function, type, trait, impl, macro, foreign library), read its attributes and `inherit` them over the header value.
+3. For each declaration (constant, function, template, type, trait, impl, macro, foreign library), read its attributes and `inherit` them over the header value. A template takes lifecycle like an exported declaration, so the documentation index can show it with its lifecycle ([[Doc Index]]).
 4. For each member (trait member, impl method, field, variant), read its attributes and `inherit` them over the declaration value.
 5. Keep the result only when it is not `unannotated`.
 6. Run the checks: version syntax (E3107), ordering (E3108), conflicts (E3109), placement (E3110), replacement targets (E3111).

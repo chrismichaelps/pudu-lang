@@ -7,7 +7,8 @@ module Pudu.Doc.Json
 
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DeriveDoc (..), DocEntry (..), DocIndex (..), DocKind (..), deriveShapeLabel, entrySignature, kindLabel)
+import Pudu.Doc (DocEntry (..), DocIndex (..), entrySignature)
+import Pudu.Doc.Kind (DeriveDoc (..), DocKind (..), HeaderDoc (..), deriveShapeLabel, headerOnly, kindLabel)
 import Pudu.Type.Value (capabilityName)
 import Pudu.Json.Escape (escapeJson)
 import Pudu.Lifecycle.Json (jsonObject, lifecycleFields)
@@ -50,7 +51,7 @@ encodeEntry value =
         , ("shape", string (deriveShapeLabel (docDeriveShape metadata)))
         , ("exported", boolean (docDeriveExported metadata))
         ])]
-      _ -> []
+      kind -> [(kindLabel kind, object [("exported", boolean (headerExported held))]) | Just held <- [headerOnly kind]]
     <> [("lifecycle", jsonObject (lifecycleFields (docLifecycle value))) | not (isUnannotated (docLifecycle value))])
 
 encodeSignature :: Signature -> Text

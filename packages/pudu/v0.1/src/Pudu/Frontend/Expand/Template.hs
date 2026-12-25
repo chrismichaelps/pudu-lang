@@ -34,6 +34,7 @@ import Pudu.Diagnostic
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Walk (declarationExpressions)
+import Pudu.Frontend.Expand.Template.Builtin (isBuiltinTemplate)
 import Pudu.Frontend.Expand.ShapeKey (recordKey)
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
@@ -474,27 +475,12 @@ containsTemplateSyntax :: Located TypeSyntax -> Bool
 containsTemplateSyntax (Located _ syn) = case syn of
   TemplateType _ -> True
   NamedType path args ->
-    (not (null args) && isBuiltinTemplateName (moduleNameText path)) || any containsTemplateSyntax args
+    (not (null args) && isBuiltinTemplate (moduleNameText path)) || any containsTemplateSyntax args
   ReferenceType _ t -> containsTemplateSyntax t
   TupleType ts -> any containsTemplateSyntax ts
   FunctionType _ ps r -> any containsTemplateSyntax ps || containsTemplateSyntax r
   UnsafeType _ t -> containsTemplateSyntax t
   _ -> False
-
-isBuiltinTemplateName :: Text -> Bool
-isBuiltinTemplateName name =
-  name `elem`
-    [ "Partial", "WrapOption", "DeepOptional", "DeepRequired"
-    , "MakeOptional", "MakeRequired", "Readonly", "Mutable"
-    , "DeepReadonly", "DeepMutable", "SetReadonly", "SetMutable"
-    , "FieldOf", "Merge"
-    , "OmitNever", "DeepOmit", "DeepPick", "ReturnType", "Params"
-    , "SyncFn", "AsyncFn", "PureFn", "RouteParams"
-    , "PrefixKeys", "SuffixKeys", "SnakeKeys", "CamelKeys", "QueryParams"
-    , "TupleConcat", "TuplePush", "TupleUnshift", "TupleReverse"
-    , "TupleHead", "TupleTail", "TupleInit", "TupleLast", "TupleZip"
-    , "Packed", "VariantPayload"
-    ]
 
 collectTemplates :: [Located Declaration] -> Map Text Template
 collectTemplates decls =
@@ -817,7 +803,7 @@ expandTypeDecl env td = case locatedValue (typeDefinition td) of
     NamedType path args
       | not (Map.member (moduleNameText path) (envTemplates env))
       , not (Map.member (moduleNameText path) (envExtTypes env))
-      , not (isBuiltinTemplateName (moduleNameText path))
+      , not (isBuiltinTemplate (moduleNameText path))
       , not (fromImportLayer env (moduleNameText path)) -> do
           args' <- mapM (evalToSyntax env) args
           pure td{typeDefinition = Located (locatedSpan (typeDefinition td)) (AliasDefinition (Located (locatedSpan syn) (NamedType path args')))}
@@ -923,7 +909,7 @@ evalToSyntax env loc@(Located sp syn) = case syn of
             | otherwise -> pure loc
   NamedType path args ->
     let name = moduleNameText path
-     in if Map.member name (envTemplates env) || Map.member name (envExtTypes env) || isBuiltinTemplateName name
+     in if Map.member name (envTemplates env) || Map.member name (envExtTypes env) || isBuiltinTemplate name
           then evalType env loc >>= expandedToSyntaxM sp
           else do
             args' <- mapM (evalToSyntax env) args
@@ -972,7 +958,7 @@ evalNamedType env sp path args =
             | Just extTd <- Map.lookup name (envExtTypes env) -> do
                 markChanged
                 evalExtTypeDecl env sp extTd args
-            | not (null args) && isBuiltinTemplateName name -> do
+            | not (null args) && isBuiltinTemplate name -> do
                 markChanged
                 evalBuiltinTemplate env sp name args
             | not (Map.member name (envTypes env)) && fromImportLayer env name -> do

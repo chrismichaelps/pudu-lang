@@ -7,6 +7,7 @@ module Pudu.Compiler
   , compileFrontendWithDependencies
   , emptyCompileContext
   , recoveredSyntax
+  , withAuthoredTemplates
   , runCompile
   , runCompileWith
   , runFrontend
@@ -55,6 +56,9 @@ data FrontendResult = FrontendResult
   -- ^ The refinement types the module declares, as written: importers may
   -- not build the exported ones directly, and the import pass must not let
   -- any of them name a generated shape after the local pass lowered them.
+  , frontendAuthoredTemplates :: ![Located Declaration]
+  -- ^ The template declarations as written. Expansion removes them from the
+  -- module, and documentation describes them from here.
   }
   deriving stock (Eq, Show)
 
@@ -156,7 +160,7 @@ compileFrontendWithDependencies
   -> CompileContext
   -> FrontendResult
   -> IO CompileResult
-compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies context FrontendResult{frontendTokens, frontendModule, frontendDiagnostics} =
+compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies context frontend@FrontendResult{frontendTokens, frontendModule, frontendDiagnostics} =
   case frontendModule of
         Nothing ->
           pure CompileResult
@@ -210,7 +214,7 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
                     , compileIntegerKinds =
                         maybe Map.empty moduleIntegerKinds typing
                     , compileDocs =
-                        (\checked -> buildIndex frontendTokens checked parsed) <$> typing
+                        (\checked -> buildIndex frontendTokens checked (withAuthoredTemplates frontend parsed)) <$> typing
                     , compileDiagnostics = diagnostics
                     , compileMethods = maybe [] moduleMethods typing
                     , compileSchemes = maybe [] moduleSchemes typing
@@ -218,6 +222,11 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
                     , compileShapes = moduleShapes <$> typing
                     , compileDynamicWidenings = maybe [] moduleDynamicWidenings typing
                     }
+{-| The module with the template declarations expansion removed, for the
+    documentation index. It is never resolved, checked, or evaluated. -}
+withAuthoredTemplates :: FrontendResult -> Module -> Module
+withAuthoredTemplates frontend parsed =
+  parsed{moduleDeclarations = moduleDeclarations parsed <> frontendAuthoredTemplates frontend}
 
 {-| Evaluate the module's constants at compile time.
 
@@ -271,6 +280,11 @@ runFrontend source =
         if hasErrors frontDiagnostics
           then Set.empty
           else maybe Set.empty collectRefinements parseModuleValue
+      authoredTemplates =
+        [ declaration
+        | Just parsed <- [parseModuleValue]
+        , declaration@(Located _ (TemplateDeclaration _)) <- moduleDeclarations parsed
+        ]
       (expandedModule, templateDiagnostics) =
         if hasErrors frontDiagnostics
           then (Nothing, [])
@@ -287,4 +301,5 @@ runFrontend source =
         , frontendDiagnostics = diagnostics
         , frontendTemplates = exportedTemplates
         , frontendRefinements = refinements
+        , frontendAuthoredTemplates = authoredTemplates
         }

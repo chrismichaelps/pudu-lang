@@ -13,7 +13,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import Pudu.Doc (DocEntry (..), DocIndex (..))
+import Pudu.Doc.Kind (DocKind (..), KindFacts (..), KindSpace (..), HeaderDoc (..), kindFacts)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
@@ -80,6 +81,12 @@ exportCandidates known owner =
   [ maybe (fallback exported) completionItem (Map.lookup (exportedNamespace exported, exportedName exported) documented)
   | exported <- exportsOf (analysisExports known) owner
   ]
+    <> [ completionItem entry
+       | entry <- indexEntries (analysisProgramIndex known)
+       , docModule entry == path
+       , DocTemplate described <- [docKind entry]
+       , headerExported described
+       ]
  where
   path = moduleNameText owner
   documented =
@@ -87,7 +94,7 @@ exportCandidates known owner =
       [ ((namespaceOf (docKind entry), docName entry), entry)
       | entry <- reverse (indexEntries (analysisProgramIndex known))
       , docModule entry == path
-      , not (isMember (docKind entry))
+      , not (factMember (kindFacts (docKind entry)))
       ]
   fallback exported = case exportedNamespace exported of
     TypeSpace -> item (exportedName exported) 22 "type"
@@ -105,17 +112,9 @@ exportCandidates known owner =
       [] -> Nothing
 
 namespaceOf :: DocKind -> Namespace
-namespaceOf kind = case kind of
-  DocType -> TypeSpace
-  DocTrait -> TypeSpace
-  _ -> ValueSpace
-
-isMember :: DocKind -> Bool
-isMember kind = case kind of
-  DocDerive _ -> True
-  DocMethod _ -> True
-  DocTraitMethod _ -> True
-  _ -> False
+namespaceOf kind = case factSpace (kindFacts kind) of
+  InTypes -> TypeSpace
+  InValues -> ValueSpace
 
 {-| The declarations of a module named before the dot, as in `Io.` after
     `import Std.Io` or `import Std.Io as Io`: its exports. A qualifier no

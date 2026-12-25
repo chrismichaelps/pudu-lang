@@ -115,6 +115,8 @@ source root; the catalog is run only when the cursor is at an import site.
   refutable pattern mentioned it.
 - Do not offer ordinary value keywords in a proven pattern or type position.
 
+Built-in template names offered by completion are read from [[Builtin Templates]]; the list is not held here.
+
 ## Grill Log
 
 - **Q:** Why include keywords and primitive types in completions? **A:** Editor completion lists without language keywords feel incomplete and force users to type keywords manually.

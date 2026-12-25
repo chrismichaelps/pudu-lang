@@ -538,6 +538,7 @@ library
     Pudu.Frontend.Expand.Hygiene
     Pudu.Frontend.Expand.ShapeKey
     Pudu.Frontend.Expand.Template
+    Pudu.Frontend.Expand.Template.Builtin
     Pudu.Frontend.Lexer
     Pudu.Frontend.Lexer.Cursor
     Pudu.Frontend.Lexer.Identifier
@@ -627,6 +628,7 @@ library
     Pudu.IntegerLiteral
     Pudu.Doc
     Pudu.Doc.Json
+    Pudu.Doc.Kind
     Pudu.Doc.Query
     Pudu.Doc.Search
     Pudu.Doc.Signature

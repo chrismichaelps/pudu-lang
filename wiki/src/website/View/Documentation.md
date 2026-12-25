@@ -15,7 +15,7 @@ beside the article and the banner bar above it.
   row gives the module, its declaration count or child count, the sentence saying what it is for, and the
   modules beneath it. A catalogue module no section reaches is listed under Other.
 - **Module.** `modulePage` opens with the module's summary, a count of its declarations, and a link to its
-  source at the release's tag. Declarations are grouped by kind, with a tab for each kind.
+  source at the release's tag. Declarations are grouped by kind, with a tab for each kind. Each row carries its library letter from [[website Domain Declaration]] through `LibraryNav.kindMark`; these letters are a separate table from the package marks in [[website Domain Kinds]].
 - **Symbol.** `symbols` lists every declaration of one name, each with its signature, source link, lifecycle
   line and documentation. The symbol path includes the kind, so a function and a type of one name do not collide.
 - **Missing.** `missing` delegates to [[website View Dynamic]].

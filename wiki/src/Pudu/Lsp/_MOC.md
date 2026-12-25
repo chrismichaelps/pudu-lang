@@ -34,6 +34,7 @@ tags: [moc, tooling, lsp]
 - [[Lsp Import Completion]] — whole module paths offered while an import is written.
 - [[Lsp Module Catalog]] — every module an import could reach, found once per source root.
 - [[Lsp Pattern Completion]] — typed sum candidates, conservative coverage, and payload details.
+- [[Builtin Templates]] — built-in template names read by completion, hover and semantic tokens.
 - [[Lsp Json]] — reading and writing the protocol's JSON.
 
 ## Referenced by

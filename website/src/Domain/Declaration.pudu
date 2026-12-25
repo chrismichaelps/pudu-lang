@@ -5,7 +5,7 @@ import Std.Show {Show}
 import Domain.Entry as Domain
 
 /// What a module can declare.
-export type DeclarationKind = Type | Trait | Function | Constant | Foreign | Derive derives Show, Ord
+export type DeclarationKind = Type | Template | Trait | Function | Constant | Foreign | Derive | Attribute derives Show, Ord
 
 /// How a kind is presented: the word the catalogue files it under, the heading
 /// and address of its group on a module's page, and the letter that marks it
@@ -15,11 +15,13 @@ export type Form = { kind: DeclarationKind, word: Str, title: Str, id: Str, mark
 /// Every kind, in the order a module's page groups them.
 export const FORMS: Array[Form] = [
   Form{kind: Type, word: "type", title: "Types", id: "types", mark: "T"},
+  Form{kind: Template, word: "template", title: "Templates", id: "templates", mark: "t"},
   Form{kind: Trait, word: "trait", title: "Traits", id: "traits", mark: "I"},
   Form{kind: Function, word: "fn", title: "Functions", id: "functions", mark: "f"},
   Form{kind: Constant, word: "const", title: "Constants", id: "constants", mark: "c"},
   Form{kind: Foreign, word: "foreign", title: "Foreign functions", id: "foreign", mark: "x"},
-  Form{kind: Derive, word: "derive", title: "Derivations", id: "derivations", mark: "d"}
+  Form{kind: Derive, word: "derive", title: "Derivations", id: "derivations", mark: "d"},
+  Form{kind: Attribute, word: "attribute", title: "Attributes", id: "attributes", mark: "a"}
 ]
 
 const BY_WORD: Map[Str, Form] = mapOf(FORMS.map(|form: Form| (form.word, form)))

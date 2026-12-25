@@ -7,8 +7,8 @@ aliases: [website Domain Declaration]
 ---
 # Website Domain Declaration
 
-What a module can declare, and how each kind is presented. `DeclarationKind` is a closed kind with six
-members: `Type`, `Trait`, `Function`, `Constant`, `Foreign` and `Derive`.
+What a module can declare, and how each kind is presented. `DeclarationKind` is a closed kind with eight
+members: `Type`, `Template`, `Trait`, `Function`, `Constant`, `Foreign`, `Derive` and `Attribute`. `Template` is marked `t` and `Attribute` is marked `a`.
 
 `FORMS` is a const table with one `Form` per kind. A form gives the word the catalogue files a
 declaration under, the heading and anchor of its group on a module's page, and the letter that marks
@@ -22,7 +22,7 @@ derivation's signature already carries its word and is returned as written.
 
 | Item | Kind | Purpose |
 | --- | --- | --- |
-| `DeclarationKind` | closed kind | the six kinds a module declares |
+| `DeclarationKind` | closed kind | the eight kinds a module declares |
 | `Form` | record | word, group title, group anchor, and mark of a kind |
 | `FORMS` | const | one form per kind, in page order |
 | `formOf` | function | the form of an entry, when its word is filed |

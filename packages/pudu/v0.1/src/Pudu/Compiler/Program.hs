@@ -34,6 +34,7 @@ import Pudu.Compiler
   , compileFrontendWith
   , compileFrontendWithDependencies
   , runFrontend
+  , withAuthoredTemplates
   , rejectFrontend
   )
 import Pudu.Compiler.Cache
@@ -405,7 +406,7 @@ finish kept products cache settings rootName Discovery{discoveredFrontends, disc
         let documented = case (products, Map.lookup name originalModules, compileDocs result) of
               (AnalysisProducts, Just authored, Just _) -> result
                 { compileDocs = Just (buildIndexFrom (frontendTokens frontend)
-                    (compileSchemes result) (fst (expandModule authored))) }
+                    (compileSchemes result) (withAuthoredTemplates frontend (fst (expandModule authored)))) }
               _ -> result
         pure (Map.insert name documented compiled)
   compiled <- if any hasErrors (Map.elems deriveErrors)
