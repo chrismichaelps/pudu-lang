@@ -180,6 +180,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.ReflectionSpec
     Pudu.Compiler.Program.EvalSpec
     Pudu.Compiler.Program.Eval.DataSpec
+    Pudu.Compiler.Program.Eval.LibrarySpec
     Pudu.Compiler.Program.Eval.CompiledSpec
     Pudu.Compiler.Program.Eval.ProtocolSpec
     Pudu.Compiler.Program.Eval.ServiceSpec
