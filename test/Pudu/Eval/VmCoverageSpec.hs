@@ -26,6 +26,7 @@ vmCoverageProperties =
   , ("vm coverage: options and sums compare as the evaluator compares them", conjoin <$> mapM agrees comparisons)
   , ("vm coverage: scalars a called body reads from its own scope match the evaluator", conjoin <$> mapM agrees scoped)
   , ("vm coverage: text made and measured in a loop matches the evaluator", conjoin <$> mapM agrees texts)
+  , ("vm coverage: loops entered many times over one array match the evaluator", conjoin <$> mapM agrees entries)
   , ("vm coverage: map, filter and reduce match the evaluator", conjoin <$> mapM agrees wholes)
   , ("vm coverage: integer-keyed maps match the evaluator", agrees maps)
   , ("vm coverage: records match the evaluator", agrees records)
@@ -137,6 +138,25 @@ texts =
   start = ["var t = 0"]
   over body = ["for i in 0..12 { " <> body <> " }"]
   long = Text.replicate 9 "0123456789"
+
+{-| Loops entered again and again over arrays long enough to be kept between
+    entries, some written in place, some replaced, some shared by two names. -}
+entries :: [Program]
+entries =
+  [ ([scan], held <> again "t = t * 31 % 1000003 + scan(&xs, k)", "t")
+  , ([scan], held <> again "xs = xs.set(k * 9, k)\n t = t * 31 % 1000003 + scan(&xs, 0)", "(t, xs)")
+  , ([], held <> ["let whole = xs"] <> again "for i in 0..40 { xs[i] = xs[i] + k }\n for i in 0..40 { t = t + xs[i] + whole[i] }", "(t, xs, whole)")
+  , ([], held <> ["var ys = xs"] <> again "for i in 0..40 { ys[i] = xs[39 - i] }\n for i in 0..40 { t = t * 7 % 1000003 + xs[i] - ys[i] }", "(t, xs, ys)")
+  , ([], held <> again "var zs = xs\n for i in 0..40 { zs[i] = 0 - zs[i] }\n for z in zs { t = t + z * k }", "(t, xs)")
+  , ([], held <> ["let ws = xs.map(fn(x: Int) -> Str { \"\\u{e9}{x}\" })"] <> again "for w in ws { t = t + w.length() }\n for i in 0..40 { if ws[i] == \"\\u{e9}7\" { t = t + k } }", "t")
+  , ([], held <> ["let os = xs.map(fn(x: Int) -> Option[Int] { if x % 3 == 0 { None } else { Some(x) } })"] <> again "for o in os { if let Some(x) = o { t = t + x * k } }", "t")
+  , (["type Side = | Left | Right"], held <> ["let ss = xs.map(fn(x: Int) -> Side { if x % 3 == 0 { Side.Left } else { Side.Right } })"] <> again "for s in ss { if s == Side.Left { t = t + k } }", "t")
+  , ([], ["var t = 0", "let long = \"" <> Text.replicate 700 "abc\\u{e9}e" <> "\""] <> again "var i = 0\n while i < long.length() && i < 9 { i = i + 1 }\n t = t + i + long.length()", "t")
+  ]
+ where
+  held = ["var t = 0", "var xs = (0..40).toArray()"]
+  again body = ["for k in 0..5 { " <> body <> " }"]
+  scan = "fn scan(xs: &Array[Int], from: Int) -> Int { var i = from\n var t = 0\n while i < xs.length() && t < 60 { t = t + xs[i]\n i = i + 1 }\n t }"
 
 -- | Whole-array methods, with answers of other kinds than their items, and their faults.
 wholes :: [Program]
