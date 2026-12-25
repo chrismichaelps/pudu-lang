@@ -285,6 +285,7 @@ Bitwise operators sit above the comparisons, so `1 | 2 == 3` is `(1 | 2) == 3`, 
 - A prefix operator binds tighter than every binary one, so `*a * *b` is a product of two dereferences. A shift's count is a plain `Int` whatever the value's type is.
 - A call may carry explicit type arguments, written `name[Type, Type](arguments)`. Fewer than the declaration's parameters may be written and the rest are inferred; more is `E3028`. A `[` opens type arguments only when its closing bracket is followed by `(` and its first token could begin a type, so an index is never mistaken for one.
 - `&+`, `&-`, and `&*` wrap modulo 2^N. `+|`, `-|`, and `*|` saturate.
+- Where an expression starts, `&-x` is a reference to `-x` and `&*x` a reference to `*x`. Between two operands they remain the wrapping operators, so `a &-b` is a subtraction.
 - Division by zero produces typed `DivisionByZero`; signed minimum divided by `-1` follows checked overflow rules.
 - Integer division truncates toward zero. Remainder has the dividend's sign.
 - Floating operations follow IEEE 754; equality follows IEEE semantics. Conversions that may lose range or precision require explicit syntax/library operations.
