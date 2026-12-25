@@ -19,6 +19,8 @@ Evaluate compile-time `template` declarations (with optional default parameters)
 
 In a field comprehension, `T[K]` in the value is replaced everywhere a type can appear, including inside template expressions such as conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads.
 
+The current field's type is held under a name that carries the comprehension's key (`[K]` for `T[K]`) in a scope of its own, and that scope is read without the template's bindings. A comprehension nested inside another, over a different key `J`, holds its field type as `[J]`, so both field types stay in scope in the inner value. A field typed by a caller's `T` is therefore not confused with the template's `T`, and the replacement is a name lookup rather than a copy of the field's type text.
+
 ## Interface
 
 ```haskell
@@ -39,6 +41,7 @@ collectRefinements :: Module -> Set Text
 - **Clean stripping:** After expansion, `TemplateDeclaration` nodes are removed from `moduleDeclarations` so every downstream phase sees only standard Pudu declarations.
 - **Plain nominal aliases stay aliases:** An `AliasDefinition` whose target is a `NamedType` not in `envTemplates`, `envExtTypes`, or built-in templates stays an alias (expanding only its type arguments) rather than unfolding into a new nominal `RecordDefinition`, while template algebra (`only`/`without`/`Partial`/etc.) instantiates generic record declarations (`Box[Int]`) on demand.
 - **Telescopic template defaults:** Template default arguments (`template Pair[A, B = A]`) are evaluated left-to-right with earlier parameters already bound in scope.
+- **One report per place:** A diagnostic at one place is reported once, even when a condition there is answered for every field of a record. A diagnostic identical to one already reported is dropped.
 - **Exported template privacy:** An `export template` that references a private local `type` declaration reports `E1071` at the declaration with help suggesting `export`, rather than failing inside every importer.
 
 ## Import-layer deferral
@@ -90,6 +93,24 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 - **Q:** What names a `RouteParams` field? **A:** The identifier after `:` (letters, digits and `_`, not starting with a digit); the rest of the segment is literal text, so `:name.json` names `name` and `:x:y` names `x`. A segment with no identifier after `:` adds no field. _Rejected:_ taking the whole segment, which made field names no record literal or field access can write. Refs #1169.
 - **Q:** What does `CamelKeys` do with underscores at the start or end of a name? **A:** It keeps them as written; only an underscore run between two characters is removed, and the next letter is capitalized. `_id` stays `_id` and `user__id` becomes `userId`. _Rejected:_ capitalizing after every underscore, which turned `_id` into `Id`, a field name that cannot be declared (E1012). Refs #1170.
 - **Q:** How is an unknown key in `only`/`without` on a sum reported? **A:** As `unknown variant` in a sum type, with help pointing at the declared variants; a record's unknown key stays `unknown field`. Refs #1171.
+
+## Open parameters in conditions (#1269)
+
+A template condition (`T extends P ? A : B`), a comprehension filter (`when T[K] extends P`) and a `match` arm are answered during expansion. When a compared type holds a parameter that is still open (of the function, type, trait or implementation around the use, or `Self` in a trait), the names of those open parameters are carried as `envOpen`, and `envRelaxed` records whether an open parameter answers every pattern. `answerPattern` is the one place that decides, with three results: matched, refused, or undecided. A match found with the parameter standing for itself holds for every type it can stand for, so it is matched. A refusal holds only if a second match, run with `envRelaxed` set, also refuses; in that relaxed match an open parameter answers every pattern and equals every type. Any other result is undecided and reports `E1078`. `Option[T] extends Option[infer U]` is matched, `Option[T] extends Array[_]` is refused, and `T extends Int` inside `fn f[T]` is undecided.
+
+`Self` is open only in a trait. In an implementation it is the type the implementation is for. The
+implementation branch of `expandAllDecls` sets `envSelf` to the implementation's target, and
+`evalType` binds `Self` to that target with `bindSelf` before it evaluates any template type in the
+implementation. `bindSelf` sets both the value and its syntax under `Self`, so the template reads the
+target. A parameter the target holds stays open, and a condition that compares it is answered as
+before. Signatures keep the `Self` they were written with, because the binding exists only while a
+template is evaluated.
+
+Grill Log, #1269:
+
+- **Q:** Why not answer no when the parameter's name differs from the pattern? **A:** The caller may pass exactly the type the pattern names, and the signature would then say the other branch. _Rejected:_ carrying the condition into the checker, which would make every type comparison depend on template expansion.
+- **Q:** May the field's type be substituted into the comprehension value as text? **A:** No, because the field's type was written in another scope, the record where it is declared, so its names would resolve against the template's bindings and a caller's `T` would be read as the template's `T`. The type is held under its own name and read without the template's bindings. Refs #1269.
+- **Q:** Why bind `Self` where a template is evaluated rather than rewriting the signatures? **A:** Resolved 2026-12-24. A signature keeps the `Self` it was written with, so the declared surface and the diagnostics that quote it read as written. The binding is needed only while a template in the implementation expands, so it is set there and nowhere else. _Rejected:_ replacing `Self` in each signature, which would change the text the program reports for every method.
 
 ## Referenced by
 

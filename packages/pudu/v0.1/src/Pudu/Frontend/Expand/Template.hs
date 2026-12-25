@@ -18,7 +18,7 @@ import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isNothing)
 import Data.Ord (Down (..))
 import Data.Set (Set)
 import qualified Data.Set as Set
@@ -92,6 +92,12 @@ data EvalEnv = EvalEnv
   , envImportLayer :: !(Set Text)
   -- ^ Names only the import layer can resolve: selectively imported items
   -- and `Qualifier.` prefixes. Empty once imported templates are known.
+  , envOpen :: !(Set Text)
+  -- ^ Type parameters around the declaration, which stand for any type.
+  , envRelaxed :: !Bool
+  -- ^ Whether an open parameter answers every pattern while matching.
+  , envSelf :: !(Maybe (Located TypeSyntax))
+  -- ^ The type an implementation is for, which `Self` names in a template.
   }
 
 data EvalState = EvalState
@@ -203,13 +209,18 @@ hoistRecord rSp fs = Eval $ \s ->
                   }
            in (Located rSp (NamedType (ModuleName (freshName :| [])) []), s')
 
+{-| Report an error once for a place, though a condition there is answered for
+    every field of a record. -}
 reportErr :: Text -> Span -> Text -> Maybe Text -> Eval ()
 reportErr code spanVal msg help =
   case mkDiagnosticCode code >>= \c -> diagnostic c Error spanVal msg of
     Nothing -> pure ()
     Just d ->
       let full = maybe d (`withHelp` d) help
-       in Eval $ \s -> ((), s{stDiagnosticsRev = full : stDiagnosticsRev s})
+          report s
+            | full `elem` stDiagnosticsRev s = s
+            | otherwise = s{stDiagnosticsRev = full : stDiagnosticsRev s}
+       in Eval $ \s -> ((), report s)
 
 maxTemplateDepth :: Int
 maxTemplateDepth = 64
@@ -617,7 +628,7 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
     else pure ()
   pure (if anyDeferred then expanded <> filter isGenericDecl decls else expanded)
  where
-  mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0 importLayer
+  mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0 importLayer Set.empty False Nothing
   isGenericDecl (Located _ decl) = case decl of
     TemplateDeclaration _ -> True
     TypeDeclaration td -> hasExtendsTypeParams (typeTypeParams td)
@@ -638,7 +649,7 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
           markChanged
           go typeMap acc rest
       | otherwise -> step typeMap acc rest loc $ do
-          td' <- expandTypeDecl (mkEnv typeMap) td
+          td' <- expandTypeDecl (withOpen (typeTypeParams td) (mkEnv typeMap)) td
           pure (Map.insert (locatedValue (typeName td')) td' typeMap, Located sp (TypeDeclaration td'))
     FunctionDeclaration fn
       | hasExtendsTypeParams (functionTypeParams fn) -> do
@@ -653,22 +664,33 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
       expr' <- expandExpr env expr
       pure (typeMap, Located sp (BindingDeclaration vis bk nm ann' expr' attrs))
     TraitDeclaration tr -> step typeMap acc rest loc $ do
-      let env = mkEnv typeMap
+      let env = withSelf (withOpen (traitTypeParams tr) (mkEnv typeMap))
       members' <- mapM (\(Located msp fn) -> Located msp <$> expandFunction env fn) (traitMembers tr)
       pure (typeMap, Located sp (TraitDeclaration tr{traitMembers = members'}))
     ImplDeclaration im -> step typeMap acc rest loc $ do
-      let env = mkEnv typeMap
+      let env = (withSelf (withOpen (implTypeParams im) (mkEnv typeMap))){envSelf = Just (implTarget im)}
       fns' <- mapM (\(Located fsp fn) -> Located fsp <$> expandFunction env fn) (implFunctions im)
       pure (typeMap, Located sp (ImplDeclaration im{implFunctions = fns'}))
     _ -> go typeMap (loc : acc) rest
 
+{-| Add declared type parameters to the open ones. -}
+withOpen :: [Located TypeParam] -> EvalEnv -> EvalEnv
+withOpen params env =
+  env{envOpen = Set.union (Set.fromList [locatedValue (typeParamName p) | Located _ p <- params]) (envOpen env)}
+
+{-| `Self` stands for any type in a trait. In an implementation it is the
+    target, bound by `bindSelf`, and only what is read from it stays open. -}
+withSelf :: EvalEnv -> EvalEnv
+withSelf env = env{envOpen = Set.insert "Self" (envOpen env)}
+
 expandFunction :: EvalEnv -> Function -> Eval Function
-expandFunction env fn = do
+expandFunction outer fn = do
   params' <- mapM expandParam (functionParameters fn)
   ret' <- mapM (evalToSyntax env) (functionReturn fn)
   body' <- mapM (expandFunctionBody env) (functionBody fn)
   pure fn{functionParameters = params', functionReturn = ret', functionBody = body'}
  where
+  env = withOpen (functionTypeParams fn) outer
   expandParam (Located psp p) = do
     pty' <- mapM (evalToSyntax env) (parameterType p)
     pure (Located psp p{parameterType = pty'})
@@ -885,6 +907,9 @@ mergeRecordFields _ base extra = do
     (`extends ? :`), and field comprehensions. -}
 evalType :: EvalEnv -> Located TypeSyntax -> Eval Expanded
 evalType env loc@(Located sp syn)
+  | Just target <- envSelf env = do
+      bound <- bindSelf env{envSelf = Nothing} target
+      evalType bound loc
   | envDepth env > maxTemplateDepth = do
       reportErr "E1074" sp "template expansion depth limit exceeded"
         (Just "simplify recursive template nesting or break the cycle with a nominal type")
@@ -908,6 +933,17 @@ evalType env loc@(Located sp syn)
         markChanged
         evalTemplateExpr env sp expr
       _ -> pure (ExpSyntax loc)
+
+{-| Read `Self` as an implementation's target. It is bound where a template is
+    evaluated, so a signature keeps the `Self` it was written with. -}
+bindSelf :: EvalEnv -> Located TypeSyntax -> Eval EvalEnv
+bindSelf env target = do
+  value <- evalType env target
+  syntax <- evalToSyntax env target
+  pure env
+    { envBindings = Map.insert "Self" value (envBindings env)
+    , envArgSyntax = Map.insert "Self" syntax (envArgSyntax env)
+    }
 
 evalToSyntax :: EvalEnv -> Located TypeSyntax -> Eval (Located TypeSyntax)
 evalToSyntax env loc@(Located sp syn) = case syn of
@@ -1046,18 +1082,19 @@ evalTemplateExpr env sp expr = case expr of
           (_, ExpSyntax (Located _ carried)) | isPacked carried -> Nothing
           (NamedType p [], _) -> ExpSyntax <$> Map.lookup (moduleNameText p) (envArgSyntax env)
           _ -> Nothing
-        matched =
-          matchTypePat env pat subjExp Map.empty
-            <|> (subjArg >>= \argExp -> matchTypePat env pat argExp Map.empty)
-    case matched of
-      Just inferred ->
+    answer <- answerPattern env sp $ \e ->
+      matchTypePat e pat subjExp Map.empty
+        <|> (subjArg >>= \argExp -> matchTypePat e pat argExp Map.empty)
+    case answer of
+      Undecided -> pure (ExpSyntax (Located sp InvalidType))
+      Matched inferred ->
         let env' = env
               { envBindings = Map.union inferred (envBindings env)
               , envArgSyntax = Map.withoutKeys (envArgSyntax env) (Map.keysSet inferred)
               , envDepth = envDepth env + 1
               }
          in evalType env' thenTy
-      Nothing ->
+      Refused ->
         evalType env{envDepth = envDepth env + 1} elseTy
   MapFieldsTypeExpr keyVar target mFilter valueTy -> do
     targetExp <- evalOpened env target
@@ -1093,8 +1130,8 @@ mapOneField
   -> Located FieldDeclaration
   -> Eval (Located FieldDeclaration)
 mapOneField env (Located _ keyVar) target valueTy (Located fsp fd) = do
-  let substituted = substituteFieldLookup keyVar (fieldType fd) target valueTy
-  newTy <- evalToSyntax env{envDepth = envDepth env + 1} substituted
+  held <- withFieldType env keyVar (fieldType fd)
+  newTy <- evalToSyntax held{envDepth = envDepth env + 1} (substituteFieldLookup keyVar target valueTy)
   pure (Located fsp fd{fieldType = newTy})
 
 {-| Evaluate a `when` filter clause on one field of a record comprehension. -}
@@ -1108,29 +1145,46 @@ fieldMatchesFilter
 fieldMatchesFilter env (Located _ keyVar) target flt (Located _ fd) = case flt of
   FilterMutable wantMut _ -> pure (fieldMutable fd == wantMut)
   FilterExtends wantPos subjTy patTy -> do
-    let subjSub = substituteFieldLookup keyVar (fieldType fd) target subjTy
-    subjExp <- evalType env{envDepth = envDepth env + 1} subjSub
-    let matched = isJust (matchTypePat env patTy subjExp Map.empty)
-    pure (matched == wantPos)
+    held <- withFieldType env keyVar (fieldType fd)
+    subjExp <- evalOpened held{envDepth = envDepth env + 1} (substituteFieldLookup keyVar target subjTy)
+    answer <- answerPattern env (locatedSpan patTy) (\e -> matchTypePat e patTy subjExp Map.empty)
+    pure $ case answer of
+      Matched _ -> wantPos
+      Refused -> not wantPos
+      Undecided -> False
 
-{-| Replace `T[K]` (parsed as `NamedType T [NamedType K []]`) with the current
-    field's type inside `{ for K in keyof T => K: Option[T[K]] }`. -}
-substituteFieldLookup :: Text -> Located TypeSyntax -> Located TypeSyntax -> Located TypeSyntax -> Located TypeSyntax
-substituteFieldLookup keyVar fieldTy target (Located sp syn) = case syn of
+{-| Hold the current field's type for the clauses of a comprehension. The type
+    was written where the record was, so it is read without the template's own
+    names: a field typed by a caller's `T` is not the template's `T`. -}
+withFieldType :: EvalEnv -> Text -> Located TypeSyntax -> Eval EvalEnv
+withFieldType env keyVar fieldSyntax = do
+  settled <- evalToSyntax env{envBindings = Map.empty, envArgSyntax = Map.empty} fieldSyntax
+  pure env{envBindings = Map.insert (fieldTypeName keyVar) (ExpSyntax settled) (envBindings env)}
+
+{-| The name `T[K]` is held under, which no source can write. It carries the
+    key, so a comprehension inside another keeps both field types. -}
+fieldTypeName :: Text -> Text
+fieldTypeName keyVar = "[" <> keyVar <> "]"
+
+{-| Replace `T[K]` (parsed as `NamedType T [NamedType K []]`) with the name of
+    the current field's type inside `{ for K in keyof T => K: Option[T[K]] }`. -}
+substituteFieldLookup :: Text -> Located TypeSyntax -> Located TypeSyntax -> Located TypeSyntax
+substituteFieldLookup keyVar target (Located sp syn) = case syn of
   NamedType path [Located _ (NamedType argPath [])]
-    | moduleNameText argPath == keyVar, matchesTarget path target -> fieldTy
+    | moduleNameText argPath == keyVar, matchesTarget path target ->
+        Located sp (NamedType (ModuleName (fieldTypeName keyVar :| [])) [])
   NamedType path args ->
-    Located sp (NamedType path (map (substituteFieldLookup keyVar fieldTy target) args))
+    Located sp (NamedType path (map (substituteFieldLookup keyVar target) args))
   ReferenceType m inner ->
-    Located sp (ReferenceType m (substituteFieldLookup keyVar fieldTy target inner))
+    Located sp (ReferenceType m (substituteFieldLookup keyVar target inner))
   TupleType ts ->
-    Located sp (TupleType (map (substituteFieldLookup keyVar fieldTy target) ts))
+    Located sp (TupleType (map (substituteFieldLookup keyVar target) ts))
   FunctionType a ps r ->
     Located sp (FunctionType a (map go ps) (go r))
   TemplateType expr -> Located sp (TemplateType (inTemplate expr))
   _ -> Located sp syn
  where
-  go = substituteFieldLookup keyVar fieldTy target
+  go = substituteFieldLookup keyVar target
   goField (Located fsp fd) = Located fsp fd{fieldType = go (fieldType fd)}
   inTemplate expr = case expr of
     ConditionalTypeExpr subj pat thenTy elseTy -> ConditionalTypeExpr (go subj) (go pat) (go thenTy) (go elseTy)
@@ -1340,10 +1394,13 @@ matchArms _ sp _ _ [] = do
   reportErr "E1079" sp "no arm of this template match takes the type it was given"
     (Just "add `case _ => ...` for the types the other arms leave")
   pure (ExpSyntax (Located sp InvalidType))
-matchArms env sp subj opened (Located _ arm : rest) =
-  case matchTemplateArm (locatedValue (templateArmPattern arm)) subj opened of
-    Just bindings -> evalArmBody bindings arm
-    Nothing -> matchArms env sp subj opened rest
+matchArms env sp subj opened (Located _ arm : rest) = do
+  answer <- answerPattern env (locatedSpan (templateArmPattern arm)) $ \asked ->
+    matchTemplateArm asked (locatedValue (templateArmPattern arm)) subj opened
+  case answer of
+    Undecided -> pure (ExpSyntax (Located sp InvalidType))
+    Matched bindings -> evalArmBody bindings arm
+    Refused -> matchArms env sp subj opened rest
  where
   evalArmBody bindings taken =
     evalType env
@@ -1355,8 +1412,8 @@ matchArms env sp subj opened (Located _ arm : rest) =
 
 {-| What an arm names when it takes a type. A declared record or sum is matched
     by its definition and bound under its own name. -}
-matchTemplateArm :: TemplatePattern -> Expanded -> Expanded -> Maybe (Map Text Expanded)
-matchTemplateArm pat subj opened = case (pat, opened) of
+matchTemplateArm :: EvalEnv -> TemplatePattern -> Expanded -> Expanded -> Maybe (Map Text Expanded)
+matchTemplateArm env pat subj opened = case (pat, opened) of
   (TemplateWildPat (Located _ b), _) -> Just (Map.singleton b subj)
   (TemplateRecordPat (Located _ b), ExpRecord _ _) -> Just (Map.singleton b subj)
   (TemplateSumPat (Located _ b), ExpSum _ _) -> Just (Map.singleton b subj)
@@ -1368,6 +1425,7 @@ matchTemplateArm pat subj opened = case (pat, opened) of
     Just (functionParts at params ps result ret)
   (TemplateAsyncFnPat params result, ExpSyntax (Located at (FunctionType True ps ret))) ->
     Just (functionParts at params ps result ret)
+  _ | answersAll env subj -> Just Map.empty
   _ -> Nothing
  where
   functionParts at (Located _ params) ps (Located _ result) ret =
@@ -1621,16 +1679,16 @@ applyDeepMutability env seen _ isMut expanded
       NamedType path [elemTy]
         | moduleNameText path `elem` ["Array", "Option"] -> do
             elemTy' <- deepMutType next elemTy
-            pure (if syntaxEq elemTy' elemTy then ty else Located tsp (NamedType path [elemTy']))
+            pure (if agreeSyntax env elemTy' elemTy then ty else Located tsp (NamedType path [elemTy']))
       TupleType ts -> do
         ts' <- mapM (deepMutType next) ts
-        pure (if and (zipWith syntaxEq ts' ts) then ty else Located tsp (TupleType ts'))
+        pure (if and (zipWith (agreeSyntax env) ts' ts) then ty else Located tsp (TupleType ts'))
       _ -> do
         tyExp <- evalType env' ty
         case tyExp of
           ExpRecord _ _ -> do
             sub <- applyDeepMutability env' next tsp isMut tyExp
-            if expandedEq sub tyExp then pure ty else expandedToSyntaxM tsp sub
+            if agree env sub tyExp then pure ty else expandedToSyntaxM tsp sub
           _ -> pure ty
 
 applyFieldOf :: Span -> Expanded -> [Located Text] -> Eval Expanded
@@ -1789,7 +1847,7 @@ applyDeepOmit env _ keys expanded = case expanded of
     case ftExp of
       ExpRecord _ _ -> do
         sub <- applyDeepOmit env fsp keys ftExp
-        if expandedEq sub ftExp
+        if agree env sub ftExp
           then pure (Located fsp fd)
           else do
             subSyn <- expandedToSyntaxM fsp sub
@@ -1813,7 +1871,7 @@ applyDeepPick env _ keys expanded = case expanded of
             case sub of
               ExpRecord _ [] -> pure acc
               _
-                | expandedEq sub ftExp -> pure (Located fsp fd : acc)
+                | agree env sub ftExp -> pure (Located fsp fd : acc)
                 | otherwise -> do
                     subSyn <- expandedToSyntaxM fsp sub
                     pure (Located fsp fd{fieldType = subSyn} : acc)
@@ -1912,6 +1970,67 @@ applyRouteParams sp expanded = case expanded of
     | Set.member x seen = dedup seen xs
     | otherwise = x : dedup (Set.insert x seen) xs
 
+{-| What a pattern says of a type that may hold open parameters. -}
+data PatternAnswer
+  = Matched !(Map Text Expanded)
+  | Refused
+  | Undecided
+
+{-| Run a match and decide it for every type the open parameters stand for. A
+    match with each parameter standing for itself holds for all of them; a
+    refusal holds when the relaxed match refuses too. Anything else depends on
+    the type a caller chooses and is reported. -}
+answerPattern :: EvalEnv -> Span -> (EvalEnv -> Maybe (Map Text Expanded)) -> Eval PatternAnswer
+answerPattern env sp match = case match env of
+  Just bindings -> pure (Matched bindings)
+  Nothing
+    | Set.null (envOpen env) || isNothing (match env{envRelaxed = True}) -> pure Refused
+    | otherwise -> do
+        reportErr "E1078" sp
+          "the condition depends on a type parameter, so its answer is not known here"
+          (Just "apply the template to a known type, or write `fn name[T extends _]` so the function is built for each type")
+        pure Undecided
+
+{-| Whether a type is an open parameter, or is read from one, while an open
+    parameter answers every pattern. -}
+answersAll :: EvalEnv -> Expanded -> Bool
+answersAll env actual = case actual of
+  ExpSyntax (Located _ (NamedType path _)) -> openName env path
+  _ -> False
+
+openName :: EvalEnv -> ModuleName -> Bool
+openName env path = envRelaxed env && Set.member (Text.takeWhile (/= '.') (moduleNameText path)) (envOpen env)
+
+{-| Equality of two types, where an open parameter equals every type while
+    matching is relaxed. -}
+agree :: EvalEnv -> Expanded -> Expanded -> Bool
+agree env a b = case (a, b) of
+  _ | answersAll env a || answersAll env b -> True
+  (ExpSyntax s1, ExpSyntax s2) -> agreeSyntax env s1 s2
+  (ExpRecord _ f1, ExpRecord _ f2) ->
+    length f1 == length f2
+      && all (\(Located _ x, Located _ y) ->
+            locatedValue (fieldName x) == locatedValue (fieldName y)
+              && fieldMutable x == fieldMutable y
+              && agreeSyntax env (fieldType x) (fieldType y))
+          (zip f1 f2)
+  _ -> False
+
+agreeSyntax :: EvalEnv -> Located TypeSyntax -> Located TypeSyntax -> Bool
+agreeSyntax env (Located _ a) (Located _ b) = case (a, b) of
+  (NamedType p1 a1, NamedType p2 a2)
+    | openName env p1 || openName env p2 -> True
+    | otherwise -> moduleNameText p1 == moduleNameText p2 && together a1 a2
+  (NamedType p1 _, _) | openName env p1 -> True
+  (_, NamedType p2 _) | openName env p2 -> True
+  (ReferenceType m1 t1, ReferenceType m2 t2) -> m1 == m2 && agreeSyntax env t1 t2
+  (TupleType t1, TupleType t2) -> together t1 t2
+  (FunctionType a1 p1 r1, FunctionType a2 p2 r2) -> a1 == a2 && together p1 p2 && agreeSyntax env r1 r2
+  (UnitType, UnitType) -> True
+  _ -> False
+ where
+  together xs ys = length xs == length ys && and (zipWith (agreeSyntax env) xs ys)
+
 {-| Structural type pattern matcher with `infer`, constrained
     `infer U extends Bound`, repeated `infer` consistency, and mutability
     invariance. -}
@@ -1924,7 +2043,8 @@ matchTypePat env (Located patSp pat) actual acc = case pat of
       Just boundPat -> matchTypePat env boundPat actual acc
     case Map.lookup name acc' of
       Nothing -> Just (Map.insert name actual acc')
-      Just prev -> if expandedEq (writtenExpanded prev) (writtenExpanded actual) then Just acc' else Nothing
+      Just prev -> if agree env (writtenExpanded prev) (writtenExpanded actual) then Just acc' else Nothing
+  _ | answersAll env actual -> Just acc
   TemplateType (SpreadTypeExpr _) -> matchTypePat env (Located patSp (TupleType [Located patSp pat])) actual acc
   TupleType patTs -> case actual of
     ExpSyntax (Located actSp actSyn)
@@ -1935,6 +2055,7 @@ matchTypePat env (Located patSp pat) actual acc = case pat of
             Nothing -> Just acc'
             Just (restPat, rest) -> matchTypePat env restPat (ExpSyntax (packed actSp rest)) acc'
     _ -> Nothing
+  NamedType path _ | openName env path -> Just acc
   _ | ExpSyntax (Located _ carried) <- actual, isPacked carried ->
         matchTypePat env (Located patSp pat) (writtenExpanded actual) acc
   TemplateType (RecordShapeExpr reqFields) -> case actual of
@@ -1970,7 +2091,7 @@ matchTypePat env (Located patSp pat) actual acc = case pat of
      in case Map.lookup nm (envBindings env) of
           Just boundVal -> case boundVal of
             ExpRecord _ reqFs -> matchTypePat env (Located patSp (TemplateType (RecordShapeExpr reqFs))) actual acc
-            _ -> if expandedEq (writtenExpanded boundVal) actual then Just acc else Nothing
+            _ -> if agree env (writtenExpanded boundVal) actual then Just acc else Nothing
           Nothing -> case Map.lookup nm (envTypes env) of
             Just td -> case locatedValue (typeDefinition td) of
               RecordDefinition reqFs -> matchTypePat env (Located patSp (TemplateType (RecordShapeExpr reqFs))) actual acc
@@ -1982,7 +2103,7 @@ matchTypePat env (Located patSp pat) actual acc = case pat of
           acc' <- foldM (\m (p, t) -> matchTypePat env p (ExpSyntax t) m) acc (zip patPs ps)
           matchTypePat env patRet (ExpSyntax ret) acc'
     _ -> Nothing
-  _ -> if expandedEq (ExpSyntax (Located patSp pat)) actual then Just acc else Nothing
+  _ -> if agree env (ExpSyntax (Located patSp pat)) actual then Just acc else Nothing
  where
   matchExact path act m = case act of
     ExpSyntax (Located _ (NamedType ap [])) | sameNominalHead env path ap -> Just m
@@ -2026,6 +2147,7 @@ invariantShape :: EvalEnv -> Located TypeSyntax -> Located TypeSyntax -> Bool
 invariantShape env pat@(Located _ p) has@(Located _ h) = case (p, h) of
   (NamedType path [], _) | moduleNameText path == "_" -> True
   (TemplateType (InferTypeExpr _ _), _) -> True
+  _ | answersAll env (ExpSyntax has) -> True
   (TemplateType (RecordShapeExpr reqFs), NamedType hp []) ->
     case Map.lookup (moduleNameText hp) (envTypes env) of
       Just td | RecordDefinition hasFs <- locatedValue (typeDefinition td) ->
@@ -2035,12 +2157,12 @@ invariantShape env pat@(Located _ p) has@(Located _ h) = case (p, h) of
     | moduleNameText pp == moduleNameText hp, length pas == length has' ->
         and (zipWith (invariantShape env) pas has')
   (NamedType pp [], _)
-    | Just bound <- Map.lookup (moduleNameText pp) (envBindings env) -> expandedEq (writtenExpanded bound) (ExpSyntax has)
+    | Just bound <- Map.lookup (moduleNameText pp) (envBindings env) -> agree env (writtenExpanded bound) (ExpSyntax has)
   (TupleType pts, TupleType hts) | length pts == length hts -> and (zipWith (invariantShape env) pts hts)
   (FunctionType pa pps pr, FunctionType ha hps hr)
     | pa == ha, length pps == length hps ->
         and (zipWith (invariantShape env) pps hps) && invariantShape env pr hr
-  _ -> syntaxEq pat has
+  _ -> agreeSyntax env pat has
  where
   sameField hasFs (Located _ req) =
     case [fd | Located _ fd <- hasFs, locatedValue (fieldName fd) == locatedValue (fieldName req)] of
@@ -2052,29 +2174,6 @@ writtenExpanded :: Expanded -> Expanded
 writtenExpanded expanded = case expanded of
   ExpSyntax carried -> ExpSyntax (written carried)
   _ -> expanded
-
-expandedEq :: Expanded -> Expanded -> Bool
-expandedEq a b = case (a, b) of
-  (ExpSyntax s1, ExpSyntax s2) -> syntaxEq s1 s2
-  (ExpRecord _ f1, ExpRecord _ f2) ->
-    length f1 == length f2
-      && all (\(Located _ x, Located _ y) ->
-            locatedValue (fieldName x) == locatedValue (fieldName y)
-              && fieldMutable x == fieldMutable y
-              && syntaxEq (fieldType x) (fieldType y))
-          (zip f1 f2)
-  _ -> False
-
-syntaxEq :: Located TypeSyntax -> Located TypeSyntax -> Bool
-syntaxEq (Located _ a) (Located _ b) = case (a, b) of
-  (NamedType p1 a1, NamedType p2 a2) ->
-    moduleNameText p1 == moduleNameText p2 && length a1 == length a2 && and (zipWith syntaxEq a1 a2)
-  (ReferenceType m1 t1, ReferenceType m2 t2) -> m1 == m2 && syntaxEq t1 t2
-  (TupleType t1, TupleType t2) -> length t1 == length t2 && and (zipWith syntaxEq t1 t2)
-  (FunctionType a1 p1 r1, FunctionType a2 p2 r2) ->
-    a1 == a2 && length p1 == length p2 && and (zipWith syntaxEq p1 p2) && syntaxEq r1 r2
-  (UnitType, UnitType) -> True
-  _ -> False
 
 hoistDecl :: Located Declaration -> Eval ()
 hoistDecl decl = Eval $ \s -> ((), s{stChanged = True, stHoistedRev = decl : stHoistedRev s})
