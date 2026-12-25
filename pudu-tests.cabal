@@ -45,6 +45,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.AttributeSpec
     Pudu.Compiler.Program.LifecycleSpec
     Pudu.Cli.InitSpec
+    Pudu.Package.ScaleSpec
     Pudu.PackageSpec
     Pudu.Cli.JudgeSpec
     Pudu.Cli.LintSpec

@@ -86,3 +86,11 @@ tags: [moc, module]
 - [[Lower Kernel Numeric]] — native primitives for the non-kernel numeric methods, with their overflow guards.
 - [[Backend Runtime Host Numeric]] — native runtime parts for the non-kernel numeric methods.
 - [[Diagnostic Calls]] — the calls a run-time failure passed through, printed innermost first with the entry last.
+
+## Package modules
+
+- [[Package Expand]] — turns a manifest's repository and path dependencies into solver input, one round at a time, with canonical directory identity and cycle errors.
+- [[Package Install]] — makes `pudu.lock` and `deps/` match the manifest.
+- [[Package Solve]] — chooses one version per package.
+- [[Package Git]] — the shared git cache, checkouts and locks.
+- [[Package GitHubIndex]] — GitHub repositories as a registry.
