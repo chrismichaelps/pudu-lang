@@ -105,6 +105,30 @@ Each row is one item of its workload. refs #1379
 
 - Signed and radix rendering take the digits of a negative number from its text or from the non-positive side, so the least `Int` no longer overflows when negated. See [[Std Fmt]]. refs #1402
 - The laws of placement, numerals and the least `Int` are checked by [[UsesFmtLaws]] over every body, every width from 0 to 14, and the edge values of `Int`. The protocol spec expects zero broken laws. refs #1402
+## Unreleased — Single flight shares one run of the work per key (#1380)
+
+- `Std.Concurrent.Flight` gives callers that ask for the same key while its work is under way one run and one answer. `share`, `shareUntil`, `forget`, `underWay` and `flight`. Nothing is kept after the answer, a crash reaches every waiter, and a follower that stops waiting does not stop the leader. See [[Std Concurrent Flight]] and [[Uses Concurrent Flight All]]. refs #1380
+
+## Unreleased — Case-aware word splitting and joins (#1381)
+
+- `Std.Text.Case` splits a name into words and joins them as camel, Pascal, snake, kebab, constant or title. A run of capitals is one word, digits stay with the word before them, and characters beyond ASCII are handled. See [[Std Text Case]] and [[Uses Text Case All]]. refs #1381
+
+## Unreleased — Media type sniffing from the first bytes of contents (#1382)
+
+- `Std.Mime.sniff` answers the media type the bytes open as, from fixed bytes at fixed places, reading at most `SNIFF_BYTES` (262). It never answers a text, page, vector image or script type, and a ZIP-based document answers `application/zip`. See [[Std Mime]]. refs #1382
+
+## Unreleased — Program lookup that runs nothing, and POSIX command-line words (#1383)
+
+- `Std.Process.find` answers the path a program would be run from, or `None`, without running it. A name holding any separator is a path. See [[Std Process]]. refs #1383
+- `Std.Process.Words` quotes a word for a POSIX shell, joins words into a command line, and splits a line back into words, with no expansion. See [[Std Process Words]] and [[Uses Process Words All]]. refs #1383
+
+## Unreleased — Text encodings read and written with marks and damage handling (#1384)
+
+- `Std.Text.Encoding` reads and writes UTF-8, UTF-16 in both orders, Windows-1252 and Latin-1, with byte order marks. Strict `decode` names the first damaged byte, `decodeLossy` writes U+FFFD per damaged run, and `guess` answers an encoding without a mark as a guess. See [[Std Text Encoding]] and [[Uses Text Encoding All]]. refs #1384
+
+## Unreleased — MessagePack values with shortest-form encoding and checked decoding (#1385)
+
+- `Std.MessagePack` encodes and decodes values with every number in its shortest form, refuses truncated, trailing, non-UTF-8 and reserved input, and limits nesting to 512. A count larger than the bytes left is refused before anything is read. Timestamps read and write the three timestamp extension forms. See [[Std MessagePack]] and [[Uses MessagePack All]]. refs #1385
 
 ## Unreleased — A kept connection says it continues when its version closes by default (#1374)
 

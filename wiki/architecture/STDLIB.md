@@ -327,7 +327,12 @@ resource-lifetime audit, mirror review, and delivery split recorded in
 | `Std.Audio.Graph` | 21 | stateless pull-model nodes: clips, integer tones, gain, mixes, sample-accurate ramps |
 | `Std.Video` | 19 | exact fractional rates and timestamps, non-overlapping picture tracks, audio alignment |
 | `Std.Fs` | 19 | atomic replacement, claimed temporary names, permissions, metadata, link-aware containment |
-| `Std.Process` | 47 | runs, streams, deadlines, pipelines, stated environments and directories, scoped programs |
+| `Std.Process` | 48 | runs, streams, deadlines, pipelines, stated environments and directories, scoped programs, lookup of a program's path |
+| `Std.Process.Words` | 5 | POSIX command-line quoting, splitting with unclosed-quote and trailing-backslash problems, and joining |
+| `Std.Text.Case` | 7 | word splitting, and camel, Pascal, snake, kebab, constant and title joins |
+| `Std.Text.Encoding` | 8 | UTF-8, UTF-16, Windows-1252 and Latin-1 both ways, marks, strict and lossy decoding, guessing |
+| `Std.MessagePack` | 12 | shortest-form values, checked decoding with a depth limit, map fields, timestamp extensions |
+| `Std.Concurrent.Flight` | 7 | single flight: one run and one answer per key among concurrent callers, nothing kept |
 | `Std.Crypto` | 59 | SHA-2, SHA-3, BLAKE2b, HMAC, constant-time comparison, derivation, sealing, fresh key material |
 | `Std.Mail` | 17 | messages that refuse header injection and never disclose blind copies |
 | `Std.App.Cache` | 20 | fresh, stale, or missing; bounded, with absence remembered |

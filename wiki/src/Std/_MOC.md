@@ -56,12 +56,15 @@ tags: [moc, module, stdlib]
 - [[Std Symbol Interner]] — persistent, session-local spelling IDs.
 - [[Std Text]] — total character-oriented search, trim, pad, split, fold, and comparison helpers.
 - [[Std Text Builder]] — persistent fragments with explicit final text materialization.
+- [[Std Text Case]] — word splitting and camel, Pascal, snake, kebab, constant and title joins.
+- [[Std Text Encoding]] — UTF-8, UTF-16, Windows-1252 and Latin-1 read and written, marks, strict and lossy decoding, guess.
 
 - [[Std Random]] — deterministic generators and OS-backed secure bytes.
 - [[Std Order]] — equality, ordering, and hashing contracts.
 - [[Std Bits]] — fixed-width integer bit operations and generic width-aware helpers.
 - [[Std HashMap]] — persistent indexed lookup with deterministic insertion order.
 - [[Std Bytes]] — compact byte sequences, binary reads/writes, and text codecs.
+- [[Std MessagePack]] — MessagePack values with shortest-form encoding, refusals, a depth limit, and timestamp extensions.
 - [[Std Compress Gzip]] — RFC 1952 GZIP compression, multi-block DEFLATE streaming, IEEE 802.3 CRC-32, and HTTP middleware.
 - [[Std Compress Codec]] — gzip members and CRC-32 over plain bytes, below every protocol, with no HTTP dependency.
 - [[Std Csv]] — quoted separated-row and header-table parsing/rendering.
@@ -84,6 +87,7 @@ tags: [moc, module, stdlib]
 - [[Std Concurrent Cancel]] — cooperative cancellation tokens with inherited deadlines.
 - [[Std Concurrent Pool]] — a fixed set of workers behind a bounded queue.
 - [[Std Concurrent Coordinate]] — semaphores, latches, wait groups, and run-once values.
+- [[Std Concurrent Flight]] — single flight: concurrent callers for one key share one run and its answer, nothing kept.
 - [[Std Concurrent Retry]] — retries with capped backoff and jitter.
 - [[Std Concurrent Scope]] — sibling tasks that succeed together, cancel together, and never outlive the call.
 - [[Std Channel]] — bounded typed queues with closure, `OneShot`, `Watch`, and `selectTwoWithin`.
@@ -188,7 +192,8 @@ tags: [moc, module, stdlib]
 - [[Std Test]] — checks and suites as values, and a report that says what failed.
 - [[Std Test Property]] — generated values with shrinking, seeded so a failure repeats.
 - [[Std Log]] — a logger as a value, carrying a level, a name, fields, and a format.
-- [[Std Process]] — subprocess results and convenience projections.
+- [[Std Process]] — subprocess results and convenience projections, and a program lookup that runs nothing.
+- [[Std Process Words]] — POSIX command-line quoting and splitting, with no expansion.
 - [[Std Env]] — arguments, environment, portable locations and monotonic time.
 - [[Std Time]] — instants, durations, calendar conversion, and clocks.
 - [[Std Cron]] — five-field schedule expressions, matching, and the next firing minute in UTC.
