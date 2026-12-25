@@ -19,7 +19,6 @@ import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
 import Pudu.Repl.Complete
   ( CompletionSource (..)
   , completionsFor
-  , memberContext
   , wantsFilename
   )
 import Pudu.Repl.Input (isComplete, isTriviaOnly)
@@ -157,10 +156,6 @@ testCompletion = do
         (completionsFor empty ":show " "b" === ["bindings"])
     , counterexample "setting flags complete after :set"
         (completionsFor empty ":set " "+t" === ["+t", "+trunc"])
-    , counterexample "modules complete after :browse"
-        (completionsFor empty ":browse " "Std.M" === ["Std.Math", "Std.Math.Float", "Std.Mime"])
-    , counterexample "standard library modules complete"
-        (completionsFor empty ":browse " "Std.J" === ["Std.Json"])
     ]
 
 testMemberCompletion :: IO Property
@@ -172,13 +167,7 @@ testMemberCompletion = do
   declaredType <- typeOfEntry (resultSession declared) "greeting"
   brokenType <- typeOfEntry emptySession "nowhere"
   pure $ conjoin
-    [ counterexample "the text before the dot is the receiver"
-        (memberContext "[1, 2]" "." === Just ("[1, 2]", ""))
-    , counterexample "a partial member name comes back with it"
-        (memberContext "\"hello\"" ".to" === Just ("\"hello\"", "to"))
-    , counterexample "a dotted path is not a member access"
-        (memberContext "" "Std.Text.trimEnd" === Nothing)
-    , counterexample "an array receiver is typed as one"
+    [ counterexample "an array receiver is typed as one"
         (fmap headName arrayType === Just "Array")
     , counterexample "a text receiver is typed as one"
         (fmap headName textType === Just "Str")

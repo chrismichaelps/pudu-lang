@@ -39,14 +39,10 @@ import Pudu.Repl.Answer
 import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
 import Pudu.Repl.Complete
   ( CompletionSource (..)
-  , completionsFor
-  , isNameCharacter
-  , memberContext
   , wantsFilename
   )
 import Pudu.Eval.Context (EvaluationContext, withEvaluationContext)
 import Pudu.Diagnostic (diagnosticMessage)
-import Pudu.Eval.Operator (builtinMethodNamesFor)
 import Pudu.Doc (entriesFor, renderEntryLinesWith)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Repl.Describe
@@ -54,6 +50,7 @@ import Pudu.Repl.Describe
   , describeKindLines
   , describeName
   )
+import Pudu.Repl.Suggest (Suggestions (..), suggestionsFor)
 import Pudu.Repl.Session
   ( EntryResult (..)
   , LoadedModule (..)
@@ -65,11 +62,7 @@ import Pudu.Repl.Session
   , emptySession
   , sessionVisibleNames
   , submitEntryInContext
-  , typeOfEntry
   )
-import Data.List (sort)
-import Pudu.Type (Type (..))
-import Pudu.Type.Value (nominalName)
 import System.Environment (lookupEnv)
 import System.Process (callProcess)
 import Text.Printf (printf)
@@ -184,56 +177,21 @@ sessionSettings visible current = do
       , complete = sessionCompletion visible current
       }
 
-{-| Complete a colon command at the start of a line, a filename after a command
-    that takes one, and otherwise a name the session can see. -}
+{-| Complete a filename after a command that takes one, and otherwise what
+    the session answers for the line before the cursor. -}
 sessionCompletion :: IORef CompletionSource -> IORef Session -> CompletionFunc IO
-sessionCompletion visible current (leftReversed, right) = do
-  let before = Text.pack (reverse leftReversed)
-      word = Text.takeWhileEnd completionCharacter before
-      prefix = Text.dropEnd (Text.length word) before
-  if wantsFilename prefix
-    then completeFilename (leftReversed, right)
-    else case memberContext prefix word of
-      Just (receiver, partial) -> do
-        session <- readIORef current
-        offered <- memberCompletions session receiver partial
-        pure (drop (Text.length partial) leftReversed, map (toCompletion False) offered)
-      Nothing -> do
-        source <- readIORef visible
-        let matches = completionsFor source prefix word
-            finished = Text.isPrefixOf ":" word
-        pure (drop (Text.length word) leftReversed, map (toCompletion finished) matches)
-
-{-| What the value in front of the cursor carries.
-
-    The receiver's type is asked for without running it — a reader pressing tab
-    after `removeFile(\"notes\")` has asked what a result carries, not for the
-    file to be removed.
-
-    A receiver whose type cannot be worked out offers nothing rather than
-    everything: a list of names that do not apply is worse than no list, because
-    the reader has to check each one. -}
-memberCompletions :: Session -> Text -> Text -> IO [Text]
-memberCompletions session receiver partial = do
-  found <- typeOfEntry session receiver
-  pure $ case found of
-    Nothing -> []
-    Just typeValue -> sort (filter (Text.isPrefixOf partial) (methodsOf typeValue))
-
-{-| The methods a type carries, read from the tables dispatch reads. -}
-methodsOf :: Type -> [Text]
-methodsOf typeValue = case throughReference typeValue of
-  NominalType identity _ -> builtinMethodNamesFor (nominalName identity)
-  _ -> []
-
-{-| A borrow carries what it refers to, so `&text` offers what text does. -}
-throughReference :: Type -> Type
-throughReference typeValue = case typeValue of
-  ReferenceTypeValue _ target -> throughReference target
-  other -> other
-
-completionCharacter :: Char -> Bool
-completionCharacter character = isNameCharacter character || character == ':'
+sessionCompletion visible current (leftReversed, right)
+  | wantsFilename (Text.dropWhileEnd (/= ' ') line) = completeFilename (leftReversed, right)
+  | otherwise = do
+      source <- readIORef visible
+      session <- readIORef current
+      Suggestions{suggestedWord, suggestedNames} <- suggestionsFor source session line
+      pure
+        ( drop (Text.length suggestedWord) leftReversed
+        , map (toCompletion (Text.isPrefixOf ":" suggestedWord)) suggestedNames
+        )
+ where
+  line = Text.pack (reverse leftReversed)
 
 {-| A completed command is finished, so a space follows it and its argument can
     be typed straight away. A completed name is not: `measure` is usually

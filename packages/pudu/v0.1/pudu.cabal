@@ -205,6 +205,7 @@ library
     Pudu.Package.Concurrent
     Pudu.Package.Credentials
     Pudu.Package.Digest
+    Pudu.Package.Expand
     Pudu.Package.Git
     Pudu.Package.GitHubIndex
     Pudu.Package.Http
@@ -435,6 +436,8 @@ library
     Pudu.Compiler.Lower.Types
     Pudu.Compiler.Manifest
     Pudu.Compiler.Program
+    Pudu.Compiler.Program.Kept
+    Pudu.Compiler.Program.Templates
     Pudu.Compiler.Product
     Pudu.Compiler.Verdict
     Pudu.Core
@@ -615,6 +618,7 @@ library
     Pudu.Lsp.ImportCompletion
     Pudu.Lsp.ModuleCatalog
     Pudu.Lsp.Shapes
+    Pudu.Lsp.Quotation
     Pudu.Lsp.Receiver
     Pudu.Lsp.Analysis
     Pudu.Lsp.RepairCache
@@ -638,6 +642,7 @@ library
     Pudu.Repl.Complete
     Pudu.Repl.Outline
     Pudu.Repl.Session
+    Pudu.Repl.Suggest
     Pudu.Repl.Evaluation
     Pudu.Semantic
     Pudu.Semantic.Interface
@@ -666,6 +671,9 @@ library
     Pudu.Type.Check.Expression
     Pudu.Type.Check.Expression.Control
     Pudu.Type.Check.Reflection
+    Pudu.Type.Check.Argument
+    Pudu.Type.Check.Deferred
+    Pudu.Type.Check.Hint
     Pudu.Type.Check.Receiver
     Pudu.Type.Check.Prelude
     Pudu.Type.Check.Record
@@ -743,6 +751,7 @@ library
     Pudu.Eval.Loop.Tier
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
+    Pudu.Eval.Vm.Engine
     Pudu.Eval.Vm.Tagged
     Pudu.Eval.Vm.Tagged.Aggregate
     Pudu.Eval.Vm.Tagged.Arith

@@ -20,12 +20,10 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Data.Word (Word8, Word16, Word32, Word64)
+import Data.Word (Word8, Word16, Word64)
 import Foreign.Marshal.Alloc (alloca)
 import Foreign.Marshal.Array (allocaArray, peekArray, pokeArray, withArray)
-import Foreign.Ptr (Ptr)
 import Foreign.Storable (peek, pokeElemOff)
-import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Diagnostic.Evaluation (callDepthCode, callDepthHelp, callDepthMessage)
 import Pudu.Diagnostic.Arithmetic
   ( CheckedOperation (..)
@@ -39,6 +37,7 @@ import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName )
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
+import Pudu.Eval.Vm.Engine (Allowance (..), runCalls, runLoop, startingAllowance, stepLimitFault)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( BindingKind (..)
@@ -53,12 +52,6 @@ import Pudu.Frontend.Syntax.Tree
 import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
-
-foreign import ccall unsafe "pudu_vm_exec"
-  c_pudu_vm_exec :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> IO Int32
-
-foreign import ccall unsafe "pudu_vm_exec_call"
-  c_pudu_vm_exec_call :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Word32 -> Ptr Int32 -> IO Int32
 
 -- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
 opHalt, opLoadImm, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
@@ -613,10 +606,12 @@ executeRegion region env initial limited =
   withArray (regionCode region) $ \codePtr ->
     allocaArray regCount $ \regPtr ->
       alloca $ \faultPcPtr -> do
-        pokeArray regPtr (map fromInteger initial <> replicate (regCount - length initial) 0)
-        mapM_ (\(pos, imm) -> pokeElemOff regPtr pos imm) (regionConsts region)
-        let limit = if limited then fromIntegral iterationLimit else (-1 :: Int64)
-        fault <- c_pudu_vm_exec codePtr regPtr limit faultPcPtr
+        let attempt allowance = do
+              pokeArray regPtr (map fromInteger initial <> replicate (regCount - length initial) 0)
+              mapM_ (\(pos, imm) -> pokeElemOff regPtr pos imm) (regionConsts region)
+              runLoop allowance codePtr regPtr faultPcPtr
+        first <- attempt (startingAllowance limited [])
+        fault <- if first == stepLimitFault && not limited then attempt UntilStopped else pure first
         case fault of
           0 -> do
             vals <- peekArray regCount regPtr
@@ -681,8 +676,11 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
                         outcome <- withArray code $ \codePtr ->
                           allocaArray regCap $ \regPtr ->
                             alloca $ \faultPcPtr -> do
-                              pokeArray regPtr (map fromInteger argInts)
-                              fault <- c_pudu_vm_exec_call codePtr regPtr (fromIntegral regCap) (fromIntegral maxD) (fromIntegral (length paramNames)) faultPcPtr
+                              let attempt allowance = do
+                                    pokeArray regPtr (map fromInteger argInts)
+                                    runCalls allowance codePtr regPtr (fromIntegral regCap) (fromIntegral maxD) (fromIntegral (length paramNames)) faultPcPtr
+                              first <- attempt (startingAllowance False [])
+                              fault <- if first == stepLimitFault then attempt UntilStopped else pure first
                               case fault of
                                 0 -> do
                                   rv <- peek regPtr

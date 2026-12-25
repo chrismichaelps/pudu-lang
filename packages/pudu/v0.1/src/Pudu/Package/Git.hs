@@ -6,10 +6,13 @@
     second project on the same commit copies files and runs nothing.
 
     A full commit whose checkout exists in the cache is returned without
-    running git. A `GitSession` records the repositories fetched during one
-    install, so each is fetched at most once, and serialises work on each
-    repository with a per-URL lock. A new checkout's tree digest is written
-    beside it with `cachedTreeDigest`.
+    running git, and one that is absent is fetched alone, without history. A
+    `GitSession` records the repositories fetched during one install, so each
+    is fetched at most once.
+
+    Work on a repository holds a lock file beside its clone, which processes
+    sharing the cache wait for. Clones and checkouts are made under a temporary
+    name and renamed when complete, so a name in the cache is a complete one.
 
     `git` is run as a program with prompts disabled: a repository that needs a
     password fails with the reason rather than waiting on a terminal nobody is
@@ -19,6 +22,7 @@ module Pudu.Package.Git
   , GitSession
   , newGitSession
   , checkoutGit
+  , cachedCheckout
   , bareRepository
   , gitIn
   , gitWith
@@ -26,13 +30,15 @@ module Pudu.Package.Git
   ) where
 
 import Control.Concurrent.MVar (MVar, modifyMVar, newMVar, withMVar)
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, finally, try)
+import Control.Monad (when)
 import qualified Data.ByteString.Char8 as Char8
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
+import GHC.IO.Handle.Lock (LockMode (ExclusiveLock), hLock)
 import Pudu.Package.Digest (cachedTreeDigest, sha256Hex)
 import Pudu.Package.Progress (Event (..), Progress, emit)
 import System.Directory
@@ -40,11 +46,14 @@ import System.Directory
   , doesDirectoryExist
   , getHomeDirectory
   , removeDirectoryRecursive
+  , removeFile
   , renameDirectory
   )
 import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
+import System.FilePath ((<.>), (</>))
+import System.IO (IOMode (ReadWriteMode), withFile)
+import System.IO.Unsafe (unsafePerformIO)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 
 data GitCheckout = GitCheckout
@@ -53,17 +62,25 @@ data GitCheckout = GitCheckout
   }
   deriving stock (Eq, Show)
 
-{-| Per-install git state: the offline flag, the progress sink, one lock per
-    repository URL, and the set of URLs already fetched. -}
+{-| One lock per repository lock file held by this process. A process may open
+    a file for writing only once at a time, so its threads take turns here
+    before they wait for other processes. -}
+repositoryTurns :: MVar (Map.Map FilePath (MVar ()))
+repositoryTurns = unsafePerformIO (newMVar Map.empty)
+{-# NOINLINE repositoryTurns #-}
+
+{-| Per-install git state: the offline flag, the progress sink, the URLs
+    already fetched, and the tags each remote listed. -}
 data GitSession = GitSession
   { sessionOffline :: !Bool
   , sessionProgress :: !Progress
-  , sessionLocks :: !(MVar (Map.Map Text (MVar ())))
   , sessionFetched :: !(IORef (Set.Set Text))
+  , sessionTags :: !(IORef (Map.Map Text (Set.Set Text)))
   }
 
 newGitSession :: Bool -> Progress -> IO GitSession
-newGitSession offline progress = GitSession offline progress <$> newMVar Map.empty <*> newIORef Set.empty
+newGitSession offline progress =
+  GitSession offline progress <$> newIORef Set.empty <*> newIORef Map.empty
 
 {-| `$PUDU_HOME`, or `~/.pudu`: where downloads are kept for every project. -}
 cacheRoot :: IO FilePath
@@ -72,6 +89,35 @@ cacheRoot = do
   base <- maybe ((</> ".pudu") <$> getHomeDirectory) pure configured
   pure (base </> "cache")
 
+{-| The places a repository has in the cache. -}
+data Place = Place
+  { placeBare :: !FilePath
+  , placeLock :: !FilePath
+  , placeTrees :: !FilePath
+  }
+
+placeOf :: Text -> IO Place
+placeOf url = do
+  cache <- cacheRoot
+  let key = Text.unpack (Text.take 24 (sha256Hex (Char8.pack (Text.unpack url))))
+      bare = cache </> "git" </> key
+  pure (Place bare (bare <.> "lock") (cache </> "trees" </> key))
+
+treeOf :: Place -> Text -> FilePath
+treeOf place commit = placeTrees place </> Text.unpack commit
+
+{-| The checkout of a commit the cache already holds. -}
+cachedCheckout :: GitSession -> Text -> Text -> IO (Maybe GitCheckout)
+cachedCheckout session url commit
+  | not (isCommit commit) = pure Nothing
+  | otherwise = do
+      place <- placeOf url
+      let tree = treeOf place commit
+      present <- doesDirectoryExist tree
+      if present
+        then Just (GitCheckout commit tree) <$ emit (sessionProgress session) (CacheHit url)
+        else pure Nothing
+
 {-| The files of a repository at a revision, and the commit it named.
 
     A revision the cache does not know is an error saying so when offline. A
@@ -79,151 +125,227 @@ cacheRoot = do
     moved tag changes nothing. -}
 checkoutGit :: GitSession -> Text -> Text -> IO (Either Text GitCheckout)
 checkoutGit session url revision = do
-  cache <- cacheRoot
-  let key = Text.unpack (Text.take 24 (sha256Hex (Char8.pack (Text.unpack url))))
-      bare = cache </> "git" </> key
-      checkoutOf commit = cache </> "checkouts" </> key </> Text.unpack commit
-      pinned = isCommit revision
-  ready <- if pinned then doesDirectoryExist (checkoutOf revision) else pure False
-  if ready
-    then do
-      emit (sessionProgress session) (CacheHit url)
-      pure (Right (GitCheckout revision (checkoutOf revision)))
-    else withRepository session url $ do
-      prepared <- prepare cache bare pinned
-      case prepared of
-        Left problem -> pure (Left problem)
-        Right () -> do
-          resolved <- git Nothing ["--git-dir", bare, "rev-parse", "--verify", "--quiet", Text.unpack revision <> "^{commit}"]
-          case resolved of
-            Left _ ->
-              pure
-                ( Left
-                    ( url <> " has no revision " <> quoted revision
-                        <> (if sessionOffline session then " in the cache (--offline was given)" else "")
-                    )
-                )
-            Right output -> writeOut bare (Text.strip output) checkoutOf
+  ready <- cachedCheckout session url revision
+  case ready of
+    Just checkout -> pure (Right checkout)
+    Nothing -> withRepository url $ \place -> do
+      -- Another process may have written it while this one waited.
+      written <- if isCommit revision then doesDirectoryExist (treeOf place revision) else pure False
+      if written then pure (Right (GitCheckout revision (treeOf place revision))) else obtain place
  where
   offline = sessionOffline session
   progress = sessionProgress session
-  prepare cache bare pinned = do
+  obtain place = do
+    let bare = placeBare place
     present <- doesDirectoryExist bare
     fetched <- Set.member url <$> readIORef (sessionFetched session)
-    known <-
-      if present && pinned && not offline && not fetched
-        then either (const False) (const True) <$> git Nothing ["--git-dir", bare, "cat-file", "-e", Text.unpack revision <> "^{commit}"]
-        else pure False
-    if present && (offline || fetched || known)
-      then do
-        emit progress (CacheHit url)
-        pure (Right ())
+    known <- if present && isCommit revision then holds bare revision else pure False
+    if known || (present && (offline || fetched))
+      then emit progress (CacheHit url) >> resolve place
       else
         if offline
           then pure (Left (url <> " is not in the cache and --offline was given"))
           else do
-            emit progress (FetchStarted url)
-            createDirectoryIfMissing True (cache </> "git")
-            ran <-
-              if present
-                then git Nothing ["--git-dir", bare, "fetch", "--quiet", "--tags", "--force", "origin", "+refs/heads/*:refs/heads/*"]
-                else git Nothing ["clone", "--bare", "--quiet", Text.unpack url, bare]
-            emit progress (FetchFinished url)
-            atomicModifyIORef' (sessionFetched session) (\set -> (Set.insert url set, ()))
-            pure (either (\problem -> Left ("cannot fetch " <> url <> ": " <> problem)) (const (Right ())) ran)
-  writeOut bare commit checkoutOf = do
-    let checkout = checkoutOf commit
-    done <- doesDirectoryExist checkout
-    if done
-      then pure (Right (GitCheckout commit checkout))
-      else do
-        emit progress (CheckoutStarted url commit)
-        let staging = checkout <> ".partial"
-        leftover <- doesDirectoryExist staging
-        if leftover then removeDirectoryRecursive staging else pure ()
-        createDirectoryIfMissing True staging
-        written <-
-          git Nothing
-            ["--git-dir", bare, "--work-tree", staging, "checkout", "--force", "--quiet", Text.unpack commit, "--", "."]
-        case written of
-          Left problem -> pure (Left ("cannot check out " <> url <> " at " <> commit <> ": " <> problem))
-          Right _ -> do
-            renameDirectory staging checkout
-            _ <- cachedTreeDigest checkout
-            pure (Right (GitCheckout commit checkout))
+            single <- if isCommit revision then fetchCommit session place url revision else pure Nothing
+            case single of
+              Just checkout -> pure (Right checkout)
+              Nothing -> do
+                ran <- refreshRepository session place url
+                either (pure . Left) (const (resolve place)) ran
+  resolve place = do
+    resolved <- gitIn (placeBare place) ["rev-parse", "--verify", "--quiet", Text.unpack revision <> "^{commit}"]
+    case resolved of
+      Left _ ->
+        pure
+          ( Left
+              ( url <> " has no revision " <> quoted revision
+                  <> (if offline then " in the cache (--offline was given)" else "")
+              )
+          )
+      Right output -> writeOut session place url (placeBare place) (Text.strip output)
 
-{-| The cached bare clone of a repository, cloned or fetched as needed. With
-    `reuse`, a clone already in the cache is used without fetching; offline,
-    only the cache is used; otherwise a repository is fetched once per session. -}
-bareRepository :: GitSession -> Text -> Bool -> IO (Either Text FilePath)
-bareRepository session url reuse = do
-  cache <- cacheRoot
-  let key = Text.unpack (Text.take 24 (sha256Hex (Char8.pack (Text.unpack url))))
-      bare = cache </> "git" </> key
-      progress = sessionProgress session
-  withRepository session url $ do
-    present <- doesDirectoryExist bare
-    fetched <- Set.member url <$> readIORef (sessionFetched session)
-    if present && (reuse || sessionOffline session || fetched)
-      then Right bare <$ emit progress (CacheHit url)
-      else
-        if sessionOffline session
-          then pure (Left (url <> " is not in the cache and --offline was given"))
-          else do
-            emit progress (FetchStarted url)
-            createDirectoryIfMissing True (cache </> "git")
-            ran <-
-              if present
-                then git Nothing ["--git-dir", bare, "fetch", "--quiet", "--tags", "--force", "origin", "+refs/heads/*:refs/heads/*"]
-                else git Nothing ["clone", "--bare", "--quiet", Text.unpack url, bare]
-            emit progress (FetchFinished url)
-            atomicModifyIORef' (sessionFetched session) (\set -> (Set.insert url set, ()))
-            pure (either (\problem -> Left ("cannot fetch " <> url <> ": " <> problem)) (const (Right bare)) ran)
+holds :: FilePath -> Text -> IO Bool
+holds bare commit = either (const False) (const True) <$> gitIn bare ["cat-file", "-e", Text.unpack commit <> "^{commit}"]
+
+{-| One commit without its history, or nothing when the remote does not give
+    commits by name. The repository it arrives in is not kept. -}
+fetchCommit :: GitSession -> Place -> Text -> Text -> IO (Maybe GitCheckout)
+fetchCommit session place url commit = do
+  let staging = placeBare place <.> "commit"
+  clear staging
+  emit (sessionProgress session) (FetchStarted url)
+  begun <- gitWith ["init", "--bare", "--quiet", staging] ""
+  fetched <- case begun of
+    Left problem -> pure (Left problem)
+    Right _ -> gitIn staging ["fetch", "--quiet", "--depth", "1", "--no-tags", "--", Text.unpack url, Text.unpack commit]
+  emit (sessionProgress session) (FetchFinished url)
+  written <- case fetched of
+    Left problem -> pure (Left problem)
+    Right _ -> writeOut session place url staging commit
+  clear staging
+  pure (either (const Nothing) Just written)
+
+{-| Write a commit's files into the cache. The bytes are the ones the commit
+    holds: conversions a machine or a package configures are turned off, since
+    they would give one commit several digests. -}
+writeOut :: GitSession -> Place -> Text -> FilePath -> Text -> IO (Either Text GitCheckout)
+writeOut session place url bare commit = do
+  let tree = treeOf place commit
+      staging = tree <.> "partial"
+      index = tree <.> "index"
+  done <- doesDirectoryExist tree
+  if done
+    then pure (Right (GitCheckout commit tree))
+    else do
+      emit (sessionProgress session) (CheckoutStarted url commit)
+      clear staging
+      createDirectoryIfMissing True staging
+      createDirectoryIfMissing True (bare </> "info")
+      writeFile (bare </> "info" </> "attributes") exactBytes
+      written <-
+        runGit [("GIT_INDEX_FILE", index)]
+          ["-c", "core.autocrlf=false", "--git-dir", bare, "--work-tree", staging, "checkout", "--force", "--quiet", Text.unpack commit, "--", "."]
+          ""
+          `finally` (try (removeFile index) :: IO (Either IOException ()))
+      case written of
+        Left problem -> pure (Left ("cannot check out " <> url <> " at " <> commit <> ": " <> firstLine problem))
+        Right _ -> do
+          renameDirectory staging tree
+          _ <- cachedTreeDigest tree
+          pure (Right (GitCheckout commit tree))
+ where
+  exactBytes = "* -text !eol !ident !filter !working-tree-encoding\n"
+
+{-| Bring a repository's clone up to date, cloning it when there is none or
+    when the one there is damaged. -}
+refreshRepository :: GitSession -> Place -> Text -> IO (Either Text ())
+refreshRepository session place url = do
+  let bare = placeBare place
+      staging = bare <.> "partial"
+  emit (sessionProgress session) (FetchStarted url)
+  present <- doesDirectoryExist bare
+  updated <-
+    if present
+      then gitIn bare ["fetch", "--quiet", "--tags", "--force", "--", Text.unpack url, "+refs/heads/*:refs/heads/*"]
+      else pure (Left "")
+  usable <- case updated of
+    Right _ -> pure True
+    Left _ | present -> complete bare
+    Left _ -> pure False
+  result <-
+    if usable
+      then pure (() <$ updated)
+      else do
+        clear staging
+        cloned <- gitWith ["clone", "--bare", "--quiet", "--", Text.unpack url, staging] ""
+        case cloned of
+          Left problem -> Left problem <$ clear staging
+          Right _ -> do
+            clear bare
+            Right <$> renameDirectory staging bare
+  emit (sessionProgress session) (FetchFinished url)
+  case result of
+    Left problem -> pure (Left ("cannot fetch " <> url <> ": " <> firstLine problem))
+    Right () -> do
+      atomicModifyIORef' (sessionFetched session) (\set -> (Set.insert url set, ()))
+      pure (Right ())
+ where
+  complete bare = either (const False) (const True) <$> gitIn bare ["rev-list", "--objects", "--all", "--quiet"]
+
+{-| The cached bare clone of a repository and the tags its remote lists.
+
+    Offline, the clone is used as it is and its own tags are the answer.
+    Otherwise the remote is asked for its tags once per session, and the
+    repository is fetched only when one of them is new or has moved. -}
+bareRepository :: GitSession -> Text -> IO (Either Text (FilePath, Maybe (Set.Set Text)))
+bareRepository session url = withRepository url $ \place -> do
+  let bare = placeBare place
+  present <- doesDirectoryExist bare
+  listed <- Map.lookup url <$> readIORef (sessionTags session)
+  case listed of
+    Just tags | present -> Right (bare, Just tags) <$ emit (sessionProgress session) (CacheHit url)
+    _
+      | sessionOffline session ->
+          if present
+            then Right (bare, Nothing) <$ emit (sessionProgress session) (CacheHit url)
+            else pure (Left (url <> " is not in the cache and --offline was given"))
+      | present -> do
+          remote <- tagsIn <$> gitWith ["ls-remote", "--tags", "--refs", "--", Text.unpack url] ""
+          held <- tagsIn <$> gitIn bare ["for-each-ref", "refs/tags", "--format=%(objectname) %(refname)"]
+          case (remote, held) of
+            (Just wanted, Just have) | Map.isSubmapOf wanted have -> do
+              emit (sessionProgress session) (CacheHit url)
+              remember bare (Map.keysSet wanted)
+            _ -> do
+              ran <- refreshRepository session place url
+              case (ran, remote) of
+                (Left problem, _) -> pure (Left problem)
+                (Right (), Just wanted) -> remember bare (Map.keysSet wanted)
+                (Right (), Nothing) -> pure (Right (bare, Nothing))
+      | otherwise -> do
+          ran <- refreshRepository session place url
+          own <- tagsIn <$> gitIn bare ["for-each-ref", "refs/tags", "--format=%(objectname) %(refname)"]
+          either (pure . Left) (const (remember bare (maybe Set.empty Map.keysSet own))) ran
+ where
+  remember bare tags = do
+    atomicModifyIORef' (sessionTags session) (\known -> (Map.insert url tags known, ()))
+    pure (Right (bare, Just tags))
+  tagsIn = either (const Nothing) (Just . Map.fromList . concatMap tagLine . Text.lines)
+  tagLine line = case Text.words line of
+    [object, ref] | Just name <- Text.stripPrefix "refs/tags/" ref -> [(name, object)]
+    _ -> []
+
+clear :: FilePath -> IO ()
+clear directory = do
+  present <- doesDirectoryExist directory
+  when present (removeDirectoryRecursive directory)
 
 {-| Run git with prompts disabled, giving it `input` on standard input. -}
 gitWith :: [String] -> String -> IO (Either Text Text)
-gitWith arguments input = do
-  environment <- getEnvironment
-  let quiet = ("GIT_TERMINAL_PROMPT", "0") : ("GIT_ASKPASS", "echo") : filter ((`notElem` ["GIT_DIR", "GIT_WORK_TREE"]) . fst) environment
-  ran <- try (readCreateProcessWithExitCode (proc "git" arguments){env = Just quiet} input) :: IO (Either IOException (ExitCode, String, String))
+gitWith = runGit []
+
+{-| Run git against a bare clone. -}
+gitIn :: FilePath -> [String] -> IO (Either Text Text)
+gitIn bare arguments = gitWith (["--git-dir", bare] <> arguments) ""
+
+runGit :: [(String, String)] -> [String] -> String -> IO (Either Text Text)
+runGit settings arguments input = do
+  inherited <- getEnvironment
+  let given = [("GIT_TERMINAL_PROMPT", "0"), ("GIT_ASKPASS", "echo")] <> settings
+      dropped = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] <> map fst given
+      environment = given <> filter ((`notElem` dropped) . fst) inherited
+  ran <- try (readCreateProcessWithExitCode (proc "git" arguments){env = Just environment} input) :: IO (Either IOException (ExitCode, String, String))
   pure $ case ran of
     Left problem -> Left ("git could not be run: " <> Text.pack (show problem))
     Right (ExitSuccess, out, _) -> Right (Text.pack out)
     Right (ExitFailure _, _, err) -> Left (Text.strip (Text.pack err))
 
-{-| Run git against a bare clone. -}
-gitIn :: FilePath -> [String] -> IO (Either Text Text)
-gitIn bare arguments = git Nothing (["--git-dir", bare] <> arguments)
+firstLine :: Text -> Text
+firstLine text = case filter (not . Text.null) (map Text.strip (Text.lines text)) of
+  line : _ -> line
+  [] -> "git failed"
 
-{-| Run an action holding the session's lock for one repository. -}
-withRepository :: GitSession -> Text -> IO a -> IO a
-withRepository session url action = do
-  lock <- modifyMVar (sessionLocks session) $ \locks -> case Map.lookup url locks of
-    Just existing -> pure (locks, existing)
+{-| Run an action holding one repository, against the other threads of this
+    process and the other processes sharing the cache. -}
+withRepository :: Text -> (Place -> IO a) -> IO a
+withRepository url action = do
+  place <- placeOf url
+  cache <- cacheRoot
+  turn <- modifyMVar repositoryTurns $ \turns -> case Map.lookup (placeLock place) turns of
+    Just existing -> pure (turns, existing)
     Nothing -> do
       fresh <- newMVar ()
-      pure (Map.insert url fresh locks, fresh)
-  withMVar lock (const action)
+      pure (Map.insert (placeLock place) fresh turns, fresh)
+  withMVar turn $ \() -> do
+    createDirectoryIfMissing True (cache </> "git")
+    withFile (placeLock place) ReadWriteMode $ \handle -> do
+      hLock handle ExclusiveLock
+      action place
 
 {-| Whether a revision is a full object name: 40 lowercase hexadecimal
     digits, or 64 for SHA-256 repositories. -}
 isCommit :: Text -> Bool
 isCommit revision = Text.length revision `elem` [40, 64] && Text.all (`elem` ("0123456789abcdef" :: String)) revision
-
-git :: Maybe FilePath -> [String] -> IO (Either Text Text)
-git directory arguments = do
-  environment <- getEnvironment
-  let quiet = ("GIT_TERMINAL_PROMPT", "0") : ("GIT_ASKPASS", "echo") : filter ((`notElem` ["GIT_DIR", "GIT_WORK_TREE"]) . fst) environment
-      command = (proc "git" arguments){env = Just quiet, cwd = directory}
-  ran <- try (readCreateProcessWithExitCode command "") :: IO (Either IOException (ExitCode, String, String))
-  pure $ case ran of
-    Left problem -> Left ("git could not be run: " <> Text.pack (show problem))
-    Right (ExitSuccess, out, _) -> Right (Text.pack out)
-    Right (ExitFailure _, _, err) -> Left (firstLine (Text.pack err))
- where
-  firstLine text = case filter (not . Text.null) (map Text.strip (Text.lines text)) of
-    line : _ -> line
-    [] -> "git failed"
 
 quoted :: Text -> Text
 quoted t = "\"" <> t <> "\""
