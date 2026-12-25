@@ -1,7 +1,7 @@
 module UsesArgs
 
 import Std.Args as Args
-import Std.Args {Missing, MissingValue, NotANumber, Unknown}
+import Std.Args {Missing, MissingValue, NotANumber, Unknown, UnwantedValue}
 import Std.Option as Option
 
 /// The options a plausible tool takes: a flag, a value, a required value, a
@@ -24,8 +24,13 @@ fn parsed(given: &Array[Str]) -> Result[Args.Args, Args.ArgsError] {
 fn ok(given: &Array[Str]) -> Args.Args {
   match parsed(given) {
     case Ok(found) => found
-    case Err(_) => Args.Args{flags: setOf([]), values: mapOf([]), lists: mapOf([]), rest: []}
+    case Err(_) => Args.Args{flags: setOf([]), values: mapOf([]), lists: mapOf([]), rest: [], switchedOff: mapOf([])}
   }
+}
+
+/// What a program sees of the options, without what was switched off.
+fn acting(given: &Array[Str]) -> Args.Args {
+  Args.Args{..ok(given), switchedOff: mapOf([])}
 }
 
 fn main() -> Int {
@@ -179,6 +184,56 @@ fn main() -> Int {
   let written = Args.usage(&tool())
   if written.contains("--include") && written.contains("a directory to search")
     && written.contains("-v, --verbose") {
+    held = held + 1
+  }
+
+  // 21. An option switched off in place takes its value with it and answers
+  //     neither, however it is written
+  let plainly = ok(&["--target", "app", "one"])
+  if acting(&["--target", "app", "-/-out", "x", "one"]) == plainly
+    && acting(&["--target", "app", "-/-out=x", "one"]) == plainly
+    && acting(&["--target", "app", "-/o", "x", "one"]) == plainly
+    && acting(&["--target", "app", "-/ox", "one"]) == plainly
+    && acting(&["--target", "app", "-/-verbose", "one"]) == plainly
+    && acting(&["--target", "app", "-/vq", "one"]) == plainly
+    && acting(&["--target", "app", "-/vqo", "x", "one"]) == plainly {
+    held = held + 1
+  }
+
+  // 22. A mistake in one is refused as it would be switched on
+  let unknown = parsed(&["--target", "app", "-/-nonsense"])
+  let unfinished = parsed(&["--target", "app", "-/-out"])
+  let cluster = parsed(&["--target", "app", "-/vz"])
+  if unknown == Err(Unknown("--nonsense")) && unfinished == Err(MissingValue("out"))
+    && cluster == Err(Unknown("-z")) && parsed(&["-/"]) == Err(Unknown("-/")) {
+    held = held + 1
+  }
+
+  // 23. A required option switched off is missing, and a repeated one leaves
+  //     the others
+  let some = ok(&["--target", "app", "-I", "one", "-/I", "two", "-I", "three"])
+  if parsed(&["-/-target", "app"]) == Err(Missing("target"))
+    && Args.allOf(&some, "include") == ["one", "three"] {
+    held = held + 1
+  }
+
+  // 24. As a value, and after `--`, the same text is only text
+  let asValue = ok(&["--target", "-/x", "--", "-/-verbose"])
+  if Args.valueOf(&asValue, "target") == Some("-/x") && Args.rest(&asValue) == ["-/-verbose"] {
+    held = held + 1
+  }
+
+  // 25. A flag given a value is refused, not set
+  if parsed(&["--target", "app", "--verbose=false"]) == Err(UnwantedValue("verbose"))
+    && parsed(&["--target", "app", "-/-verbose=false"]) == Err(UnwantedValue("verbose")) {
+    held = held + 1
+  }
+
+  // 26. A number is checked while its option is switched off, and not answered
+  let misread = ok(&["--target", "app", "-/-out", "abc", "--out", "3"])
+  let right = ok(&["--target", "app", "-/-out", "4"])
+  if Args.numberChecked(&misread, "out") == Err(NotANumber("out", "abc"))
+    && Args.numberChecked(&right, "out") == Ok(None) {
     held = held + 1
   }
 

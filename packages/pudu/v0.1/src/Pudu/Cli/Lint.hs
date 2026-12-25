@@ -4,7 +4,7 @@ module Pudu.Cli.Lint
   , lintCommand
   ) where
 
-import Control.Exception (IOException, bracketOnError, evaluate, try)
+import Control.Exception (IOException, evaluate, try)
 import Control.Monad (foldM, when)
 import Data.List (sort, sortOn)
 import qualified Data.Map.Strict as Map
@@ -14,7 +14,8 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import qualified Data.Text.IO as TextIO
+import Pudu.Cli.Options (OptionForm (..), readOptions)
+import Pudu.Cli.Replace (replaceFile)
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Program
   ( ProgramResult (..)
@@ -69,15 +70,10 @@ import System.Directory
   ( canonicalizePath
   , doesDirectoryExist
   , doesFileExist
-  , getPermissions
   , listDirectory
   , pathIsSymbolicLink
-  , removeFile
-  , renameFile
-  , setPermissions
   )
-import System.FilePath ((</>), takeDirectory, takeExtension, takeFileName)
-import System.IO (hClose, hSetEncoding, openTempFile, utf8)
+import System.FilePath ((</>), takeExtension)
 import System.IO.Error (isDoesNotExistError)
 
 data LintCommandResult = LintCommandResult
@@ -132,21 +128,20 @@ lintCommand style arguments = case parseOptions arguments of
   failed problem = LintCommandResult Text.empty (problem <> "\n") False []
 
 parseOptions :: [String] -> Either Text Options
-parseOptions = go (Options HumanOutput False Set.empty [])
- where
-  go options remaining = case remaining of
-    []
-      | null (optionPaths options) -> Left "usage: pudu lint [--json] [--fix] [--allow CODE] <path>..."
-      | otherwise -> Right options{optionPaths = reverse (optionPaths options)}
-    "--json" : rest -> go options{optionFormat = JsonOutput} rest
-    "--fix" : rest -> go options{optionFix = True} rest
-    "--allow" : code : rest -> do
-      valid <- warningCode (Text.pack code)
-      go options{optionAllowed = Set.insert valid (optionAllowed options)} rest
-    "--allow" : [] -> Left "pudu lint: --allow requires a warning code"
-    option : _ | "--" `Text.isPrefixOf` Text.pack option ->
-      Left ("pudu lint: unknown option " <> Text.pack option)
-    path : rest -> go options{optionPaths = path : optionPaths options} rest
+parseOptions arguments = do
+  (settings, paths) <- readOptions "pudu lint" lintOptions arguments
+  if null paths
+    then Left "usage: pudu lint [--json] [--fix] [--allow CODE] <path>..."
+    else Right (foldl (flip ($)) (Options HumanOutput False Set.empty paths) settings)
+
+lintOptions :: Map.Map Text (OptionForm (Options -> Options))
+lintOptions = Map.fromList
+  [ ("--json", Switch (\options -> options{optionFormat = JsonOutput}))
+  , ("--fix", Switch (\options -> options{optionFix = True}))
+  , ("--allow", Taking "a warning code" $ \code -> do
+      valid <- warningCode code
+      Right (\options -> options{optionAllowed = Set.insert valid (optionAllowed options)}))
+  ]
 
 discoverPaths :: [FilePath] -> IO (Either Text [FilePath])
 discoverPaths asked = do
@@ -336,29 +331,8 @@ persistFixes reports = foldM persist (Right []) (Map.toAscList byPath)
       else do
         written <- replaceFile path updated
         pure $ case written of
-          Left problem -> Left problem
+          Left problem -> Left ("pudu lint: cannot replace " <> Text.pack path <> ": " <> Text.pack (show problem))
           Right () -> Right (changed <> [path])
-
-replaceFile :: FilePath -> Text -> IO (Either Text ())
-replaceFile path contents = do
-  permissions <- getPermissions path
-  attempted <- try $ bracketOnError
-    (openTempFile (takeDirectory path) (takeFileName path <> ".pudu-lint"))
-    cleanup
-    (\(temporary, handle) -> do
-      hSetEncoding handle utf8
-      TextIO.hPutStr handle contents
-      hClose handle
-      setPermissions temporary permissions
-      renameFile temporary path)
-  pure $ case attempted of
-    Left problem -> Left ("pudu lint: cannot replace " <> Text.pack path <> ": " <> Text.pack (show (problem :: IOException)))
-    Right () -> Right ()
- where
-  cleanup (temporary, handle) = do
-    _ <- try (hClose handle) :: IO (Either IOException ())
-    _ <- try (removeFile temporary) :: IO (Either IOException ())
-    pure ()
 
 renderResult :: RenderStyle -> Options -> [FilePath] -> Analysis -> LintCommandResult
 renderResult style options changed analysis =

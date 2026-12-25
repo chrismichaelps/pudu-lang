@@ -79,6 +79,8 @@ import Pudu.Package.ScaleSpec (packageScaleProperties)
 import Pudu.PackageSpec (packageProperties)
 import Pudu.Cli.JudgeSpec (judgeProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
+import Pudu.Cli.OptionsSpec (optionProperties)
+import Pudu.Cli.ReplaceSpec (replaceProperties)
 import Pudu.LintSpec (lintProperties)
 import Pudu.Foreign.SlotSpec (slotProperties)
 import Pudu.Foreign.OwnershipSpec (ownershipProperties)
@@ -186,7 +188,7 @@ runTests = do
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
   packageOutcomes <- traverse (uncurry check) (packageProperties <> packageScaleProperties)
-  lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties)
+  lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties <> optionProperties <> replaceProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties
   cursorOutcomes <- traverse (uncurry check) cursorProperties

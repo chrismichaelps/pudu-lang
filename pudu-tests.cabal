@@ -49,6 +49,8 @@ test-suite pudu-test
     Pudu.PackageSpec
     Pudu.Cli.JudgeSpec
     Pudu.Cli.LintSpec
+    Pudu.Cli.OptionsSpec
+    Pudu.Cli.ReplaceSpec
     Pudu.LintSpec
     Pudu.DecimalLiteralSpec
     Pudu.VersionSpec
