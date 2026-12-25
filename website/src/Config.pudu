@@ -16,10 +16,14 @@ export type Config = {
   cataloguePath: Str,
   packagesPath: Str,
   docsPath: Str,
+  blogPath: Str,
   releasesPath: Str,
   documentsPath: Str,
   releaseNotesPath: Str,
   siteUrl: Str,
+  /// The version every asset address names, or `local` for a site served from
+  /// its sources.
+  assetVersion: Str,
   log: Logging,
   playground: Playground
 }
@@ -170,10 +174,12 @@ fn loadWith(playground: &Playground) -> Result[Config, SiteError.SiteError] {
       cataloguePath: Env.variableOr("PUDU_CATALOG_PATH", "website/data/api.json"),
       packagesPath: Env.variableOr("PUDU_PACKAGES_PATH", "website/data/packages"),
       docsPath: Env.variableOr("PUDU_DOCS_PATH", "website/docs"),
+      blogPath: Env.variableOr("PUDU_BLOG_PATH", "website/blog"),
       releasesPath: Env.variableOr("PUDU_RELEASES_PATH", "website/data/releases.json"),
       documentsPath: Env.variableOr("PUDU_DOCUMENTS_PATH", "."),
       releaseNotesPath: Env.variableOr("PUDU_RELEASE_NOTES_PATH", "packages/pudu/v0.1/release-notes"),
       siteUrl: baseUrl(textOf(&written, "PUDU_SITE_URL")),
+      assetVersion: Env.variableOr("PUDU_ASSET_VERSION", "local"),
       log: Logging {
         level: textOf(&written, "PUDU_SITE_LOG_LEVEL").trim().toLower(),
         format: textOf(&written, "PUDU_SITE_LOG_FORMAT").trim().toLower(),

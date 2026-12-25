@@ -6,6 +6,7 @@ import Std.Http.Server.Route as Route
 import Std.Option as Option
 import Std.Text as Text
 import Std.Url as Url
+import Domain.ProjectTab as ProjectTab
 import Service.Packages as Packages
 import View.Packages.Catalog as PackageCatalog
 import View.Packages.Discussion as PackageDiscussion
@@ -15,13 +16,12 @@ import View.Packages.Source as PackageSource
 
 /// What the package pages are rendered from. `packages` is the index a page
 /// finds its project in; `detail` fills a found project with what one tab
-/// shows (`overview`, `releases`, `source` with its file, `docs`, `tickets`,
-/// `contributions`), so an index that holds only what listing needs can still
-/// answer every tab. The complete local site passes a project through unchanged.
+/// shows, the source tab with the file asked for, so an index that holds only
+/// what listing needs can still answer every tab. The complete local site passes a project through unchanged.
 export type Pages = {
   siteUrl: Str,
   packages: Packages.Packages,
-  detail: fn(Packages.Project, Str, Str) -> Packages.Project,
+  detail: fn(Packages.Project, ProjectTab.TabKind, Str) -> Packages.Project,
   missing: fn(Str) -> Http.Response
 }
 
@@ -29,35 +29,52 @@ export type Pages = {
 /// routes are tried in order, so the longer patterns come first.
 export fn routes(pages: &Pages) -> Array[Route.Route] {
   let held = *pages
+  var talks: Array[Route.Route] = []
+  for talk in ProjectTab.TALKS { talks = talks.concat(talkRoutes(&held, talk)) }
+  tabRoutes(&held).concat(talks).concat(ownerRoutes(&held))
+}
+
+/// The tabs that show a project's own release.
+fn tabRoutes(pages: &Pages) -> Array[Route.Route] {
+  let held = *pages
   [
     Route.get("/:handle/:project/source/*file", fn(asked: Route.Request) -> Http.Response {
         source(&held, &asked, Url.decodeComponent(Option.unwrapOr(Route.param(&asked, "file"), "")))
       }),
     Route.get("/:handle/:project/source", fn(asked: Route.Request) -> Http.Response { source(&held, &asked, "") }),
     Route.get("/:handle/:project/docs", fn(asked: Route.Request) -> Http.Response {
-        let Some(project) = found(&held, &asked, "docs", "") else { return missing(&held, &asked) }
+        let Some(project) = found(&held, &asked, ProjectTab.Docs, "") else { return missing(&held, &asked) }
         Reply.page(200, PackageReference.page(held.siteUrl, &held.packages, &project))
       }),
     Route.get("/:handle/:project/releases", fn(asked: Route.Request) -> Http.Response {
-        let Some(project) = found(&held, &asked, "releases", "") else { return missing(&held, &asked) }
+        let Some(project) = found(&held, &asked, ProjectTab.Releases, "") else { return missing(&held, &asked) }
         Reply.page(200, PackageProject.releases(held.siteUrl, &held.packages, &project))
+      })
+  ]
+}
+
+/// The pages of one kind of conversation: its listing, the listing's further
+/// pages, and one conversation.
+fn talkRoutes(pages: &Pages, talk: ProjectTab.Talk) -> Array[Route.Route] {
+  let held = *pages
+  let base = "/:handle/:project/" + ProjectTab.tabOf(talk.tab).segment
+  [
+    Route.get(base + "/page/:page", fn(asked: Route.Request) -> Http.Response {
+        let page = pageOf(Option.unwrapOr(Route.param(&asked, "page"), ""))
+        if page < 2 { missing(&held, &asked) } else { talkListing(&held, &asked, talk, page) }
       }),
-    Route.get("/:handle/:project/tickets/page/:page", fn(asked: Route.Request) -> Http.Response {
-        discussion(&held, &asked, "tickets", "", pageOf(Option.unwrapOr(Route.param(&asked, "page"), "")))
+    Route.get(base + "/:number", fn(asked: Route.Request) -> Http.Response {
+        talkDetail(&held, &asked, talk, Option.unwrapOr(Route.param(&asked, "number"), ""))
       }),
-    Route.get("/:handle/:project/tickets/:number", fn(asked: Route.Request) -> Http.Response {
-        discussion(&held, &asked, "tickets", Option.unwrapOr(Route.param(&asked, "number"), ""), 1)
-      }),
-    Route.get("/:handle/:project/tickets", fn(asked: Route.Request) -> Http.Response { discussion(&held, &asked, "tickets", "", 1) }),
-    Route.get("/:handle/:project/contributions/page/:page", fn(asked: Route.Request) -> Http.Response {
-        discussion(&held, &asked, "contributions", "", pageOf(Option.unwrapOr(Route.param(&asked, "page"), "")))
-      }),
-    Route.get("/:handle/:project/contributions/:number", fn(asked: Route.Request) -> Http.Response {
-        discussion(&held, &asked, "contributions", Option.unwrapOr(Route.param(&asked, "number"), ""), 1)
-      }),
-    Route.get("/:handle/:project/contributions", fn(asked: Route.Request) -> Http.Response { discussion(&held, &asked, "contributions", "", 1) }),
+    Route.get(base, fn(asked: Route.Request) -> Http.Response { talkListing(&held, &asked, talk, 1) })
+  ]
+}
+
+fn ownerRoutes(pages: &Pages) -> Array[Route.Route] {
+  let held = *pages
+  [
     Route.get("/:handle/:project", fn(asked: Route.Request) -> Http.Response {
-        let Some(project) = found(&held, &asked, "overview", "") else { return missing(&held, &asked) }
+        let Some(project) = found(&held, &asked, ProjectTab.Overview, "") else { return missing(&held, &asked) }
         Reply.page(200, PackageProject.overview(held.siteUrl, &held.packages, &project))
       }),
     Route.get("/:handle/page/:page", fn(asked: Route.Request) -> Http.Response {
@@ -86,7 +103,7 @@ fn missing(pages: &Pages, asked: &Route.Request) -> Http.Response {
 
 /// The project a request names, filled for one tab. Only `@owner` handles name
 /// projects, so no other path reaches the index.
-fn found(pages: &Pages, asked: &Route.Request, tab: Str, file: Str) -> Option[Packages.Project] {
+fn found(pages: &Pages, asked: &Route.Request, tab: ProjectTab.TabKind, file: Str) -> Option[Packages.Project] {
   let handle = Option.unwrapOr(Route.param(asked, "handle"), "")
   if !handle.startsWith("@") { return None }
   let project = Packages.find(&pages.packages, handle, Option.unwrapOr(Route.param(asked, "project"), ""))?
@@ -95,22 +112,23 @@ fn found(pages: &Pages, asked: &Route.Request, tab: Str, file: Str) -> Option[Pa
 }
 
 fn source(pages: &Pages, asked: &Route.Request, file: Str) -> Http.Response {
-  let Some(project) = found(pages, asked, "source", file) else { return missing(pages, asked) }
+  let Some(project) = found(pages, asked, ProjectTab.Source, file) else { return missing(pages, asked) }
   match PackageSource.page(pages.siteUrl, &pages.packages, &project, file) {
     case Some(page) => Reply.page(200, page)
     case None => missing(pages, asked)
   }
 }
 
-fn discussion(pages: &Pages, asked: &Route.Request, kind: Str, number: Str, page: Int) -> Http.Response {
-  let Some(project) = found(pages, asked, kind, number) else { return missing(pages, asked) }
-  let records = if kind == "tickets" { project.tickets } else { project.contributions }
-  if number.isEmpty() {
-    if page < 1 || page > PackageDiscussion.pages(records.length()) || (asked.path.contains("/page/") && page < 2) { return missing(pages, asked) }
-    return Reply.page(200, PackageDiscussion.listingPage(pages.siteUrl, &pages.packages, &project, kind, page))
-  }
-  match Packages.discussion(&records, number) {
-    case Some(record) => Reply.page(200, PackageDiscussion.detail(pages.siteUrl, &pages.packages, &project, kind, &record))
+fn talkListing(pages: &Pages, asked: &Route.Request, talk: ProjectTab.Talk, page: Int) -> Http.Response {
+  let Some(project) = found(pages, asked, talk.tab, "") else { return missing(pages, asked) }
+  if page > PackageDiscussion.pages(&project, talk.kind) { return missing(pages, asked) }
+  Reply.page(200, PackageDiscussion.listing(pages.siteUrl, &pages.packages, &project, talk.kind, page))
+}
+
+fn talkDetail(pages: &Pages, asked: &Route.Request, talk: ProjectTab.Talk, number: Str) -> Http.Response {
+  let Some(project) = found(pages, asked, talk.tab, number) else { return missing(pages, asked) }
+  match Packages.discussion(&PackageDiscussion.records(&project, talk.kind), number) {
+    case Some(record) => Reply.page(200, PackageDiscussion.detail(pages.siteUrl, &pages.packages, &project, talk.kind, &record))
     case None => missing(pages, asked)
   }
 }

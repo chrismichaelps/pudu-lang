@@ -1,0 +1,447 @@
+.playground-gutter,
+.playground-highlight,
+.playground-source {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--editor-size, 16px);
+  line-height: var(--editor-line, 24px);
+  tab-size: 2;
+  -moz-tab-size: 2;
+  font-variant-ligatures: none;
+}
+
+.playground-source {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 18px var(--gutter);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--ink);
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  outline: none;
+}
+
+.has-playground-script .playground-source {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.has-playground-script .playground-source::selection {
+  background: rgba(120, 146, 255, .38);
+  -webkit-text-fill-color: transparent;
+}
+
+.playground-source:focus-visible {
+  outline: 0;
+}
+
+.playground-editor {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.playground-gutter {
+  display: none;
+  flex: 0 0 auto;
+  min-width: 3.6em;
+  padding: 18px 0 64px 8px;
+  color: var(--faint);
+  text-align: right;
+  overflow: hidden;
+  user-select: none;
+  white-space: pre;
+}
+
+.shows-lines .playground-gutter {
+  display: block;
+}
+
+.shows-lines .playground-source,
+.shows-lines .playground-highlight {
+  padding-left: 18px;
+}
+
+.playground-gutter .has-error {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.playground-gutter .has-warning {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.playground-gutter .is-current {
+  color: var(--ink);
+}
+
+.playground-code {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.playground-highlight {
+  position: absolute;
+  inset: 0;
+  padding: 18px var(--gutter);
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ink);
+  white-space: pre;
+}
+
+.playground-highlight code {
+  display: block;
+  font: inherit;
+  white-space: pre;
+  will-change: transform;
+}
+
+.playground-marks {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.playground-line {
+  position: absolute;
+  left: 0;
+  width: 100000px;
+  background: rgba(255, 255, 255, .05);
+}
+
+.playground-mark {
+  position: absolute;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  background-size: 6px 4px;
+}
+
+.playground-mark.is-error {
+  background-image: url("data:image/svg+xml, %3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 3 L1.5 1 L3 3 L4.5 1 L6 3' fill='none' stroke='%23ff9c94' stroke-width='1.1'/%3E%3C/svg%3E");
+}
+
+.playground-mark.is-warning {
+  background-image: url("data:image/svg+xml, %3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 3 L1.5 1 L3 3 L4.5 1 L6 3' fill='none' stroke='%23f0c36a' stroke-width='1.1'/%3E%3C/svg%3E");
+}
+
+.playground-marks.is-stale .playground-mark {
+  opacity: .35;
+}
+
+.playground-jump {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.playground-jump:hover {
+  color: var(--accent-text);
+}
+
+.playground-link {
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: .875rem/20px var(--mono);
+  resize: vertical;
+}
+
+.playground-dialog {
+  width: min(640px, calc(100vw - 32px));
+  margin-top: 90px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: #1b1b1b;
+  color: var(--ink);
+}
+
+.playground-dialog::backdrop {
+  background: rgba(39, 40, 44, .8);
+}
+
+.playground-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.playground-dialog-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.playground-dialog-head form {
+  margin: 0 0 0 auto;
+}
+
+.playground-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.playground-dialog-body {
+  padding: 20px;
+}
+
+.playground-dialog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.playground-dialog-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.playground-choice {
+  display: flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.playground-choice button,
+.playground-default {
+  min-height: 34px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.playground-choice button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--accent-text);
+}
+
+.playground-default {
+  margin-left: auto;
+  background: var(--soft);
+  font-size: .8125rem;
+}
+
+.playground-default + form {
+  margin-left: 0;
+}
+
+.playground-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+}
+
+.playground-setting select {
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+
+.playground-setting input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.playground-completion {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  max-width: calc(100vw - 16px);
+  font-size: 13px;
+}
+
+.playground-completion[hidden] {
+  display: none;
+}
+
+.playground-completion ul {
+  min-width: 220px;
+  max-width: 320px;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.playground-completion li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.playground-completion li[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.playground-completion li:hover {
+  background: var(--soft);
+}
+
+.completion-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.completion-label mark {
+  background: none;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.completion-kind {
+  flex: 0 0 auto;
+  color: var(--faint);
+  font-family: var(--sans);
+  font-size: 11px;
+}
+
+.completion-details {
+  width: 300px;
+  max-height: 240px;
+  margin-left: 4px;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.completion-details[hidden] {
+  display: none;
+}
+
+.completion-detail {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.completion-details p {
+  margin: 0 0 6px;
+}
+
+.playground-tip {
+  position: absolute;
+  z-index: 40;
+  max-width: min(520px, calc(100vw - 16px));
+  max-height: 320px;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.playground-tip[hidden] {
+  display: none;
+}
+
+.playground-tip p {
+  margin: 0 0 6px;
+}
+
+.playground-tip p:last-child {
+  margin-bottom: 0;
+}
+
+.playground-tip pre {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--code);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.playground-tip code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.playground-tip-problem {
+  padding-left: 8px;
+  border-left: 3px solid var(--bad);
+  white-space: pre-wrap;
+}
+
+.playground-tip-problem.is-warning {
+  border-left-color: var(--warn);
+}
+
+.playground-signature code strong {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+@media (forced-colors: active) {
+  .playground-source,
+    .has-playground-script .playground-source {
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+@media (forced-colors: active) {
+  .playground-highlight {
+    display: none;
+  }
+}
