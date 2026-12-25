@@ -247,3 +247,11 @@ and can give the same export diagnostic for empty and populated namespaces.
 ## Numeric method typing (#1218)
 
 `memberType` types a member of Int or Float64 from the method table through its signature, so arguments and answers are checked the same way for both receivers. `builtinMethodNames` lists the Int and Float64 method names from the table.
+
+## Member typing on open receivers and joined elements (#1255, #1256)
+
+`memberType` queues a member of an open variable through `addMemberWait` instead of answering an unchecked fresh variable. `join` requires `Str` or `dynamic` elements: an open element type becomes `Str`, a `dynamic` element is accepted because it may hold text that only the running program knows (`join` stops with `E7001` when a member does not hold text), and any other element type is refused with `E3121`, whose help is to turn each element into text with `.map(fn(each) => each.toText())`.
+
+Resolved Grill Log. Typing `join` from its separator alone accepted arrays that stop the program when it runs.
+
+Resolved Grill Log. Q: Why are `dynamic` elements accepted? A: A `dynamic` element that holds text joins today, and refusing it would reject a working program.

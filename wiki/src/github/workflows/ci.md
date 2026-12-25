@@ -124,3 +124,9 @@ belongs with the website scripts, where the normalizer it covers lives.
 ## Package index retries (#1207)
 
 - The `build` job's `cabal update` step retries after 20 seconds and then 60 seconds when the package index mirror refuses a request with 403. A third refusal fails the job. Signature checks on the index are unchanged.
+
+## Run concurrency (#1321)
+
+The workflow holds one concurrency group per pull request. A new push to the pull request cancels the run of the commit it replaces, so replaced runs no longer queue macOS machines. Runs for `dev` and `main` use their own group and are never cancelled by this rule.
+
+Resolved Grill Log: **Q:** Stop replaced runs on `dev` as well? **A:** Rejected. Each merge into `dev` must keep its own result, so `dev` runs are never cancelled.

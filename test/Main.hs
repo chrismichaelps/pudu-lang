@@ -75,6 +75,7 @@ import Pudu.Compiler.LiteralsSpec (literalsProperties)
 import Pudu.Compiler.ProgramSpec (programProperties)
 import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
 import Pudu.Cli.InitSpec (initProperties)
+import Pudu.Package.ScaleSpec (packageScaleProperties)
 import Pudu.PackageSpec (packageProperties)
 import Pudu.Cli.JudgeSpec (judgeProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
@@ -183,7 +184,7 @@ runTests = do
   literalsOutcomes <- traverse (uncurry check) literalsProperties
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
-  packageOutcomes <- traverse (uncurry check) packageProperties
+  packageOutcomes <- traverse (uncurry check) (packageProperties <> packageScaleProperties)
   lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties

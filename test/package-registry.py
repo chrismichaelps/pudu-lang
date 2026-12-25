@@ -260,6 +260,11 @@ def main():
         code, out = run(["release", "1.0.2"], lib)
         check("a release refuses a working tree with changes", code != 0 and "not committed" in out, out)
         (lib / "pudu.toml").write_text(manifest)
+        (lib / "pudu.toml").write_text(manifest + '\n[dependencies]\nnear = { path = "../near" }\n')
+        git(lib, "commit", "-qam", "depend on a directory")
+        code, out = run(["release", "1.0.1"], lib)
+        check("a release that depends on a directory is refused by name", code != 0 and "@owner/repo" in out and "near" in out, out)
+        git(lib, "reset", "-q", "--hard", "HEAD~1")
         code, out = run(["search", "json"], lib)
         check("search finds the package by its topic", code == 0 and "@alice/json-kit" in out, out)
         GitHub.seen.clear()
@@ -313,7 +318,7 @@ def main():
         code, out = run(["upgrade"], app, {"PUDU_MIN_RELEASE_AGE": "0"})
         check("upgrade raises the requirement and names the major version", code == 0 and "a new major version" in out and '"^2.0.0"' in (app / "pudu.toml").read_text(), out)
         git(lib, "push", "-q", "origin", ":refs/tags/v2.0.0")
-        shutil.rmtree(work / "home" / "cache" / "checkouts")
+        shutil.rmtree(work / "home" / "cache" / "trees")
         shutil.rmtree(app / "deps")
         code, out = run(["install"], app)
         check("a deleted tag still installs from the lock and the cached clone", code == 0 and (app / "deps" / "@alice" / "json-kit").exists(), out)
@@ -324,7 +329,7 @@ def main():
         code, out = run(["install", "@alice/json-kt"], fresh, {"PUDU_MIN_RELEASE_AGE": "0"})
         check("a repository that does not exist is named in the error", code != 0 and "json-kt" in out and "not a repository" in out, out)
 
-        checkouts = work / "home" / "cache" / "checkouts"
+        checkouts = work / "home" / "cache" / "trees"
         for parse in checkouts.glob("*/*/src/JsonKit/Parse.pudu"):
             parse.write_text(parse.read_text() + "// injected\n")
         shutil.rmtree(app / "deps")
