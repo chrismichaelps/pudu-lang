@@ -12,6 +12,7 @@ tags: [changelog]
 - A report made after an entry's text is moved to where the entry ends, and only the first of the misplaced ones is kept. A declaration's own report stays where it is. See [[Repl Place]] and [[Diagnostic]]. refs #1277
 - Unsolved types shown together are named from `a` in reading order, skipping declared parameter names. See [[Type Naming]]. refs #1277
 - `:info` shows a template as it was written and `:browse` lists it. Importing the same module again at the prompt is accepted and changes nothing. See [[Repl Authored]] and [[Repl Lookup]]. refs #1277
+- A match arm, `else` branch, or array or set element whose type disagrees is reported where it is written. refs #1277
 
 ## Unreleased — A prepared program starts from its image (#1376)
 

@@ -9,7 +9,7 @@ module Pudu.Type.Check.Expression
   , checkExpression
   ) where
 
-import Control.Monad (foldM, unless, when)
+import Control.Monad (unless, when)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -105,7 +105,9 @@ import Pudu.Type.Check.Place
   )
 import Pudu.Type.Check.Expression.Control
   ( aroundLoop
+  , answerSpan
   , checkArms
+  , joinTypes
   , lambdaType
   , literalIndex
   )
@@ -347,15 +349,11 @@ inferExpression around declared rigid spanValue expression = case expression of
   TupleExpression members -> TupleTypeValue <$> mapM (checkExpression around declared rigid) members
   ArrayExpression members -> do
     elementTypes <- mapM (checkExpression around declared rigid) members
-    inferredElementType <- case elementTypes of
-      [] -> freshVariable
-      first : rest -> foldM (unify spanValue) first rest
+    inferredElementType <- joinTypes (zip (map locatedSpan members) elementTypes)
     pure (NominalType "Array" [inferredElementType])
   SetExpression members -> do
     elementTypes <- mapM (checkExpression around declared rigid) members
-    inferredElementType <- case elementTypes of
-      [] -> freshVariable
-      first : rest -> foldM (unify spanValue) first rest
+    inferredElementType <- joinTypes (zip (map locatedSpan members) elementTypes)
     pure (NominalType "Set" [inferredElementType])
   MacroCall _ _ -> pure ErrorType
   ComptimeForExpression loop -> do
@@ -395,7 +393,7 @@ inferExpression around declared rigid spanValue expression = case expression of
         pure UnitTypeValue
       Just branch -> do
         elseType <- checkExpression around declared rigid branch
-        unified <- unify spanValue thenType elseType
+        unified <- unify (answerSpan branch) thenType elseType
         validateIntegerLiteralsSince branchCheckpoint
         resolvedThen <- zonk thenType
         resolvedElse <- zonk elseType
@@ -416,7 +414,7 @@ inferExpression around declared rigid spanValue expression = case expression of
       Nothing -> pure UnitTypeValue
       Just branch -> do
         elseType <- checkExpression around declared rigid branch
-        unified <- unify spanValue thenType elseType
+        unified <- unify (answerSpan branch) thenType elseType
         resolvedThen <- zonk thenType
         resolvedElse <- zonk elseType
         case (resolvedThen, resolvedElse) of
@@ -437,7 +435,7 @@ inferExpression around declared rigid spanValue expression = case expression of
         the only available answer would be to refuse the match entirely. -}
     subjectType <- throughBorrow (locatedSpan scrutinee) borrowed
     subjectEnd <- integerLiteralCheckpoint
-    result <- checkArms (checkExpression around declared rigid) declared rigid spanValue subjectType arms
+    result <- checkArms (checkExpression around declared rigid) declared rigid subjectType arms
     finalizeIntegerLiteralsBetween subjectCheckpoint subjectEnd
     resolvedSubject <- zonk subjectType
     checkExhaustive declared spanValue resolvedSubject arms

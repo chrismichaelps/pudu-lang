@@ -78,6 +78,8 @@ checkExpression :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> Locate
   discharge before those bounds are restored. The binder retains error poison on
   a source mismatch so body uses do not repeat the same defect.
 
+- Branches of `if`, `if let`, and `match`, and the elements of arrays and sets, are joined through `joinTypes` of [[Type Check Expression Control]], so a disagreeing one is reported where it is written.
+
 ### Linkage
 
 - **Requires:** [[Type Env]], [[Type Formation]], [[Type Unify]], [[Type Check Rule]],
