@@ -101,6 +101,10 @@ Each row is one item of its workload. refs #1379
 
 - `pudu prepare` keeps each named program's image in the library's pack, so a later run of that program reads the image and stores nothing. Named programs start through `startProgram` and library modules compile through `compileProgramCached`. See [[Pudu CLI Prepare]]. refs #1376
 - The pack names each entry by the digest that ends its name, so entries whose names have a kind prefix, such as images and verdicts, are carried with the products. See [[Cache Pack]]. refs #1376
+## Unreleased — Shaping keeps its laws at the least Int (#1402)
+
+- Signed and radix rendering take the digits of a negative number from its text or from the non-positive side, so the least `Int` no longer overflows when negated. See [[Std Fmt]]. refs #1402
+- The laws of placement, numerals and the least `Int` are checked by [[UsesFmtLaws]] over every body, every width from 0 to 14, and the edge values of `Int`. The protocol spec expects zero broken laws. refs #1402
 
 ## Unreleased — A kept connection says it continues when its version closes by default (#1374)
 
