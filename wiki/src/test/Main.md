@@ -248,3 +248,9 @@ native drop programs.
 
 Resolved Grill Log: the ownership properties are ordinary properties, so the
 runner's label filter and report cover them without a new entry point.
+
+## Package scale properties (#1307)
+
+Register `packageScaleProperties` from [[Package Scale Spec]] with the other
+property families, so the solver, lock and install-scale properties run in
+focused and complete runs alike.

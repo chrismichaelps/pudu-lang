@@ -18,6 +18,9 @@ tags: [moc, module]
 
 - [[Type Check Reflection]] — owner-specific heterogeneous metadata iteration.
 - [[Type Check Receiver]] — specialization shared by called and captured methods.
+- [[Type Check Argument]] — argument order for calls, with function literals checked after the other arguments, which supply hints for their parameters.
+- [[Type Check Hint]] — the input type an unwritten function literal parameter takes when a read needs it.
+- [[Type Check Deferred]] — member, index, iteration and join reads on open receivers, settled later and finished at the end of the module.
 
 - [[Type Literal Frontier]] · [[Type Literal Frontier Spec]] — bounded deferred-literal selection.
 
@@ -53,7 +56,7 @@ tags: [moc, module]
 - [[Type Check Safety]] — compile-time purity and unsafe capabilities, the two transitive checks of what a body may reach.
 - [[Type Check Iteration]] — what a `for` loop's binder takes, from the value beside it.
 - [[Type Check Method]] — trait and implementation methods, `Self`, and inherited defaults.
-- [[Type Check Subscript]] — `[]` through `Std.Index`, key shapes, and the refusal of several indices on a built-in.
+- [[Type Check Subscript]] — `[]` through `Std.Index`, key shapes, one-index and several-index reads, and open receivers that queue.
 - [[Type Check Bitwise]] — `|`, `&` and `^` on two integers of one type; `Bool` gets a logical-operator hint (E3119).
 - [[Type Check Inherit]] — which defaults an implementation inherits, `Self`'s arguments, and renaming a default's parameters apart.
 - [[Type Check Import]] — body-free canonical interface installation and trait-scope filtering.

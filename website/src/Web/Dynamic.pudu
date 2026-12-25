@@ -9,6 +9,7 @@ import Std.Option as Option
 import Std.Text as Text
 import App.Dynamic as DynamicApp
 import App.Messages as Messages
+import Domain.ProjectTab as ProjectTab
 import PuduLangMediator.Mediator as Mediator
 import PuduLangMediator as Messaging
 import Service.LivePackages as LivePackages
@@ -18,6 +19,7 @@ import View.Dynamic as DynamicView
 import View.Packages.Suggest as PackageSuggest
 import Web.Access as Access
 import Web.Answers as Answers
+import Web.Assets as WebAssets
 import Web.PackagePages as PackagePages
 import Web.Playground as PlaygroundWeb
 
@@ -72,7 +74,7 @@ export fn routes(app: &DynamicApp.App) -> Route.Router {
 /// The function's answer to a request, with its access event written.
 export fn answer(app: &DynamicApp.App, request: Route.Request) -> Http.Response {
   let router = routes(app)
-  Access.around(&app.logs.requests, request, fn(passed: Route.Request) -> Http.Response { Route.dispatch(&router, passed) })
+  WebAssets.versioned(Access.around(&app.logs.requests, request, fn(passed: Route.Request) -> Http.Response { Route.dispatch(&router, passed) }), app.edge.assetVersion)
 }
 
 /// The function's answer to a request for a page.
@@ -127,7 +129,7 @@ fn packagePage(app: &DynamicApp.App, asked: Route.Request) -> Http.Response {
   let pages = PackagePages.Pages {
     siteUrl: held.siteUrl,
     packages: view.packages,
-    detail: fn(project: Packages.Project, tab: Str, file: Str) -> Packages.Project { LivePackages.detail(&held.live, &held.packages, &project, tab, file) },
+    detail: fn(project: Packages.Project, tab: ProjectTab.TabKind, file: Str) -> Packages.Project { LivePackages.detail(&held.live, &held.packages, &project, tab, file) },
     missing: fn(path: Str) -> Http.Response { packageMissing(held.siteUrl, path) }
   }
   let answered = Route.dispatch(&Route.withFallback(&Route.routing(&PackagePages.routes(&pages)), fn(other: Route.Request) -> Http.Response { packageMissing(held.siteUrl, other.path) }), asked)

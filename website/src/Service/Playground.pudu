@@ -94,7 +94,7 @@ export fn remote(endpoint: &Remote.Endpoint, limits: &Play.Limits) -> Runner {
 ///
 /// The examples are the programs run most, and every reader who opens one and
 /// presses Run asks for the same answer. Answers are kept by the SHA-256 of the
-/// action and the program, only when running it again would answer the same
+/// action, the arguments, and the program, only when running it again would answer the same
 /// way, and at most `capacity` of them, the least recently used going first.
 /// Questions pass straight through: they are asked while a program changes,
 /// so the same one is rarely asked twice.
@@ -104,7 +104,7 @@ export fn remembering(inner: &Runner, capacity: Int) -> Runner {
   let lock = Sync.mutex()
   let answers: Sync.Cell[Cache.LruCache[Str, Play.Outcome]] = Sync.cell(Cache.withCapacity(capacity))
   let answer = fn(submission: Play.Submission, client: Str) -> Play.Outcome {
-    let key = Crypto.sha256Hex(Play.actionName(&submission.action) + "\n" + submission.source)
+    let key = Crypto.sha256Hex(Play.actionName(&submission.action) + "\n" + submission.arguments + "\n" + submission.source)
     let known = Sync.withLock(&lock, fn() -> Option[Play.Outcome] {
         let held = Result.unwrapOr(Sync.get(&answers), Cache.withCapacity(capacity))
         let looked = Cache.get(&held, key)
@@ -191,9 +191,9 @@ export fn sandboxOf(settings: &Config.Playground) -> Sandbox.Settings {
 }
 
 /// Run or format what a reader submitted, or say why it was not.
-export fn run(playground: &Playground, source: Str, action: Play.Action, client: Str) -> Play.Outcome {
-  if !playground.enabled { return execute(&playground.runner, Play.Submission{source: "", moduleName: "", action: action}, client) }
-  match Play.accept(source, action, &playground.limits) {
+export fn run(playground: &Playground, source: Str, action: Play.Action, line: Str, client: Str) -> Play.Outcome {
+  if !playground.enabled { return execute(&playground.runner, Play.Submission{source: "", moduleName: "", action: action, arguments: ""}, client) }
+  match Play.acceptWith(source, action, line, &playground.limits) {
     case Err(reason) => Play.Refused(reason)
     case Ok(submission) => execute(&playground.runner, submission, client)
   }
@@ -201,7 +201,7 @@ export fn run(playground: &Playground, source: Str, action: Play.Action, client:
 
 /// Answer a question a reader's editor asked, or say why it was not.
 export fn ask(playground: &Playground, source: Str, asked: &Play.Question, client: Str) -> Play.Answer {
-  if !playground.enabled { return question(&playground.runner, Play.Submission{source: "", moduleName: "", action: Play.Run}, *asked, client) }
+  if !playground.enabled { return question(&playground.runner, Play.Submission{source: "", moduleName: "", action: Play.Run, arguments: ""}, *asked, client) }
   let checked = match Play.askable(asked) {
     case Ok(value) => value
     case Err(reason) => { return Play.NotAnswered(reason) }

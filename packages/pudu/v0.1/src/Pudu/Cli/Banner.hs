@@ -13,6 +13,7 @@ import Control.Exception (bracket_)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
+import Pudu.Cli.Usage (UsageRow (..), usageSections)
 import System.IO (hFlush, hIsTerminalDevice, stdin, stdout)
 
 -- | Exact 14x14 pixel mask sampled from website/public/assets/pudu-lang-full-logo.png.
@@ -163,46 +164,10 @@ headerLinesFor useColor wave version =
   in zipWith (\l r -> "  " <> l <> "   " <> r) logo sideInfo
 
 commandSections :: Bool -> [Text]
-commandSections useColor =
-  [ ""
-  , sectionHeader useColor "Run & Build"
-  , cmdRow useColor "pudu [repl] [file]" "start the puduci interactive session"
-  , cmdRow useColor "pudu check <file>..." "compile files and report diagnostics"
-  , cmdRow useColor "pudu run [--confined|--watch] <file>" "compile and execute main"
-  , cmdRow useColor "pudu build <file> [-o name]" "write a standalone bundled executable"
-  , cmdRow useColor "pudu build <file> --native" "compile to a native C11 executable"
-  , cmdRow useColor "pudu build <file> --native --target <platform>" "static library for an iOS host application"
-  , cmdRow useColor "pudu build <file> --runtime <path>" "attach to another runtime of the same version"
-  , cmdRow useColor "pudu doctor --native" "report the native toolchain against the platform ledger"
-  , cmdRow useColor "pudu test [path]..." "discover and execute test fixtures"
-  , cmdRow useColor "pudu explain <file>" "run a program and report execution cost"
-  , ""
-  , sectionHeader useColor "Desktop"
-  , cmdRow useColor "pudu desktop init <dir>" "scaffold a new Pudu Desktop WebView app"
-  , cmdRow useColor "pudu desktop dev" "run with hot reload, CSS swap & DevTools"
-  , cmdRow useColor "pudu desktop types" "generate strict TypeScript IPC bindings"
-  , cmdRow useColor "pudu desktop build | bundle" "package .app, .dmg, .deb, .rpm, AppImage, NSIS, MSI"
-  , cmdRow useColor "pudu desktop keygen|sign|delta|manifest" "sign and publish Ed25519 delta updates"
-  , ""
-  , sectionHeader useColor "Packages & Release"
-  , cmdRow useColor "pudu init [path] [--lib]" "initialize an application or library"
-  , cmdRow useColor "pudu install | uninstall" "manage pudu.toml & pudu.lock dependencies"
-  , cmdRow useColor "pudu update | upgrade" "refresh or raise locked dependencies"
-  , cmdRow useColor "pudu deps | tree" "list dependencies or render dependency tree"
-  , cmdRow useColor "pudu login | logout | whoami" "manage GitHub release identity"
-  , cmdRow useColor "pudu release <version>" "tag and publish a package release"
-  , ""
-  , sectionHeader useColor "Tools & Docs"
-  , cmdRow useColor "pudu fmt [--check|--stdout] <path>..." "format Pudu source files"
-  , cmdRow useColor "pudu lint [--json|--fix] <path>..." "analyze Pudu files or directories"
-  , cmdRow useColor "pudu doc [--json|--html] <file>..." "generate searchable API documentation"
-  , cmdRow useColor "pudu search <query> [file]..." "search published packages or type shapes"
-  , cmdRow useColor "pudu expand <file>" "print derive-generated implementations"
-  , cmdRow useColor "pudu api --json <file>..." "emit public API identities"
-  , cmdRow useColor "pudu lsp" "speak the Language Server Protocol over stdio"
-  , cmdRow useColor "pudu version | help" "print version or this help screen"
-  , ""
-  ]
+commandSections useColor = concatMap section usageSections <> [""]
+ where
+  section (title, rows) =
+    "" : sectionHeader useColor title : [cmdRow useColor (usageForm row) (usageSummary row) | row <- rows]
 
 -- | Render the static Pudu CLI help screen with pixelated "P" logo and grouped commands.
 renderHelp :: Bool -> Text -> [Text]

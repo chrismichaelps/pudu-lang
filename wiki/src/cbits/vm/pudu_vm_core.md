@@ -36,3 +36,16 @@ The file depends on the instruction set, arena, value, operations and frame head
 ## Referenced by
 
 [[Backend Runtime]]
+
+## Engine entries: limit and running (#1325)
+
+Every engine entry takes `limit` and `running`. `limit` is the number of back edges and calls the run may take;
+a negative value means no count. `running` is a word the caller sets to 0 to stop the run, or NULL for a run that
+cannot be stopped. When the count is spent, or `running` reads 0 at a back edge or a call, the run ends with
+fault 7. The evaluator reaches the entries through [[Eval Vm Engine]]. The JIT modes that read `running` are
+described in [[pudu-vm-jit]].
+
+Resolved 2026-12-24, refs #1325.
+
+- **Q:** Why check the stop word only at back edges and calls? **A:** Every unbounded run passes through one of
+  them, and a straight-line region has no point at which stopping it would matter.

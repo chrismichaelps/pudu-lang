@@ -19,7 +19,7 @@ escapes sampled directly from `website/public/assets/pudu-lang-full-logo.png`:
 
 Exports:
 - `renderLogo :: Bool -> [Text]` — renders the 7-row half-block pixelated `"P"` mark (TrueColor ANSI when `True`, plain Unicode blocks when `False`).
-- `renderHelp :: Bool -> Text -> [Text]` — renders the static CLI header (pixelated `"P"` side-by-side with title, version, and quickstart) plus grouped command sections.
+- `renderHelp :: Bool -> Text -> [Text]` — renders the static CLI header (pixelated `"P"` side-by-side with title, version, and quickstart) plus grouped command sections. The sections are read from [[CLI Usage]], so the help screen and the per-command help share one table.
 - `printHelp :: Bool -> Bool -> Text -> IO ()` — renders the CLI help screen; when animation is requested and stdout is a terminal, plays a fast ~210 ms in-place diagonal pixel-sweep reveal of the `"P"` mark using `\ESC[?25l` / `\ESC[7A` / `\ESC[?25h` (cursor restored via `bracket_`) before printing the command sections.
 - `printReplBanner :: Bool -> Bool -> Text -> IO ()` — plays the same pixelated `"P"` brand header beside `puduci` interactive session tips (`:?`, `:load`, `:type`, `:quit`) when running interactively in a TTY.
 
@@ -39,7 +39,7 @@ Exports:
 
 ## Dependencies and consumers
 
-Uses `Data.Text`. Consumed by `app/Main.hs`. Registered in [[Pudu Cabal Manifest]].
+Uses `Data.Text`. Command sections come from `usageSections` in [[CLI Usage]]. Consumed by `app/Main.hs`. Registered in [[Pudu Cabal Manifest]].
 
 ## Referenced by
 

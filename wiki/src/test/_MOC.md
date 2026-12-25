@@ -157,6 +157,7 @@ Compiler, evaluator, and harness test modules.
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
 - [[CLI Memory Tests]]
+- [[CLI Usage Tests]]
 - [[Cli Judge Spec]] — per-file answers keep file order, standing verdicts skip work, failures reach the caller.
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]
@@ -230,6 +231,7 @@ Compiler, evaluator, and harness test modules.
 - [[Lsp Scheduler Spec]]
 - [[Lsp Server Spec]]
 - [[Package Spec]]
+- [[Package Scale Spec]]
 - [[Repl Answer Spec]]
 - [[Repl Session Command Spec]]
 - [[Repl Session Common]]
@@ -244,6 +246,7 @@ Compiler, evaluator, and harness test modules.
 - [[Type Check Discard Spec]]
 - [[Type Check Function Generic Spec]]
 - [[Type Check Import Spec]]
+- [[Type Check Member Spec]]
 - [[Type Check Never Spec]]
 - [[Type Check Ownership Spec]]
 - [[Type Check Place Spec]]

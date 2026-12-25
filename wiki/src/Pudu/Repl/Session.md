@@ -31,6 +31,8 @@ data Session = Session
   , sessionLoaded :: !(Maybe LoadedModule)
   , sessionContext :: !CompileContext
   , sessionDependencies :: ![(Text, Module)]
+  , sessionDependencyTexts :: ![(Text, Text)]
+  , sessionKept :: !(Maybe KeptProgram)
   , sessionRetainedTypes :: !(Maybe TypeInfo)
   }
 data EntryKind = ImportEntry | DeclarationEntry | StatementEntry | ExpressionEntry
@@ -94,7 +96,7 @@ sessionExports :: Resolution -> [Text]
 
 ### Linkage
 
-- **Requires:** [[Compiler Pipeline]], [[Compiler Program]], [[Evaluator]], [[Lexer Facade]], [[Token]], [[Syntax Tree]], [[Name Resolution]], [[Source]], [[Parser Expression Recovery]], [[Repl Evaluation]], [[Eval Context]].
+- **Requires:** [[Compiler Pipeline]], [[Compiler Program]], [[Compiler Program Kept]], [[Evaluator]], [[Lexer Facade]], [[Token]], [[Syntax Tree]], [[Name Resolution]], [[Source]], [[Parser Expression Recovery]], [[Repl Evaluation]], [[Eval Context]].
 - **Consumed by:** [[Pudu REPL]], [[Repl Suggest]].
 
 ## Algorithm
@@ -198,3 +200,10 @@ See [[Bound Provider Delivery]].
 ## Templates, post-binding imports, and transient expressions
 
 `classifyEntry` and `extractEntryName` recognize `template` declarations alongside `type` and `fn`. Bare expression entries are evaluated without appending to `sessionStatements` (preventing repeated `W3004` warnings on subsequent turns), and imports or declarations submitted after local bindings re-link module frames while preserving live locals when retained types remain compatible.
+
+## Kept imports (#1273)
+
+The session holds `sessionKept`, the imported modules of its last compile, as a [[Compiler Program Kept]]. `sessionKept` is updated only by accepted submissions, so the next compile reuses each imported module that did not change. A rejected submission leaves it as it was. Whether dependencies changed while local values are retained is decided from their names and texts (`sessionDependencyTexts`), not by printing their trees.
+
+Resolved Grill Log: compare dependencies by name and text. _Rationale:_ the text is the exact input to compilation, and no tree needs to be rendered to decide that nothing changed. _Rejected:_ pretty-printing dependency trees to compare them.
+Resolved Grill Log: update the kept program only on acceptance. _Rationale:_ the kept program is the state of the last accepted compile, so a rejected entry cannot leave imports that the session does not hold. _Rejected:_ updating it on every submission.

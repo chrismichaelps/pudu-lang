@@ -294,6 +294,7 @@ compilerRules = Map.fromList
   , ("W3002", "discarded-persistent-result")
   , ("W3003", "manual-failure-propagation")
   , ("W3004", "discarded-value")
+  , ("W3008", "unknown-receiver")
   , (deprecatedUse, "deprecated-use")
   , (unstableUse, "unstable-use")
   , (sinceMissing, "missing-since")

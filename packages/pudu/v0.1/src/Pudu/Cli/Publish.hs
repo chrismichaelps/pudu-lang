@@ -27,7 +27,7 @@ import Control.Exception (IOException, try)
 import Control.Monad (unless, when)
 import qualified Data.ByteString as ByteString
 import Data.List (isPrefixOf, stripPrefix)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
@@ -38,7 +38,7 @@ import Pudu.Lsp.Json (Json (..), lookupField, textOf)
 import qualified Pudu.Lsp.Json as Json
 import Pudu.Package.Credentials (Credential (..), loadCredential, removeCredential, saveCredential)
 import Pudu.Package.Digest (treeFiles)
-import Pudu.Package.GitHubIndex (githubBase)
+import Pudu.Package.GitHubIndex (githubBase, unpublishable)
 import Pudu.Package.Http (Request (..), Response (..), send)
 import Pudu.Package.Identity (PackageId (..), defaultRoot, parsePackageId, renderPackageId)
 import Pudu.Package.Version (parseVersion)
@@ -232,6 +232,9 @@ release base api root manifest version notesFile = do
     Left problem -> failWith "release" ("the project is not a git repository: " <> problem)
     Right pending -> unless (Text.null pending) (failWith "release" "the working tree has changes not committed; commit them so the release is exactly what is on GitHub")
   notes <- maybe (pure "") (fmap Text.strip . TextIO.readFile) notesFile
+  case mapMaybe unpublishable (manifestDependencies manifest) of
+    [] -> pure ()
+    problems -> failWith "release" ("a release may depend only on packages named @owner/repo: " <> Text.intercalate "; " problems)
   warnOutsideRoot root manifest package
   verify root manifest
   let tag = "v" <> version

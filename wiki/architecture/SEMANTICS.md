@@ -97,6 +97,7 @@ Supporting judgements:
 - Inference never chooses an implicit lossy numeric conversion, trait implementation among overlapping candidates, or failure conversion lacking a unique `From` implementation.
 - Generalization occurs only for syntactic values at immutable `let` bindings; mutable bindings remain monomorphic to avoid unsound value restriction interactions.
 - Unresolved type variables at a public or statement boundary produce a diagnostic rather than defaulting, except an unsuffixed integer-literal variable defaults to `Int` when the value fits. Context may instead select any compiler-wired integer type; a suffix fixes that selection before context unification.
+- A function literal's unwritten parameter types come from the function it is passed to. A member read on a value whose type never settles is the warning `W3008` at the end of the module, not reported when the module already has an error, and `join` on an array whose elements are neither `Str` nor `dynamic` is `E3121`. A `dynamic` element may hold text, which only the running program knows, so there the checker accepts and `join` stops with `E7001` at run time when a member does not hold text. Every other element type is `E3121` at check time, a type parameter and an empty array of a known non-text type included.
 
 ## Expression Evaluation Order
 

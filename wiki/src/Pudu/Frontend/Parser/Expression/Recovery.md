@@ -36,6 +36,7 @@ skipToLineBoundary        :: Parser ()
 invalidAtCurrent          :: Parser (Located Expression)
 isRecoveryBoundary        :: TokenKind -> Bool
 unaryOperators            :: [SymbolKind]
+prefixPairs               :: [(SymbolKind, SymbolKind)]
 continuesAcrossLineBreak  :: TokenKind -> Bool
 isPrefixCapableBinary     :: TokenKind -> Bool
 mergedOrLeft              :: Span -> Span -> Span
@@ -65,6 +66,8 @@ mergedOrLeft              :: Span -> Span -> Span
 - The capability vocabulary is closed, and a name outside it is `E1044` where it was written.
 - `unaryOperators` is consulted only where an operand is expected. `&` and `*` are binary operators
   too, and position is the only thing that separates the readings.
+- `prefixPairs` lists the two-character symbols `&-` and `&*`, which open an expression as a reference to a prefixed operand. The parser, not the lexer, reads them this way, because only the parser knows whether an operand came before.
+
 - `continuesAcrossLineBreak` derives continuation from that same closed vocabulary: a binary
   symbol continues from the next line exactly when it has no prefix reading.
 - `isPrefixCapableBinary` names the three overlapping spellings, `-`, `&`, and `*`, so owner
