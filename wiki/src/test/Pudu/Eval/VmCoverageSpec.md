@@ -120,3 +120,8 @@ Resolved 2026-12-25, refs #1356, #1357.
 ## Text (#1360)
 
 - The property `texts` compares the text of `display` and `show` of integers, unsigned integers, `Bool`s, and texts inside loops, and the counts of `text.length()`, with the evaluator under `PUDU_VM=off`.
+## Entries over one array (#1363)
+
+- The property "vm coverage: entries of a loop over one array match the evaluator" enters a loop many times over one array, with writes to that array between the entries. Each entry must read the array as it stands at that entry, so a kept copy of an array the loop writes would fail the property. The values of every entry are compared with the evaluator under `PUDU_VM=off`. See [[Eval Vm Tagged Inputs]].
+
+Resolved 2026-12-25, refs #1363.

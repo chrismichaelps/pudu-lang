@@ -766,6 +766,7 @@ library
     Pudu.Eval.Vm.Tagged.Call
     Pudu.Eval.Vm.Tagged.Emit
     Pudu.Eval.Vm.Tagged.Function
+    Pudu.Eval.Vm.Tagged.Inputs
     Pudu.Eval.Vm.Tagged.Isa
     Pudu.Eval.Vm.Tagged.Kind
     Pudu.Eval.Vm.Tagged.Loops

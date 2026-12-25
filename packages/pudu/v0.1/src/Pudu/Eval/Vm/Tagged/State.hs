@@ -35,6 +35,8 @@ module Pudu.Eval.Vm.Tagged.State
   ) where
 
 import Data.Bits ((.&.))
+import Data.ByteString (ByteString)
+import qualified Data.ByteString.Internal as ByteString
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -42,6 +44,9 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Data.Word (Word16, Word64, Word8)
+import Foreign.Marshal.Array (pokeArray)
+import Foreign.Ptr (castPtr)
+import Foreign.Storable (sizeOf)
 import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
@@ -137,7 +142,8 @@ data Emitter = Emitter
   }
 
 data TaggedRegion = TaggedRegion
-  { trCode :: ![Word64]
+  { trProgram :: ~ByteString
+  -- ^ The instructions as the engine reads them, laid out at the first run.
   , trRegCount :: !Int
   , trSpans :: !(Map Int (Span, [Call]))
   -- ^ What an instruction that can fault stands for, and the calls lowered in
@@ -280,6 +286,10 @@ pin regs st = borrow regs st{tPinned = foldr Set.insert (tPinned st) regs}
 isPinned :: Word16 -> TState -> Bool
 isPinned reg st = Set.member reg (tPinned st)
 
+-- | Instruction words in memory, one after another.
+laidOut :: Int -> [Word64] -> ByteString
+laidOut count code = ByteString.unsafeCreate (count * sizeOf (0 :: Word64)) $ \target -> pokeArray (castPtr target) code
+
 finishRegion :: Span -> Layout -> TState -> Maybe TaggedRegion
 finishRegion sp layout st
   | tPc st >= 65535 = Nothing
@@ -291,7 +301,7 @@ finishRegion sp layout st
             ]
        in Just
             TaggedRegion
-              { trCode = reverse (tRevCode st)
+              { trProgram = laidOut (tPc st) (reverse (tRevCode st))
               , trRegCount = tNextReg st
               , trSpans = tSpans st
               , trSpan = sp

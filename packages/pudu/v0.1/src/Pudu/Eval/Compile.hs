@@ -39,7 +39,7 @@ import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
 import Pudu.Eval.Record (recordConstructor)
 import Pudu.Eval.Compile.Layout (slotLayout)
 import Pudu.Eval.Render (renderValue)
-import Pudu.Eval.Loop (LoopNeeds (..), evaluateFor, evaluateWhile)
+import Pudu.Eval.Loop (LoopNeeds (..), evaluateFor, evaluateWhile, forReads)
 import Pudu.Eval.Match (integerLiteralValue, literalValue, matchPattern)
 import Pudu.Eval.MultiMap (multiMapWrapper)
 import Pudu.Eval.Operator (applyUnary, checkedResult, combine, readIndex, readMember)
@@ -182,9 +182,10 @@ compileExpression walker located@(Located spanValue expression) = case expressio
     sequenceCode <- compileExpression walker iterated
     turn <- compileBlock walker body
     let needs = (walkLoopNeeds walker){loopBlock = const turn}
+        outer = forReads (locatedValue binder) body
     pure $ do
       sequence' <- sequenceCode
-      evaluateFor needs spanValue (fmap locatedValue label) binder sequence' body
+      evaluateFor needs outer spanValue (fmap locatedValue label) binder sequence' body
   IfLetExpression pattern' subject thenBlock elseBranch -> do
     subjectCode <- compileExpression walker subject
     taken <- compileBlock walker thenBlock

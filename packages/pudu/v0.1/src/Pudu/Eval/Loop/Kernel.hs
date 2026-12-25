@@ -1,5 +1,5 @@
 {-| @Eval.Loop.Kernel — complete pure regions and bounded closed function calls. -}
-module Pudu.Eval.Loop.Kernel (pureForArray, pureForRange, pureInfiniteLoop, pureLoop, pureWhileLet) where
+module Pudu.Eval.Loop.Kernel (forReads, pureForArray, pureForRange, pureInfiniteLoop, pureLoop, pureWhileLet) where
 
 import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -12,7 +12,7 @@ import GHC.IOArray (IOArray, newIOArray, unsafeReadIOArray, unsafeWriteIOArray)
 import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, descend, expectBool, integerKindAt
-  , carriedSums, inDeclaredRecord, lookupLocal, lookupModule, lookupName, passing, tally, updateExisting, envRecordFields, envEffects
+  , inDeclaredRecord, lookupLocal, lookupModule, lookupName, passing, tally, updateExisting, envRecordFields, envEffects
   )
 import Pudu.Diagnostic (Call (..), withCall)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
@@ -31,7 +31,7 @@ import Pudu.Eval.Value (Builtin (..), Closure (..), Value (..))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Expression (..), FieldInit (..), Function (..), FunctionBody (..)
-  , Literal (IntegerValue), Parameter (..), Pattern, Statement (..) )
+  , Literal (IntegerValue), Parameter (..), Pattern (..), Statement (..) )
 import Pudu.Source (Span)
 
 type Slots = IOArray Int Value
@@ -76,9 +76,9 @@ pureLoop spanValue condition body = whenVm $ do
 {-| Plan and run a pure integer `for x in low..high` (or `low..=high`) range loop
     on the register VMs. -}
 pureForRange
-  :: Span -> Maybe Text -> Integer -> Integer -> Bool -> Located Block
+  :: [Text] -> Span -> Maybe Text -> Integer -> Integer -> Bool -> Located Block
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
-pureForRange spanValue mVar low high inclusive body
+pureForRange names spanValue mVar low high inclusive body
   | low < toInteger (minBound :: Int64) || low > toInteger (maxBound :: Int64) = pure Nothing
   | high < toInteger (minBound :: Int64) || high > toInteger (maxBound :: Int64) = pure Nothing
   | otherwise = whenVm $ do
@@ -88,7 +88,6 @@ pureForRange spanValue mVar low high inclusive body
         Just region -> tryUnboxed names region tagged
         Nothing -> tagged
  where
-  names = Set.toAscList (maybe id Set.delete mVar (Tagged.readsOfBlock body))
   layout = Map.fromList (zip names [0 ..])
   tagged =
     tryTagged names [IntValue PlatformSigned low, IntValue PlatformSigned high] body
@@ -96,16 +95,23 @@ pureForRange spanValue mVar low high inclusive body
 
 {-| Plan and run a pure `for x in arr` loop on the tagged VM. -}
 pureForArray
-  :: Span -> Maybe Text -> Value -> Located Block
+  :: [Text] -> Span -> Maybe Text -> Value -> Located Block
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
-pureForArray spanValue mVar arrVal body = whenVm $ carriedSums >>= \sums -> case Tagged.classifyValue sums arrVal of
+pureForArray names spanValue mVar arrVal body = whenVm $ Tagged.inputKind arrVal >>= \kind -> case kind of
   Just (Tagged.KindArray elemKind) ->
     tryTagged names [arrVal] body (\tLayout -> Tagged.planTaggedForArray spanValue tLayout mVar elemKind body)
   _ -> do
     tally "vm fallback: the iterated value is not an array the VM carries"
     pure Nothing
+
+{-| The names a `for` body reads from outside its turn. They depend on the
+    source alone, so a loop's owner works them out once for all its entries. -}
+forReads :: Pattern -> Located Block -> [Text]
+forReads binder body = Set.toAscList $ case binder of
+  BindingPattern (Located _ name) -> Set.delete name outer
+  _ -> outer
  where
-  names = Set.toAscList (maybe id Set.delete mVar (Tagged.readsOfBlock body))
+  outer = Tagged.readsOfBlock body
 
 {-| Plan and run a pure `loop { ... break ... }` region on the register VMs. -}
 pureInfiniteLoop :: Span -> Located Block -> Evaluator (Maybe (Evaluator (Maybe Value)))

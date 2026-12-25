@@ -73,8 +73,8 @@ drops the last item in place; an empty array stays empty. The dispatch table is 
 `PUDU_OP_STR_CONCAT` (68) joins two string registers into the destination. When the left string ends at the
 arena's top, the right bytes are appended in place through `pudu_arena_extend`, and the result shares the left
 bytes. Otherwise both strings are copied into new bytes from `pudu_arena_bytes`. A join longer than the 32-bit
-length reports out of memory, and so does a region whose arena has no room; that region runs again with twice
-the arena. See [[pudu-vm-arena]] and [[pudu-vm-isa]].
+length reports out of memory, and so does a region whose arena has no room; that region runs again with the
+arena grown eightfold (#1363). See [[pudu-vm-arena]] and [[pudu-vm-isa]].
 
 ## CALL window check (#1212)
 

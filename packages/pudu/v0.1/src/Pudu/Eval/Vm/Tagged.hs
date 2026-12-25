@@ -6,9 +6,9 @@
 module Pudu.Eval.Vm.Tagged
   ( TaggedKind (..)
   , TaggedRegion
-  , classifyValue
   , executeTaggedRegion
   , fallbackReason
+  , inputKind
   , executeTaggedFunction
   , planTaggedForArray
   , planTaggedFunction
@@ -30,8 +30,9 @@ import Data.Text (Text)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Vm.Tagged.Call (inlinedStill)
 import Pudu.Eval.Vm.Tagged.Emit (emitter)
+import Pudu.Eval.Vm.Tagged.Inputs (inputKind)
 import Pudu.Eval.Vm.Tagged.Isa (opHalt)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), classifyValue, platformInt)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), platformInt)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Reason (fallbackReason, readsOf, readsOfBlock)
 import Pudu.Eval.Vm.Tagged.Function (planTaggedFunction)

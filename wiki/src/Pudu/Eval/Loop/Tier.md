@@ -129,3 +129,12 @@ Resolved 2026-12-15, refs #1212.
 - `tryTaggedAs` drops a capitalized name that holds nothing from the bindings it reads. Such a name is the module or
   type a path starts with, so it carries no value for the region. The names and values stay aligned. See
   [[Eval Vm Tagged Qualified]].
+
+## Kept inputs (#1363)
+
+- The tier order is unchanged. The tagged attempt receives the names the loop reads from the compiled function, and the arrays it was entered with may be answered from [[Eval Vm Tagged Inputs]].
+- The evaluator's path reads its arrays as before. Kept items exist only in the tagged engine's packing.
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why keep the kept items in the tagged engine only? **A:** The evaluator reads its arrays itself, and a kept copy would be one more value to keep in step with it. Keeping the copies where the engine packs them keeps the two paths apart.

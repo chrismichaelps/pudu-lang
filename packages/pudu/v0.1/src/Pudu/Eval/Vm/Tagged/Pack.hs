@@ -1,32 +1,43 @@
+{-# LANGUAGE MagicHash #-}
+{-# LANGUAGE UnboxedTuples #-}
 {-| @Eval.Vm.Tagged.Pack — Layer 2: moving values into the tagged VM's slots
     and back. A slot is a 4-byte kind, a 4-byte length or tag, and an 8-byte
     payload; aggregates point at storage that lives for the region's run. -}
 module Pudu.Eval.Vm.Tagged.Pack
   ( constToValue
+  , packItems
+  , packsWhole
   , peekSlot
+  , pointTo
   , pokeConst
   , withPacked
   ) where
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Unsafe as ByteString
-import Data.Foldable (toList)
+import Data.Foldable (foldlM, toList)
 import Data.Int (Int64)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
+import Data.Sequence (Seq)
 import qualified Data.Sequence as Seq
+import qualified Data.Text.Array as Array
 import qualified Data.Text.Encoding as Encoding
+import Data.Text.Internal (Text (..))
 import Data.Word (Word32, Word64, Word8)
+import Foreign.ForeignPtr (ForeignPtr, mallocForeignPtrBytes, withForeignPtr)
 import Foreign.Marshal.Alloc (allocaBytes)
-import Foreign.Ptr (Ptr, castPtr, nullPtr, plusPtr)
+import Foreign.Ptr (castPtr, nullPtr, plusPtr)
 import Foreign.Storable (peek, poke)
+import GHC.Exts (Ptr (Ptr), byteArrayContents#, isByteArrayPinned#, isTrue#, keepAlive#)
+import GHC.IO (IO (IO))
 import GHC.Float (castDoubleToWord64, castWord64ToDouble)
 import Pudu.Eval.Value (OrdValue (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Isa
   ( mapHeaderBytes, mapSlotBytes, slotBytes
   , valueArray, valueBool, valueBytes, valueFloat, valueInt, valueMap, valueRecord, valueStr, valueVariant )
 import Pudu.Eval.Vm.Tagged.Kind
-  (CarriedSums, IntSpec (..), TaggedKind (..), intSpec, variantNumbered, variantTagged)
+  (CarriedSums, IntSpec (..), TaggedKind (..), intSpec, isCopiedKind, variantNumbered, variantTagged)
 import Pudu.Eval.Vm.Tagged.State (TaggedConst (..))
 import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
@@ -83,12 +94,45 @@ pointTo slot kind len target = do
   writeHeader slot kind len
   poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) target
 
+{-| A text's bytes for the length of `action`: where they are when the
+    collector does not move them, which long texts never are, and a copy
+    otherwise. -}
+withTextBytes :: Text -> (Ptr Word8 -> Int -> IO a) -> IO a
+withTextBytes text@(Text array@(Array.ByteArray raw) offset len) action
+  | isTrue# (isByteArrayPinned# raw) = IO $ \world ->
+      let IO run = action (Ptr (byteArrayContents# raw) `plusPtr` offset) len in keepAlive# array world run
+  | otherwise = ByteString.unsafeUseAsCStringLen (Encoding.encodeUtf8 text) $ \(cptr, size) -> action (castPtr cptr) size
+
+-- | Whether an array of items of this kind packs into one buffer.
+packsWhole :: TaggedKind -> Bool
+packsWhole kind = isCopiedKind kind || kind == KindStr
+
+{-| An array's items as slots in one buffer of their own, the bytes of texts
+    after them. The items are of one kind for which `packsWhole` holds. -}
+packItems :: CarriedSums -> Seq Value -> IO (ForeignPtr Word8)
+packItems sums items = do
+  buffer <- mallocForeignPtrBytes (slotsEnd + sum [len | StrValue (Text _ _ len) <- toList items])
+  withForeignPtr buffer $ \base -> do
+    _ <- foldlM (place base) (0, slotsEnd) items
+    pure buffer
+ where
+  slotsEnd = Seq.length items * slotBytes
+  place base (at, free) item = case item of
+    StrValue (Text array offset len) -> do
+      let target = base `plusPtr` free
+      Array.copyToPointer array offset target len
+      pointTo (base `plusPtr` at) valueStr (fromIntegral len) (if len == 0 then nullPtr else target)
+      pure (at + slotBytes, free + len)
+    _ -> pokeCopied sums (base `plusPtr` at) item >> pure (at + slotBytes, free)
+
 {-| Packs each value into its slot, keeping the storage behind aggregates
     alive until `action` finishes. -}
 withPacked :: CarriedSums -> Ptr Word8 -> [(Int, Value)] -> IO a -> IO a
 withPacked _ _ [] action = action
 withPacked sums base ((idx, value) : rest) action = case value of
-  StrValue txt -> bytes valueStr (Encoding.encodeUtf8 txt)
+  StrValue txt -> withTextBytes txt $ \cptr len -> do
+    pointTo slot valueStr (fromIntegral len) (if len == 0 then nullPtr else cptr)
+    continue
   BytesValue bs -> bytes valueBytes bs
   ArrayValue items ->
     let elems = toList items

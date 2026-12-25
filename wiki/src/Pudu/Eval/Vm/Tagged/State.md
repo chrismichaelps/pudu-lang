@@ -134,3 +134,9 @@ Resolved 2026-12-25, refs #1356.
 ## Open turns and text registers (#1360)
 
 The planner state records the reserved instruction of each open turn, so the close of the turn can replace it. See [[Eval Vm Tagged Reclaim]]. A text register built by STR_OF is an ordinary register of the region, and its kind is the text kind. See [[Eval Vm Tagged Text]].
+## Program buffer (#1363)
+
+- `trProgram` is the finished program of a region as one buffer. The region record holds it, so an entry of the region does not lay its instructions out again.
+- The buffer is written once, when the region is finished. Later entries read it, and no entry writes it.
+
+Resolved 2026-12-25, refs #1363: the instructions are fixed once the plan is complete, so one buffer serves every entry, and a planner that changed them afterward would be a defect of the plan, not a case the buffer covers.

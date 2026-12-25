@@ -129,3 +129,9 @@ span, which would reuse code for distinct generated syntax that shares a span.
 Tuple, record and collection code registers each marked child in a temporary owner scope while evaluating left to right. A completed value takes ownership of its children; an aborted initializer leaves them for reverse-order cleanup. Direct named calls retain the same owner scope as calls routed through the general coordinator.
 
 Resolved Grill Log: register a value only after its child code succeeds, and transfer only after the complete value has been constructed.
+
+## Names a loop reads (#1363)
+
+When a function is compiled, the names each loop in its body reads are worked out once and stored with the loop's code. A loop entered many times then reads that list and does not scan its body at each entry. The list is the same as the one the scan gives, so no value or diagnostic changes.
+
+Resolved Grill Log: work the names out at compile time, because the body does not change between entries. Keep the scan's order, so the list gives the same packing order as before.

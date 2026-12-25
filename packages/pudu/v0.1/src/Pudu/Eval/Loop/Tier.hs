@@ -19,7 +19,7 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, carriedSums, envCarriedSums, lookupName, tally, updateExisting, envEffects, envVm, envVmRun, withCaptured)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting, envEffects, envVm, envVmRun, withCaptured)
 import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
@@ -83,16 +83,15 @@ tryTaggedAs counted identity mentioned extra body plan = unlessRefused TaggedPla
   found <- mapM lookupName mentioned
   -- A capitalized name that holds nothing is the module or type a path starts with.
   let (names, values) = unzip [(name, value) | (name, value) <- zip mentioned found, isJust value || not (namesOwner name)]
-  classify <- Tagged.classifyValue <$> carriedSums
   case sequence values of
     Nothing -> pure Nothing
-    Just initial -> case (traverse classify initial, traverse classify extra) of
-      (Just kinds, Just extraKinds) -> do
+    Just initial -> ((,) <$> mapM Tagged.inputKind initial <*> mapM Tagged.inputKind extra) >>= \carriedKinds -> case carriedKinds of
+      (carried, given) | Just kinds <- sequence carried, Just extraKinds <- sequence given -> do
         planned <- cachedPlan identity (kinds ++ extraKinds) (plan (Map.fromList (zip names (zip [0 ..] kinds))))
         case planned of
           Nothing -> declined (map (,True) names)
           Just region -> writable (Tagged.taggedWrittenNames region) (runTagged region (initial ++ extra))
-      _ -> declined (zip names (map (isJust . classify) initial))
+      (carried, _) -> declined (zip names (map isJust carried))
  where
   declined carried = do
     tally ("vm fallback: " <> Tagged.fallbackReason carried body)
@@ -111,13 +110,13 @@ tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalli
   Just (name, Located bodySpan body, names)
     | envDepth env < callLimit
     , isJust (envVmRun env)
-    , Just args <- traverse (`lookup` bindings) names
-    , Just kinds <- traverse (Tagged.classifyValue (envCarriedSums env)) args ->
-        let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $ do
+    , Just args <- traverse (`lookup` bindings) names ->
+        let Evaluator attempt = mapM Tagged.inputKind args >>= maybe (pure Nothing) (carried args) . sequence
+            carried given kinds = unlessRefused TaggedPlanner bodySpan $ do
               planned <- withCaptured (closureCaptured closure) $
                 cachedPlan [bodySpan] kinds (Tagged.planTaggedFunction (isJust (closureCaptured closure)) name bodySpan (zip names kinds) body)
               case planned of
-                Just region | Just kind <- Tagged.taggedResult region -> runFunction region kind args
+                Just region | Just kind <- Tagged.taggedResult region -> runFunction region kind given
                 _ -> pure Nothing
          in attempt env
   _ -> pure (Done Nothing env)

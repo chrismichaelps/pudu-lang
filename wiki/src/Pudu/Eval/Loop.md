@@ -149,3 +149,13 @@ Resolved Grill Log: a region keeps its locals out of every scope, so it cannot r
 When a kernel runner returns `Nothing` (the VM arena would pass its 1 GiB cap, see [[Eval Loop Kernel]]),
 the loop falls back to its own loop: the ordinary condition and body evaluation described above. The
 fallback is whole-loop, so a partly executed region never leaks its writes.
+
+## Names read once per function (#1363)
+
+- The names a loop reads are worked out when the enclosing function is compiled, and the loop keeps that list. An entry of the loop does not scan its body again for names.
+- An entry of the loop still reads the values of those names. Only the finding of the names is moved to compile time.
+- The tagged engine keeps the packed inputs of the arrays it was entered with, for the duration of the run. See [[Eval Vm Tagged Inputs]].
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why work out the names once and not at each entry? **A:** The body does not change between entries, so a scan at each entry gives the same list. Doing it at compile time makes an entry cost what the loop reads, not what the body contains.

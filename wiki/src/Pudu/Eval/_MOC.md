@@ -91,6 +91,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Vm Engine]] — the one module that calls the three register engines in C, with allowances and the stop word (#1325).
 - [[Eval Vm Tagged]] — facade of the tagged VM region planners and public surface (#1212).
 - [[Eval Vm Tagged Isa]] · [[Eval Vm Tagged Kind]] · [[Eval Vm Tagged State]] · [[Eval Vm Tagged Pack]] — VM opcodes, kinds, planner state, and slot packing (#1212).
+- [[Eval Vm Tagged Inputs]] — arrays kept between entries of a run, found by identity (#1363).
 - [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Variant]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, variants of Option and declared sums, emission, and fallback reasons (#1212, #1351).
 - [[Eval Vm Tagged Qualified]] — functions and scalar constants written as `Owner.name`, looked up as paths (#1358).
 - [[Eval Vm Tagged Reclaim]] — whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360).

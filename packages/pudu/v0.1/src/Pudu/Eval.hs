@@ -51,6 +51,7 @@ import Pudu.Eval.Compile (Walker (..), blockIntroducesBindings, compileBody)
 import Pudu.Eval.Loop
   ( LoopNeeds (..)
   , evaluateFor
+  , forReads
   , evaluateLoop
   , evaluateWhile
   , evaluateWhileLet
@@ -422,7 +423,7 @@ evaluateHere (Located spanValue expression) = case expression of
   LoopExpression label body -> evaluateLoop loopNeeds spanValue (fmap locatedValue label) body
   ForExpression label binder iterated body -> do
     sequence' <- evaluate iterated
-    evaluateFor loopNeeds spanValue (fmap locatedValue label) binder sequence' body
+    evaluateFor loopNeeds (forReads (locatedValue binder) body) spanValue (fmap locatedValue label) binder sequence' body
   {-| A compile-time loop is unrolled before checking, so one that reaches
       evaluation means derive instantiation did not run: the same refusal
       class as an unexpanded macro call. -}

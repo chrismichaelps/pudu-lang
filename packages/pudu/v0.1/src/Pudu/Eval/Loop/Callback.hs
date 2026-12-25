@@ -12,7 +12,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (isJust)
 import qualified Data.Sequence as Seq
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, carriedSums, envDropValue, envEffects, lookupName, withFrame)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, envDropValue, envEffects, lookupName, withFrame)
 import Pudu.Eval.Loop.Tier (tryTaggedAs, whenVm)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import qualified Pudu.Eval.Vm.Tagged as Tagged
@@ -50,7 +50,7 @@ overItems at function initial turn items = case (function, items) of
     , not (isJust (closureSelf closure))
     , null (closureWitnesses closure)
     , Just (Located bodySpan _) <- functionBody (closureFunction closure) ->
-        whenVm $ whenOpen $ carriedSums >>= \sums -> case Tagged.classifyValue sums items of
+        whenVm $ whenOpen $ Tagged.inputKind items >>= \kind -> case kind of
           Just (Tagged.KindArray element) -> withFrame [(callName, function), (outName, initial)] $ do
             let plan layout = Tagged.planTaggedForArray at layout (Just itemName) element body
             planned <- tryTaggedAs bodySpan [at, bodySpan] [outName] [items] body plan

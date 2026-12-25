@@ -44,6 +44,7 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Kind]] | 0 | `TaggedKind`, `intSpecs`, classification, `joinKind` |
 | [[Eval Vm Tagged State]] | 1 | planner state, registers, jump patching, region record, `Emitter` |
 | [[Eval Vm Tagged Pack]] | 1 | packing values into slots and writeback |
+| [[Eval Vm Tagged Inputs]] | 2 | arrays kept between entries of a run: the packed items of the last 8 arrays of 32 or more items (#1363) |
 | [[Eval Vm Tagged Arith]] | 2 | operators per kind, checked and unsigned arithmetic, shift checks |
 | [[Eval Vm Tagged Run]] | 2 | execution, arena growth, fault diagnostics |
 | [[Eval Vm Tagged Reclaim]] | 2 | whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360) |
@@ -164,3 +165,9 @@ region only through this module, as it reaches a loop region.
 - `Str.length()` lowers to STR_SCALARS (73). See [[Eval Vm Tagged Aggregate]].
 - A loop turn whose body writes no container may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
 - The four opcodes run in the VM's own dispatch loop. The generated-code path does not take them.
+
+## Kept inputs and smaller arena (#1363)
+
+- A loop entered many times over one array packs that array once. [[Eval Vm Tagged Inputs]] keeps the last 8 arrays of 32 or more items, found by identity, and answers a region's inputs from them. Only an input the region never writes may use kept items.
+- The arena starts at 32 KiB and grows eightfold when a run falls short. See [[Eval Vm Tagged Run]].
+- The names a loop reads are worked out once, when the enclosing function is compiled. See [[Eval Loop]].

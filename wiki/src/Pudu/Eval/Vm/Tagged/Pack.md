@@ -66,3 +66,13 @@ Resolved 2026-12-14, refs #1212.
 ## Carried sums (#1351)
 
 - A carried sum packs into one slot: the variant's position is the tag and the payload word is the value. The slot holds no storage of its own, so a copied kind stays a plain word.
+
+## Packed item buffers (#1363)
+
+- `packItems` packs the items of an array of scalars, options, declared sums, or texts into one buffer. [[Eval Vm Tagged Inputs]] keeps that buffer so a later entry over the same array does not pack it again.
+- A long text whose bytes the collector does not move is read where it is. The slot points at the text's bytes, and no copy is made.
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why one buffer for a whole array and not a slot per item? **A:** A region reads the items in order, so one contiguous buffer is what the engine walks. A buffer also has one owner, which lets the kept copy be reused as a whole.
+- **Q:** Why read a long text in place? **A:** Its bytes are the largest part of the packing. A copy of them would cost more than the entry it serves, and a text whose bytes the collector does not move can be read where it is.

@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Entering a loop costs a few of its turns (#1363)
+
+- A loop entered many times over one array packs that array once. The tagged VM keeps the packed items of the last 8 arrays of 32 or more items per run, found by identity, and reuses them for an input the region never writes. The kept items take at most 64 MiB together. See [[Eval Vm Tagged Inputs]] and [[Eval Vm Tagged Pack]].
+- A finished region holds its instructions as one buffer, so an entry does not lay them out again. See [[Eval Vm Tagged State]].
+- The names a loop reads are worked out once, when the enclosing function is compiled. See [[Eval Loop]] and [[Eval Loop Kernel]].
+- The tagged arena starts at 32 KiB and grows eightfold when a run falls short, up to the same 1 GiB cap. See [[Eval Vm Tagged Run]]. refs #1363
+- The generated code for a region is looked up before the region is analysed, and a region the generator refused is remembered by the hash of its instructions. See [[pudu-vm-jit]]. refs #1363
+
 ## Unreleased — Text built and measured in loops on the tagged engine (#1360)
 
 - `display` and `show` of an integer or a `Bool`, and `display` of a text, run on the tagged VM. The integer or `Bool` text is written into the arena by STR_OF (72). A callee that is not the built-in function stays on the evaluator. See [[Eval Vm Tagged Text]] and [[pudu-vm-text]].
