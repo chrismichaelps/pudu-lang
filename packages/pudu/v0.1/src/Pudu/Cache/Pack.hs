@@ -33,6 +33,8 @@ import System.IO
 data Pack = Pack
   { packHandle :: !(MVar Handle)
   , packTable :: !ByteString
+  , packSize :: !Int
+  -- ^ The length of the file. A row that claims more names no entry.
   }
 
 {-| Open a pack made by the compiler named, or nothing: a pack that is absent,
@@ -43,11 +45,11 @@ openPack identity path = do
   case opened of
     Left _ -> pure Nothing
     Right handle -> do
-      found <- try (readTable handle) :: IO (Either IOException (Maybe ByteString))
+      found <- try (readTable handle) :: IO (Either IOException (Maybe (ByteString, Int)))
       case found of
-        Right (Just table) -> do
+        Right (Just (table, size)) -> do
           held <- newMVar handle
-          pure (Just (Pack held table))
+          pure (Just (Pack held table size))
         _ -> Nothing <$ hClose handle
  where
   heading = headingFor identity
@@ -56,9 +58,13 @@ openPack identity path = do
     if ByteString.length start /= ByteString.length heading + numberWidth || not (heading `ByteString.isPrefixOf` start)
       then pure Nothing
       else do
-        let size = numberAt start (ByteString.length heading) * rowWidth
-        table <- ByteString.hGet handle size
-        pure (if ByteString.length table == size then Just table else Nothing)
+        whole <- fromIntegral <$> hFileSize handle
+        let rows = numberAt start (ByteString.length heading)
+        if rows < 0 || rows > whole `div` rowWidth
+          then pure Nothing
+          else do
+            table <- ByteString.hGet handle (rows * rowWidth)
+            pure (if ByteString.length table == rows * rowWidth then Just (table, whole) else Nothing)
 
 {-| The entry stored under a name, or nothing. The table is searched by
     halves, since its rows are in name order. -}
@@ -78,11 +84,13 @@ readPacked pack name
               LT -> search low middle
               GT -> search (middle + 1) high
               EQ -> payload (numberAt table (row + nameWidth)) (numberAt table (row + nameWidth + numberWidth))
-  payload offset size = do
-    found <- try (withMVar (packHandle pack) $ \handle -> do
-      hSeek handle AbsoluteSeek (fromIntegral offset)
-      ByteString.hGet handle size) :: IO (Either IOException ByteString)
-    pure (either (const Nothing) (\bytes -> if ByteString.length bytes == size then Just bytes else Nothing) found)
+  payload offset size
+    | offset < 0 || size < 0 || offset > packSize pack || size > packSize pack - offset = pure Nothing
+    | otherwise = do
+        found <- try (withMVar (packHandle pack) $ \handle -> do
+          hSeek handle AbsoluteSeek (fromIntegral offset)
+          ByteString.hGet handle size) :: IO (Either IOException ByteString)
+        pure (either (const Nothing) (\bytes -> if ByteString.length bytes == size then Just bytes else Nothing) found)
 
 {-| Write every entry whose name is one the table can hold, answering how many.
     The file is written beside its final name and renamed, so a compiler
