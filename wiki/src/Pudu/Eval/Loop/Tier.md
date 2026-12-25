@@ -109,3 +109,8 @@ Resolved 2026-12-15, refs #1212.
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Plan Cache]]
+
+## Declaring scope (#1353)
+
+- `tryTaggedFunction` asks for the plan in the scope where the closure was declared, not in the caller's scope.
+- A kept plan is reused only when each recorded nested name still means the same body in its own scope. See [[Eval Vm Tagged Call]].

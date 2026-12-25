@@ -34,7 +34,7 @@ import Pudu.Diagnostic.Arithmetic
   , overflowMessage
   )
 import Pudu.Eval.Env
-  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName )
+  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName, withCaptured )
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Engine (Allowance (..), runCalls, runLoop, startingAllowance, stepLimitFault)
@@ -486,7 +486,7 @@ emitInlinedCall depth outerKeys layout fnName args st = do
                 Just (argRegs, st1) -> do
                   let paramNames = map (locatedValue . parameterName) params
                       innerLayout = Map.fromList (zip paramNames (map fromIntegral argRegs))
-                  case body of
+                  withCaptured (closureCaptured closure) $ case body of
                     ExpressionBody expr -> emitInt depth Set.empty innerLayout expr st1
                     BlockBody blk -> do
                       res <- emitBlock depth False Set.empty innerLayout blk st1

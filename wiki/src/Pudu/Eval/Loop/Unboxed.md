@@ -116,3 +116,7 @@ Resolved 2026-12-24, refs #1325.
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Step]] · [[Eval Vm Engine]] ·
 [[Performance Constitution]] · [[Backend Performance Delivery]]
+
+## Declaring scope (#1353)
+
+- A bounded `Int` helper inlined into a region reads the names of its body in the scope where the helper was declared, as [[Eval Vm Tagged Call]] does. A loop in another module cannot change what the helper calls.

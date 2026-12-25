@@ -50,7 +50,7 @@ planTaggedFunction name bodySpan params body = firstPlan answerGuesses
     Just (st0, sharedRegs) -> case tAlloc st0 of
       Nothing -> pure Nothing
       Just (rRet, st1) -> do
-        let self = SelfCall name (map snd params) assumed sharedRegs
+        let self = SelfCall name bodySpan (map snd params) assumed sharedRegs
             entered = st1{tSelf = Just self, tAllowCtrl = False, tReturnDst = Just (rRet, Nothing)}
         res <- case body of
           ExpressionBody expr -> fmap tailValue <$> emExpr emitter layout expr entered
@@ -85,7 +85,7 @@ planTaggedFunction name bodySpan params body = firstPlan answerGuesses
     | null (tCallSites st) || stride <= 0 || stride > frameLimit = Nothing
     | otherwise = do
         region <- finishRegion bodySpan Map.empty st{tRevCode = reverse (patchCalls stride sharedRegs (reverse (tRevCode st)) (tCallSites st))}
-        pure region{trResult = Just kind, trInlined = (name, Just bodySpan) : trInlined region}
+        pure region{trResult = Just kind, trInlined = Inlined (ByName name) (Just bodySpan) [] : trInlined region}
    where
     stride = tNextReg st
     sharedRegs = Map.elems (tConsts st)

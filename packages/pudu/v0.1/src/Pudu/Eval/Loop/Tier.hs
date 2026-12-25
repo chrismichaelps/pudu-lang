@@ -18,7 +18,7 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting, withCaptured)
 import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
@@ -90,7 +90,8 @@ tryTagged names extra body plan = unlessRefused TaggedPlanner (locatedSpan body)
     a body that never calls itself is refused once and then left alone. A
     run with no plan cache leaves every call to the evaluator, since every
     call would plan again. Whether the body calls itself is read from the
-    closure, where it was worked out once. -}
+    closure, where it was worked out once. The body is planned where the
+    function was declared, the scope its names belong to. -}
 tryTaggedFunction :: Closure -> [(Text, Value)] -> Evaluator (Maybe Value)
 tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalling of
   Just (name, Located bodySpan body, names)
@@ -99,7 +100,8 @@ tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalli
     , Just args <- traverse (`lookup` bindings) names
     , Just kinds <- traverse Tagged.classifyValue args ->
         let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $ do
-              planned <- cachedPlan bodySpan kinds (Tagged.planTaggedFunction name bodySpan (zip names kinds) body)
+              planned <- withCaptured (closureCaptured closure) $
+                cachedPlan bodySpan kinds (Tagged.planTaggedFunction name bodySpan (zip names kinds) body)
               case planned of
                 Just region | Just kind <- Tagged.taggedResult region -> runFunction region kind args
                 _ -> pure Nothing

@@ -109,3 +109,8 @@ rather than copying. Array constants are pinned. A `match` binding that names th
 
 Resolved 2026-12-15, refs #1216. Pinning is a separate set rather than a kind flag, because a register can be borrowed
 and still be safe to copy when no other name reads it directly.
+
+## Declaring scope (#1353)
+
+- The planner state holds the scope in which the body being lowered was declared, so the body's names resolve there and not in the calling loop's scope.
+- Each inlined entry keeps the names its body calls, so the reuse check can test them in their own scope. See [[Eval Vm Tagged Call]].

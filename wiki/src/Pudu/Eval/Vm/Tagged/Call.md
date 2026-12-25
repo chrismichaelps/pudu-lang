@@ -72,3 +72,14 @@ through [[Eval Vm Tagged State]] while the body is lowered, and releases the pin
 a pinned argument declines, because the caller's name reads the same storage.
 
 Resolved 2026-12-15, refs #1216: the pins end on leave, so the caller's later writes are planned as before.
+
+## Body scope (#1353)
+
+- A called body lowered in place reads each of its names in the scope where the function was declared, not in the scope of the loop that calls it.
+- A self-calling function is planned in its declaring scope as well.
+- A kept plan records each inlined name with the names its body calls, and checks each of those names in its own scope when the plan is reused.
+- A name equal to the function being planned counts as a self call only when it means the same body in that scope.
+
+Resolved 2026-12-25, refs #1353.
+
+- **Q:** Why check nested names in their own scope rather than drop them from the check? **A:** Two closures can share a body and capture different functions, so the body alone does not settle what it calls.

@@ -15,7 +15,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import Data.Word (Word16)
 import Pudu.Eval.DeclaredOwner (declaredOwner)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMethod, lookupName)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMethod, lookupName, withCaptured)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
@@ -32,9 +32,15 @@ emitInlinedCall em layout fnName args st = guarded $ do
       | closureSelf closure == Nothing -> do
           prepared <- emitArgs em layout args st
           case prepared of
-            Just (pairs, st1) -> inline em closure pairs st1{tInlined = (fnName, bodySpan closure) : tInlined st1}
+            Just (pairs, st1) ->
+              recorded (ByName fnName) closure st1 <$> inline em closure pairs st1{tInlined = []}
             Nothing -> pure Nothing
     _ -> pure Nothing
+
+-- | An inlined body's answer, its calls kept under the name that reached it.
+recorded :: Reached -> Closure -> TState -> Maybe Emitted -> Maybe Emitted
+recorded reached closure before =
+  fmap (\(r, k, st) -> (r, k, st{tInlined = Inlined reached (bodySpan closure) (tInlined st) : tInlined before}))
 
 {-| A call of the function being planned: its arguments must have the kinds
     its frame was planned with. The argument moves and the CALL are left as
@@ -58,25 +64,31 @@ bodySpan :: Closure -> Maybe Span
 bodySpan = fmap locatedSpan . functionBody . closureFunction
 
 {-| Whether every name the region inlined still holds the function whose body
-    was inlined. -}
-inlinedStill :: [(Text, Maybe Span)] -> Evaluator Bool
+    was inlined, each read in the scope of the body that calls it. -}
+inlinedStill :: [Inlined] -> Evaluator Bool
 inlinedStill inlined = and <$> mapM holds inlined
  where
-  holds (name, expected) = do
-    found <- lookupName name
-    pure $ case found of
-      Just (FunctionValue closure) -> closureSelf closure == Nothing && bodySpan closure == expected
-      _ -> False
+  holds (Inlined reached expected within) = do
+    found <- case reached of
+      ByName name -> lookupName name
+      ByMethod key -> lookupMethod key
+    case found of
+      Just (FunctionValue closure)
+        | closureSelf closure == Nothing, bodySpan closure == expected ->
+            if null within then pure True else withCaptured (closureCaptured closure) (inlinedStill within)
+      _ -> pure False
 
 emitInlinedMethod :: Emitter -> Layout -> Emitted -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
 emitInlinedMethod em layout (rRecv, kRecv, _) methodName args st = case kRecv of
   KindRecord owner _ -> guarded $ do
-    found <- lookupMethod (declaredOwner owner <> "." <> methodName)
+    let key = declaredOwner owner <> "." <> methodName
+    found <- lookupMethod key
     case found of
       Just (FunctionValue closure) -> do
         prepared <- emitArgs em layout args st
         case prepared of
-          Just (pairs, st1) -> inline em closure ((rRecv, kRecv) : pairs) st1
+          Just (pairs, st1) ->
+            recorded (ByMethod key) closure st1 <$> inline em closure ((rRecv, kRecv) : pairs) st1{tInlined = []}
           Nothing -> pure Nothing
       _ -> pure Nothing
   _ -> pure Nothing
@@ -102,7 +114,9 @@ emitArgs em layout (e : es) st = do
 
 {-| Lowers the closure's body with its parameters bound to `pairs`. A block
     body's `return`s jump to one exit that moves the answer into a fresh
-    register; every return must agree on the kind. -}
+    register; every return must agree on the kind. The body's names are read
+    where the closure was declared, and a call of the function being planned
+    is one only when its name still means that function there. -}
 inline :: Emitter -> Closure -> [(Word16, TaggedKind)] -> TState -> Evaluator (Maybe Emitted)
 inline em closure pairs st
   | functionAsync fn
@@ -111,14 +125,19 @@ inline em closure pairs st
       || any (maybe False (const True) . parameterDefault) params
       || tInlineDepth st <= 0 =
       pure Nothing
-  | otherwise = case functionBody fn of
+  | otherwise = withCaptured (closureCaptured closure) (maybe (pure Nothing) samePlanned (tSelf st) >>= lowered)
+ where
+  samePlanned self = do
+    still <- inlinedStill [Inlined (ByName (selfName self)) (Just (selfBody self)) []]
+    pure (if still then Just self else Nothing)
+  lowered self = case functionBody fn of
       Just (Located _ (ExpressionBody expr)) -> do
-        res <- emExpr em inner expr (enter Nothing st)
+        res <- emExpr em inner expr (enter self Nothing st)
         pure (fmap (\(r, k, st1) -> (r, k, leave st1)) res)
       Just (Located _ (BlockBody blk)) -> case tAlloc st of
         Nothing -> pure Nothing
         Just (rRet, st1) -> do
-          res <- emBlockVal em inner blk (enter (Just (rRet, Nothing)) st1)
+          res <- emBlockVal em inner blk (enter self (Just (rRet, Nothing)) st1)
           pure $ do
             (rFinal, kFinal, st2) <- res
             case tReturnDst st2 of
@@ -128,17 +147,17 @@ inline em closure pairs st
                     st4 = tPatchAll (tReturnJumps st3) (tPc st3) st3
                 pure (rRet, kFinal, leave st4)
       Nothing -> pure Nothing
- where
   fn = closureFunction closure
   params = map locatedValue (functionParameters fn)
   inner = Map.fromList (zip (map (locatedValue . parameterName) params) [(fromIntegral r, k) | (r, k) <- pairs])
   shared = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
   pinned = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
-  enter returnDst cur =
-    (pin pinned (borrow shared cur)){tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []}
+  enter self returnDst cur =
+    (pin pinned (borrow shared cur)){tSelf = self, tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []}
   leave cur =
     cur
       { tInlineDepth = tInlineDepth st
+      , tSelf = tSelf st
       , tAllowCtrl = tAllowCtrl st
       , tReturnDst = tReturnDst st
       , tReturnJumps = tReturnJumps st
