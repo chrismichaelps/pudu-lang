@@ -14,7 +14,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Evaluator, carriedSums)
-import Pudu.Eval.Vm.Tagged.Isa (opCmpEq, opGetTag, opJnz, opJz, opMakeVariant)
+import Pudu.Eval.Vm.Tagged.Isa (opCmpEq, opJnz, opJz, opMakeVariant)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isFlatKind, variantTagged, variantTags)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located)

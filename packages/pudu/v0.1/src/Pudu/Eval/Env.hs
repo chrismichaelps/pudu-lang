@@ -138,6 +138,7 @@ import Pudu.Eval.State
 import Pudu.Eval.Tls (TlsStore)
 import Pudu.Eval.Frame (frameAssign, frameBind, frameLookup, frameSnapshot)
 import Pudu.Eval.Value (Captured (..), Frame (..), Value (..))
+import Pudu.Eval.Vm.Tagged.Kind (CarriedSums, SumShape)
 import Pudu.Foreign.Callback.Native (NativeCallbackCache)
 import Pudu.Foreign.CallbackStore (CallbackKey, CallbackStore)
 import Pudu.Foreign.Ownership (ForeignStore)

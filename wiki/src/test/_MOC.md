@@ -34,6 +34,7 @@ Compiler, evaluator, and harness test modules.
 - [[Desktop Webview Gate]]
 - [[Diagnostic Code Gate]]
 - [[Doc Site Parity Script]]
+- [[Format Command Gate]]
 - [[Docs Examples Script]]
 - [[Test Fetch Server]]
 - [[Foreign Third Party Script]]
@@ -158,6 +159,8 @@ Compiler, evaluator, and harness test modules.
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
 - [[CLI Memory Tests]]
+- [[Cli Options Spec]]
+- [[Cli Replace Spec]]
 - [[CLI Usage Tests]]
 - [[Cli Judge Spec]] — per-file answers keep file order, standing verdicts skip work, failures reach the caller.
 - [[Program Attribute Spec]]

@@ -113,3 +113,8 @@ Resolved 2026-12-15, refs #1212.
 ## Carried sums (#1351)
 
 - A loop over a carried sum is attempted on the tagged engine. A sum that is not carried keeps the loop on the evaluator, and `pudu explain` reports the binding that is not carried.
+
+## Declaring scope (#1353)
+
+- `tryTaggedFunction` asks for the plan in the scope where the closure was declared, not in the caller's scope.
+- A kept plan is reused only when each recorded nested name still means the same body in its own scope. See [[Eval Vm Tagged Call]].

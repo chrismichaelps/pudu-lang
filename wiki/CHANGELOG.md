@@ -21,6 +21,20 @@ tags: [changelog]
 - `pudu run`, `pudu test` and `pudu explain` print the trace on standard error after the diagnostic. Argument values are never printed. Native programs do not print the trace yet. See [[Pudu CLI]].
 - The trace is part of the diagnostic model, see [[Diagnostic Model]]. Its record and accessors are read-only, and [[Eval Call]] wraps every closure call.
 - `Std.Concurrent.attemptTraced` and its `Failure` record (`reason`, `place`) answer where a contained failure happened, since 0.1.6; `attempt` is unchanged. A failed `Std.Http.Server` handler writes that place after its log line. See [[Std Concurrent]], [[Std Http Server]] and [[Eval Call]].
+
+## Unreleased — Inlined bodies read names in their declaring scope (#1353)
+
+- A loop that calls a function of another module reads the names in that function's body in the module that declares it, not in the loop's module. A self-calling function is planned in its declaring scope too. A reused plan checks each nested name in its own scope, and a name that means another body there refuses the plan. See [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Function]]. refs #1353
+
+## Unreleased — Options switched off in place (#1254)
+
+- An option is disabled by a `/` after its first dash: `-/-out x`, `-/-out=x`, `-/o x`, `-/ox`, `-/abc`. The slash applies to every flag in a cluster. A disabled option consumes the same arguments as if enabled and has no effect on what the readers answer. The value given to a disabled value option, single or repeated, is kept for `numberChecked` alone, which refuses one that is not a number; `allOf` leaves it out. A disabled required option is still missing, and a disabled repetition leaves the other occurrences. After `--`, and as an option's value, `-/x` is ordinary text. See [[Std Args]].
+- `--name=value` on an option that takes no value is refused with the new `ArgsError` variant `UnwantedValue(Str)`. Before, the value was discarded and the option was set. refs #1254
+- `pudu check`, `pudu lint` and `pudu fmt` read their options through [[Cli Options]]; `-/-name` switches a long option off and still checks its name and value. `pudu fmt` accepts `--check` and `--stdout` after a path and refuses both together. refs #1254
+- `pudu fmt` reports a file that cannot be read and still formats the other files, then fails; before, the command stopped at that file. A file that does not parse is left as it was and also makes the command fail; before, it was written back and the command succeeded. It replaces a file by renaming a finished copy into place ([[Cli Replace]]). refs #1259
+- `--` ends the options of `pudu check`, `pudu lint` and `pudu fmt`, and the paths after it are read as written. An unknown option is reported without quotes, as `pudu check: unknown option -x`. refs #1254
+- File replacement keeps the file's whole permission set, and a symbolic link stays a link while the file it names is replaced. A file that may not be written is refused before a copy is made, and other hard links keep the old text. [[Cli Replace]]
+- The [[Format Command Gate]] runs in CI and checks that `pudu fmt` refuses a file it cannot read without changing it, formats the other files, and holds a switched-off option to its name.
 ## Unreleased — Template match arms name the type they match (#1290)
 
 - An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.

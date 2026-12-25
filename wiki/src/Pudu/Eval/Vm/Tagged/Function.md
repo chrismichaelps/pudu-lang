@@ -83,3 +83,9 @@ Resolved 2026-12-15, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Loop Tier]] · [[Eval Vm Tagged Call]] · [[src/Pudu/Eval/_MOC]]
+
+## Declaring scope (#1353)
+
+- The body of a self-calling function is planned in the scope where the function was declared.
+- A call to the function's own name is a self call only when that name means the same body in the declaring scope.
+- The kept plan records the body's nested names with their scope, so [[Eval Loop Plan Cache]] can check them on reuse.

@@ -81,3 +81,14 @@ When a call is lowered in place, `tWithin` gains the callee's name and call site
 
 - A carried sum passed to or returned from a call uses its one slot, as the other scalar kinds do.
 - A method of a carried sum is lowered in place unless it takes a parameter exclusively. The sum is copied into its slot, so a method that changes it would change the copy, and such a method is not lowered.
+
+## Body scope (#1353)
+
+- A called body lowered in place reads each of its names in the scope where the function was declared, not in the scope of the loop that calls it.
+- A self-calling function is planned in its declaring scope as well.
+- A kept plan records each inlined name with the names its body calls, and checks each of those names in its own scope when the plan is reused.
+- A name equal to the function being planned counts as a self call only when it means the same body in that scope.
+
+Resolved 2026-12-25, refs #1353.
+
+- **Q:** Why check nested names in their own scope rather than drop them from the check? **A:** Two closures can share a body and capture different functions, so the body alone does not settle what it calls.

@@ -220,6 +220,8 @@ library
     Pudu.Cli.Doctor
     Pudu.Cli.Judge
     Pudu.Cli.Lint
+    Pudu.Cli.Options
+    Pudu.Cli.Replace
     Pudu.Lint
     Pudu.Lint.Config
     Pudu.Lint.Constants

@@ -35,7 +35,7 @@ import Pudu.Diagnostic.Arithmetic
   , overflowMessage
   )
 import Pudu.Eval.Env
-  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName, within, envTally
+  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName, withCaptured, within, envTally
   )
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
@@ -492,7 +492,7 @@ emitInlinedCall depth outerKeys layout callSpan fnName args st = do
                       innerLayout = Map.fromList (zip paramNames (map fromIntegral argRegs))
                       inside = st1{vmWithin = Call (closureName closure) (Just callSpan) : vmWithin st1}
                       outside (reg, after) = (reg, after{vmWithin = vmWithin st1})
-                  case body of
+                  withCaptured (closureCaptured closure) $ case body of
                     ExpressionBody expr -> fmap outside <$> emitInt depth Set.empty innerLayout expr inside
                     BlockBody blk -> do
                       res <- emitBlock depth False Set.empty innerLayout blk inside

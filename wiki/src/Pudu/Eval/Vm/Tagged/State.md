@@ -118,3 +118,8 @@ and still be safe to copy when no other name reads it directly.
 
 - `fixedCarriedSums` in `Fixed` holds the table of carried sums. It is worked out once, when a type's variants are installed, and is read by every classification.
 - A carried sum takes one slot. Named fields, several values, text and a type parameter are not carried.
+
+## Declaring scope (#1353)
+
+- The planner state holds the scope in which the body being lowered was declared, so the body's names resolve there and not in the calling loop's scope.
+- Each inlined entry keeps the names its body calls, so the reuse check can test them in their own scope. See [[Eval Vm Tagged Call]].

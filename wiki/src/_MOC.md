@@ -11,6 +11,7 @@ tags: [moc, module]
 
 - [[Native Signed Programs]] — fixed signed-width mathematical and diagnostic conformance (#497).
 
+- [[Cli Options]] · [[Cli Replace]] — one option reader for `check`, `lint` and `fmt`, and the atomic file replacement that `lint --fix` and `fmt` use (#1254, #1259).
 - [[Host Failure Vocabulary]] · [[CLI Memory Failure]] · [[CLI Memory Tests]] — shared catchable host-exhaustion presentation without swallowing cancellation (#499).
 - [[Backend Frame Program]] · [[Backend Frame Runtime]] · [[Native Frame Runtime Tests]] — production frame ownership, dispatcher and controlled failure checks (#499).
 - [[Backend Typed Integer Calls]] — typed C entries for suitable direct callees.
