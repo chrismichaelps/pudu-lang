@@ -14,7 +14,7 @@ aliases: [Test Eval Whole Slot]
 Property suite for the copy of a register slot in a loop of the register VM ([[Eval Vm Tagged]]). A slot is
 16 bytes: a header word, holding the kind and a length or tag, and a payload word. A loop that only moves a
 value with a length or tag must move both words. The suite covers names, array elements, record fields and
-sum values moved in a loop.
+sum values moved in a loop, and elements of a dynamic type.
 
 The module exports `wholeSlotProperties`, a list of named properties for the test runner. It uses `agrees`
 from [[Eval Vm Coverage Tests]].
@@ -23,6 +23,9 @@ from [[Eval Vm Coverage Tests]].
 
 - Each program in the first property moves text, `Option` and sum values between names, array elements and
   record fields inside a `for` loop. Its result is compared with the evaluator under `PUDU_VM=off`, through `agrees`.
+- The dynamic-type property moves elements of an array of a `dynamic` type in a loop. The elements are a float, a
+  bool and a record with a sum method, so each element must keep its own kind. Its result is compared with the
+  evaluator through `agrees`.
 - The second property runs generated machine code and the interpreter on random sequences of moves between
   registers 0 to 7, an array and a record. Each sequence ends with a return of 0.
 - The generated code and the interpreter must give the same fault and the same header and payload word of

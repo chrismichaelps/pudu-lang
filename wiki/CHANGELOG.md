@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A loop reads each dynamic element as its own type (#1393)
+
+- An array of a `dynamic` type is read item by item, so each element keeps its own kind and a loop over it no longer gives every element the kind of the first. An array whose items do not join stays on the evaluator. See [[Eval Vm Tagged Kind]] and [[Test Eval Whole Slot]]. refs #1393
+
 ## Unreleased — A loop reads a value filled late in its turn (#1392)
 
 - A loop that fills a name which begins empty, such as an empty array or `None`, later in its body is lowered again with the filled kind from the start of the loop, so an earlier read in the body no longer copies `()`. The repetition also carries sharing made late in a turn, and stops when a lowering changes neither. See [[Eval Vm Tagged Loops]] and [[Test Eval Shared Storage]]. refs #1392

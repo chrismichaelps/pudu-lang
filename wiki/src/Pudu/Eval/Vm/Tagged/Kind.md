@@ -24,6 +24,8 @@ spec table, value classification, and the join that merges two kinds. It imports
 | `KindPending` | constructor | a part whose kind has not been seen yet |
 | `intSpecs` | const table | integer kind to prebuilt spec |
 | `joinKind` | function | merges two kinds where they must agree |
+| `holdsKind` | function | whether a value is one kind describes, without building the value's kind |
+| `uniform` | function | the one kind every item has, read item by item |
 
 Existing kinds `KindFloat`, `KindBool`, `KindStr`, `KindBytes`, `KindArray`, `KindRecord`, and `KindTuple`
 are unchanged.
@@ -52,6 +54,7 @@ join that fails rejects the region.
 - The kind of every register is decided at plan time and never changes at run time.
 - Kinds that are not in the integer table never reach the VM.
 - `joinKind` is the only place where two kinds are reconciled.
+- `holdsKind` compares a value with a kind and does not build the value's own kind.
 
 ## Dependencies and consumers
 
@@ -81,17 +84,30 @@ Resolved 2026-12-25, refs #1354.
 - **Q:** Why are floats left out of `==` and `!=` on options and carried sums? **A:** Equality on the tag and payload word is exact for every payload except a float. Two zeros have different bit patterns and are equal, and a not-a-number is equal to nothing, not even itself. Comparing the words would give a wrong answer for both, so `comparesByBits` refuses any kind whose payload is a float and the evaluator answers.
 - **Q:** Why does a sum check every variant rather than the one in use? **A:** A value of the sum can hold any variant, and the instruction runs on the whole register. One float variant would make the comparison wrong for some value, so the rule is decided once for the type.
 
+Resolved 2026-12-25.
+
+- **Q:** Why read every item of an array rather than the first? **A:** An array of a `dynamic` type holds values of
+  several kinds. Reading the first item gave every other item its kind, so a loop read a float or a bool as a record.
+- **Q:** Why compare each item with `holdsKind` rather than build its kind? **A:** A value that the kind already
+  describes is accepted as it is. Building a record or sum kind for each item is avoided when the kind found so far
+  already describes it.
+- **Q:** Why keep the loop on the evaluator when items do not join? **A:** Two items with no common kind have no one
+  register kind, so the tagged VM cannot hold the array.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
 
-## Array classification (#1212)
+## Array classification
 
-Classifying an array takes the kind of its first element when that kind is settled, meaning it has no
-pending part. Static typing makes the items of one array share a type, so the first element speaks for the
-rest. When the first kind is pending (for example a `None` item), every item is scanned and joined with
-`joinKind`. The scan keeps a mixed array unclassified, which the fallback then reports. Resolved 2026-12-15,
-refs #1212: a settled first element is enough to type every item, so the common case reads one item.
+Classifying an array reads every item. Each item is first tested with `holdsKind` against the kind found so
+far. `holdsKind` compares the value with that kind and does not build the value's own kind. An `Option` is held
+by `None`, or by `Some` of its payload's kind; a sum is held by its variant table; a tuple is held item by item;
+an empty array or map is held by any kind of its own. An item that the kind does not hold is classified and
+joined with `joinKind`. An array whose items do not join stays unclassified, and the loop stays on the evaluator.
+
+A `dynamic` element type holds values of several kinds, so the items of one array can differ in kind. Reading
+every item keeps each kind visible, where reading only the first item gave every other item its kind.
 
 An element is classified by `elementKindOf`. A non-empty tuple whose items are all copied kinds classifies as
 `KindTuple` of those kinds, so an array of tuples gets a kind and runs in the tagged VM. A tuple with a string

@@ -20,7 +20,7 @@ module Pudu.Eval.Vm.Tagged.Kind
   , variantTagged
   ) where
 
-import Data.Foldable (toList)
+import Data.Foldable (foldlM, toList)
 import qualified Data.IntMap.Strict as IntMap
 import Data.IntMap.Strict (IntMap)
 import qualified Data.Map.Strict as Map
@@ -189,13 +189,16 @@ elementKindOf sums value = case value of
   TupleValue items | not (null items) -> KindTuple <$> traverse (copiedKindOf sums) items
   _ -> copiedKindOf sums value
 
-{-| The kind every element of an array has. The elements of a sum are each
-    checked against its shape, which is one lookup apiece. -}
-elementsKind :: CarriedSums -> [Value] -> Maybe TaggedKind
-elementsKind sums items = case items of
-  first : rest | Just kind@(KindSum owner shape) <- copiedKindOf sums first ->
-    if all (holdsVariant owner shape) rest then Just kind else Nothing
-  _ -> uniform (elementKindOf sums) items
+{-| Whether a value is one `kind` describes, a pending part describing nothing.
+    `Option`, arrays and maps that are empty are of every kind of theirs. -}
+holdsKind :: TaggedKind -> Value -> Bool
+holdsKind kind value = case (kind, value) of
+  (KindStr, StrValue _) -> True
+  (KindOption _, SumValue "Option" "None" []) -> True
+  (KindOption held, SumValue "Option" "Some" [payload]) -> flatKindOf payload == Just held
+  (KindSum owner shape, _) -> holdsVariant owner shape value
+  (KindTuple kinds, TupleValue items) -> length kinds == length items && and (zipWith holdsKind kinds items)
+  _ -> flatKindOf value == Just kind
 
 classifyValue :: CarriedSums -> Value -> Maybe TaggedKind
 classifyValue sums value = case copiedKindOf sums value of
@@ -203,13 +206,13 @@ classifyValue sums value = case copiedKindOf sums value of
   Nothing -> case value of
     StrValue _ -> Just KindStr
     BytesValue _ -> Just KindBytes
-    ArrayValue items -> KindArray <$> elementsKind sums (toList items)
+    ArrayValue items -> KindArray <$> uniform (elementKindOf sums) (toList items)
     RecordValue owner fields | not (null fields) -> do
       kinds <- traverse (\(name, field) -> (name,) <$> copiedKindOf sums field) fields
       Just (KindRecord owner (Map.fromList [(name, (index, kind)) | (index, (name, kind)) <- zip [0 ..] kinds]))
     TupleValue items | not (null items) -> KindTuple <$> traverse (copiedKindOf sums) items
     OrderedMapValue entries -> do
-      keyKind <- uniform (keyKindOf . unOrdValue) (Map.keys entries)
+      keyKind <- uniform keyKindOf (map unOrdValue (Map.keys entries))
       valueKind <- uniform flatKindOf (Map.elems entries)
       Just (KindMap keyKind valueKind)
     _ -> Nothing
@@ -219,30 +222,14 @@ classifyValue sums value = case copiedKindOf sums value of
     _ -> Nothing
 
 {-| The one kind every item has, `KindPending` for none, `Nothing` when they
-    differ. The items of one collection share a declared type, so a first item
-    whose kind is complete speaks for the rest; one with a pending part, such
-    as `None`, or a sum, whose variants differ, does not, and every item is
-    read. -}
-uniform :: (a -> Maybe TaggedKind) -> [a] -> Maybe TaggedKind
-uniform kindOf items = case items of
-  [] -> Just KindPending
-  first : rest -> do
-    kind <- kindOf first
-    if settled kind || all ((== Just kind) . kindOf) rest
-      then Just kind
-      else foldr (\item acc -> acc >>= \k -> kindOf item >>= joinKind k) (Just kind) rest
-
--- | Whether a kind has no pending part.
-settled :: TaggedKind -> Bool
-settled kind = case kind of
-  KindPending -> False
-  KindArray element -> settled element
-  KindOption payload -> settled payload
-  KindMap key value -> settled key && settled value
-  KindTuple items -> all settled items
-  KindSum _ _ -> False
-  KindRecord _ fields -> all (settled . snd) fields
-  _ -> True
+    differ. Every item is read: the items of one collection share a declared
+    type, but a `dynamic` one holds values of many kinds. -}
+uniform :: (Value -> Maybe TaggedKind) -> [Value] -> Maybe TaggedKind
+uniform kindOf = foldlM widened KindPending
+ where
+  widened kind item
+    | holdsKind kind item = Just kind
+    | otherwise = kindOf item >>= joinKind kind
 
 {-| The kind both sides describe, a pending part taking the other side's part;
     `Nothing` when they disagree. -}

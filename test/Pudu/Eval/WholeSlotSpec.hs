@@ -18,6 +18,7 @@ import Pudu.Eval.VmCoverageSpec (agrees)
 wholeSlotProperties :: [(String, IO Property)]
 wholeSlotProperties =
   [ ("whole slots: names, elements and fields moved in a loop match the evaluator", conjoin <$> mapM agrees moves)
+  , ("whole slots: elements of a dynamic type keep their own kinds", conjoin <$> mapM agrees mixed)
   , ("whole slots: generated code moves the header with the payload", pure movesHeaders)
   ]
 
@@ -38,6 +39,20 @@ moves =
   turns body = ["for i in 0..5 { " <> body <> " }"]
   held = ["type Held = { mut last: Option[Int], mut size: Int }"]
   light = ["type Light = Red | Green | Blue"]
+
+mixed :: [([Text], [Text], Text)]
+mixed =
+  [ (named, ["let xs: Array[dynamic Named] = [2.5, true, A{x: 1}]", "var last: Array[dynamic Named] = [1.5]", "for i in 0..3 { last = xs }"], "last")
+  , (named, ["let xs: Array[dynamic Named] = [2.5, 0.5, true]", "var last: Array[dynamic Named] = [1.5]", "for x in xs { last = last.push(x) }"], "last")
+  ]
+ where
+  named =
+    [ "trait Named { fn label(self: &Self) -> Str }"
+    , "type A = { x: Int }"
+    , "impl Named for A { fn label(self: &Self) -> Str { \"a\" } }"
+    , "impl Named for Float { fn label(self: &Self) -> Str { \"float\" } }"
+    , "impl Named for Bool { fn label(self: &Self) -> Str { \"bool\" } }"
+    ]
 
 foreign import ccall unsafe "pudu_vm_exec_tagged"
   runGenerated :: Ptr Word64 -> Ptr Word8 -> Word32 -> Ptr Word8 -> Word64 -> Int64 -> Ptr Int32 -> Ptr Int32 -> IO Int32
