@@ -5,8 +5,10 @@ module Pudu.Eval.State
   , Evaluator (..)
   , Fixed (..)
   , Held (..)
+  , Prepared (..)
   , Unwind (..)
   , changeFixed
+  , settingMethods
   , envAudioStreamStore
   , envCallbackAncestry
   , envCallbackStore
@@ -33,9 +35,12 @@ module Pudu.Eval.State
   ) where
 
 import Data.IORef (IORef)
+import Data.IntMap.Strict (IntMap)
 import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import Data.Text (Text)
+import qualified Data.Text as Text
 import Data.Unique (Unique)
 import GHC.IOArray (IOArray)
 import Pudu.Diagnostic (Diagnostic)
@@ -85,6 +90,10 @@ data Env = Env
 {-| What a run settles before its entry starts, or changes rarely after. -}
 data Fixed = Fixed
   { fixedMethods :: !(Map Text Value)
+  {-| The same implementations by member name and then by the owner that
+      provides it, so a call on a receiver forms no joined key. Set together
+      with `fixedMethods`, by `settingMethods`. -}
+  , fixedMembers :: Map Text (Map Text Value)
   , fixedVariantOwners :: !(Map Text Text)
   -- | The declared sums whose values the register VM carries in one slot.
   , fixedCarriedSums :: !CarriedSums
@@ -107,10 +116,10 @@ data Fixed = Fixed
   {-| This run's identity for caches that live across loop entries, such as
       the tagged VM's plans. `Nothing` keeps nothing between entries. -}
   , fixedVmRun :: !(Maybe Unique)
-  {-| Function bodies compiled to closures, by the span of the body, when this
+  {-| Function bodies compiled to closures, by where the body starts, when this
       run compiles them. `Nothing` runs every body through the tree walker,
       which is what compile-time evaluation and every other run does. -}
-  , fixedCompiledBodies :: !(Maybe (IORef (Map Span (Evaluator Value))))
+  , fixedCompiledBodies :: !(Maybe (IORef (IntMap [(Span, Prepared)])))
   {-| Where a failure happened, as text for the program to report. Empty in a
       run that was given no sources to resolve positions with. -}
   , fixedPlace :: !(Diagnostic -> Text)
@@ -129,6 +138,30 @@ data Fixed = Fixed
       `Drop`. `Nothing` keeps every scope free of drop bookkeeping. -}
   , fixedDropValue :: !(Maybe (Value -> Evaluator ()))
   }
+
+{-| A function body ready to run. -}
+data Prepared = Prepared
+  {-| Where the body keeps its locals, parameters first, when it runs on slots. -}
+  { preparedLayout :: !(Maybe (Map Text Int))
+  {-| How many arguments the body takes when they can be written straight to
+      its slots: it is not async and hands no parameter back to its caller. -}
+  , preparedArity :: !(Maybe Int)
+  , preparedCode :: !(Evaluator Value)
+  }
+
+{-| Replace the implementations, by key and by member. -}
+settingMethods :: Map Text Value -> Fixed -> Fixed
+settingMethods methods fixed = fixed{fixedMethods = methods, fixedMembers = membersOf methods}
+
+{-| Implementations by member. A key is an owner, a dot and a member, and a
+    member holds no dot, so the last dot tells them apart. -}
+membersOf :: Map Text Value -> Map Text (Map Text Value)
+membersOf methods = Map.fromListWith Map.union
+  [ (member, Map.singleton (Text.dropEnd 1 owner) value)
+  | (key, value) <- Map.toList methods
+  , let (owner, member) = Text.breakOnEnd "." key
+  , not (Text.null owner)
+  ]
 
 {-| Change what is fixed for the run, or for the part of it an action covers. -}
 changeFixed :: (Fixed -> Fixed) -> Env -> Env
@@ -161,7 +194,7 @@ envVm = fixedVm . envFixed
 envVmRun :: Env -> Maybe Unique
 envVmRun = fixedVmRun . envFixed
 
-envCompiledBodies :: Env -> Maybe (IORef (Map Span (Evaluator Value)))
+envCompiledBodies :: Env -> Maybe (IORef (IntMap [(Span, Prepared)]))
 envCompiledBodies = fixedCompiledBodies . envFixed
 
 envPlace :: Env -> Diagnostic -> Text

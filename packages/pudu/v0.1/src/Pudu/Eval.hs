@@ -18,6 +18,7 @@ import Pudu.Eval.TypeWitness (selectTypes, witnessOf)
 import Pudu.Eval.Record (recordConstructor)
 import Data.Map.Strict (Map)
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import Data.Text (Text)
@@ -48,6 +49,7 @@ import Pudu.Eval.Env
   )
 import Pudu.Eval.Runtime (withRuntimeEnv)
 import Pudu.Eval.Compile (Walker (..), blockIntroducesBindings, compileBody)
+import Pudu.Eval.Compile.Walker (unmatchedBinding)
 import Pudu.Eval.Loop
   ( LoopNeeds (..)
   , evaluateFor
@@ -109,7 +111,7 @@ runCounted counters (Evaluator action) = do
   -- asked for by name; it is the reference the compiled bodies are held to.
   -- `PUDU_VM=off` likewise keeps every loop off the register VMs.
   mode <- lookupEnv "PUDU_EVAL"
-  bodies <- if mode == Just "tree" then pure Nothing else Just <$> newIORef Map.empty
+  bodies <- if mode == Just "tree" then pure Nothing else Just <$> newIORef IntMap.empty
   vm <- lookupEnv "PUDU_VM"
   run <- newUnique
   withRuntime $ \env ->
@@ -195,11 +197,7 @@ evaluateStatement (Located _ statement) = case statement of
     value <- evaluate subject
     case matchPattern pattern' value of
       Just bindings -> mapM_ (uncurry bind) bindings >> adoptNames (patternBindings pattern')
-      Nothing ->
-        abortAt (Just (locatedSpan pattern')) "E7013"
-          ("this pattern does not match the " <> valueKind value <> " it was given")
-          (Just "check the number of elements the pattern names against the value")
-          >> pure ()
+      Nothing -> unmatchedBinding pattern' value
   InvalidStatement -> pure ()
 
 {-| Evaluation is not counted per expression.
@@ -240,6 +238,7 @@ walker =
     , walkLoopNeeds = loopNeeds
     , walkCallNeeds = callNeeds
     , walkSlots = Nothing
+    , walkLocals = Nothing
     }
 
 {-| A range's end, which must be a whole number.
@@ -258,6 +257,7 @@ loopNeeds :: LoopNeeds
 loopNeeds =
   LoopNeeds
     { loopEvaluate = evaluate
+    , loopTurn = withFrame
     , loopBlock = evaluateBlock
     , loopClosure = callClosure
     }

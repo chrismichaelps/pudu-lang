@@ -248,3 +248,11 @@ The environment field `envVmRun :: Maybe Unique` names the program run that owns
 ([[Eval Loop Plan Cache]]). [[Evaluator]] sets it once per run in `runCounted`. A `Nothing` value keeps
 nothing: the caches are read and written only when a run identity is present. Resolved 2026-12-15, refs
 #1212: a `Unique` is used instead of a counter so that two runs in one process never share an identity.
+
+## Direct entry (#1369)
+
+[[Eval Call Enter]] changes the environment once when it enters a closure and once when it leaves. Entry replaces the frames, the frame count, the module depth, and the slots together, and leaving restores all of them, on completion and on control unwind. `entersDirectly` answers whether the run allows direct entry: no drops installed, no work being counted, and the call depth within the limit.
+
+`lookupMemberOf` answers the implementation a type provides for one member. A plain member name is found in the member index of `Fixed`; a member written with its trait, which contains a colon or a dot, is looked up by its whole key.
+
+Resolved 2026-12-25, refs #1369: a call past the depth limit is not entered directly, so the general path reports the diagnostic.

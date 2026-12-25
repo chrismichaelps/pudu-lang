@@ -33,7 +33,6 @@ import Pudu.Eval.Env
   , releaseTemporary
   , unwind
   , Unwind (..)
-  , withFrame
   )
 import Pudu.Eval.Keyed (mapEntries, setMembers)
 import Pudu.Eval.Loop.Kernel (forReads, pureForArray, pureForRange, pureInfiniteLoop, pureLoop, pureWhileLet)
@@ -65,6 +64,9 @@ data LoopNeeds = LoopNeeds
   { loopEvaluate :: Located Expression -> Evaluator Value
   , loopBlock :: Located Block -> Evaluator Value
   , loopClosure :: Closure -> [Value] -> Maybe Span -> Evaluator Value
+  {-| Run one turn with what the loop's pattern bound: in a frame of its own,
+      or in the slots a compiled body keeps its locals in. -}
+  , loopTurn :: [(Text, Value)] -> Evaluator (Either Unwind Value) -> Evaluator (Either Unwind Value)
   }
 
 evaluateWhile :: LoopNeeds -> Span -> Maybe Text -> Located Expression -> Located Block -> Evaluator Value
@@ -122,7 +124,7 @@ evaluateWhileLet needs spanValue label pattern' subject body = do
         case matchPattern pattern' value of
           Nothing -> releaseTemporary (locatedSpan subject) value >> pure UnitValue
           Just bindings -> do
-            outcome <- withFrame bindings (adoptNames (patternBindings pattern') >> catchUnwind (loopBlock needs body))
+            outcome <- loopTurn needs bindings (adoptNames (patternBindings pattern') >> catchUnwind (loopBlock needs body))
             case transferFor label outcome of
               Stop _ -> pure UnitValue
               Again -> loop (iterations + 1)
@@ -224,7 +226,7 @@ evaluateFor needs outer spanValue label binder iterated body = do
             case matchPattern binder item of
               Nothing -> walk advance nextState (iterations + 1)
               Just bindings -> do
-                outcome <- withFrame bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
+                outcome <- loopTurn needs bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
                 case transferFor label outcome of
                   Stop _ -> pure UnitValue
                   Again -> walk advance nextState (iterations + 1)
@@ -262,7 +264,7 @@ evaluateFor needs outer spanValue label binder iterated body = do
     value : rest -> case matchPattern binder value of
       Nothing -> step rest
       Just bindings -> do
-        outcome <- withFrame bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
+        outcome <- loopTurn needs bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
         case transferFor label outcome of
           Stop _ -> pure UnitValue
           Again -> step rest

@@ -53,6 +53,9 @@ tags: [moc, module]
 - [[Eval Compile]] — function bodies compiled to closures once per run.
 - [[Eval Frame]] — one level of bindings, a name map or a compiled body's slots, read by name.
 - [[Eval Compile Layout]] — whether a compiled body runs on slots, and where its locals sit.
+- [[Eval Compile Walker]] — the state a body compiles against, and where its names and bindings live.
+- [[Eval Compile Operation]] — a binary operator's function, chosen once per site.
+- [[Eval Compile Site]] — what the syntax of a call site settles, and the direct entry it keeps.
 - [[Eval Compile Cache]] — compiled bodies kept for a run, shared by its threads.
 - [[Eval Rope]] — text built by `+` held as chunks, joined once when read.
 - [[Eval Sort]] — stable natural merge sort by a program's comparison.
@@ -107,6 +110,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Call Argument]] — argument values and receiver lending places.
 - [[Eval Call Needs]] — evaluator callbacks shared by call dispatch and argument discovery.
 - [[Eval Call Scope]] — attaching a module's environment to the functions it declared, including functions held in constants (#1137).
+- [[Eval Call Enter]] — entering a function whose body is prepared, with its arguments written to the body's positions (#1369).
 
 - [[Mutex Admission Spec]] — bounded admission, ownership and timer retirement.
 

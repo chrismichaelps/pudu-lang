@@ -481,6 +481,7 @@ library
     Pudu.Eval.Call.Argument
     Pudu.Eval.Call.Needs
     Pudu.Eval.Call.Path
+    Pudu.Eval.Call.Enter
     Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
     Pudu.Eval.Concurrent
@@ -533,6 +534,9 @@ library
     Pudu.Eval.Compile
     Pudu.Eval.Compile.Cache
     Pudu.Eval.Compile.Layout
+    Pudu.Eval.Compile.Operation
+    Pudu.Eval.Compile.Site
+    Pudu.Eval.Compile.Walker
     Pudu.Eval.Frame
     Pudu.Eval.Rope
     Pudu.Eval.Sort

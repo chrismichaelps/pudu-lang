@@ -51,6 +51,7 @@ import Pudu.Eval.Install
   ( installBuiltinConstructors
   , loadNamedModuleDeclarationsWith
   )
+import Pudu.Eval.State (settingMethods)
 import Pudu.Eval.Value
   ( Closure (..)
   , Frame (..)
@@ -231,7 +232,7 @@ evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue
   unless reuseDeclarations $ do
     locals <- currentFrame
     Evaluator $ \env -> pure (Done ()
-      (changeFixed (\fixed -> fixed{fixedMethods = Map.empty, fixedVariantOwners = Map.empty, fixedCarriedSums = Map.empty, fixedRecordFields = Map.empty})
+      (changeFixed (\fixed -> (settingMethods Map.empty fixed){fixedVariantOwners = Map.empty, fixedCarriedSums = Map.empty, fixedRecordFields = Map.empty})
         env{envFrames = [MapFrame Map.empty], envFrameCount = 1}))
     builtins <- linkDependencies dependencies
     pushFrame builtins

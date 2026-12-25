@@ -4,23 +4,25 @@ module Pudu.Eval.Compile.Cache
   ) where
 
 import Data.IORef (IORef, atomicModifyIORef', readIORef)
-import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as Map
+import Data.IntMap.Strict (IntMap)
+import qualified Data.IntMap.Strict as IntMap
 import Pudu.Eval.Env (Evaluator, runtimeIO)
-import Pudu.Eval.Value (Value)
-import Pudu.Source (Span)
+import Pudu.Eval.State (Prepared)
+import Pudu.Source (Span, spanStart, unOffset)
 
 {-| A function's body compiled, read from the run's cache when it was compiled
-    before. The cache is shared by every thread of the run, so it is updated
-    atomically; two threads compiling the same body at once both answer a
-    correct compilation and one of them is kept. -}
-compiledBody
-  :: IORef (Map Span (Evaluator Value)) -> Span -> Evaluator (Evaluator Value) -> Evaluator (Evaluator Value)
+    before. A body is found by where it starts, and the few that start alike in
+    different sources by their whole span. The cache is shared by every thread
+    of the run, so it is updated atomically; two threads compiling the same body
+    at once both answer a correct compilation and one of them is kept. -}
+compiledBody :: IORef (IntMap [(Span, Prepared)]) -> Span -> Evaluator Prepared -> Evaluator Prepared
 compiledBody cache bodySpan compile = do
   held <- runtimeIO (readIORef cache)
-  case Map.lookup bodySpan held of
-    Just code -> pure code
+  case IntMap.lookup start held >>= lookup bodySpan of
+    Just prepared -> pure prepared
     Nothing -> do
-      code <- compile
-      runtimeIO (atomicModifyIORef' cache (\known -> (Map.insert bodySpan code known, ())))
-      pure code
+      prepared <- compile
+      runtimeIO (atomicModifyIORef' cache (\known -> (IntMap.insertWith (<>) start [(bodySpan, prepared)] known, ())))
+      pure prepared
+ where
+  start = unOffset (spanStart bodySpan)

@@ -27,12 +27,15 @@ A type-applied callee binds the types it carries, as witnesses, to the callee's 
 data CallNeeds = CallNeeds
   { callEvaluate :: Located Expression -> Evaluator Value
   , callBlock    :: Located Block -> Evaluator Value
-  , callCompile  :: [Text] -> FunctionBody -> Evaluator (Evaluator Value)
+  , callCompile  :: Closure -> FunctionBody -> Evaluator Prepared
   }
 
 evaluateCall   :: CallNeeds -> Span -> Located Expression -> [Located Expression] -> Evaluator Value
 callClosure    :: CallNeeds -> Closure -> [Value] -> Maybe Span -> Evaluator Value
-callMember     :: CallNeeds -> Span -> Span -> Lent -> Bool -> Value -> Text -> [Value] -> Evaluator Value
+prepareMember  :: (Closure -> Closure) -> CallNeeds -> Span -> Span -> Value -> Text
+               -> Evaluator (Lent -> [Value] -> Evaluator Value)
+dispatchCall   :: CallNeeds -> Span -> Lent -> Value -> [Value] -> Evaluator Value
+directEntry    :: CallNeeds -> Closure -> Int -> Evaluator (Maybe Entry)
 awaitTask      :: CallNeeds -> Span -> Value -> Evaluator Value
 evaluateScope  :: CallNeeds -> Span -> Located Block -> Evaluator Value
 readPath       :: CallNeeds -> ...
@@ -107,8 +110,8 @@ constructor.
   functions nested in constants (#1137), are recorded in [[src/Pudu/Eval/Call/Scope]].
 
 - **Q:** Run a body through the tree walker on every call? **A:** Not when the run compiles bodies.
-  _Rationale:_ `closureOutcome` takes the body's compiled code from [[Eval Compile Cache]], compiling
-  it through `callCompile` on the first call; a run without a cache keeps the tree walker.
+  _Rationale:_ `closureOutcome` takes the body's `Prepared` value from [[Eval Compile Cache]], compiling
+  it through `callCompile` on the first call, and runs its code on slots when it has a layout; a run without a cache keeps the tree walker.
 - **Q:** Keep witnesses in a dynamic stack? **A:** No; in the frame, so a function literal created inside sees the right ones.
 
 ## Binary64 kernels
@@ -132,9 +135,7 @@ that receiver is held. Retain the selected invocation until the arguments are
 available. Direct text dispatch keeps its existing precedence. Nominal-looking
 paths with a local value follow this same preparation; qualified declarations
 can still use the first evaluated argument for pure owner selection.
-The exported `callMember` keeps its signature and its `implemented` skip of
-the owner lookup; it prepares the member and then invokes it, so callers that
-already hold their arguments are unchanged.
+`prepareMember` selects the member while the receiver is held and returns the invocation to run once the arguments exist; `dispatchCall` invokes a callee the call machinery has reached, with its evaluated arguments. Compiled call sites use both, so receiver and argument evaluation keep their order.
 
 
 ## Resolved Grill Log for #876 — Interpreter callback values
@@ -154,7 +155,7 @@ Forward the places already resolved by argument evaluation to foreign dispatch. 
 
 ## Referenced by
 
-[[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Eval Program]] · [[Eval Loop]] · [[src/Pudu/Eval/Call/Scope]]
+[[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Eval Program]] · [[Eval Loop]] · [[src/Pudu/Eval/Call/Scope]] · [[src/Pudu/Eval/Call/Enter]]
 
 ## Word-map cardinality kernel
 
@@ -288,7 +289,7 @@ receiver discovery, preserving its invocation behavior and keeping it below 500 
 
 ## Lexical member admission (#471)
 
-Delegate qualified-path admission to Eval Call Path for explicit type-applied dispatch. A nearer ordinary local takes callMemberSelecting; a witness or unshadowed module retains static dispatch. Remove the capitalization-only helper, preserving arguments, lending and chosen witnesses. Resolved Grill Log: path spelling cannot override lexical scope, and prepared calls already share this coordinator.
+Delegate qualified-path admission to Eval Call Path for explicit type-applied dispatch. A nearer ordinary local takes the general member path; a witness or unshadowed module retains static dispatch. Remove the capitalization-only helper, preserving arguments, lending and chosen witnesses. Resolved Grill Log: path spelling cannot override lexical scope, and prepared calls already share this coordinator.
 
 ## Default scope (#639)
 
@@ -339,3 +340,15 @@ Resolved 2026-12-24, refs #1336: argument values are never recorded, so a trace 
 `runClosure` tries three engines in order. First `tryEvalPureIntFn`, the machine-word call engine for a pure self-recursive platform-Int function. Then `tryTaggedFunction` in [[Eval Loop Tier]], which runs a closed module function that calls itself whole on the tagged VM, planned by [[Eval Vm Tagged Function]]. A call neither takes goes to the evaluator as before, through the depth check and the body's own evaluation.
 
 Resolved 2026-12-15, refs #1212: the machine-word engine stays first because it covers the narrower case without allocation. That engine accepts platform-Int functions only, so the tagged function tier takes the calls it refuses, such as Float, Bool, and Str answers and array parameters.
+
+## Entry of prepared bodies and per-site decisions (#1369)
+
+`callClosure` tries [[Eval Call Enter]] first for a closure it admits: not async, no `&mut` parameter, a captured environment, a fixed layout, and exactly one argument per parameter. Every other call takes the general path. A call or method call decides once per site what its syntax settles, so the decision is not repeated on each entry.
+
+A method call forms no joined key. Implementations are looked up by member name and then by owner (`fixedMembers`, see [[Eval State]]); the owner is compared as a value.
+
+A module function or constant written by name is read once, when no local of the body can hide it. A local of the same spelling keeps the ordinary lookup.
+
+`directEntry` answers, for a closure and the number of arguments given, the entry [[Eval Call Enter]] takes, or `Nothing` when the run or the closure does not admit it. `callClosureLending` enters through that entry when there is one and takes the general path otherwise.
+
+Resolved 2026-12-25, refs #1369: the decisions come from syntax that does not change between entries, so values and diagnostics are unchanged.

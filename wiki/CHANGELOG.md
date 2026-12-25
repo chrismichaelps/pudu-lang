@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Entering a function or method costs far less (#1369)
+
+- A call to a closure that has a captured environment, a fixed layout, no `&mut` parameter, and exactly one argument per parameter, and that is not async, enters through [[Eval Call Enter]]. Its arguments are written to the body's positions, and the environment changes once on entry and once on exit. Every other call keeps the general path. Call traces, the depth limit diagnostic, `return`, `break` outside a loop, type witnesses, and restoration of the caller's frames, slots, and depth are unchanged. refs #1369
+- A compiled body is stored as a `Prepared` value, its layout and code, found by the position where the body starts. See [[Eval Compile]] and [[Eval Compile Cache]]. A body whose only locals are its parameters also gets a layout. See [[Eval Compile Layout]]. refs #1369
+- Implementations are indexed by member name and then by owner (`fixedMembers`), so a method call forms no joined key. See [[Eval State]]. refs #1369
+- A call or method call decides once per site what its syntax settles. A module function or constant written by name is read once when no local of the body can hide it. See [[Eval Call]] and [[Eval Compile Site]]. refs #1369
+- `while let`, `loop`, `let ... else` and destructuring `let` are compiled. Names bound by `for`, `while let`, `let ... else` and destructuring `let` take slots in a body on slots instead of a frame per turn, through the loop field `loopTurn`; the tree walker passes `withFrame` there. See [[Eval Loop]] and [[Eval Compile Layout]]. refs #1369
+- A binary operator's function is chosen once per site: two integers are computed directly under the same checks as `combine`, and every other pair goes to `combine`. See [[Eval Compile Operation]]. refs #1369
+- Measured on an optimized build, before to after: parsing a request head 22.9 to 14.5 µs, routing a request 36.0 to 25.3 µs, a contained handler 61.2 to 38.5 µs, a message cell 8.5 to 3.7 µs. refs #1369
+
 ## Unreleased — A WebSocket frame is unmasked in one pass (#1365)
 
 - `bytesJoin(parts: Array[Bytes]) -> Bytes` copies every part once into one run. `bytesXor(value: Bytes, key: Bytes) -> Bytes` combines each byte with the key's byte at the same place, the key repeating; an empty key answers the bytes themselves. Both are native kernels. See [[Eval Buffer]] and [[Native Builtin Kernels]]. refs #1365

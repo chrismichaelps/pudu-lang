@@ -5,6 +5,8 @@ module Pudu.Eval.BodyScopeSpec (bodyScopeProperties) where
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
+import Control.Exception (finally)
+import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.QuickCheck (Property, conjoin, counterexample, (===))
@@ -78,6 +80,82 @@ bodyScopeProperties =
       "const TABLE: Array[Int] = [1, 2, 3]" : looping "acc = acc + TABLE.length()")
   , ("body scope: a failure behind a module's name is the callee's", failsAlike $
       looping "acc = acc + Far.divided(i - 1)")
+  , ("body scope: bindings a loop or a pattern makes last one turn", answers "\"a1b2 7 15 9 -1 [3, 6, 9]\""
+      [ "fn pairs(all: Array[(Str, Int)]) -> Str {"
+      , "  var out = \"\""
+      , "  for (name, count) in all {"
+      , "    let (a, b) = (count, name)"
+      , "    out = out + b + a.toText()"
+      , "  }"
+      , "  out"
+      , "}"
+      , "fn nested(rows: Array[Array[Int]]) -> Int {"
+      , "  var t = 0"
+      , "  for row in rows { for v in row {"
+      , "    if v == 3 { continue }"
+      , "    t = t + v } }"
+      , "  t"
+      , "}"
+      , "fn drain(start: Int) -> Int {"
+      , "  var left: Option[Int] = Some(start)"
+      , "  var seen = 0"
+      , "  while let Some(n) = left {"
+      , "    seen = seen + n"
+      , "    left = if n > 1 { Some(n - 1) } else { None }"
+      , "  }"
+      , "  loop {"
+      , "    seen = seen + 1"
+      , "    if seen % 5 == 0 { break }"
+      , "  }"
+      , "  seen"
+      , "}"
+      , "fn first(all: Array[Int]) -> Int {"
+      , "  for v in all { if v > 2 { return v * 3 } }"
+      , "  -1"
+      , "}"
+      , "fn kept(all: Array[Int]) -> Array[Int] {"
+      , "  var held: Array[fn() -> Int] = []"
+      , "  for v in all {"
+      , "    let w = v * 2"
+      , "    held = held.push(fn() -> Int { v + w })"
+      , "  }"
+      , "  held.map(fn(f: fn() -> Int) -> Int { f() })"
+      , "}"
+      , "fn total() -> Str {"
+      , "  let text = pairs([(\"a\", 1), (\"b\", 2)])"
+      , "  \"{text} {nested([[1, 2], [3, 4]])} {drain(4)} {first([1, 2, 3])} {first([])} {show(kept([1, 2, 3]))}\""
+      , "}" ])
+  , ("body scope: calls enter with witnesses, defaults, borrows and early answers", answers "\"6 6 3 Ok(5) Err(1) 14 6 303\""
+      [ "trait Named {"
+      , "  fn name(self: &Self) -> Str"
+      , "  fn twice(self: &Self) -> Str { self.name() + self.name() }"
+      , "}"
+      , "type Dog = { tag: Str }"
+      , "impl Named for Dog { fn name(self: &Self) -> Str { self.tag } }"
+      , "impl Named for Int { fn name(self: &Self) -> Str { \"int\" } }"
+      , "fn sized[T: Named](value: &T) -> Int { value.twice().length() }"
+      , "fn bump(n: &mut Int) -> () { *n = *n + 1 }"
+      , "fn tried(flag: Bool) -> Result[Int, Int] {"
+      , "  let v = if flag { Ok(4) } else { Err(1) }?"
+      , "  Ok(v + 1)"
+      , "}"
+      , "fn scaledBy(a: Int, b: Int = 7) -> Int { a * b }"
+      , "fn applied(f: fn(Int) -> Int) -> Int {"
+      , "  let viaHelper = f"
+      , "  viaHelper(3) + helper(100)"
+      , "}"
+      , "fn total() -> Str {"
+      , "  var n = 1"
+      , "  bump(&mut n)"
+      , "  bump(&mut n)"
+      , "  let dog = Dog { tag: \"rex\" }"
+      , "  \"{sized(&dog)} {sized(&5)} {n} {show(tried(true))} {show(tried(false))} {scaledBy(2)} {scaledBy(2, 3)} {applied(helper)}\""
+      , "}" ])
+  , ("body scope: a binding whose pattern does not match fails alike", failsAlike
+      [ "fn total() -> Int {"
+      , "  let [a, b] = [1, 2, 3].slice(0, 1)"
+      , "  a + b"
+      , "}" ])
   ]
  where
   looping turn =
@@ -112,11 +190,12 @@ other = Text.unlines
   , "}"
   ]
 
--- | The program's answer from `total`, with the VMs off and on.
+-- | The program's answer from `total`, with the VMs off and on and with bodies
+-- walked rather than compiled.
 answers :: Text -> [Text] -> IO Property
 answers expected = checked (\results -> conjoin [result === expected | result <- results])
 
--- | The program fails, with one diagnostic whether the VMs are off or on.
+-- | The program fails, with one diagnostic in every mode.
 failsAlike :: [Text] -> IO Property
 failsAlike = checked $ \results ->
   conjoin [counterexample (show results) ("E7" `Text.isInfixOf` result && result == head' results) | result <- results]
@@ -142,5 +221,11 @@ checked judge declarations = withSystemTempDirectory "pudu-body-scope" $ \root -
   case rootCompileResult program >>= compileModule of
     Nothing -> pure (counterexample (show (programDiagnostics program)) False)
     Just parsed -> do
-      results <- mapM (run parsed) ["off", "on"]
+      results <- (<>) <$> mapM (run parsed) ["off", "on"] <*> inMode "tree" (mapM (run parsed) ["off"])
       pure (counterexample (show (programDiagnostics program)) (judge (map shown results)))
+
+inMode :: String -> IO a -> IO a
+inMode mode action = do
+  previous <- lookupEnv "PUDU_EVAL"
+  setEnv "PUDU_EVAL" mode
+  action `finally` maybe (unsetEnv "PUDU_EVAL") (setEnv "PUDU_EVAL") previous

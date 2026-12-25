@@ -23,7 +23,10 @@ looked up in the module holding the loop instead of the module declaring the fun
 - An imported function whose helper shares its name with the self-calling function that calls it reads the
   helper in its own module.
 - Two closures share one body and capture different functions; each call returns what its own closure captured.
-- Each property is run with the register VM on and with it off, and both runs must give the same answer.
+- Each property is run with the register VM on and with it off, on compiled bodies, and once more with bodies walked by the tree walker (`PUDU_EVAL=tree`, VM off). Every run must give the same answer.
+- Bindings that last one turn: a `for` binder and a destructuring `let` inside it, nested loops with `continue`, a `while let` and a `loop` with `break`, a `return` from inside a loop, and closures that capture each turn's binder give the same answer in every mode.
+- Calls enter with witnesses, defaults, borrows and early answers: a method reached through a type witness, a default argument, a `&mut` borrow, a `?` that returns early, and a function value passed as an argument give the same answer in every mode.
+- A destructuring `let` whose pattern does not match its value fails with `E7013` in every mode, with the same diagnostic in each.
 - A method called through a value of an imported type runs with the helpers of the module that declares it.
 - A call and a constant written after an imported module's name, `Far.viaHelper(0)` and `Far.STEP`, are read as
   paths and give the same answer with the VM on and off.

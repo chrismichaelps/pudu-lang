@@ -41,6 +41,7 @@ module Pudu.Eval.Env
   , ascend
   , bind
   , bindMethod
+  , lookupMemberOf
   , lookupMethod
   , callLimit
   , captureEnvironment
@@ -112,6 +113,7 @@ module Pudu.Eval.Env
   , unwind
   ) where
 
+import Data.IntMap.Strict (IntMap)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
@@ -284,6 +286,7 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
     , envTemporaryDrops = []
     , envFixed = Fixed
         { fixedMethods = Map.empty
+        , fixedMembers = Map.empty
         , fixedVariantOwners = Map.empty
         , fixedCarriedSums = Map.empty
         , fixedRecordFields = Map.empty
@@ -412,7 +415,7 @@ writeSlot position value = Evaluator $ \env -> case envSlots env of
   Nothing -> pure (Done () env)
 
 {-| Where this run keeps compiled bodies, when it compiles them. -}
-compiledBodies :: Evaluator (Maybe (IORef (Map Span (Evaluator Value))))
+compiledBodies :: Evaluator (Maybe (IORef (IntMap [(Span, Prepared)])))
 compiledBodies = Evaluator $ \env -> pure (Done (envCompiledBodies env) env)
 
 lookupName :: Text -> Evaluator (Maybe Value)
@@ -494,10 +497,18 @@ lookupMethod name = Evaluator $ \env -> pure (Done (Map.lookup selected (envMeth
       provider <> "." <> receiver <> "." <> member
     _ -> name
 
+{-| The implementation a type provides of one member. A member written with the
+    trait that provides it is found by its whole key. -}
+lookupMemberOf :: Text -> Text -> Evaluator (Maybe Value)
+lookupMemberOf member
+  | Text.any (\letter -> letter == ':' || letter == '.') member = \owner -> lookupMethod (owner <> "." <> member)
+  | otherwise = \owner -> Evaluator $ \env ->
+      pure (Done (Map.lookup member (fixedMembers (envFixed env)) >>= Map.lookup owner) env)
+
 {-| Record an implementation's method, where every module can reach it. -}
 bindMethod :: Text -> Value -> Evaluator ()
 bindMethod name value =
-  Evaluator $ \env -> pure (Done () (changeFixed (\fixed -> fixed{fixedMethods = Map.insert name value (fixedMethods fixed)}) env))
+  Evaluator $ \env -> pure (Done () (changeFixed (\fixed -> settingMethods (Map.insert name value (fixedMethods fixed)) fixed) env))
 
 {-| Every implementation the program has so far.
 
@@ -515,7 +526,7 @@ currentMethods = Evaluator $ \env -> pure (Done (envMethods env) env)
     environment its body reads names in. -}
 replaceMethods :: Map Text Value -> Evaluator ()
 replaceMethods methods =
-  Evaluator $ \env -> pure (Done () (changeFixed (\fixed -> fixed{fixedMethods = methods}) env))
+  Evaluator $ \env -> pure (Done () (changeFixed (settingMethods methods) env))
 
 {-| Record which sum a variant belongs to.
 

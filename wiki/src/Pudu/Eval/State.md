@@ -10,9 +10,9 @@ aliases: [Eval State]
 ---
 # Eval State
 ## Purpose
-Hold the types of the evaluation state: `Env`, `Fixed`, `Evaluator`, `Eval`, `Unwind`, and `Held`, with the Functor, Applicative, and Monad instances of `Evaluator`. [[Eval Env]] keeps the operations on these types and re-exports them, so a reader of the evaluator imports one module.
+Hold the types of the evaluation state: `Env`, `Fixed`, `Evaluator`, `Eval`, `Unwind`, `Held`, and `Prepared`, with the Functor, Applicative, and Monad instances of `Evaluator`. [[Eval Env]] keeps the operations on these types and re-exports them, so a reader of the evaluator imports one module.
 ## Interface
-`Env`, `Fixed`, `Evaluator`, `Eval`, `Unwind`, `Held`, and the instances of `Evaluator`. Nothing else is defined here.
+`Env`, `Fixed`, `Evaluator`, `Eval`, `Unwind`, `Held`, `Prepared`, and the instances of `Evaluator`. `settingMethods` replaces the implementations and their member index together, and `membersOf` builds that index. Nothing else is defined here.
 ## Governance and algorithm
 The state is split into two records. `Env` holds only what a call or a block changes: `envFrames`, `envFrameCount`, `envModuleDepth`, `envDepth`, `envScopes`, `envSlots`, `envDropScopes`, `envTemporaryDrops`, and `envFixed`. `Fixed` holds everything a run settles once or changes rarely: methods, variant owners, record field orders, integer kinds, the tally, effect admission, register engine switches, compiled bodies, the resource stores, callback state, and the drop action.
 
@@ -37,3 +37,13 @@ The state is split into two records. `Env` holds only what a call or a block cha
 ## Carried sums (#1351)
 
 - The `Fixed` record holds `fixedCarriedSums`, the table of carried sums built when variants are installed. See [[Eval Vm Tagged State]].
+
+## Implementations by member and owner (#1369)
+
+`fixedMembers` indexes implementations first by member name and then by owner. A method call therefore looks up two keys in turn and forms no joined key.
+
+Resolved 2026-12-25, refs #1369.
+
+- **Q:** Why index by name, then owner? **A:** The member name is known at the call site, so it is the outer key. _Rejected:_ a joined `owner.member` key.
+
+`Prepared` is a function body ready to run: `preparedLayout` (its slot positions, when it runs on slots), `preparedArity` (the argument count it takes when those can be written straight to its slots, which is `Nothing` for an async body or one with an exclusive parameter), and `preparedCode`. It is stored in `fixedCompiledBodies`, keyed as [[Eval Compile Cache]] describes.

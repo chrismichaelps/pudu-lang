@@ -10,12 +10,14 @@ module Pudu.Eval.Call
   , awaitTask
   , callClosure
   , callClosureLending
-  , callMember
+  , dispatchCall
   , evaluateCall
   , evaluateCallee
   , evaluateScope
   , lastPathSegment
+  , directEntry
   , pathValue
+  , prepareMember
   , readPath
   , runClosure
   , scopeTo
@@ -54,6 +56,7 @@ import Control.Exception (SomeException, try)
 import Pudu.Diagnostic (diagnosticMessage)
 import Pudu.Eval.Bytes (callBytesMethod, callBytesOf)
 import Pudu.Eval.Call.Argument (argumentOf, receiverOf)
+import Pudu.Eval.Call.Enter (Entry, enterGiven, entersDirectly, entryOf, strayTransfer)
 import Pudu.Eval.Call.Needs (CallNeeds (..))
 import Pudu.Eval.Call.Scope (scopeTo)
 import Pudu.Eval.Call.Path
@@ -79,6 +82,7 @@ import Pudu.Eval.Env
   ( tally
   , adoptNames
   , compiledBodies
+  , enterSlots
   , currentConcurrentStore
   , withCaptured
   , adoptChild
@@ -96,6 +100,7 @@ import Pudu.Eval.Env
   , ascend
   , catchUnwind
   , descend
+  , lookupMemberOf
   , lookupMethod
   , passing
   , unwind
@@ -118,6 +123,7 @@ import Pudu.Eval.MultiMap (multiMapWrapper)
 import Pudu.Ownership (moveOperator)
 import Pudu.Eval.Range (callRangeMethod)
 import Pudu.Eval.Render (valueKind)
+import Pudu.Eval.State (Prepared (..))
 import Pudu.Eval.TypeWitness (selectImplementation)
 import Pudu.Eval.Value
   ( Builtin (..)
@@ -208,33 +214,15 @@ evaluateCall needs spanValue callee arguments = withTemporaryDrops $
         target <- maybe (readCallee written names) pure qualified
         invokeValue names target lent values
 
-{-| A method called on a receiver already evaluated, with its arguments: an
-    implementation written for the receiver's type, else the member the value
-    itself carries. `implemented` is false only when no implementation anywhere
-    declares a method of this name, which skips looking for one. -}
-callMember :: CallNeeds -> Span -> Span -> Lent -> Bool -> Value -> Text -> [Value] -> Evaluator Value
-callMember needs spanValue memberSpan lent implemented receiver member values = do
-  invoke <- prepareSelected implemented id needs spanValue memberSpan receiver member
-  invoke lent values
-
 {-| Select a method or field from the retained receiver before the arguments run. -}
 prepareMember
   :: (Closure -> Closure) -> CallNeeds -> Span -> Span -> Value -> Text
   -> Evaluator (Lent -> [Value] -> Evaluator Value)
-prepareMember = prepareSelected True
-
-{-| Member selection, skipping the owner lookup when `implemented` is false. -}
-prepareSelected
-  :: Bool -> (Closure -> Closure) -> CallNeeds -> Span -> Span -> Value -> Text
-  -> Evaluator (Lent -> [Value] -> Evaluator Value)
-prepareSelected implemented select needs spanValue memberSpan receiver member = case receiver of
+prepareMember select needs spanValue memberSpan receiver member = case receiver of
   StrValue text
     | Just direct <- prepareStringMethodFast spanValue member text -> pure (const direct)
   _ -> do
-    method <-
-      if implemented
-        then receiverOwners receiver >>= firstBound (ownedMethod member)
-        else pure Nothing
+    method <- receiverOwners receiver >>= firstBound (ownedMethod member)
     target <- case method of
       Just (owner, FunctionValue closure) ->
         pure (FunctionValue (select (withSelf (TypeWitnessValue owner []) closure{closureSelf = Just receiver})))
@@ -244,7 +232,9 @@ prepareSelected implemented select needs spanValue memberSpan receiver member = 
 {-| The method an owner installs under this member, with the owner that held
     it, so the call can name its `Self`. -}
 ownedMethod :: Text -> Text -> Evaluator (Maybe (Text, Value))
-ownedMethod member owner = fmap (\found -> (owner, found)) <$> lookupMethod (owner <> "." <> member)
+ownedMethod member = \owner -> fmap (\found -> (owner, found)) <$> implemented owner
+ where
+  implemented = lookupMemberOf member
 
 {-| `[]` on a type implementing `Std.Index`: the receiver's own `index` or
     `setIndex`, called as a qualified call is, with the receiver as its first
@@ -418,9 +408,8 @@ evaluateScope needs spanValue body = do
     task; ordinary calls enter here immediately. -}
 runClosure :: CallNeeds -> Closure -> [(Text, Value)] -> Maybe Span -> Evaluator Value
 runClosure needs closure bindings callSpan = passing (closureName closure) callSpan $ do
-  fast <- tryEvalPureIntFn closure bindings
-  tagged <- maybe (tryTaggedFunction closure bindings) (pure . Just) fast
-  case tagged of
+  tried <- onSelfCallingTiers closure bindings
+  case tried of
     Just result -> pure result
     Nothing -> do
       deeper <- descend callSpan
@@ -457,9 +446,8 @@ closureOutcome needs closure = catchUnwind $ case functionBody (closureFunction 
     cache <- compiledBodies
     case cache of
       Just compiled -> do
-        let parameters = map (locatedValue . parameterName . locatedValue) (functionParameters (closureFunction closure))
-        code <- compiledBody compiled bodySpan (callCompile needs parameters body)
-        code
+        prepared <- compiledBody compiled bodySpan (callCompile needs closure body)
+        maybe id enterSlots (preparedLayout prepared) (preparedCode prepared)
       Nothing -> case body of
         BlockBody block -> callBlock needs block
         ExpressionBody expression -> callEvaluate needs expression
@@ -468,9 +456,7 @@ settled :: Maybe Span -> Either Unwind Value -> Evaluator Value
 settled callSpan outcome = case outcome of
   Right result -> pure result
   Left (ReturnUnwind result) -> pure result
-  Left _ ->
-    abortAt callSpan "E7006" "break or continue outside a loop"
-      (Just "use break and continue inside while, loop, or for")
+  Left _ -> strayTransfer callSpan
 
 {-| Supplied arguments bind left to right; a parameter with no argument uses its
     default, evaluated in the environment the earlier parameters already
@@ -527,7 +513,47 @@ callClosureLending :: CallNeeds -> Closure -> [Value] -> Lent -> Maybe Span -> E
 callClosureLending needs closure arguments lent callSpan
   | [_, _, _] <- arguments
   , Just invoke <- multiMapWrapper closure = invoke callSpan arguments
-  | otherwise = ordinaryClosureLending needs closure arguments lent callSpan
+  | otherwise = do
+      admitted <- directEntry needs closure (length supplied)
+      case admitted of
+        Nothing -> ordinaryClosureLending needs closure arguments lent callSpan
+        Just entry -> do
+          tried <-
+            if closureCallsItself closure
+              then passing (closureName closure) callSpan (onSelfCallingTiers closure (closureWitnesses closure <> zip names supplied))
+              else pure Nothing
+          maybe (Evaluator (enterGiven entry callSpan supplied)) pure tried
+ where
+  supplied = maybe arguments (: arguments) (closureSelf closure)
+  names = parameterNames closure
+
+{-| How to enter a closure given this many arguments, its receiver included,
+    without the general path, when this run and this function admit it. -}
+directEntry :: CallNeeds -> Closure -> Int -> Evaluator (Maybe Entry)
+directEntry needs closure given = Evaluator $ \env ->
+  if not (entersDirectly env)
+    then pure (Done Nothing env)
+    else case (functionBody (closureFunction closure), closureCaptured closure) of
+      (Just (Located bodySpan body), captured@(Just _)) ->
+        let Evaluator found = do
+              cache <- compiledBodies
+              case cache of
+                Nothing -> pure Nothing
+                Just compiled -> do
+                  prepared <- compiledBody compiled bodySpan (withCaptured captured (callCompile needs closure body))
+                  pure (entryOf closure prepared given)
+         in found env
+      _ -> pure (Done Nothing env)
+
+parameterNames :: Closure -> [Text]
+parameterNames closure =
+  map (locatedValue . parameterName . locatedValue) (functionParameters (closureFunction closure))
+
+{-| The tiers that run a function calling itself without the evaluator. -}
+onSelfCallingTiers :: Closure -> [(Text, Value)] -> Evaluator (Maybe Value)
+onSelfCallingTiers closure bindings = do
+  fast <- tryEvalPureIntFn closure bindings
+  maybe (tryTaggedFunction closure bindings) (pure . Just) fast
 
 ordinaryClosureLending :: CallNeeds -> Closure -> [Value] -> Lent -> Maybe Span -> Evaluator Value
 ordinaryClosureLending needs closure arguments lent callSpan = do
