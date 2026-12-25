@@ -117,7 +117,7 @@ import Pudu.Compiler.Program
   , rootCompileResult
   )
 import Pudu.Eval (EvalOutcome (..))
-import Pudu.Eval.Program (evaluateProgramEntryFolded, evaluateProgramTalliedFolded)
+import Pudu.Eval.Program (evaluateProgramEntryPlaced, evaluateProgramTalliedFolded)
 import Pudu.Eval.Render (renderValue)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Doc (DocIndex, indexEntries, renderEntryLines)
@@ -128,6 +128,7 @@ import Pudu.Doc.Json (encodeIndex)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan, hasErrors)
+import Pudu.Diagnostic.Calls (renderCalls, renderPlace)
 import Pudu.Diagnostic.Render
   ( RenderStyle (..)
   , defaultRenderConfig
@@ -135,7 +136,7 @@ import Pudu.Diagnostic.Render
   , renderSummary
   )
 import Pudu.Repl (ReplOptions (..), runRepl)
-import Pudu.Source (SourceName (..), Span, newSource, sourceName, spanSource)
+import Pudu.Source (Source, SourceName (..), Span, newSource, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
 import System.Environment (getArgs, getEnvironment, lookupEnv, withArgs)
 import System.Process
@@ -889,7 +890,8 @@ runCompiledProgram style program = do
       Just parsed -> do
         requireEntry style program parsed
         outcome <-
-          evaluateProgramEntryFolded
+          evaluateProgramEntryPlaced
+            (renderPlace (sourcesByName program))
             (programFolded program)
             (programIntegerKinds program)
             (programDependencies program)
@@ -1522,7 +1524,8 @@ reportResult value = case value of
   _ -> TextIO.putStrLn (renderValue value) >> exitSuccess
 
 renderRuntime :: RenderStyle -> ProgramResult -> Diagnostic -> Text
-renderRuntime style program value = renderProgramDiagnostics style program [value]
+renderRuntime style program value =
+  renderProgramDiagnostics style program [value] <> maybe "" ("\n" <>) (renderCalls (sourcesByName program) value)
 
 {-| What formatting one file came to. A file that could not be read as Pudu, or
     could not be replaced, fails the command in every mode. -}
@@ -1766,7 +1769,8 @@ runTestFile style path named = do
               pure Nothing
         [] -> Just <$> do
           outcome <-
-            evaluateProgramEntryFolded
+            evaluateProgramEntryPlaced
+              (renderPlace (sourcesByName program))
               (programFolded program)
               (programIntegerKinds program)
               (programDependencies program)
@@ -1869,7 +1873,7 @@ renderProgramDiagnostics :: RenderStyle -> ProgramResult -> [Diagnostic] -> Text
 renderProgramDiagnostics style program =
   Text.intercalate "\n" . map renderOne
  where
-  sources = Map.fromList [(sourceName source, source) | source <- programSources program]
+  sources = sourcesByName program
   renderOne value = case Map.lookup (spanSource (diagnosticSpan value)) sources of
     Nothing ->
       -- A diagnostic about the project rather than a module — its manifest or
@@ -1878,6 +1882,9 @@ renderProgramDiagnostics style program =
       "error[" <> diagnosticCodeText (diagnosticCode value) <> "]: " <> diagnosticMessage value
         <> "\n  --> " <> unSourceName (spanSource (diagnosticSpan value))
     Just source -> renderDiagnosticsWithSources (defaultRenderConfig style) sources source [value]
+
+sourcesByName :: ProgramResult -> Map.Map SourceName Source
+sourcesByName program = Map.fromList [(sourceName source, source) | source <- programSources program]
 
 {-| Colour is used only for an interactive terminal, and never when NO_COLOR is
     set, so piped and redirected output stays plain. -}

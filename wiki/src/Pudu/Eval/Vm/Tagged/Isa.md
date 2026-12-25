@@ -42,6 +42,15 @@ Codes 0 to 50 are unchanged. The codes below are appended.
 | 68 | STR_CONCAT | dst, s1, s2 | joins two strings; the left grows in place when it ends at the arena top |
 | 69 | ARRAY_COPY | dst array (in place) | gives a borrowed array storage of its own; see below |
 
+## Opcodes added in #1354
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 70 | BYTES_AT | dst, s1 bytes, s2 index | the byte at an index as an Option of UInt8; None below zero or past the end |
+| 71 | VARIANT_EQ | dst, s1, s2 | Bool; equal when tag and payload word are equal |
+
+Neither opcode is in `allocatingOps`. The native generators are described in [[pudu-vm-jit]].
+
 ## Allocating opcodes
 
 `allocatingOps` lists the instructions that may take memory from the region's arena: MAKE_RECORD, ARRAY_PUSH,
@@ -124,3 +133,12 @@ decline a chunk that contains it, so it runs in the tagged interpreter. See [[pu
 
 Resolved 2026-12-15, refs #1216. The capacity rule keeps the copy consistent with the push growth rule, so a push
 after the copy does not write past the copy's storage.
+
+## Opcodes 72 to 75 (#1360)
+
+- STR_OF (72) writes the text of an integer or a `Bool` into the arena.
+- STR_SCALARS (73) counts the characters of a text. `Str.length()` lowers to it.
+- ARENA_MARK (74) saves the arena's position at the head of a loop turn.
+- ARENA_RESET (75) gives back the arena memory taken since the matching mark.
+
+The opcode count is 76. The generated-code path does not take the four new opcodes, so a region that holds one runs in the VM's dispatch loop. See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Reclaim]].

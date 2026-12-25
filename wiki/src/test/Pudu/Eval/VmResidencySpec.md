@@ -72,3 +72,18 @@ Resolved 2026-12-15, refs #1212.
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Vm Coverage Tests]] · [[Eval Loop Tier]] · [[VM-COVERAGE]]
+
+## Carried sums (#1351)
+
+- The corpus shapes "array of a declared sum matched in a helper" and "a state stepped through a declared sum" keep a declared sum in the register VM, so each must run as a resident shape with no evaluator steps.
+- The corpus shape "bytes read by position" reads `data.at(i % 7)` and `data.at(i % 5)` in a loop and compares an option with `Some(44u8)`. It must run resident with no evaluator steps.
+
+## Constants and callbacks (#1356, #1357)
+
+- The corpus shape "constant read from a called body" reads a declaring-scope integer and text in a helper called from a loop. It must run resident with no evaluator steps.
+- The corpus shape "array built to its input length" builds an array as long as its input in a loop. It must run resident with no evaluator steps and no arena rerun beyond the first region.
+- The corpus shapes "map over a large array", "filter over a large array", and "reduce over a large array" use function literals on arrays of 16 or more elements. Each must run resident with no evaluator steps.
+
+## Text (#1360)
+
+- The corpus shape "text built and measured each turn" builds text inside a loop and measures it with `length()`. It must run resident with no evaluator steps, and its arena memory must not grow with the turn count.

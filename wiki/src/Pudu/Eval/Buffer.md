@@ -26,6 +26,8 @@ aliases: [Eval Buffer]
 - `callBufferScanU64`: Linear scan for a 64-bit word needle; answers `Option[Int]` with the index.
 - `callBufferCopy`: Range copy between buffers; answers `Option[Bytes]`.
 - `callBufferSize`: Returns buffer size in bytes.
+- `callBytesJoin`: Joins an array of `Bytes` into one run; any other element answers E7001.
+- `callBytesXor`: Combines bytes with a repeating key; an empty key answers the bytes themselves.
 
 Buffer values use the canonical `BytesValue` representation, providing seamless interoperability with
 existing `Bytes` operations without conversion costs.
@@ -36,6 +38,7 @@ existing `Bytes` operations without conversion costs.
 - **Q:** Abort execution on out-of-bounds offsets? **A:** No; return `Option` so parsers, serializers, and search algorithms can branch on boundaries without unwinding.
 - **Q:** Enforce endianness? **A:** Little-endian encoding is explicitly documented and enforced across all platforms.
 - **Q:** How are signed and floating scalar widths handled? **A:** `Int64` uses `SignedKind 64`, `Float64` uses `Float64Width`, and `UInt32` uses `UnsignedKind 32`, preserving exact numerical semantics.
+- **Q:** Why does `bytesXor` with an empty key answer the bytes themselves? **A:** A repeating empty key has no byte to combine, so the empty key is a no-op. The native kernel answers the same way, and the two match. (2026-12-25, refs #1365).
 
 ## Dependencies and consumers
 

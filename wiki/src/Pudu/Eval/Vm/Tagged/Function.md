@@ -83,3 +83,16 @@ Resolved 2026-12-15, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Loop Tier]] · [[Eval Vm Tagged Call]] · [[src/Pudu/Eval/_MOC]]
+
+## Declaring scope (#1353)
+
+- The body of a self-calling function is planned in the scope where the function was declared.
+- A call to the function's own name is a self call only when that name means the same body in the declaring scope.
+- The kept plan records the body's nested names with their scope, so [[Eval Loop Plan Cache]] can check them on reuse.
+
+## Constants of a self-calling body (#1356)
+
+- A self-calling function reads its constant names in its declaring scope under the same rule as a called body. A name with a value of a supported scalar or text kind becomes a constant of the plan, and the value is recorded as a `Held` entry, so [[Eval Loop Plan Cache]] checks it on reuse.
+- The rule applies only when the function has a declaring scope of its own. See [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-25, refs #1356.

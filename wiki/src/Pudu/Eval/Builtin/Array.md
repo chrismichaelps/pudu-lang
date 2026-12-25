@@ -67,3 +67,7 @@ Resolved 2026-12-24, refs #1325.
 ## Referenced by
 
 [[Eval Sort]] · [[Eval Vm Engine]]
+
+## Whole-array callbacks (#1357)
+
+`map`, `filter`, and `reduce` try [[Eval Loop Callback]] first, when the array has at least 16 elements and the callback is a function literal or declaration. `Nothing` from that module leaves the call to the code above, so the evaluator runs the callback and reports its faults as before.

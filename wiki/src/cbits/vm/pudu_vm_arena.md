@@ -36,3 +36,7 @@ The header depends only on the instruction set header of the virtual machine.
 ## Referenced by
 
 [[Backend Runtime]]
+
+## Text counts and reset (#1360)
+
+The arena keeps the character counts of the last 8 texts of 64 bytes or more. ARENA_RESET forgets every count, because the texts they describe are given back. See [[pudu-vm-text]].

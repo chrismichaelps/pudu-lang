@@ -44,12 +44,17 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Kind]] | 0 | `TaggedKind`, `intSpecs`, classification, `joinKind` |
 | [[Eval Vm Tagged State]] | 1 | planner state, registers, jump patching, region record, `Emitter` |
 | [[Eval Vm Tagged Pack]] | 1 | packing values into slots and writeback |
+| [[Eval Vm Tagged Inputs]] | 2 | arrays kept between entries of a run: the packed items of the last 8 arrays of 32 or more items (#1363) |
 | [[Eval Vm Tagged Arith]] | 2 | operators per kind, checked and unsigned arithmetic, shift checks |
 | [[Eval Vm Tagged Run]] | 2 | execution, arena growth, fault diagnostics |
+| [[Eval Vm Tagged Reclaim]] | 2 | whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360) |
 | [[Eval Vm Tagged Call]] | 3 | inlined function and method calls |
 | [[Eval Vm Tagged Branch]] | 3 | `if`, `if let`, `match` |
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
+| [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text, lowered to STR_OF (#1360) |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
+| [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |
+| [[Eval Vm Tagged Qualified]] | 1 | `Owner.name` paths: a module's or type's functions and scalar constants (#1358) |
 | [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |
 | [[Eval Vm Tagged Function]] | 5 | a whole function that calls itself, planned as one region with frames of one width (#1212) |
 | [[Eval Vm Tagged Reason]] | 5 | syntactic scan for the `vm fallback` reason |
@@ -149,3 +154,20 @@ region only through this module, as it reaches a loop region.
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]
 
+
+## Carried sums (#1351)
+
+- Loops over a declared sum run on the tagged register engine when the sum is carried. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged State]].
+
+## Text and reclaim (#1360)
+
+- `display` and `show` of an integer or a `Bool` lower to STR_OF (72), and `display` of a text is the text itself. See [[Eval Vm Tagged Text]].
+- `Str.length()` lowers to STR_SCALARS (73). See [[Eval Vm Tagged Aggregate]].
+- A loop turn whose body writes no container may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
+- The four opcodes run in the VM's own dispatch loop. The generated-code path does not take them.
+
+## Kept inputs and smaller arena (#1363)
+
+- A loop entered many times over one array packs that array once. [[Eval Vm Tagged Inputs]] keeps the last 8 arrays of 32 or more items, found by identity, and answers a region's inputs from them. Only an input the region never writes may use kept items.
+- The arena starts at 32 KiB and grows eightfold when a run falls short. See [[Eval Vm Tagged Run]].
+- The names a loop reads are worked out once, when the enclosing function is compiled. See [[Eval Loop]].

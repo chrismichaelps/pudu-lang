@@ -73,8 +73,8 @@ drops the last item in place; an empty array stays empty. The dispatch table is 
 `PUDU_OP_STR_CONCAT` (68) joins two string registers into the destination. When the left string ends at the
 arena's top, the right bytes are appended in place through `pudu_arena_extend`, and the result shares the left
 bytes. Otherwise both strings are copied into new bytes from `pudu_arena_bytes`. A join longer than the 32-bit
-length reports out of memory, and so does a region whose arena has no room; that region runs again with twice
-the arena. See [[pudu-vm-arena]] and [[pudu-vm-isa]].
+length reports out of memory, and so does a region whose arena has no room; that region runs again with the
+arena grown eightfold (#1363). See [[pudu-vm-arena]] and [[pudu-vm-isa]].
 
 ## CALL window check (#1212)
 
@@ -98,6 +98,17 @@ contains the opcode, as they do for other extended opcodes. See [[pudu-vm-isa]] 
 
 Resolved 2026-12-15, refs #1216: the capacity follows the push growth rule so that a push after the copy stays
 inside the copy's storage.
+
+## BYTES_AT and VARIANT_EQ handlers (#1354)
+
+`PUDU_OP_BYTES_AT` (70) reads the index as an unsigned value, so an index below zero fails the same single
+comparison as an index at or past the length. A failing index writes a variant with tag 0 and a zero payload word;
+a passing index writes tag 1 and the byte. Both handlers are direct labels in the computed-goto table and cases in
+the extended switch.
+
+`PUDU_OP_VARIANT_EQ` (71) compares the tag and the payload word of its two operands and writes a Bool. It is exact
+only for payloads whose equality is the bit pattern, which the planner guarantees by leaving floats to the evaluator.
+A payload word of a variant that holds nothing is always zero, so the comparison needs no kind.
 
 ## Engine entries: limit and running (#1325)
 

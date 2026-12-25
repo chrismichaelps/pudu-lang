@@ -5,6 +5,105 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A kept connection says it continues when its version closes by default (#1374)
+
+- A kept connection of a version that closes by default is answered `Connection: keep-alive`, because the client otherwise waits for the close. An answer on a version whose default already keeps the connection states nothing. See [[Std Http Server]] and [[UsesHttpServerOpen]]. refs #1374
+
+## Unreleased — Written-out paths are looked up once (#1373)
+
+- A route whose pattern has no capture and no `*rest` piece is found by its written path when the router is arranged. A request for that path reads one map entry, which holds every route that takes the path, and does not take the path apart unless the chosen route captures. A path with an extra separator still goes through the tree. Measured on two routes: a written-out path 23 to 14 µs, a path with a capture 29 to 32 µs. See [[Std Http Server Route]]. refs #1373
+
+## Unreleased — Entering a function or method costs far less (#1369)
+
+- A call to a closure that has a captured environment, a fixed layout, no `&mut` parameter, and exactly one argument per parameter, and that is not async, enters through [[Eval Call Enter]]. Its arguments are written to the body's positions, and the environment changes once on entry and once on exit. Every other call keeps the general path. Call traces, the depth limit diagnostic, `return`, `break` outside a loop, type witnesses, and restoration of the caller's frames, slots, and depth are unchanged. refs #1369
+- A compiled body is stored as a `Prepared` value, its layout and code, found by the position where the body starts. See [[Eval Compile]] and [[Eval Compile Cache]]. A body whose only locals are its parameters also gets a layout. See [[Eval Compile Layout]]. refs #1369
+- Implementations are indexed by member name and then by owner (`fixedMembers`), so a method call forms no joined key. See [[Eval State]]. refs #1369
+- A call or method call decides once per site what its syntax settles. A module function or constant written by name is read once when no local of the body can hide it. See [[Eval Call]] and [[Eval Compile Site]]. refs #1369
+- `while let`, `loop`, `let ... else` and destructuring `let` are compiled. Names bound by `for`, `while let`, `let ... else` and destructuring `let` take slots in a body on slots instead of a frame per turn, through the loop field `loopTurn`; the tree walker passes `withFrame` there. See [[Eval Loop]] and [[Eval Compile Layout]]. refs #1369
+- A binary operator's function is chosen once per site: two integers are computed directly under the same checks as `combine`, and every other pair goes to `combine`. See [[Eval Compile Operation]]. refs #1369
+- Measured on an optimized build, before to after: parsing a request head 22.9 to 14.5 µs, routing a request 36.0 to 25.3 µs, a contained handler 61.2 to 38.5 µs, a message cell 8.5 to 3.7 µs. refs #1369
+- The bench service answered 11,250 requests a second before and 24,630 after with 16 kept connections, and 8,860 and 14,200 with a new connection each time (same server library, native load client). refs #1369
+
+## Unreleased — Text draws from a glyph table and admits its rectangles together (#1371)
+
+- `Std.Ui.Text` reads each glyph's rectangles from the constant `GLYPH_BLOCKS` instead of decoding the bitmap column by column on every draw. `draw` admits a text's rectangles with one `Canvas.fillAll`, in the same order as a `fill` per rectangle. Lines and glyph cells wholly outside a window are skipped before they are read, and `measure` splits the text at newlines. 116 characters went from 27 ms to 4 ms per draw, with the same display list. See [[Std Ui Text]] and [[Std Ui Canvas]]. refs #1371
+- `Std.Ui.Canvas.fillAll(target, areas, color)` admits many rectangles of one color with one validation of the canvas. Since 0.1.6. See [[Std Ui Canvas]]. refs #1371
+
+## Unreleased — Canvas repaint copies the surface once (#1370)
+
+- `Canvas.repaint` gathers the rows of every damaged region as runs ordered by where they begin and copies the earlier surface once, instead of splicing each region into a fresh copy. Overlapping regions come from one display list, so their shared bytes are equal, and a later run contributes only the bytes not yet written. Four small regions on a 1280 by 800 surface went from 8.4 ms to 2.2 ms per repaint. See [[Std Ui Canvas]] and [[Uses Ui Canvas]]. refs #1370
+- `Uses Ui Canvas` adds a repaint check over repeated, nested, and out-of-order regions that share bytes, and now returns 44 held assertions. See [[Uses Ui Canvas]]. refs #1370
+
+## Unreleased — Quiet connections no longer hold up the HTTP server (#1366, #1367, #1368)
+
+- A server starts `workers` threads and starts another whenever every started thread holds a connection, up to `connections` open at once (1024 by default). `Server.withConnections` sets that bound, and `withWorkers` sets it with the starting count. The `server.openConnections` setting (1..65536) configures it for applications. A kept connection's idle wait shrinks as the server fills. With 16 idle connections the next client's answer went from 29,987 ms to 2 ms; 900 open connections use 302 MiB. See [[Std Http Server]] and [[Std App]]. refs #1366
+- A refused accept lowers the open bound, waits 50 ms and retries, up to 200 refusals in a row. See [[Std Http Server]]. refs #1366
+- Bytes that arrive after a request begin the next one, so pipelined requests and requests split across writes are answered in order. `Std.Net.Read.untilAfter` reads a delimiter from bytes already received, and `Std.Http.Message.parseHeadVersion` reads a head and its protocol version in one pass. Each answer is built in one pass over its headers. See [[Std Net Bounded Read]], [[Std Http Message]] and [[UsesHttpServerOpen]]. refs #1367
+- A `HEAD` request with no `HEAD` route is answered by the `GET` route without its body. A 405 names the methods the path answers in `Allow`. See [[Std Http Server Route]]. refs #1368
+- `Std.Http.Server.Server` has a new field `connections`, so a program that writes the whole record, or a `ServerLimits[Server.Server]` value, must state it; a server made with `Server.server` needs no change. See [[Std Http Server]].
+
+## Unreleased — A WebSocket frame is unmasked in one pass (#1365)
+
+- `bytesJoin(parts: Array[Bytes]) -> Bytes` copies every part once into one run. `bytesXor(value: Bytes, key: Bytes) -> Bytes` combines each byte with the key's byte at the same place, the key repeating; an empty key answers the bytes themselves. Both are native kernels. See [[Eval Buffer]] and [[Native Builtin Kernels]]. refs #1365
+- `Std.Bytes.join` and `Std.Bytes.xorWith` use the two builtins.
+- `Std.Http.WebSocket.applyMask` and `Std.Http.Server.Socket.decode` unmask with `bytesXor`. Before, each eight bytes copied the whole frame: a 1 MiB frame took 5,054 ms and a 64 KiB frame 58 ms. Socket's own `unmasked` function is removed. refs #1365
+- `Std.Html.Buffer.renderToBytes`, `renderCompactToBytes` and checked assembly gather the parts and join them once. Checked assembly still answers `CopyFailed` and `LengthMismatch` as before. refs #1365
+
+## Unreleased — Entering a loop costs a few of its turns (#1363)
+
+- A loop entered many times over one array packs that array once. The tagged VM keeps the packed items of the last 8 arrays of 32 or more items per run, found by identity, and reuses them for an input the region never writes. The kept items take at most 64 MiB together. See [[Eval Vm Tagged Inputs]] and [[Eval Vm Tagged Pack]].
+- A finished region holds its instructions as one buffer, so an entry does not lay them out again. See [[Eval Vm Tagged State]].
+- The names a loop reads are worked out once, when the enclosing function is compiled. See [[Eval Loop]] and [[Eval Loop Kernel]].
+- The tagged arena starts at 32 KiB and grows eightfold when a run falls short, up to the same 1 GiB cap. See [[Eval Vm Tagged Run]]. refs #1363
+- The generated code for a region is looked up before the region is analysed, and a region the generator refused is remembered by the hash of its instructions. See [[pudu-vm-jit]]. refs #1363
+
+## Unreleased — Text built and measured in loops on the tagged engine (#1360)
+
+- `display` and `show` of an integer or a `Bool`, and `display` of a text, run on the tagged VM. The integer or `Bool` text is written into the arena by STR_OF (72). A callee that is not the built-in function stays on the evaluator. See [[Eval Vm Tagged Text]] and [[pudu-vm-text]].
+- `Str.length()` lowers to STR_SCALARS (73), which counts the characters of UTF-8 text. The arena keeps the counts of the last 8 texts of 64 bytes or more, so a loop that tests an index against `text.length()` counts the text once. See [[Eval Vm Tagged Aggregate]].
+- A loop turn whose body takes memory and writes no container gives its arena memory back with ARENA_MARK (74) and ARENA_RESET (75). A body that writes into a field, an array, or a map, or that calls the region, keeps its memory. See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]]. refs #1360
+
+## Unreleased — Module functions and constants called by name on the tagged engine (#1358)
+
+- A loop that calls a function through its module's name, such as `Other.scaled(i)`, or reads a constant that way, runs on the tagged VM. The module's name is no longer read as a binding that holds nothing. A function is lowered in place, and a scalar constant becomes a constant of the plan, recorded as `Held`. An owner that is itself a value, or that a built-in type shares, stays on the evaluator as before. See [[Eval Vm Tagged Qualified]], [[Eval Vm Tagged Emit]] and [[Eval Loop Tier]]. refs #1358
+
+## Unreleased — Array callbacks run on the tagged engine (#1357)
+
+- `map`, `filter`, and `reduce` on an array of 16 or more elements, given a function literal or declaration, run as loops on the tagged VM. The callback's body is lowered in place, so a fault reports the same diagnostic, position, and call trace as a call in a loop. Other cases stay in the evaluator. See [[Eval Loop Callback]] and [[Eval Builtin Array]].
+- A region that takes memory starts with room for twice the longest array it is given, so a loop that builds an array of that length does not run again for want of room. See [[Eval Vm Tagged Run]]. refs #1357
+
+## Unreleased — Constants in called bodies on the tagged engine (#1356)
+
+- A name in a called body that is not a parameter or local, and is read in the scope where the function was declared, becomes a constant of the plan when it holds a `Bool`, an integer of 64 bits or fewer, a 64-bit `Float`, or a text. The plan records the value, and a different value on a later entry makes a new plan. See [[Eval Vm Tagged Call]], [[Eval Vm Tagged State]] and [[Eval Vm Tagged Function]].
+- A function that calls itself is planned with the same rule. See [[Eval Loop Plan Cache]]. refs #1356
+
+## Unreleased — Loops read bytes and compare options on the tagged engine (#1354)
+
+- `bytes.at(i)` lowers to BYTES_AT (70), which gives the byte at an index as an `Option` of `UInt8`, and `None` below zero or past the end. The check is one unsigned comparison. See [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Isa]] and [[pudu-vm-isa]].
+- `==` and `!=` on options and carried sums lower to VARIANT_EQ (71), which compares the tag and the payload word. A sum or option with a `Float` payload is left to the evaluator, because two zeros differ in bits and a not-a-number is not equal to itself. See [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Kind]] and [[pudu-vm-core]].
+- The ARM64 generator compiles both opcodes; the x86_64 generator declines them. See [[pudu-vm-jit]] and [[pudu_vm_jit]]. refs #1354
+
+## Unreleased — Loops over a declared sum run on the tagged engine (#1351)
+
+- A sum whose variants each hold nothing or one positional scalar (`Bool`, an integer of 64 bits or fewer, or `Float`) is carried by the tagged register engine in one slot: the variant's position is the tag and the payload is the value. Other sums stay in the evaluator. The carried table is built when a type's variants are installed and kept in `Fixed`. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged State]] and [[Eval Install]].
+- Constructors, `match` and `if let` lower to the tagged engine. A `match` lowers only when its unguarded arms cover every variant or a catch-all arm is present. See [[Eval Vm Tagged Emit]] and [[Eval Vm Tagged Branch]].
+- A value whose payload does not match its declared kind is refused, so the evaluator answers instead. `pudu explain` names each binding that is not carried. See [[Eval Vm Tagged Reason]] and [[Eval Loop Tier]].
+
+## Unreleased — Calls copy only what a call changes (#1350)
+
+- The evaluation state is split into a per-call record and a per-run record. A call copies only the fields it changes, and the integer engine no longer walks a body at each call to learn whether it calls itself. See [[Eval State]] and [[Eval Env]].
+
+## Unreleased — A failure names the calls it passed through (#1336)
+
+- A run-time failure in the interpreter lists the calls it passed through, innermost first, ending with the program's entry. The list keeps 24 innermost and 8 outermost calls and a count of the rest, so a runaway recursion reports in constant space. Nothing is recorded while calls succeed. See [[Diagnostic Calls]] and [[Eval Env]].
+- `pudu run`, `pudu test` and `pudu explain` print the trace on standard error after the diagnostic. Argument values are never printed. Native programs do not print the trace yet. See [[Pudu CLI]].
+- The trace is part of the diagnostic model, see [[Diagnostic Model]]. Its record and accessors are read-only, and [[Eval Call]] wraps every closure call.
+- `Std.Concurrent.attemptTraced` and its `Failure` record (`reason`, `place`) answer where a contained failure happened, since 0.1.6; `attempt` is unchanged. A failed `Std.Http.Server` handler writes that place after its log line. See [[Std Concurrent]], [[Std Http Server]] and [[Eval Call]].
+
+## Unreleased — Inlined bodies read names in their declaring scope (#1353)
+
+- A loop that calls a function of another module reads the names in that function's body in the module that declares it, not in the loop's module. A self-calling function is planned in its declaring scope too. A reused plan checks each nested name in its own scope, and a name that means another body there refuses the plan. See [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Function]]. refs #1353
+
 ## Unreleased — Options switched off in place (#1254)
 
 - An option is disabled by a `/` after its first dash: `-/-out x`, `-/-out=x`, `-/o x`, `-/ox`, `-/abc`. The slash applies to every flag in a cluster. A disabled option consumes the same arguments as if enabled and has no effect on what the readers answer. The value given to a disabled value option, single or repeated, is kept for `numberChecked` alone, which refuses one that is not a number; `allOf` leaves it out. A disabled required option is still missing, and a disabled repetition leaves the other occurrences. After `--`, and as an option's value, `-/x` is ordinary text. See [[Std Args]].

@@ -22,6 +22,7 @@ without a runtime function. Operand and result carriers are those the frame
 already holds; nothing is converted here.
 
 Resolved Grill Log: `pudu_url_encode` (issue #1007) is emitted for `KernelUrlEncode` in the total kernel table, so the builtin cannot be emitted without its runtime function.
+- **Q:** Which symbols do the join and xor kernels emit? **A:** `pudu_bytes_join` and `pudu_bytes_xor`, the names the runtime part defines. (2026-12-25, refs #1365).
 
 ## Binary codec (#935)
 

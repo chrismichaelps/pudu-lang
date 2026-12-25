@@ -1,5 +1,5 @@
 {-| @Eval.Vm.Tagged.Branch — Layer 3: `if`, `if let` and `match`. A `match`
-    lowers only over an Option, a Bool or an integer, and only when its
+    lowers only over an Option, a carried sum, a Bool or an integer, and only when its
     unguarded arms cover every value by construction, so control never falls
     out of the last arm. An arm binding a scalar gets its own register; one
     binding an aggregate shares the scrutinee's register and borrows it. -}
@@ -24,6 +24,8 @@ import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Tagged.Arith (emitIntConst)
 import Pudu.Eval.Vm.Tagged.Isa (opCmpEq, opGetPayload, opGetTag, opJmp, opJnz, opJz, opMov)
+import Pudu.Eval.Vm.Tagged.Reason (patternBinders)
+import Pudu.Eval.Vm.Tagged.Variant (tagCount, tagTest, variantIn)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, joinKind)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -33,7 +35,7 @@ import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.Source (Span)
 
 -- | What an arm's pattern covers, for deciding a `match` is exhaustive.
-data Cover = CoverAll | CoverSome | CoverNone | CoverTrue | CoverFalse | CoverPart
+data Cover = CoverAll | CoverTag !Int | CoverTrue | CoverFalse
   deriving stock (Eq, Ord)
 
 -- | A conditional jump to the next arm: its pc, opcode and tested register.
@@ -161,15 +163,23 @@ emitArms
   :: Emitter -> Layout -> Span -> (Word16, TaggedKind) -> Bool -> Maybe Word16
   -> [(Located Pattern, Maybe (Located Expression), Body)] -> TState
   -> Evaluator (Maybe (Maybe TaggedKind, TState))
-emitArms em layout sp scrut exhaustive rDst arms st0 = go st0 Set.empty Nothing [] arms
+emitArms em layout sp (rS, kS) exhaustive rDst arms st0 = case tagged of
+  Nothing -> pure Nothing
+  Just (rTag, st1) -> go rTag st1 Set.empty Nothing [] arms
  where
-  go st covers kind ends [] =
+  -- The tag is read once, before the first arm that tests it.
+  tagged
+    | tagCount kS > 0 && any (\(pattern, _, _) -> testsTag pattern) arms = do
+        (rTag, st1) <- tAlloc st0
+        pure (Just rTag, tEmit Nothing opGetTag rTag rS 0 st1)
+    | otherwise = Just (Nothing, st0)
+  go _ st covers kind ends [] =
     pure $
-      if exhaustive && not (covered (snd scrut) covers)
+      if exhaustive && not (covered kS covers)
         then Nothing
         else Just (kind, tPatchAll ends (tPc st) st)
-  go st covers kind ends ((pattern, guard, body) : rest) = do
-    tested <- armTest sp scrut pattern st
+  go rTag st covers kind ends ((pattern, guard, body) : rest) = do
+    tested <- armTest sp (Scrutinee rS kS rTag) pattern st
     case tested of
       Nothing -> pure Nothing
       Just (exits, binds, cover, st1) -> do
@@ -193,8 +203,8 @@ emitArms em layout sp scrut exhaustive rDst arms st0 = go st0 Set.empty Nothing 
                   let endPc = tPc st4
                       st5 = tEmit Nothing opJmp 0 0 0 st4
                       st6 = foldl (\cur (pc, op, r) -> tPatchJump pc op r (tPc st5) cur) st5 exits'
-                      covers' = if guard == Nothing then Set.insert cover covers else covers
-                  go st6 covers' kind' (endPc : ends) rest
+                      covers' = if guard == Nothing then Set.union cover covers else covers
+                  go rTag st6 covers' kind' (endPc : ends) rest
   answerInto answer kind st = case (rDst, answer) of
     (Nothing, _) -> Just (kind, st)
     (Just dst, Just (r, k)) -> do
@@ -206,35 +216,40 @@ covered :: TaggedKind -> Set Cover -> Bool
 covered kind covers =
   Set.member CoverAll covers
     || case kind of
-      KindOption _ -> Set.member CoverSome covers && Set.member CoverNone covers
+      _ | tagCount kind > 0 -> all ((`Set.member` covers) . CoverTag) [0 .. tagCount kind - 1]
       KindBool -> Set.member CoverTrue covers && Set.member CoverFalse covers
       _ -> False
+
+-- | What the arms are tested against: its register, its kind, and its tag once read.
+data Scrutinee = Scrutinee !Word16 !TaggedKind !(Maybe Word16)
+
+testsTag :: Located Pattern -> Bool
+testsTag (Located _ pattern) = case pattern of
+  ConstructorPattern _ _ -> True
+  BindingPattern (Located _ "None") -> True
+  AlternativePattern options -> any testsTag options
+  _ -> False
 
 {-| The tests for one pattern against the scrutinee: the jumps taken when it
     does not match, the names it binds, and what it covers. -}
 armTest
-  :: Span -> (Word16, TaggedKind) -> Located Pattern -> TState
-  -> Evaluator (Maybe ([Exit], [(Text, (Int, TaggedKind))], Cover, TState))
-armTest sp (rS, kS) (Located patternSpan pattern) st = case (pattern, kS) of
-  (WildcardPattern, _) -> pure (Just ([], [], CoverAll, st))
-  (BindingPattern (Located _ "None"), KindOption _) -> pure (tagTest False st)
+  :: Span -> Scrutinee -> Located Pattern -> TState
+  -> Evaluator (Maybe ([Exit], [(Text, (Int, TaggedKind))], Set Cover, TState))
+armTest sp scrutinee@(Scrutinee rS kS mTag) (Located patternSpan pattern) st = case (pattern, kS) of
+  (WildcardPattern, _) -> pure (Just ([], [], Set.singleton CoverAll, st))
+  (BindingPattern (Located _ "None"), KindOption _) -> variant "None" []
   (BindingPattern (Located _ name), _)
     | isCopiedKind kS -> pure $ do
         (rCopy, st1) <- tAlloc st
-        pure ([], [(name, (fromIntegral rCopy, kS))], CoverAll, tEmit Nothing opMov rCopy rS 0 st1)
-    | otherwise -> pure (Just ([], [(name, (fromIntegral rS, kS))], CoverAll, pin [rS] st))
-  (ConstructorPattern (ModuleName segments) items, KindOption payload)
-    | constructor segments == Just "Some", [Located _ inner] <- items -> pure $ do
-        (exits, _, _, st1) <- tagTest True st
-        case inner of
-          WildcardPattern -> Just (exits, [], CoverSome, st1)
-          BindingPattern (Located _ name) -> do
-            (rPayload, st2) <- tAlloc st1
-            pure (exits, [(name, (fromIntegral rPayload, payload))], CoverSome, tEmit Nothing opGetPayload rPayload rS 0 st2)
-          _ -> Nothing
-    | constructor segments == Just "None", null items -> pure (tagTest False st)
+        pure ([], [(name, (fromIntegral rCopy, kS))], Set.singleton CoverAll, tEmit Nothing opMov rCopy rS 0 st1)
+    | otherwise -> pure (Just ([], [(name, (fromIntegral rS, kS))], Set.singleton CoverAll, pin [rS] st))
+  (ConstructorPattern (ModuleName segments) items, _)
+    | Just (owner, _) <- variantIn kS, Just label <- constructor owner segments -> variant label items
+  (AlternativePattern options, _)
+    | all (Set.null . patternBinders) options -> alternatives [] Set.empty options st
   (LiteralPattern (Tree.BoolValue flag), KindBool) ->
-    pure (Just ([(tPc st, if flag then opJz else opJnz, rS)], [], if flag then CoverTrue else CoverFalse, tEmit Nothing (if flag then opJz else opJnz) 0 rS 0 st))
+    let op = if flag then opJz else opJnz
+     in pure (Just ([(tPc st, op, rS)], [], Set.singleton (if flag then CoverTrue else CoverFalse), tEmit Nothing op 0 rS 0 st))
   (LiteralPattern lit, KindInt kind) -> do
     value <- case lit of
       Tree.ResolvedInteger _ n -> pure (Just n)
@@ -249,17 +264,45 @@ armTest sp (rS, kS) (Located patternSpan pattern) st = case (pattern, kS) of
       (rConst, _, st1) <- emitIntConst kind n st
       (rEq, st2) <- tAlloc st1
       let st3 = tEmit (Just sp) opCmpEq rEq rS rConst st2
-      pure ([(tPc st3, opJz, rEq)], [], CoverPart, tEmit Nothing opJz 0 rEq 0 st3)
+      pure ([(tPc st3, opJz, rEq)], [], Set.empty, tEmit Nothing opJz 0 rEq 0 st3)
   _ -> pure Nothing
  where
   -- The constructor a pattern names, read as the evaluator's matcher reads it.
-  constructor segments = case NonEmpty.toList segments of
+  constructor owner segments = case NonEmpty.toList segments of
     [symbol]
-      | Just label <- Text.stripPrefix "Option." symbol -> Just label
+      | Just label <- Text.stripPrefix (owner <> ".") symbol -> Just label
       | Text.isInfixOf "." symbol -> Nothing
     _ -> Just (NonEmpty.last segments)
-  tagTest wantSome cur = do
-    (rTag, cur1) <- tAlloc cur
-    let cur2 = tEmit Nothing opGetTag rTag rS 0 cur1
-        op = if wantSome then opJz else opJnz
-    pure ([(tPc cur2, op, rTag)], [], if wantSome then CoverSome else CoverNone, tEmit Nothing op 0 rTag 0 cur2)
+
+  {-| One variant, then its payload against the pattern inside. The variant is
+      covered only when that pattern takes every payload. -}
+  variant label items = case (,) <$> mTag <*> (variantIn kS >>= \(_, named) -> named label) of
+    Just (rTag, (tag, held)) | Just (exit, st1) <- tagTest (tagCount kS) tag rTag st -> case (held, items) of
+      (Nothing, []) -> pure (Just ([exit], [], Set.singleton (CoverTag tag), st1))
+      (Just _, [Located _ WildcardPattern]) -> pure (Just ([exit], [], Set.singleton (CoverTag tag), st1))
+      (Just kind, [inner]) -> case tAlloc st1 of
+        Nothing -> pure Nothing
+        Just (rPayload, st2) -> do
+          let st3 = tEmit Nothing opGetPayload rPayload rS 0 st2
+          case inner of
+            Located _ (BindingPattern (Located _ name)) ->
+              pure (Just ([exit], [(name, (fromIntegral rPayload, kind))], Set.singleton (CoverTag tag), st3))
+            _ -> do
+              tested <- armTest sp (Scrutinee rPayload kind Nothing) inner st3
+              pure ((\(exits, binds, _, st4) -> (exit : exits, binds, Set.empty, st4)) <$> tested)
+      _ -> pure Nothing
+    _ -> pure Nothing
+
+  {-| Patterns that bind nothing, tried in order: one that matches jumps past
+      the rest, and the last one's failed tests leave the arm. -}
+  alternatives _ _ [] _ = pure Nothing
+  alternatives matched covers (option : rest) cur = do
+    tested <- armTest sp scrutinee option cur
+    case tested of
+      Nothing -> pure Nothing
+      Just (exits, _, cover, st1)
+        | null rest -> pure (Just (exits, [], Set.union cover covers, tPatchAll matched (tPc st1) st1))
+        | otherwise ->
+            let st2 = tEmit Nothing opJmp 0 0 0 st1
+                st3 = foldl (\acc (pc, op, r) -> tPatchJump pc op r (tPc st2) acc) st2 exits
+             in alternatives (tPc st1 : matched) (Set.union cover covers) rest st3

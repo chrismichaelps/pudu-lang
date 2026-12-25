@@ -31,6 +31,18 @@ pieces that may follow it, the branch after a `:name`, the routes that end there
 path can be in, so a literal piece and a capture at the same place are both followed. Among the routes
 found, the one written first with the request's method answers; a path found only under another method
 is a wrong method.
+A pattern with no capture and no `*rest` piece is written out in full. When the routes are arranged, the
+path it names, with its leading separator, is looked up once and mapped to every route that takes that
+path, including routes whose patterns hold a capture or a `*rest`. A request for such a path is answered
+from that map without taking the path apart. A route that holds a capture still takes the path apart to
+fill its parameters. A path with an extra separator is not a key of the map, so it goes through the tree
+as before. Measured on two routes, a written-out path went from 23 to 14 µs per request and a path with a
+capture from 29 to 32 µs.
+A `HEAD` request with no route written for `HEAD` is answered by the route for `GET` on the same path, and
+the server leaves the body out of what it sends. A path that matches only other methods answers 405
+with an `Allow` header listing the methods the path does answer, with `HEAD` after `GET` when a `GET`
+route is among them.
+
 ## Grill Log
 - **Q:** Let the most specific pattern win? **A:** No. _Rationale:_ source order is visible on the
   page and needs no comparison between patterns. _Rejected:_ scoring specificity.
@@ -44,5 +56,22 @@ is a wrong method.
   written still decides; the tree only finds which routes match.
 - **Q:** Why keep `dispatch`? **A:** A program checks its routes by calling it once. A server uses
   `dispatching` so the tree is built once.
+- 2026-12-25 **Q:** Answer `HEAD` with 405 when only `GET` is written? **A:** No; the `GET` route answers
+  it. _Rationale:_ a client asking for the head of a resource it may get should learn its length without
+  a second route to write (#1368). _Rejected:_ a `HEAD` route registered beside every `GET`.
+- 2026-12-25 **Q:** Name no methods in a 405? **A:** No; the 405 carries `Allow` (#1368). _Rationale:_ a
+  refusal that names nothing leaves the client to guess which request would work.
+
+- 2026-12-25 **Q:** Why look up a written-out path once, at arrangement? **A:** Its key is known before any
+  request arrives, so the routes for it are found once and a request costs one map lookup in place of a
+  walk of the tree. Measured on two routes: 23 to 14 µs. Refs #1373.
+- 2026-12-25 **Q:** Why does that lookup hold every route that takes the path, including captures and
+  `*rest` patterns? **A:** The method choice and the 405 `Allow` header depend on the whole set of routes
+  that match, in the order written. A map holding only literal routes would answer a path a capture route
+  also takes with a 404, or with the wrong route. Refs #1373.
+- 2026-12-25 **Q:** Why does a path with an extra slash still go through the tree? **A:** The map is keyed
+  by the exact written path, so a spelling with an extra separator is not in it. Sending it through the
+  tree gives it the same routes as before, without a key for every spelling. Refs #1373.
+
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http Server]] · [[Std Http Server Reply]] · [[Std Http]]

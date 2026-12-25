@@ -59,3 +59,11 @@ storage while the arm can still read it.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
+
+## Carried sums (#1351)
+
+- `match` and `if let` test the tag of a carried sum.
+- A `match` lowers only when its unguarded arms cover every variant or a catch-all arm is present. Otherwise the whole loop stays in the evaluator.
+- The tag is read once, before the first arm that tests it. Every later arm's test follows that read.
+- A payload may be matched by a literal, as in `Shape.Circle(0)`. Such an arm tests the payload only, so it does not count as covering the variant.
+- A `|` alternative lowers when its options bind nothing. Each option is tried in order, and the first that matches jumps past the rest.

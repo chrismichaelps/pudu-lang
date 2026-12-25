@@ -25,6 +25,8 @@ The exported signatures are the module header's export list; [[Evaluator]] is th
 
 ### Governance
 
+- The state types live in [[Eval State]]: `Env` holds what a call or a block changes, and `Fixed` holds what a run settles once. This module keeps the operations on them and re-exports the types. Fixed fields are read through their accessors and changed only through `changeFixed`.
+
 - A function literal's capture is **narrowed to what it can reach**. Module scope — every frame that
   was on the stack when the program's declarations finished loading, recorded as `envModuleDepth` —
   is kept whole and by reference, because a name in it may be looked up by a key no syntax spells and
@@ -163,6 +165,18 @@ to the active callback frame and follows that frame when it calls unregister.
 A new worker begins with an empty ancestry. The run's native context cache
 belongs to the same lifetime as the logical callback store.
 
+## Passing calls (#1336)
+
+`passing :: Text -> Maybe Span -> Evaluator a -> Evaluator a` runs an action and, only when the action aborts, adds the named call to the diagnostic through `withCall`. A call that succeeds records nothing, so a run without failure pays no cost beyond the wrapper. [[Eval Call]] wraps the body of every closure call in `passing`, so a failure lists each closure it passed through, innermost first. The trace is described in [[Diagnostic Model]] and printed by [[Diagnostic Calls]].
+
+`within :: [Call] -> Evaluator a -> Evaluator a` adds several calls at once, innermost first, to an aborting action. It serves bodies lowered into the code that calls them, which were never separate calls at run time, so their calls are recorded together when the action stops.
+
+Resolved 2026-12-24, refs #1336: the trace is built while unwinding because the success path must stay unchanged. See [[Diagnostic Calls]] for the bounds and the reasons values are left out.
+
+## Place of a failure (#1336)
+
+`envPlace :: !(Diagnostic -> Text)` says where a failure happened, as text a program can report. A run starts with a function that answers the empty text, so a run given no sources says nothing about its position. [[Eval Program]] installs the real function through `evaluateProgramEntryPlaced`, built from [[Diagnostic Calls]] `renderPlace` over the program's sources. [[Eval Call]] reads it when a contained action aborts, so the position travels with the message. The runner produces the text rather than the evaluator because positions need the sources, and only the runner holds them.
+
 ## Register VM flag
 
 `envVm` is set by `runCounted` in [[Evaluator]] from the `PUDU_VM` variable. Setting `PUDU_VM=off` makes it
@@ -234,3 +248,11 @@ The environment field `envVmRun :: Maybe Unique` names the program run that owns
 ([[Eval Loop Plan Cache]]). [[Evaluator]] sets it once per run in `runCounted`. A `Nothing` value keeps
 nothing: the caches are read and written only when a run identity is present. Resolved 2026-12-15, refs
 #1212: a `Unique` is used instead of a counter so that two runs in one process never share an identity.
+
+## Direct entry (#1369)
+
+[[Eval Call Enter]] changes the environment once when it enters a closure and once when it leaves. Entry replaces the frames, the frame count, the module depth, and the slots together, and leaving restores all of them, on completion and on control unwind. `entersDirectly` answers whether the run allows direct entry: no drops installed, no work being counted, and the call depth within the limit.
+
+`lookupMemberOf` answers the implementation a type provides for one member. A plain member name is found in the member index of `Fixed`; a member written with its trait, which contains a colon or a dot, is looked up by its whole key.
+
+Resolved 2026-12-25, refs #1369: a call past the depth limit is not entered directly, so the general path reports the diagnostic.

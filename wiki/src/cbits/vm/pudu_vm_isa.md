@@ -37,3 +37,7 @@ The result type `PUDU_VM_OK` is 0; the other fault codes name the failure the en
 ## Referenced by
 
 [[Backend Runtime]]
+
+## Opcodes 72 to 75 (#1360)
+
+The instruction set adds STR_OF (72), STR_SCALARS (73), ARENA_MARK (74), and ARENA_RESET (75). The opcode count is 76. See [[pudu-vm-text]] and [[Eval Vm Tagged Isa]].

@@ -122,6 +122,25 @@ export fn fill(target: &Canvas, area: Rect, color: Color) -> Result[Canvas, Canv
   }
 }
 
+/// The canvas after filling each of many rectangles, in order, with one color.
+///
+/// The result is what one `fill` after another gives, admitted and stored
+/// together: a paragraph is hundreds of rectangles, and each `fill` checks the
+/// whole canvas again.
+@since("0.1.6")
+export fn fillAll(target: &Canvas, areas: &Array[Rect], color: Color) -> Result[Canvas, CanvasError] {
+  validate(target)?
+  var commands = target.commands
+  for area in areas {
+    if area.width < 0 || area.height < 0 { return Err(NegativeExtent(area.width, area.height)) }
+    if area.width > 0 && area.height > 0 && color.alpha != 0u8 {
+      if commands.length() >= target.maxCommands { return Err(CommandBudgetExceeded(target.maxCommands)) }
+      commands = commands.push(Command{area: area, color: color})
+    }
+  }
+  Ok(Canvas{..*target, commands: commands})
+}
+
 /// The logical dimensions of a canvas.
 export fn dimensions(target: &Canvas) -> Size { target.size }
 
@@ -163,16 +182,17 @@ export fn repaint(
     Err(SurfaceMismatch(previous.size.width, previous.size.height))
   } else {
     let whole = Rect{x: 0, y: 0, width: target.size.width, height: target.size.height}
-    var pixels = Buffer.toBytes(&previous.pixels)
+    var runs: Array[Run] = []
     for region in regions {
       if region.width < 0 || region.height < 0 {
         return Err(NegativeExtent(region.width, region.height))
       }
       if let Some(visible) = clippedTo(&region, &whole) {
-        pixels = spliced(&pixels, target.size.width, &visible, &rasterized(target, &visible))
+        runs = runs.concat(rowRuns(target.size.width, &visible, &rasterized(target, &visible)))
       }
     }
-    Ok(Surface{size: target.size, pixels: Buffer.fromBytes(pixels)})
+    let pixels = Buffer.toBytes(&previous.pixels)
+    Ok(Surface{size: target.size, pixels: Buffer.fromBytes(spliced(&pixels, runs))})
   }
 }
 
@@ -426,26 +446,45 @@ fn scanline(spans: &Array[Span]) -> Bytes {
   Bytes.join(&runs)
 }
 
-/// The earlier pixels with one rectangle's rows replaced by fresh ones.
-///
-/// The unchanged bytes between the end of one replaced row and the start of the
-/// next are one contiguous run, so each row costs one carried slice and one
-/// fresh slice.
-fn spliced(pixels: &Bytes, width: Int, area: &Rect, fresh: &Bytes) -> Bytes {
-  let rowBytes = width * 4
+/// Fresh bytes and where they begin in the surface.
+type Run = { start: Int, fresh: Bytes }
+
+/// The rows of one rasterized rectangle, each as a run of the surface.
+fn rowRuns(width: Int, area: &Rect, fresh: &Bytes) -> Array[Run] {
   let freshRow = area.width * 4
-  var parts: Array[Bytes] = []
-  var carried = 0
+  var runs: Array[Run] = []
   var row = 0
   while row < area.height {
     let start = ((area.y + row) * width + area.x) * 4
-    parts = parts.push(Bytes.slice(pixels, carried, start))
-    parts = parts.push(Bytes.slice(fresh, row * freshRow, (row + 1) * freshRow))
-    carried = start + freshRow
+    runs = runs.push(Run{start: start, fresh: Bytes.slice(fresh, row * freshRow, (row + 1) * freshRow)})
     row = row + 1
   }
-  parts = parts.push(Bytes.slice(pixels, carried, Bytes.length(pixels)))
-  Bytes.join(&parts)
+  runs
+}
+
+/// The earlier pixels with every run replaced, copied once however many
+/// rectangles the runs came from.
+///
+/// Runs are taken by where they begin. Rectangles that overlap were rasterized
+/// from one display list, so the bytes they share are equal and only what
+/// reaches past the bytes already written is taken from the later run.
+fn spliced(pixels: &Bytes, runs: Array[Run]) -> Bytes {
+  let ordered = List.sortBy(&runs, fn(left: Run, right: Run) -> Bool { left.start < right.start })
+  var parts: Array[Bytes] = []
+  var written = 0
+  for run in ordered {
+    let length = Bytes.length(&run.fresh)
+    let end = run.start + length
+    if end > written {
+      if run.start >= written {
+        parts = parts.push(Bytes.slice(pixels, written, run.start)).push(run.fresh)
+      } else {
+        parts = parts.push(Bytes.slice(&run.fresh, written - run.start, length))
+      }
+      written = end
+    }
+  }
+  Bytes.join(&parts.push(Bytes.slice(pixels, written, Bytes.length(pixels))))
 }
 
 fn clippedTo(area: &Rect, bounds: &Rect) -> Option[Rect] {

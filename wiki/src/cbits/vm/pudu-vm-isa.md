@@ -98,3 +98,13 @@ arena, with capacity 8 or the next power of two at or above the length. The hand
 [[pudu-vm-core]]. Both JITs decline a chunk that contains it.
 
 Resolved 2026-12-15, refs #1216. The opcode is appended, so no earlier code moves.
+
+## BYTES_AT and VARIANT_EQ (#1354)
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 70 | BYTES_AT | dst, s1 bytes, s2 index | the byte at the index as an Option of UInt8; tag 0 when the index is below zero or at or past the length |
+| 71 | VARIANT_EQ | dst, s1, s2 | Bool, true when the two variants have one tag and one payload word |
+
+`PUDU_OP_BYTES_AT` is code 70 and `PUDU_OP_VARIANT_EQ` is code 71. `PUDU_OP_COUNT` is now 72. Neither opcode
+allocates. The handlers are described in [[pudu_vm_core]], and the ARM64 generator in [[pudu_vm_jit]].

@@ -567,6 +567,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[Uses Http Message Reply All]]
 - [[Uses Http Retry]]
 - [[UsesHttpServer]]
+- [[UsesHttpServerOpen]]
 - [[Uses Human All]]
 - [[Uses Int Map]]
 - [[Uses Int Set]]

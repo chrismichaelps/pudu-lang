@@ -116,3 +116,11 @@ Resolved 2026-12-24, refs #1325.
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Step]] · [[Eval Vm Engine]] ·
 [[Performance Constitution]] · [[Backend Performance Delivery]]
+
+## Lowered call trace (#1336)
+
+`vmWithin` holds the calls the unboxed machine is currently inside. A function inlined into its caller pushes a call record for its name and site, and `vmSpans` stores each recorded span together with that list, so a faulting instruction of a body lowered in place reports the calls around it.
+
+## Declaring scope (#1353)
+
+- A bounded `Int` helper inlined into a region reads the names of its body in the scope where the helper was declared, as [[Eval Vm Tagged Call]] does. A loop in another module cannot change what the helper calls.

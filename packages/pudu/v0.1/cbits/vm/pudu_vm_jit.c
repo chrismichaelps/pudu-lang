@@ -116,6 +116,48 @@ static inline void jit_end_write(void *buf, size_t bytes) {
 #endif
 }
 
+/* Sets a tagged region's mode apart from a loop's or a call's. */
+#define JIT_TAGGED_MODE 0x200U
+
+/* Where a region's generated code lives, found from its instructions alone. */
+typedef struct {
+  uint64_t hash;
+  uint32_t bc_len;
+  uint32_t mode;
+  jit_cache_meta_t *meta;
+  uint32_t *buf;
+} jit_place_t;
+
+/* Hashes of regions the generator does not take, so an entry goes straight to
+   the dispatch loop. A hash shared by two regions costs speed, not an answer. */
+#define JIT_REFUSED_SLOTS 64U
+static _Thread_local uint64_t tls_jit_refused[JIT_REFUSED_SLOTS];
+
+/* 0 when the region is too long for a slot or there is no memory for code. */
+static int jit_place(const uint64_t *code, uint32_t mode, jit_place_t *at) {
+  uint32_t len = 0;
+  while (len < JIT_MAX_BC) {
+    uint8_t op = PUDU_DECODE_OP(code[len++]);
+    if (op == PUDU_OP_HALT) break;
+    if (op == PUDU_OP_LOAD_IMM) len++;
+  }
+  if (len >= JIT_MAX_BC) return 0;
+  uint32_t *arena = jit_acquire_arena();
+  if (!arena) return 0;
+  at->hash = jit_hash_bc(code, len, mode);
+  at->bc_len = len;
+  at->mode = mode;
+  uint32_t slot = (uint32_t)(at->hash & JIT_CACHE_MASK);
+  at->meta = &tls_jit_cache.meta[slot];
+  at->buf = arena + (size_t)slot * JIT_SLOT_INSNS;
+  return 1;
+}
+
+static inline int jit_holds(const jit_place_t *at, const uint64_t *code) {
+  return at->meta->hash == at->hash && at->meta->bc_len == at->bc_len && at->meta->mode == at->mode
+    && memcmp(at->meta->bc_copy, code, (size_t)at->bc_len * sizeof(uint64_t)) == 0;
+}
+
 /* A failed compile has already overwritten the slot's code, so the slot no
    longer belongs to the region its metadata names; hash 0 never matches. */
 static int32_t jit_abandon(jit_cache_meta_t *meta, uint32_t *buf) {
@@ -273,6 +315,9 @@ static inline uint32_t a64_ldr_d_field(uint8_t dt, uint8_t rn, uint16_t idx) {
 static inline uint32_t a64_str_d_field(uint8_t dt, uint8_t rn, uint16_t idx) {
   uint32_t uimm = (uint32_t)idx * 2U + 1U;
   return 0xFD000000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (dt & 31U);
+}
+static inline uint32_t a64_ldrb_index(uint8_t rt, uint8_t rn, uint8_t rm) {
+  return 0x38606800U | ((uint32_t)rm << 16) | ((uint32_t)rn << 5) | rt;
 }
 static inline uint32_t a64_fmov_d_x(uint8_t dd, uint8_t rn) {
   return 0x9E670000U | (((uint32_t)(rn & 31U)) << 5) | (dd & 31U);
@@ -1157,7 +1202,10 @@ static void assign_hot_hw(uint64_t candidates, const uint16_t *weight, uint8_t *
 
 typedef int32_t (*pudu_jit_tagged_fn)(void *vals, int64_t bound, int32_t *fault_pc);
 
-int32_t pudu_vm_jit_exec_tagged(
+/* Analyses and generates a region the cache does not hold, then runs it.
+   `at` is its slot; -1 when the generator does not take the region. */
+static int32_t jit_generate_tagged(
+    const jit_place_t *at,
     const uint64_t * restrict code,
     void * restrict vals,
     int64_t limit,
@@ -1239,6 +1287,20 @@ int32_t pudu_vm_jit_exec_tagged(
       if (d < 64U) agg_mask |= (1ULL << d);
       if (s2 < 64U && !(agg_mask & (1ULL << s2))) { used_mask |= (1ULL << s2); use_weight[s2]++; }
       if (s2 < 64U) read_count[s2]++;
+      continue;
+    }
+    if (op == PUDU_OP_BYTES_AT) {
+      if (d >= 1024U || s1 >= 1024U || s2 >= 2047U) return -1;
+      if (d < 64U) agg_mask |= (1ULL << d);
+      if (s1 < 64U) agg_mask |= (1ULL << s1);
+      if (s2 < 64U) { int_mask |= (1ULL << s2); used_mask |= (1ULL << s2); read_count[s2]++; use_weight[s2]++; }
+      continue;
+    }
+    if (op == PUDU_OP_VARIANT_EQ) {
+      if (d >= 2047U || s1 >= 1024U || s2 >= 1024U) return -1;
+      if (s1 < 64U) agg_mask |= (1ULL << s1);
+      if (s2 < 64U) agg_mask |= (1ULL << s2);
+      if (d < 64U) { int_mask |= (1ULL << d); written_mask |= (1ULL << d); used_mask |= (1ULL << d); }
       continue;
     }
     if (op == PUDU_OP_GET_TAG) {
@@ -1361,21 +1423,11 @@ int32_t pudu_vm_jit_exec_tagged(
   assign_hot_hw(used_mask & ~float_mask & ~agg_mask, use_weight, xmap);
   assign_hot_hw(used_mask & float_mask, use_weight, dmap);
 
-  uint32_t *arena = jit_acquire_arena();
-  if (!arena) return -1;
-
-  uint32_t bound_mode = pudu_vm_bound_mode(limit, running);
-  uint32_t mode = 0x200U | bound_mode;
-  uint64_t hash = jit_hash_bc(code, bc_len, mode);
-  uint32_t slot_idx = (uint32_t)(hash & JIT_CACHE_MASK);
-  jit_cache_meta_t *meta = &tls_jit_cache.meta[slot_idx];
-  uint32_t *buf = arena + (size_t)slot_idx * JIT_SLOT_INSNS;
-
-  if (PUDU_LIKELY(meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode
-      && memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0)) {
-    pudu_jit_tagged_fn fn = (pudu_jit_tagged_fn)(void *)buf;
-    return fn(vals, pudu_vm_bound_word(limit, running), fault_pc);
-  }
+  uint64_t hash = at->hash;
+  uint32_t mode = at->mode;
+  uint32_t bound_mode = mode & ~JIT_TAGGED_MODE;
+  jit_cache_meta_t *meta = at->meta;
+  uint32_t *buf = at->buf;
 
   uint32_t bc_to_a64[JIT_MAX_BC];
   jit_patch_t patches[JIT_MAX_BC];
@@ -1802,6 +1854,38 @@ int32_t pudu_vm_jit_exec_tagged(
         pc++;
         break;
       }
+      case PUDU_OP_BYTES_AT: {
+        uint8_t rIdx = load_x_t(&e, xmap, s2, 16);
+        emit32(&e, a64_ldr_w_len_x19_t(17, s1));
+        emit32(&e, a64_movz(27, 0, 0));
+        emit32(&e, a64_movz(28, 8, 0)); /* PUDU_VAL_VARIANT = 8 */
+        emit32(&e, a64_cmp(rIdx, 17));
+        /* Unsigned, so an index below zero is past the end too. */
+        JIT_SKIP_IF(0x2 /* HS */, {
+          emit32(&e, a64_ldr_x_x19_t(17, s1));
+          emit32(&e, a64_ldrb_index(27, 17, rIdx));
+          emit32(&e, a64_movk(28, 1, 2));
+        });
+        emit32(&e, a64_str_x_hdr_x19_t(28, dst));
+        emit32(&e, a64_str_x_x19_t(27, dst));
+        pc++;
+        break;
+      }
+      case PUDU_OP_VARIANT_EQ: {
+        uint8_t rd = dst_x_t(xmap, dst, 28);
+        emit32(&e, a64_ldr_w_len_x19_t(16, s1));
+        emit32(&e, a64_ldr_w_len_x19_t(17, s2));
+        emit32(&e, a64_cmp(16, 17));
+        JIT_SKIP_IF(0x1 /* NE */, {
+          emit32(&e, a64_ldr_x_x19_t(16, s1));
+          emit32(&e, a64_ldr_x_x19_t(17, s2));
+          emit32(&e, a64_cmp(16, 17));
+        });
+        emit32(&e, a64_cset(rd, 0x0));
+        commit_x_t(&e, xmap, dst, rd);
+        pc++;
+        break;
+      }
       case PUDU_OP_GET_TAG: {
         uint8_t rd = dst_x_t(xmap, dst, 28);
         emit32(&e, a64_ldr_w_len_x19_t(rd, s1));
@@ -1881,6 +1965,26 @@ int32_t pudu_vm_jit_exec_tagged(
 
   pudu_jit_tagged_fn fn = (pudu_jit_tagged_fn)(void *)buf;
   return fn(vals, pudu_vm_bound_word(limit, running), fault_pc);
+}
+
+int32_t pudu_vm_jit_exec_tagged(
+    const uint64_t * restrict code,
+    void * restrict vals,
+    int64_t limit,
+    const int32_t * running,
+    int32_t * restrict fault_pc)
+{
+  jit_place_t at;
+  if (!jit_place(code, JIT_TAGGED_MODE | pudu_vm_bound_mode(limit, running), &at)) return -1;
+  if (PUDU_LIKELY(jit_holds(&at, code))) {
+    pudu_jit_tagged_fn fn = (pudu_jit_tagged_fn)(void *)at.buf;
+    return fn(vals, pudu_vm_bound_word(limit, running), fault_pc);
+  }
+  uint64_t *refused = &tls_jit_refused[(at.hash >> 32) & (JIT_REFUSED_SLOTS - 1U)];
+  if (*refused == at.hash) return -1;
+  int32_t st = jit_generate_tagged(&at, code, vals, limit, running, fault_pc);
+  if (st < 0) *refused = at.hash;
+  return st;
 }
 
 #else

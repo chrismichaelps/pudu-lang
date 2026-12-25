@@ -18,6 +18,7 @@ import Pudu.Eval.TypeWitness (selectTypes, witnessOf)
 import Pudu.Eval.Record (recordConstructor)
 import Data.Map.Strict (Map)
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import Data.Text (Text)
@@ -44,13 +45,15 @@ import Pudu.Eval.Env
   , registerOwnedValue
   , transferTemporaryDrops
   , withTemporaryDrops
-  , updateExisting
+  , updateExisting, Fixed (..), changeFixed
   )
 import Pudu.Eval.Runtime (withRuntimeEnv)
 import Pudu.Eval.Compile (Walker (..), blockIntroducesBindings, compileBody)
+import Pudu.Eval.Compile.Walker (unmatchedBinding)
 import Pudu.Eval.Loop
   ( LoopNeeds (..)
   , evaluateFor
+  , forReads
   , evaluateLoop
   , evaluateWhile
   , evaluateWhileLet
@@ -108,13 +111,13 @@ runCounted counters (Evaluator action) = do
   -- asked for by name; it is the reference the compiled bodies are held to.
   -- `PUDU_VM=off` likewise keeps every loop off the register VMs.
   mode <- lookupEnv "PUDU_EVAL"
-  bodies <- if mode == Just "tree" then pure Nothing else Just <$> newIORef Map.empty
+  bodies <- if mode == Just "tree" then pure Nothing else Just <$> newIORef IntMap.empty
   vm <- lookupEnv "PUDU_VM"
   run <- newUnique
   withRuntime $ \env ->
-    outcomeOf <$> action env
-      { envEffects = True, envTally = counters, envCompiledBodies = bodies
-      , envVm = vm /= Just "off", envVmRun = Just run }
+    outcomeOf <$> action (changeFixed (\fixed -> fixed
+      { fixedEffects = True, fixedTally = counters, fixedCompiledBodies = bodies
+      , fixedVm = vm /= Just "off", fixedVmRun = Just run }) env)
 
 {-| Run an evaluation, choosing whether the program may reach the world.
 
@@ -124,7 +127,7 @@ runCounted counters (Evaluator action) = do
     nobody asked for. -}
 runWithEffects :: Bool -> Evaluator Value -> IO EvalOutcome
 runWithEffects effects (Evaluator action) =
-  withRuntime $ \env -> outcomeOf <$> action env{envEffects = effects}
+  withRuntime $ \env -> outcomeOf <$> action (changeFixed (\fixed -> fixed{fixedEffects = effects}) env)
 
 {-| Allocate one resource set for a run and close it on every exit path.
 
@@ -194,11 +197,7 @@ evaluateStatement (Located _ statement) = case statement of
     value <- evaluate subject
     case matchPattern pattern' value of
       Just bindings -> mapM_ (uncurry bind) bindings >> adoptNames (patternBindings pattern')
-      Nothing ->
-        abortAt (Just (locatedSpan pattern')) "E7013"
-          ("this pattern does not match the " <> valueKind value <> " it was given")
-          (Just "check the number of elements the pattern names against the value")
-          >> pure ()
+      Nothing -> unmatchedBinding pattern' value
   InvalidStatement -> pure ()
 
 {-| Evaluation is not counted per expression.
@@ -239,6 +238,7 @@ walker =
     , walkLoopNeeds = loopNeeds
     , walkCallNeeds = callNeeds
     , walkSlots = Nothing
+    , walkLocals = Nothing
     }
 
 {-| A range's end, which must be a whole number.
@@ -257,6 +257,7 @@ loopNeeds :: LoopNeeds
 loopNeeds =
   LoopNeeds
     { loopEvaluate = evaluate
+    , loopTurn = withFrame
     , loopBlock = evaluateBlock
     , loopClosure = callClosure
     }
@@ -422,7 +423,7 @@ evaluateHere (Located spanValue expression) = case expression of
   LoopExpression label body -> evaluateLoop loopNeeds spanValue (fmap locatedValue label) body
   ForExpression label binder iterated body -> do
     sequence' <- evaluate iterated
-    evaluateFor loopNeeds spanValue (fmap locatedValue label) binder sequence' body
+    evaluateFor loopNeeds (forReads (locatedValue binder) body) spanValue (fmap locatedValue label) binder sequence' body
   {-| A compile-time loop is unrolled before checking, so one that reaches
       evaluation means derive instantiation did not run: the same refusal
       class as an unexpanded macro call. -}

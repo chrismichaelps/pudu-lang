@@ -16,7 +16,8 @@ import Foreign.StablePtr (castPtrToStablePtr, castStablePtrToPtr, deRefStablePtr
 import Pudu.Diagnostic (Diagnostic, Severity (..), diagnostic, diagnosticMessage, mkDiagnosticCode)
 import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, currentCallbackAncestry, currentCallbackStore
-  , currentForeignStore, effectsAdmitted, runtimeIO )
+  , currentForeignStore, effectsAdmitted, runtimeIO, envForeignStore, envCallbackAncestry, envNativeCallbacks, envCallbackStore, Fixed (..), changeFixed
+  )
 import Pudu.Eval.Foreign.Binding (DelegateBinding (..), ForeignCallbackSlot (..))
 import Pudu.Eval.Foreign.Result (convertForeignValue)
 import Pudu.Eval.Value (ForeignClaim (..), Value (..))
@@ -162,13 +163,12 @@ withCallbackDispatch apply at tokens action = Evaluator $ \env -> do
 invocationEnv :: Env -> Env
 invocationEnv env =
   let kept = drop (max 0 (envFrameCount env - envModuleDepth env)) (envFrames env)
-   in env
+   in changeFixed (\fixed -> fixed{fixedCallbackAncestry = Set.empty}) env
         { envFrames = kept
         , envFrameCount = length kept
         , envDepth = 0
         , envScopes = []
         , envSlots = Nothing
-        , envCallbackAncestry = Set.empty
         }
 
 invokeHandler
@@ -182,7 +182,7 @@ invokeHandler apply env at slot key member scopePointer leaves = do
   let ancestry = case scope of
         Nothing -> Set.empty
         Just (CallbackScope _ ancestors _) -> ancestors
-      local = env{envCallbackAncestry = Set.insert key ancestry}
+      local = changeFixed (\fixed -> fixed{fixedCallbackAncestry = Set.insert key ancestry}) env
   outcome <- invokeCallback (envCallbackStore env) key $ \registration -> do
     performed <- try @SomeException (runHandler local registration)
     case performed of

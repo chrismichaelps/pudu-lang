@@ -95,6 +95,7 @@ against it, then evaluate each constant in declaration order.
 - **Q:** Store impl parameters separately? **A:** No; the function's parameter list is what selection binds against.
 
 Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) is installed under `urlEncodeComponent` with the other pure builtins, and kernel names still derive from the owning identity list.
+- **Q:** How are the two builtins bound into the environment? **A:** Each is bound by its source name beside the other buffer builtins. (2026-12-25, refs #1365).
 
 ## Binary64 kernels
 
@@ -356,3 +357,7 @@ Resolved Grill Log: `htmlRender` is bound to [[Eval Html Render]].
 Installs `httpHeaderPairs` as `HttpHeadersBuiltin`, beside `urlEncodeComponent`, so the builtin is also a value that can be passed as a callable.
 
 Resolved Grill Log: the binding is made with the other builtins, so a callable reference and a direct call reach the same function.
+
+## Carried sums (#1351)
+
+- Installing a type's variants works out its carried-sum table once and stores it in `Fixed` as `fixedCarriedSums`. Classification reads that table and never rebuilds it.

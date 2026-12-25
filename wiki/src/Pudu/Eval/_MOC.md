@@ -53,12 +53,16 @@ tags: [moc, module]
 - [[Eval Compile]] — function bodies compiled to closures once per run.
 - [[Eval Frame]] — one level of bindings, a name map or a compiled body's slots, read by name.
 - [[Eval Compile Layout]] — whether a compiled body runs on slots, and where its locals sit.
+- [[Eval Compile Walker]] — the state a body compiles against, and where its names and bindings live.
+- [[Eval Compile Operation]] — a binary operator's function, chosen once per site.
+- [[Eval Compile Site]] — what the syntax of a call site settles, and the direct entry it keeps.
 - [[Eval Compile Cache]] — compiled bodies kept for a run, shared by its threads.
 - [[Eval Rope]] — text built by `+` held as chunks, joined once when read.
 - [[Eval Sort]] — stable natural merge sort by a program's comparison.
 - [[Eval Value]] — runtime values, and the total order the keyed collections are held in.
 - [[Eval Foreign]] — the call into a library written elsewhere, and every check made before the value leaves.
 - [[Eval Env]] — environment frames, control unwinding, and abort diagnostics.
+- [[Eval State]] — the types of the evaluation state, split into the per-call `Env` and the per-run `Fixed`.
 - [[Eval Match]] — total pattern matching against values.
 - [[Eval Operator]] — unary, binary, member, index, and `?` semantics.
 - [[Eval Place]] — storing into a variable, a field, an element, or `*r`, and handing a `&mut` loan back.
@@ -85,21 +89,28 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 
 - [[Eval Loop Kernel]] — complete pure regions, proven MultiMap calls and closed module functions.
 - [[Eval Loop Plan Cache]] — per-run cache of tagged plans and planner refusals, with inlined callee revalidation (#1212).
+- [[Eval Loop Callback]] — whole-array `map`, `filter`, and `reduce` lowered as loops on the tagged VM, declined to the evaluator otherwise (#1357).
 - [[Eval Loop Tier]] — tier sequence that chooses the machine-word VM, the tagged VM, or the boxed kernel (#1212).
 - [[Eval Vm Engine]] — the one module that calls the three register engines in C, with allowances and the stop word (#1325).
 - [[Eval Vm Tagged]] — facade of the tagged VM region planners and public surface (#1212).
 - [[Eval Vm Tagged Isa]] · [[Eval Vm Tagged Kind]] · [[Eval Vm Tagged State]] · [[Eval Vm Tagged Pack]] — VM opcodes, kinds, planner state, and slot packing (#1212).
-- [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, emission, and fallback reasons (#1212).
+- [[Eval Vm Tagged Inputs]] — arrays kept between entries of a run, found by identity (#1363).
+- [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Variant]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, variants of Option and declared sums, emission, and fallback reasons (#1212, #1351).
+- [[Eval Vm Tagged Qualified]] — functions and scalar constants written as `Owner.name`, looked up as paths (#1358).
+- [[Eval Vm Tagged Reclaim]] — whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360).
+- [[Eval Vm Tagged Text]] — `display` and `show` of an integer or `Bool`, and `display` of text, lowered to STR_OF (#1360).
 - [[Eval Vm Tagged Function]] — a whole function that calls itself, planned as one region with frames of one width (#1212).
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — strict unboxed region outcomes, structured refusal/transfer and scratch cleanup.
 - [[Eval Vm Coverage Tests]] — each program run with the register VMs on and with `PUDU_VM=off`, values and diagnostics compared.
 - [[Test Eval Engine Pause]] — counted and patient runs agree, and a timeout or stop word ends endless runs without pausing other threads (#1325).
+- [[Test Eval Body Scope]] — a called body reads its names in the scope that declares it, with the VM on and off (#1353).
 - [[Eval Vm Residency Tests]] — every corpus loop runs inside a register VM; shapes that do not are listed in `knownGaps` (#1212).
 - [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.
 
 - [[Eval Call Argument]] — argument values and receiver lending places.
 - [[Eval Call Needs]] — evaluator callbacks shared by call dispatch and argument discovery.
 - [[Eval Call Scope]] — attaching a module's environment to the functions it declared, including functions held in constants (#1137).
+- [[Eval Call Enter]] — entering a function whose body is prepared, with its arguments written to the body's positions (#1369).
 
 - [[Mutex Admission Spec]] — bounded admission, ownership and timer retirement.
 
@@ -126,3 +137,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 ## Numeric method modules (#1218)
 
 - [[Eval Builtin Numeric Method]] — applies the built-in Int and Float64 methods to values, and refuses overflow through checked arithmetic.
+
+## Failure call trace (#1336)
+
+- [[Eval Env]] — `passing` records a call only when its action aborts; [[Eval Call]] wraps every closure call in it.

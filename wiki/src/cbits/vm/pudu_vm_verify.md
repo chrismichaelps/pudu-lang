@@ -36,3 +36,7 @@ instruction set header.
 ## Referenced by
 
 [[Backend Runtime]]
+
+## Text opcodes (#1360)
+
+The verifier admits the four text opcodes, 72 to 75, within the opcode count of 76. See [[pudu-vm-isa]] and [[pudu-vm-text]].

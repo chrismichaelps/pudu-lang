@@ -72,6 +72,7 @@ builtinName :: Builtin -> Text
   _Rejected:_ rewriting every evaluator import for a no-semantics refactor.
 
 Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) appends the name `urlEncodeComponent` at the end, preserving existing packed tag identities.
+- **Q:** Where are the two builtins named? **A:** Their constructors are in the builtin data type, and their source names are in the name table. (2026-12-25, refs #1365).
 
 ## Cryptographic builtin vocabulary
 

@@ -57,6 +57,7 @@ Direct calls and builtin values share those paths.
   **A:** By a Bool the kernel answers and nothing reads, so unit never needs a separate representation.
 - **Q:** Why a separate AtCall entry?
   **A:** An inline method call has no caller frame to blame. AtCaller aborted without a diagnostic, so `kernelApplied` uses AtCall and reports at the call span like a direct primitive call.
+- **Q:** How are `bytesJoin` and `bytesXor` lowered? **A:** Each is a primitive with the whole argument list passed to its kernel, as the other byte primitives are. (2026-12-25, refs #1365).
 
 ## Referenced by
 

@@ -6,10 +6,49 @@ import Std.Net as Net
 
 /// Read up to and including a separator, within a limit.
 export fn until(connection: &Net.Connection, marker: &Bytes, limit: Int, expires: Int) -> Result[(Bytes, Bytes), Net.NetError] {
+  gathered(connection, &ByteSeq.empty(), marker, limit, expires, None)
+}
+
+/// Read up to and including a separator, starting from bytes that already
+/// arrived. The first byte may take `idleMillis`; what follows it has
+/// `readMillis` from then, so a quiet connection and a slow one are bounded
+/// apart.
+@since("0.1.6")
+export fn untilAfter(
+  connection: &Net.Connection,
+  arrived: &Bytes,
+  marker: &Bytes,
+  limit: Int,
+  idleMillis: Int,
+  readMillis: Int
+) -> Result[(Bytes, Bytes), Net.NetError] {
+  if arrived.isEmpty() {
+    gathered(connection, arrived, marker, limit, clock() + idleMillis, Some(readMillis))
+  } else {
+    gathered(connection, arrived, marker, limit, clock() + readMillis, None)
+  }
+}
+
+/// `onceStarted` is how long the rest may take after the first byte, when that
+/// differs from the deadline the read began with.
+fn gathered(
+  connection: &Net.Connection,
+  arrived: &Bytes,
+  marker: &Bytes,
+  limit: Int,
+  deadline: Int,
+  onceStarted: Option[Int]
+) -> Result[(Bytes, Bytes), Net.NetError] {
   if marker.isEmpty() || limit < marker.length() { return Err(Net.Other("invalid delimiter read limit")) }
-  var pieces: Array[Bytes] = []
-  var held = 0
-  var carry = ByteSeq.empty()
+  let already = arrived.indexOf(*marker)
+  if already >= 0 {
+    if already + marker.length() > limit { return Err(Net.Other("delimiter exceeds read limit")) }
+    return Ok((arrived.take(already), arrived.drop(already + marker.length())))
+  }
+  var expires = deadline
+  var pieces: Array[Bytes] = [*arrived]
+  var held = arrived.length()
+  var carry = arrived.drop(Net.tailStart(held, marker.length()))
   loop {
     let capacity = limit - held
     if capacity <= 0 { return Err(Net.Other("delimiter exceeds read limit")) }
@@ -22,6 +61,7 @@ export fn until(connection: &Net.Connection, marker: &Bytes, limit: Int, expires
     }
     if piece.isEmpty() { return Err(Net.Closed) }
     if held == 0 {
+      if let Some(millis) = onceStarted { expires = clock() + millis }
       let direct = piece.indexOf(*marker)
       if direct >= 0 {
         return Ok((piece.take(direct), piece.drop(direct + marker.length())))

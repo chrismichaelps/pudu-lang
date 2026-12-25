@@ -50,6 +50,9 @@ diagnosticHelp :: Diagnostic -> Maybe Text
 diagnosticRelated :: Diagnostic -> [Related]
 withHelp :: Text -> Diagnostic -> Diagnostic
 withRelated :: Related -> Diagnostic -> Diagnostic
+data Call = Call { callName :: Text, callSite :: Maybe Span }
+withCall :: Call -> Diagnostic -> Diagnostic
+diagnosticCalls :: Diagnostic -> ([Call], Int, [Call])
 sortDiagnostics :: [Diagnostic] -> [Diagnostic]
 hasErrors :: [Diagnostic] -> Bool
 ```
@@ -58,6 +61,7 @@ hasErrors :: [Diagnostic] -> Bool
 
 - Codes are opaque and validate the exact five-character `E/W`, phase `0..7`, three-ASCII-digit groups in [[architecture/SEMANTICS#Diagnostic Contract]]. Error/code-family mismatch is rejected; `Note` may retain either family.
 - `withRelated` preserves insertion order for explanatory causality.
+- The call trace is a bounded record of the calls a failure passed through. `diagnosticCalls` returns the innermost calls, the count of calls left out, and the outermost calls. The trace keeps 24 innermost and 8 outermost calls, so a runaway recursion reports in constant space. Argument values are never recorded. See [[Diagnostic Calls]].
 - Deterministic ordering is source display name, start, end, severity rank (`Error`, `Warning`, `Note`), code, message, help, then ordered related display locations/messages.
 - The ordering canonically orders render-distinct diagnostics. Structurally unequal diagnostics from separate opaque snapshots with identical render keys may retain producer order because no deterministic snapshot key exists and their rendered output is identical.
 - Messages are non-empty developer-facing text. An empty internal message is replaced deterministically with the diagnostic code so renderers never receive an empty primary message.

@@ -14,13 +14,58 @@ module Pudu.Runtime.Buffer
   , compareBytes
   , copyBytes
   , scanWord64
+  , xorRepeating
   ) where
 
-import Data.Bits ((.&.), (.|.), shiftL, shiftR)
+import Data.Bits ((.&.), (.|.), shiftL, shiftR, xor)
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Internal as Internal
+import qualified Data.ByteString.Unsafe as Unsafe
 import Data.Int (Int64)
 import Data.Word (Word8, Word32, Word64)
+import qualified Foreign.Marshal.Utils as Utils
+import Foreign.Ptr (Ptr, castPtr, plusPtr)
+import Foreign.Storable (peekByteOff, pokeByteOff)
 import GHC.Float (castDoubleToWord64, castWord64ToDouble)
+
+{-| Each byte combined with the key's byte at the same place, the key
+    repeating; the bytes themselves when the key is empty. The key is laid along
+    the answer first, twice as much each time, so the combining goes a word at a
+    time whatever the key's length. -}
+xorRepeating :: BS.ByteString -> BS.ByteString -> BS.ByteString
+xorRepeating bytes key
+  | BS.null key || BS.null bytes = bytes
+  | otherwise = Internal.unsafeCreate size $ \out ->
+      Unsafe.unsafeUseAsCString bytes $ \from -> Unsafe.unsafeUseAsCString key $ \by -> do
+        let first = min size (BS.length key)
+        Utils.copyBytes out (castPtr by) first
+        lay out first
+        combineWords out (castPtr from) 0
+ where
+  size = BS.length bytes
+  lay :: Ptr Word8 -> Int -> IO ()
+  lay out laid
+    | laid >= size = pure ()
+    | otherwise = do
+        let more = min laid (size - laid)
+        Utils.copyBytes (out `plusPtr` laid) out more
+        lay out (laid + more)
+  combineWords :: Ptr Word8 -> Ptr Word8 -> Int -> IO ()
+  combineWords out from at
+    | at + 8 > size = combineBytes out from at
+    | otherwise = do
+        mine <- peekByteOff out at :: IO Word64
+        theirs <- peekByteOff from at
+        pokeByteOff out at (mine `xor` theirs)
+        combineWords out from (at + 8)
+  combineBytes :: Ptr Word8 -> Ptr Word8 -> Int -> IO ()
+  combineBytes out from at
+    | at >= size = pure ()
+    | otherwise = do
+        mine <- peekByteOff out at :: IO Word8
+        theirs <- peekByteOff from at
+        pokeByteOff out at (mine `xor` theirs)
+        combineBytes out from (at + 1)
 
 {-| Allocate a zero-initialized contiguous byte buffer of length N. -}
 allocateBuffer :: Int -> BS.ByteString

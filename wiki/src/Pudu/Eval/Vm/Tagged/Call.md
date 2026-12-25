@@ -72,3 +72,35 @@ through [[Eval Vm Tagged State]] while the body is lowered, and releases the pin
 a pinned argument declines, because the caller's name reads the same storage.
 
 Resolved 2026-12-15, refs #1216: the pins end on leave, so the caller's later writes are planned as before.
+
+## Lowered call trace (#1336)
+
+When a call is lowered in place, `tWithin` gains the callee's name and call site for the instructions of its body, and the list is restored on return. A faulting instruction in that body therefore reports the calls around it.
+
+## Carried sums (#1351)
+
+- A carried sum passed to or returned from a call uses its one slot, as the other scalar kinds do.
+- A method of a carried sum is lowered in place unless it takes a parameter exclusively. The sum is copied into its slot, so a method that changes it would change the copy, and such a method is not lowered.
+
+## Body scope (#1353)
+
+- A called body lowered in place reads each of its names in the scope where the function was declared, not in the scope of the loop that calls it.
+- A self-calling function is planned in its declaring scope as well.
+- A kept plan records each inlined name with the names its body calls, and checks each of those names in its own scope when the plan is reused.
+- A name equal to the function being planned counts as a self call only when it means the same body in that scope.
+
+Resolved 2026-12-25, refs #1353.
+
+- **Q:** Why check nested names in their own scope rather than drop them from the check? **A:** Two closures can share a body and capture different functions, so the body alone does not settle what it calls.
+
+## Constants of a called body (#1356)
+
+- A name in a called body that is neither a parameter nor a local is read in the scope where the function was declared. When it holds a `Bool`, an integer of 64 bits or fewer, a 64-bit `Float`, or a text, it becomes a constant of the plan.
+- The rule applies only when the body has a declaring scope of its own (`tScoped` in [[Eval Vm Tagged State]]). Without one, the name could be a binding that the enclosing loop itself changes, so it is read as a binding and never as a constant.
+- Each such name is recorded with its value as a `Held` entry of `Inlined`. `inlinedStill` compares the entry with what the name holds on a later entry. A `Float` is compared by its bits, so a not-a-number and a negative zero are compared as the values they are. A different value fails the check, and the plan is made again.
+- A function that calls itself is planned with the same rule, in its declaring scope.
+
+Resolved 2026-12-25, refs #1356.
+
+- **Q:** Why record the value and not only the name? **A:** A name can hold a different value on a later entry of the same loop, for example after the declaring scope rebinds it. A plan that embedded the first value would then answer with it. The recorded value lets the check see the change and replan.
+- **Q:** Why compare floats by their bits? **A:** Equality on `Float` treats a not-a-number as unequal to itself and two zeros of different sign as equal. Comparing bits keeps the check exact, so a changed constant is always seen.

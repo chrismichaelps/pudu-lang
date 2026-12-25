@@ -60,7 +60,7 @@ value kinds. The first operation indexes the packed entries into an open-address
 ## Options
 
 `Some(e)` emits MAKE_VARIANT with tag 1. `None` is a constant of kind `KindOption KindPending`, and its
-payload kind is fixed by the first `Some` that joins with it.
+payload kind is fixed by the first `Some` that joins with it. Both are built by [[Eval Vm Tagged Variant]].
 
 Index receivers and method receivers go through `holdAcross` ([[Eval Vm Tagged State]]).
 
@@ -121,3 +121,19 @@ Resolved 2026-12-15, refs #1216.
 `xs = xs.pop()` on an owned array lowers to `ARRAY_POP` ([[Eval Vm Tagged Isa]], code 67). The opcode drops
 the last item. An empty array stays empty, which matches the evaluator's pop on an empty array, returning it
 unchanged. A pop that does not have this exact assignment shape is not lowered and falls back.
+
+## Carried sums (#1351)
+
+- A carried sum is a single scalar slot, so it adds no aggregate form. Sums that do not meet the carried rule are left to the evaluator.
+- Option construction moved to [[Eval Vm Tagged Variant]], which builds and tests both `Option` and declared sums.
+
+## Bytes at an index (#1354)
+
+`bytes.at(i)` with an integer index lowers to BYTES_AT (70, [[Eval Vm Tagged Isa]]). The result kind is
+`KindOption (KindInt (UnsignedKind 8))`, so `if let Some(b) = data.at(i)` and comparisons with `None` or with a
+`Some` of a byte use the existing option paths. The receiver is a bytes register and nothing is allocated. An index
+of any other kind is not lowered and falls back.
+
+## Str.length() (#1360)
+
+`Str.length()` lowers to STR_SCALARS (73), which counts the characters of the text through the arena's count cache. A loop that tests an index against `text.length()` counts the text once. See [[pudu-vm-text]] and [[Eval Vm Tagged Text]].

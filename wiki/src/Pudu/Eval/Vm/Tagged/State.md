@@ -109,3 +109,34 @@ rather than copying. Array constants are pinned. A `match` binding that names th
 
 Resolved 2026-12-15, refs #1216. Pinning is a separate set rather than a kind flag, because a register can be borrowed
 and still be safe to copy when no other name reads it directly.
+
+## Lowered call trace (#1336)
+
+`tWithin` is the list of calls the planner is inside, and `tSpans` and `trSpans` store each span with that list, so a faulting instruction of a body lowered in place reports the calls around it. Both fields keep the same bounds as the trace in [[Diagnostic Calls]].
+
+## Carried sums (#1351)
+
+- `fixedCarriedSums` in `Fixed` holds the table of carried sums. It is worked out once, when a type's variants are installed, and is read by every classification.
+- A carried sum takes one slot. Named fields, several values, text and a type parameter are not carried.
+
+## Declaring scope (#1353)
+
+- The planner state holds the scope in which the body being lowered was declared, so the body's names resolve there and not in the calling loop's scope.
+- Each inlined entry keeps the names its body calls, so the reuse check can test them in their own scope. See [[Eval Vm Tagged Call]].
+
+## Declaring scope of constants (#1356)
+
+- `tScoped` records whether the body being lowered has a declaring scope of its own. Constants are read from a called body only when it does.
+- `Inlined` entries carry a `Held` form for each constant. The `Held` form stores the name and the value the plan read, and `inlinedStill` checks it on reuse. See [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-25, refs #1356.
+
+## Open turns and text registers (#1360)
+
+The planner state records the reserved instruction of each open turn, so the close of the turn can replace it. See [[Eval Vm Tagged Reclaim]]. A text register built by STR_OF is an ordinary register of the region, and its kind is the text kind. See [[Eval Vm Tagged Text]].
+## Program buffer (#1363)
+
+- `trProgram` is the finished program of a region as one buffer. The region record holds it, so an entry of the region does not lay its instructions out again.
+- The buffer is written once, when the region is finished. Later entries read it, and no entry writes it.
+
+Resolved 2026-12-25, refs #1363: the instructions are fixed once the plan is complete, so one buffer serves every entry, and a planner that changed them afterward would be a defect of the plan, not a case the buffer covers.

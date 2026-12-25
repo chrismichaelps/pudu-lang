@@ -28,9 +28,10 @@ planAttempts = 3
 {-| Plans `body` with `params` in the first registers; a body that never
     calls itself is left to the evaluator, which runs it as cheaply. The answer kind and
     the shared constants are only known once the body is planned, so a plan
-    that assumed others starts again with what it found. -}
-planTaggedFunction :: Text -> Span -> [(Text, TaggedKind)] -> FunctionBody -> Evaluator (Maybe TaggedRegion)
-planTaggedFunction name bodySpan params body = firstPlan answerGuesses
+    that assumed others starts again with what it found. `scoped` says the
+    function has a declaring scope, whose scalars the plan may hold. -}
+planTaggedFunction :: Bool -> Text -> Span -> [(Text, TaggedKind)] -> FunctionBody -> Evaluator (Maybe TaggedRegion)
+planTaggedFunction scoped name bodySpan params body = firstPlan answerGuesses
  where
   -- A wrong guess can stop the body from planning at all, so each is tried.
   firstPlan [] = pure Nothing
@@ -50,8 +51,8 @@ planTaggedFunction name bodySpan params body = firstPlan answerGuesses
     Just (st0, sharedRegs) -> case tAlloc st0 of
       Nothing -> pure Nothing
       Just (rRet, st1) -> do
-        let self = SelfCall name (map snd params) assumed sharedRegs
-            entered = st1{tSelf = Just self, tAllowCtrl = False, tReturnDst = Just (rRet, Nothing)}
+        let self = SelfCall name bodySpan (map snd params) assumed sharedRegs
+            entered = st1{tSelf = Just self, tScoped = scoped, tAllowCtrl = False, tReturnDst = Just (rRet, Nothing)}
         res <- case body of
           ExpressionBody expr -> fmap tailValue <$> emExpr emitter layout expr entered
           BlockBody blk@(Located _ (Block stmts Nothing))
@@ -85,7 +86,7 @@ planTaggedFunction name bodySpan params body = firstPlan answerGuesses
     | null (tCallSites st) || stride <= 0 || stride > frameLimit = Nothing
     | otherwise = do
         region <- finishRegion bodySpan Map.empty st{tRevCode = reverse (patchCalls stride sharedRegs (reverse (tRevCode st)) (tCallSites st))}
-        pure region{trResult = Just kind, trInlined = (name, Just bodySpan) : trInlined region}
+        pure region{trResult = Just kind, trInlined = Inlined (ByName name) (Just bodySpan) [] : trInlined region}
    where
     stride = tNextReg st
     sharedRegs = Map.elems (tConsts st)

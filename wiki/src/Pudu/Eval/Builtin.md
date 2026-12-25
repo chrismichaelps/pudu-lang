@@ -86,6 +86,7 @@ Dispatch on the built-in tag and the argument shapes, answering with a value or 
 - **Q:** Why decompose `Eval.Builtin` into child layers (`Array`, `String`, `Collection`, `Numeric`)? **A:** To scale the runtime architecture into bounded child modules strictly under 200 lines each, isolating distinct method families and scalar conversion logic while preserving the single re-exporting coordinator for zero API regression. _Rationale:_ callers retain complete source compatibility through `Pudu.Eval.Builtin`.
 
 Resolved Grill Log: `urlEncodeComponent` (issue #1007) dispatches to `callUrlEncode` and counts as a hashing builtin, so constants may fold through it.
+- **Q:** Where do `bytesXor` and `bytesJoin` dispatch? **A:** In the hashing dispatch next to the buffer builtins, and both are listed as hashing builtins. (2026-12-25, refs #1365).
 
 ## Binary64 kernels
 

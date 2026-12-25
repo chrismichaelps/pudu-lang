@@ -13,6 +13,7 @@
  */
 
 #include "pudu_vm_arena.h"
+#include "pudu_vm_text.h"
 #include "pudu_vm_frames.h"
 #include "pudu_vm_isa.h"
 #include "pudu_vm_map.h"
@@ -358,6 +359,19 @@ static inline pudu_val_t pudu_val_option(const pudu_map_slot_t *found) {
   return v;
 }
 
+static inline pudu_val_t pudu_val_bytes_at(const pudu_val_t *bytes, int64_t idx) {
+  pudu_val_t v;
+  int inside = idx >= 0 && (uint64_t)idx < (uint64_t)bytes->len;
+  v.kind = PUDU_VAL_VARIANT;
+  v.len  = inside ? 1U : 0U;
+  v.as.i = inside ? (int64_t)bytes->as.bytes[idx] : 0;
+  return v;
+}
+
+static inline int pudu_val_variant_eq(const pudu_val_t *a, const pudu_val_t *b) {
+  return a->len == b->len && a->as.i == b->as.i;
+}
+
 /* Fixed-width integer and map instructions (51..66), shared by both
    dispatch forms of the tagged engine. */
 static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict fr, pudu_arena_t *arena) {
@@ -467,6 +481,17 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
       arr->as.items = items;
       return PUDU_VM_OK;
     }
+    case PUDU_OP_STR_OF: return pudu_val_text_of(arena, fr[s1].as.i, s2, &fr[dst]);
+    case PUDU_OP_STR_SCALARS:
+      if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
+      fr[dst] = pudu_val_int(pudu_text_scalars(arena, fr[s1].as.bytes, fr[s1].len));
+      return PUDU_VM_OK;
+    case PUDU_OP_ARENA_MARK:
+      fr[dst] = pudu_val_int((int64_t)pudu_arena_mark(arena));
+      return PUDU_VM_OK;
+    case PUDU_OP_ARENA_RESET:
+      pudu_arena_restore(arena, (size_t)fr[s1].as.i);
+      return PUDU_VM_OK;
     default:
       return PUDU_VM_BAD_OP;
   }
@@ -566,7 +591,9 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 55..58 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 59..62 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 63..66 */
-    &&t_extended, &&t_extended, &&t_extended                /* 67..69 */
+    &&t_extended, &&t_extended, &&t_extended,               /* 67..69 */
+    &&t_bytes_at, &&t_variant_eq,                           /* 70..71 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended  /* 72..75 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 
@@ -768,6 +795,12 @@ t_get_tag:
 t_get_payload:
   fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i);
   TDISPATCH();
+t_bytes_at:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_bytes_at(&fr[PUDU_DECODE_SRC1(insn)], fr[PUDU_DECODE_SRC2(insn)].as.i);
+  TDISPATCH();
+t_variant_eq:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(pudu_val_variant_eq(&fr[PUDU_DECODE_SRC1(insn)], &fr[PUDU_DECODE_SRC2(insn)]));
+  TDISPATCH();
 t_extended: {
   int32_t st = pudu_tagged_extended(insn, fr, &arena);
   if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return st; }
@@ -907,6 +940,8 @@ t_extended: {
       }
       case PUDU_OP_GET_TAG:     fr[dst] = pudu_val_int((int64_t)fr[s1].len); break;
       case PUDU_OP_GET_PAYLOAD: fr[dst] = pudu_val_int(fr[s1].as.i); break;
+      case PUDU_OP_BYTES_AT:   fr[dst] = pudu_val_bytes_at(&fr[s1], fr[s2].as.i); break;
+      case PUDU_OP_VARIANT_EQ: fr[dst] = pudu_val_bool(pudu_val_variant_eq(&fr[s1], &fr[s2])); break;
       default: {
         int32_t st = pudu_tagged_extended(insn, fr, &arena);
         if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return st; }

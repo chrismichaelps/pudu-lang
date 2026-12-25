@@ -122,6 +122,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_value.h
                     cbits/vm/pudu_vm_map.h
                     cbits/vm/pudu_vm_ops.h
+                    cbits/vm/pudu_vm_text.h
                     cbits/vm/pudu_vm_frames.h
                     cbits/sys/pudu_sys_abi.h
                     cbits/sys/pudu_sys_c23.h
@@ -455,6 +456,7 @@ library
     Pudu.Diagnostic.Arithmetic
     Pudu.Diagnostic.Evaluation
     Pudu.Diagnostic.Native
+    Pudu.Diagnostic.Calls
     Pudu.Diagnostic.Render
     Pudu.Eval
     Pudu.Eval.Array
@@ -479,6 +481,7 @@ library
     Pudu.Eval.Call.Argument
     Pudu.Eval.Call.Needs
     Pudu.Eval.Call.Path
+    Pudu.Eval.Call.Enter
     Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
     Pudu.Eval.Concurrent
@@ -497,6 +500,7 @@ library
     Pudu.Eval.DeclaredOwner
     Pudu.Eval.Install
     Pudu.Eval.Env
+    Pudu.Eval.State
     Pudu.Eval.Drop
     Pudu.Eval.Frozen
     Pudu.Eval.Foreign
@@ -530,6 +534,9 @@ library
     Pudu.Eval.Compile
     Pudu.Eval.Compile.Cache
     Pudu.Eval.Compile.Layout
+    Pudu.Eval.Compile.Operation
+    Pudu.Eval.Compile.Site
+    Pudu.Eval.Compile.Walker
     Pudu.Eval.Frame
     Pudu.Eval.Rope
     Pudu.Eval.Sort
@@ -749,6 +756,7 @@ library
     Pudu.Runtime.Broadphase
     Pudu.Eval.Builtin.Lanes
     Pudu.Eval.MultiMap
+    Pudu.Eval.Loop.Callback
     Pudu.Eval.Loop.Kernel
     Pudu.Eval.Loop.PlanCache
     Pudu.Eval.Loop.Tier
@@ -762,13 +770,18 @@ library
     Pudu.Eval.Vm.Tagged.Call
     Pudu.Eval.Vm.Tagged.Emit
     Pudu.Eval.Vm.Tagged.Function
+    Pudu.Eval.Vm.Tagged.Inputs
     Pudu.Eval.Vm.Tagged.Isa
     Pudu.Eval.Vm.Tagged.Kind
     Pudu.Eval.Vm.Tagged.Loops
     Pudu.Eval.Vm.Tagged.Pack
+    Pudu.Eval.Vm.Tagged.Qualified
     Pudu.Eval.Vm.Tagged.Reason
+    Pudu.Eval.Vm.Tagged.Reclaim
     Pudu.Eval.Vm.Tagged.Run
+    Pudu.Eval.Vm.Tagged.Text
     Pudu.Eval.Vm.Tagged.State
+    Pudu.Eval.Vm.Tagged.Variant
     Pudu.Eval.WordMap
     Pudu.Runtime.Collection
     Pudu.Runtime.SeriesMap

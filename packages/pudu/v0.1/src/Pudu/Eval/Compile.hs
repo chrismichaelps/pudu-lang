@@ -6,93 +6,102 @@ module Pudu.Eval.Compile
   , blockIntroducesBindings
   ) where
 
+import Data.Char (isUpper)
+import Data.IORef (newIORef)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.IntMap.Strict as IntMap
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import Pudu.Eval.Env
   ( declaredOrder
-  , Evaluator
+  , Evaluator (..)
   , Unwind (..)
   , abortAt
+  , adoptNames
   , bind
   , expectBool
   , integerKindAt
   , lookupLocal
   , lookupModule
   , lookupName
-  , enterSlots
   , readSlot
+  , runtimeIO
   , writeSlot
   , tally
   , registerOwnedValue
+  , releaseTemporary
   , transferTemporaryDrops
   , unwind
   , withTemporaryDrops
-  , withFrame
   , withNewFrame
   )
-import Pudu.Eval.Call (CallNeeds (..), callClosure, evaluateCall)
-import Pudu.Eval.Call.Path (flattenPath, pathValue)
-import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
+import Pudu.Eval.Call (CallNeeds (..), callClosure, dispatchCall, evaluateCall, prepareMember)
+import Pudu.Eval.Call.Argument (argumentPlace, chosenByElement)
+import Pudu.Eval.Call.Enter (enterWith, entersDirectly)
+import Pudu.Eval.Call.Path (flattenPath, pathValue, qualifiedParts)
 import Pudu.Eval.Record (recordConstructor)
-import Pudu.Eval.Compile.Layout (slotLayout)
+import Pudu.Eval.Compile.Layout (boundNames, slotLayout)
+import Pudu.Eval.Compile.Operation (operationFor)
+import Pudu.Eval.Compile.Site (callParts, directCallee, lendsExclusively, siteEntry)
+import Pudu.Eval.Compile.Walker
 import Pudu.Eval.Render (renderValue)
-import Pudu.Eval.Loop (LoopNeeds (..), evaluateFor, evaluateWhile)
+import Pudu.Eval.Loop (LoopNeeds (..), evaluateFor, evaluateLoop, evaluateWhile, evaluateWhileLet, forReads)
 import Pudu.Eval.Match (integerLiteralValue, literalValue, matchPattern)
 import Pudu.Eval.MultiMap (multiMapWrapper)
-import Pudu.Eval.Operator (applyUnary, checkedResult, combine, readIndex, readMember)
-import Pudu.IntegerLiteral (integerKindMeet)
-import Pudu.Eval.Place (exclusiveParameters, plainPlace, storePlace)
-import Pudu.Eval.Value (Closure (..), Value (..))
+import Pudu.Eval.ImplementationHead (ImplementationHead (..))
+import Pudu.Eval.Operator (applyUnary, readIndex, readMember, unwrapTry)
+import Pudu.Eval.Place (Lent (..), exclusiveParameters, noneLent, plainPlace, storePlace)
+import Pudu.Eval.State (Prepared (..))
+import Pudu.Eval.Value (Captured (..), Closure (..), Value (..))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , Declaration (..)
   , Expression (..)
   , FieldInit (..)
+  , Function (..)
   , FunctionBody (..)
   , Literal (IntegerValue, ResolvedInteger)
   , MatchArm (..)
-  , Pattern
+  , Parameter (..)
+  , Pattern (WildcardPattern)
   , Statement (..)
+  , TypeParam (..)
   )
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Frontend.Syntax.Pattern (patternBindings)
 import Pudu.Source (Span, spanStart, unOffset)
-
-{-| A body ready to run: every decision the tree walker makes about its syntax
-    has been made, and running it only does the work. -}
-type Code = Evaluator Value
-
-{-| The tree walker, for every construct the compiler leaves to it.
-
-    Passed in rather than imported, because the walker is the module that
-    starts calls, and calls are where compiled bodies are used. -}
-data Walker = Walker
-  { walkExpression :: Located Expression -> Evaluator Value
-  , walkStatement :: Located Statement -> Evaluator ()
-  , walkLoopNeeds :: LoopNeeds
-  , walkCallNeeds :: CallNeeds
-  {-| The positions of the body being compiled, when it runs on slots. -}
-  , walkSlots :: Maybe (Map Text Int)
-  }
 
 {-| Compile a function body, on slots when its binders and accesses admit a
     fixed layout. -}
-compileBody :: Walker -> [Text] -> FunctionBody -> Evaluator Code
-compileBody walker parameters body = case slotLayout parameters body of
-  Just layout -> enterSlots layout <$> compileWith walker{walkSlots = Just layout}
-  Nothing -> compileWith walker{walkSlots = Nothing}
- where
-  compileWith scoped = case body of
+compileBody :: Walker -> Closure -> FunctionBody -> Evaluator Prepared
+compileBody walker closure body = do
+  code <- case body of
     BlockBody block -> compileBlock scoped block
     ExpressionBody expression -> compileExpression scoped expression
-
-{-| The slot a name has in the body being compiled. -}
-slotOf :: Walker -> Text -> Maybe Int
-slotOf walker name = walkSlots walker >>= Map.lookup name
+  pure Prepared{preparedLayout = layout, preparedArity = arity, preparedCode = code}
+ where
+  function = closureFunction closure
+  parameters = map (locatedValue . parameterName . locatedValue) (functionParameters function)
+  layout = slotLayout parameters body
+  scoped = walker{walkSlots = layout, walkLocals = locals}
+  arity
+    | functionAsync function || not (null (exclusiveParameters function)) = Nothing
+    | otherwise = Just (length parameters)
+  declared = case closureCaptured closure of
+    Just captured -> capturedFrameCount captured == capturedModuleDepth captured
+    Nothing -> False
+  locals
+    | declared = Just (Set.unions [boundNames body, Set.fromList parameters, witnesses])
+    | otherwise = Nothing
+  -- A call binds type witnesses beside the parameters, under these names.
+  witnesses = Set.fromList $
+    "Self" : map (locatedValue . typeParamName . locatedValue) (functionTypeParams function)
+      <> maybe [] headParameters (closureImplementation closure)
+      <> map fst (closureWitnesses closure)
 
 compileExpression :: Walker -> Located Expression -> Evaluator Code
 compileExpression walker located@(Located spanValue expression) = case expression of
@@ -117,6 +126,7 @@ compileExpression walker located@(Located spanValue expression) = case expressio
     let written = Text.intercalate "." (first : rest)
     global <- lookupModule written
     case global of
+      Just value | settledName walker first, constantName first || isFunction value -> pure (pure value)
       Just function@(FunctionValue _) -> pure $ do
         local <- lookupLocal first
         case local of
@@ -129,6 +139,9 @@ compileExpression walker located@(Located spanValue expression) = case expressio
             Just value -> pure value
             Nothing -> abortAt (Just spanValue) "E7001" ("undefined name " <> first) Nothing
         _ -> pure (walkExpression walker located)
+  TryExpression target -> do
+    inner <- compileExpression walker target
+    pure (inner >>= unwrapTry spanValue)
   UnaryExpression operator operand -> do
     inner <- compileExpression walker operand
     pure (inner >>= applyUnary spanValue operator)
@@ -150,13 +163,30 @@ compileExpression walker located@(Located spanValue expression) = case expressio
   WhileExpression label condition body -> do
     test <- compileExpression walker condition
     turn <- compileBlock walker body
-    let needs = (walkLoopNeeds walker){loopEvaluate = const test, loopBlock = const turn}
+    let needs = (turning walker turn){loopEvaluate = const test}
     pure (evaluateWhile needs spanValue (fmap locatedValue label) condition body)
+  WhileLetExpression label pattern' subject body -> do
+    test <- compileExpression walker subject
+    turn <- compileBlock walker body
+    let needs = (turning walker turn){loopEvaluate = const test}
+    pure (evaluateWhileLet needs spanValue (fmap locatedValue label) pattern' subject body)
+  LoopExpression label body -> do
+    turn <- compileBlock walker body
+    pure (evaluateLoop (turning walker turn) spanValue (fmap locatedValue label) body)
   MemberExpression target member
     | Just (first : _) <- flattenPath expression
     , Just _ <- slotOf walker first -> do
         inner <- compileExpression walker target
         pure (inner >>= \value -> readMember spanValue value (locatedValue member))
+  MemberExpression target member
+    | Just (first : _) <- flattenPath expression
+    , settledName walker first -> do
+        linked <- pathValue expression
+        case linked of
+          Just value -> pure (pure value)
+          Nothing -> do
+            inner <- compileExpression walker target
+            pure (inner >>= \value -> readMember spanValue value (locatedValue member))
   MemberExpression target member -> do
     inner <- compileExpression walker target
     pure $ do
@@ -181,10 +211,11 @@ compileExpression walker located@(Located spanValue expression) = case expressio
   ForExpression label binder iterated body -> do
     sequenceCode <- compileExpression walker iterated
     turn <- compileBlock walker body
-    let needs = (walkLoopNeeds walker){loopBlock = const turn}
+    let needs = turning walker turn
+        outer = forReads (locatedValue binder) body
     pure $ do
       sequence' <- sequenceCode
-      evaluateFor needs spanValue (fmap locatedValue label) binder sequence' body
+      evaluateFor needs outer spanValue (fmap locatedValue label) binder sequence' body
   IfLetExpression pattern' subject thenBlock elseBranch -> do
     subjectCode <- compileExpression walker subject
     taken <- compileBlock walker thenBlock
@@ -236,32 +267,32 @@ compileExpression walker located@(Located spanValue expression) = case expressio
             , directCallee callee closure -> do
                 codes <- mapM (compileExpression walker) arguments
                 general <- compileCallKnown walker spanValue callee arguments (zip arguments codes)
+                known <- runtimeIO (newIORef Nothing)
                 let invoke = maybe (\callSpan values -> callClosure (walkCallNeeds walker) closure values callSpan) id (multiMapWrapper closure)
-                pure $ withTemporaryDrops $ do
-                  local <- lookupLocal first
-                  case local of
-                    Just _ -> general
-                    Nothing -> do
-                      values <- evaluateOwnedCodes (zip arguments codes)
-                      result <- invoke (Just spanValue) values
-                      transferTemporaryDrops
-                      pure result
+                    enter = case multiMapWrapper closure of
+                      Nothing | settledName walker first, not (closureCallsItself closure) ->
+                        siteEntry (walkCallNeeds walker) closure known (length codes)
+                      _ -> pure Nothing
+                    careful = withTemporaryDrops $ do
+                      local <- lookupLocal first
+                      case local of
+                        Just _ -> general
+                        Nothing -> do
+                          values <- evaluateOwnedCodes (zip arguments codes)
+                          result <- invoke (Just spanValue) values
+                          transferTemporaryDrops
+                          pure result
+                pure $ enter >>= maybe careful (\entry -> Evaluator (enterWith entry (Just spanValue) codes))
           _ -> compileCall walker spanValue callee arguments
   CallExpression callee arguments -> compileCall walker spanValue callee arguments
   _ -> pure (walkExpression walker located)
 
-{-| Member syntax keeps method dispatch unless its captured closure proves
-    a transparent call to one of the MultiMap primitives. -}
-directCallee :: Located Expression -> Closure -> Bool
-directCallee (Located _ NameExpression{}) _ = True
-directCallee _ closure = case multiMapWrapper closure of
-  Just _ -> True
-  Nothing -> False
+constantName :: Text -> Bool
+constantName = maybe False (isUpper . fst) . Text.uncons
 
-{-| Whether an argument lends a place exclusively. -}
-lendsExclusively :: Located Expression -> Bool
-lendsExclusively (Located _ expression) = case expression of
-  UnaryExpression "&mut" _ -> True
+isFunction :: Value -> Bool
+isFunction value = case value of
+  FunctionValue _ -> True
   _ -> False
 
 {-| A call through the call machinery, which reaches the callee, its receiver,
@@ -269,8 +300,34 @@ lendsExclusively (Located _ expression) = case expression of
     compiled code, found by where it starts and, where two start together, by
     the syntax itself. -}
 compileCall :: Walker -> Span -> Located Expression -> [Located Expression] -> Evaluator Code
-compileCall walker spanValue callee arguments =
-  compileCallKnown walker spanValue callee arguments []
+compileCall walker spanValue callee arguments = case locatedValue callee of
+  MemberExpression target (Located _ member)
+    | lendsNothing, Nothing <- qualifiedParts (locatedValue callee), not (chosenByElement (locatedValue target)) -> do
+        receiver <- compileExpression walker target
+        codes <- mapM (compileExpression walker) arguments
+        general <- compileCallKnown walker spanValue callee arguments ((target, receiver) : zip arguments codes)
+        let lent = noneLent{lentSelf = plainPlace target, lentArguments = places}
+        pure $ settled general $ do
+          held <- receiver
+          invoke <- prepareMember id needs spanValue (locatedSpan callee) held member
+          sequence codes >>= invoke lent
+  NameExpression (_ :| [])
+    | lendsNothing -> do
+        reached <- compileExpression walker callee
+        codes <- mapM (compileExpression walker) arguments
+        general <- compileCallKnown walker spanValue callee arguments ((callee, reached) : zip arguments codes)
+        pure $ settled general $ do
+          held <- reached
+          sequence codes >>= dispatchCall needs spanValue noneLent{lentArguments = places} held
+  _ -> compileCallKnown walker spanValue callee arguments []
+ where
+  needs = walkCallNeeds walker
+  lendsNothing = not (any lendsExclusively arguments)
+  places = map argumentPlace arguments
+  {-| What the syntax of the call settles is settled here once, for a run that
+      neither drops values nor counts its work. -}
+  settled (Evaluator general) (Evaluator direct) =
+    Evaluator $ \env -> if entersDirectly env then direct env else general env
 
 {-| A call whose parts are already compiled, such as the arguments a direct
     call compiled before asking for its general form, are not compiled again.
@@ -296,28 +353,6 @@ compileCallKnown walker spanValue callee arguments known = do
  where
   startOf part = unOffset (spanStart (locatedSpan part))
 
-{-| The syntax the call machinery reads through `callEvaluate`: a member
-    callee's receiver, or the callee itself, but never both. Compiling a member
-    callee as well as its receiver compiled the receiver chain twice at every
-    link, so a chain of n calls cost 2^n. -}
-callParts :: Located Expression -> [Located Expression] -> [Located Expression]
-callParts callee arguments = calleeParts callee <> concatMap argumentParts arguments
-
-{-| The part of a callee the call machinery evaluates. A member callee is
-    dispatched from its receiver and is never read as an expression; a type
-    application is read through its inner callee. -}
-calleeParts :: Located Expression -> [Located Expression]
-calleeParts callee@(Located _ expression) = case expression of
-  MemberExpression target _ -> [target]
-  TypeApplication inner _ -> calleeParts inner
-  _ -> [callee]
-
-{-| An argument, and what it lends when it is written `&` or `&mut`. -}
-argumentParts :: Located Expression -> [Located Expression]
-argumentParts argument@(Located _ expression) = case expression of
-  UnaryExpression operator operand | operator == "&" || operator == "&mut" -> [argument, operand]
-  _ -> [argument]
-
 {-| A field written with its value, or written as a name standing for itself. -}
 compileFieldInit :: Walker -> Span -> Located FieldInit -> Evaluator (Evaluator (Text, Value))
 compileFieldInit walker recordSpan (Located _ field) = do
@@ -335,15 +370,6 @@ compileFieldInit walker recordSpan (Located _ field) = do
       case found of
         Just existing -> registerOwnedValue ownerSpan existing >> pure (name, existing)
         Nothing -> abortAt (Just recordSpan) "E7001" ("undefined name " <> name) Nothing
-
-{-| Run already compiled aggregate operands in source order, registering each
-    consumed result before evaluating the next one. -}
-evaluateOwnedCodes :: [(Located Expression, Code)] -> Evaluator [Value]
-evaluateOwnedCodes [] = pure []
-evaluateOwnedCodes ((located, code) : rest) = do
-  value <- code
-  registerOwnedValue (locatedSpan located) value
-  (value :) <$> evaluateOwnedCodes rest
 
 {-| An arm's pattern with its guard and body compiled. -}
 data Arm = Arm !(Located Pattern) !(Maybe Code) !Code
@@ -372,15 +398,6 @@ chooseArm spanValue slots arms subject = case arms of
           value <- scoped test
           pure (value == BoolValue True)
       if accepted then scoped body else chooseArm spanValue slots rest subject
-
-{-| Run code with a pattern's bindings: written to their slots in a body on
-    slots, where every name has one, or in a frame of their own otherwise. -}
-withBindings :: Maybe (Map Text Int) -> [(Text, Value)] -> Evaluator a -> Evaluator a
-withBindings slots bindings action = case slots of
-  Just layout | all ((`Map.member` layout) . fst) bindings -> do
-    mapM_ (\(name, value) -> mapM_ (`writeSlot` value) (Map.lookup name layout)) bindings
-    action
-  _ -> withFrame bindings action
 
 compileBinary
   :: Walker -> Located Expression -> Located Expression -> Text -> Located Expression -> Evaluator Code
@@ -418,34 +435,6 @@ compileBinary walker located@(Located spanValue _) left operator right = case op
       rightValue <- second
       operation leftValue rightValue
 
-{-| What an operator does, chosen once. Two integers are handled here with the
-    same checks `combine` makes; every other pairing, and every refusal, is
-    `combine`'s, so the two cannot disagree. -}
-operationFor :: Span -> Text -> Value -> Value -> Evaluator Value
-operationFor spanValue operator = case operator of
-  "+" -> arithmetic CheckedAdd (+)
-  "-" -> arithmetic CheckedSubtract (-)
-  "*" -> arithmetic CheckedMultiply (*)
-  "<" -> comparing (<)
-  "<=" -> comparing (<=)
-  ">" -> comparing (>)
-  ">=" -> comparing (>=)
-  "==" -> comparing (==)
-  "!=" -> comparing (/=)
-  "%" -> \left right -> case (left, right) of
-    (IntValue leftKind a, IntValue rightKind b)
-      | b /= 0 -> pure (IntValue (integerKindMeet leftKind rightKind) (rem a b))
-    _ -> combine spanValue operator left right
-  _ -> combine spanValue operator
- where
-  arithmetic operation apply left right = case (left, right) of
-    (IntValue leftKind a, IntValue rightKind b) ->
-      checkedResult spanValue (integerKindMeet leftKind rightKind) operation (apply a b)
-    _ -> combine spanValue operator left right
-  comparing test left right = case (left, right) of
-    (IntValue _ a, IntValue _ b) -> pure (BoolValue (test a b))
-    _ -> combine spanValue operator left right
-
 {-| A block's statements in order, then its result, in a frame of its own when
     one of its statements binds a name. -}
 compileBlock :: Walker -> Located Block -> Evaluator Code
@@ -470,6 +459,20 @@ compileStatement walker located@(Located _ statement) = case statement of
   ReturnStatement (Just expression) -> do
     code <- compileExpression walker expression
     pure (code >>= unwind . ReturnUnwind)
+  LetElseStatement pattern' subject fallback -> do
+    code <- compileExpression walker subject
+    otherwise' <- compileBlock walker fallback
+    pure $ code >>= \value -> case matchPattern pattern' value of
+      Just bindings -> keepBindings walker bindings >> adoptNames (patternBindings pattern')
+      Nothing -> releaseTemporary (locatedSpan subject) value >> otherwise' >> pure ()
+  LetPatternStatement _ (Located _ WildcardPattern) _ subject -> do
+    code <- compileExpression walker subject
+    pure (code >>= releaseTemporary (locatedSpan subject))
+  LetPatternStatement _ pattern' _ subject -> do
+    code <- compileExpression walker subject
+    pure $ code >>= \value -> case matchPattern pattern' value of
+      Just bindings -> keepBindings walker bindings >> adoptNames (patternBindings pattern')
+      Nothing -> unmatchedBinding pattern' value
   _ -> pure (walkStatement walker located)
 
 {-| Whether a block binds a name, and so needs a frame of its own. -}

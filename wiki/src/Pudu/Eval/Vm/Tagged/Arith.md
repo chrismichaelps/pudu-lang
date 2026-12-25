@@ -29,6 +29,9 @@ range checks and shift checks that the evaluator would apply. It imports [[Eval 
 | width below 64, wrapping conversion | sign-extend or mask | WRAP to the width |
 | string `+` (and `+=`, through the same path) | join the two strings | STR_CONCAT (68) |
 
+| option or carried sum, `==` | VARIANT_EQ (71) when `comparesByBits` holds for the kind |
+| option or carried sum, `!=` | VARIANT_EQ (71), then the result negated |
+
 Other string operators are unchanged. STR_CONCAT extends the left string in place when it ends at the arena
 top, and otherwise copies both into new bytes; see [[pudu-vm-core]].
 

@@ -14,6 +14,7 @@ module Pudu.Eval.Program
   , evaluateInteractiveBlock
   , evaluateProgramEntry
   , evaluateProgramEntryFolded
+  , evaluateProgramEntryPlaced
   , evaluateProgramTallied
   , evaluateProgramTalliedFolded
   , foldModule
@@ -26,6 +27,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Diagnostic (Diagnostic)
 import Pudu.Eval.Env
   ( Env (..)
   , withIntegerKinds
@@ -41,7 +43,7 @@ import Pudu.Eval.Env
   , Evaluator (..)
   , bind
   , abortAt
-  , lookupName
+  , lookupName, Fixed (..), changeFixed
   )
 import Pudu.Eval.Drop (dropValue, implementsDropAnywhere)
 import Pudu.Eval.Frozen (Frozen, freeze, thaw)
@@ -49,6 +51,7 @@ import Pudu.Eval.Install
   ( installBuiltinConstructors
   , loadNamedModuleDeclarationsWith
   )
+import Pudu.Eval.State (settingMethods)
 import Pudu.Eval.Value
   ( Closure (..)
   , Frame (..)
@@ -116,8 +119,22 @@ evaluateProgramEntryFolded
   -> Text
   -> Module
   -> IO EvalOutcome
-evaluateProgramEntryFolded folded integerKinds dependencies entryName moduleValue =
-  runCounted Nothing (programEntry folded integerKinds dependencies entryName moduleValue)
+evaluateProgramEntryFolded = evaluateProgramEntryPlaced (const "")
+
+{-| The same, given how to say where a failure happened, which a program that
+    contains a failure can then report. -}
+evaluateProgramEntryPlaced
+  :: (Diagnostic -> Text)
+  -> Map.Map Text (Map.Map Text Frozen)
+  -> Map.Map Span Text
+  -> [(Text, Module)]
+  -> Text
+  -> Module
+  -> IO EvalOutcome
+evaluateProgramEntryPlaced place folded integerKinds dependencies entryName moduleValue =
+  runCounted Nothing $ do
+    Evaluator (\env -> pure (Done () (changeFixed (\fixed -> fixed{fixedPlace = place}) env)))
+    programEntry folded integerKinds dependencies entryName moduleValue
 
 {-| The same, and what running it cost.
 
@@ -193,7 +210,7 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
   installed <- currentMethods
   when (implementsDropAnywhere installed) $ do
     installDrops (dropValue callNeeds)
-    Evaluator (\env -> pure (Done () env{envCompiledBodies = Nothing}))
+    Evaluator (\env -> pure (Done () (changeFixed (\fixed -> fixed{fixedCompiledBodies = Nothing}) env)))
   found <- lookupName entryName
   case found of
     Just (FunctionValue closure) -> do
@@ -210,13 +227,13 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
 evaluateInteractiveBlock
   :: Bool -> Map.Map Span Text -> [(Text, Module)] -> Module -> Located Block -> Evaluator Value
 evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue block = do
-  Evaluator $ \env -> pure (Done () env
-    { envIntegerKinds = Map.union integerKinds (envIntegerKinds env) })
+  Evaluator $ \env -> pure (Done ()
+    (changeFixed (\fixed -> fixed{fixedIntegerKinds = Map.union integerKinds (fixedIntegerKinds fixed)}) env))
   unless reuseDeclarations $ do
     locals <- currentFrame
-    Evaluator $ \env -> pure (Done () env
-      { envFrames = [MapFrame Map.empty], envFrameCount = 1, envMethods = Map.empty, envVariantOwners = Map.empty
-      , envRecordFields = Map.empty })
+    Evaluator $ \env -> pure (Done ()
+      (changeFixed (\fixed -> (settingMethods Map.empty fixed){fixedVariantOwners = Map.empty, fixedCarriedSums = Map.empty, fixedRecordFields = Map.empty})
+        env{envFrames = [MapFrame Map.empty], envFrameCount = 1}))
     builtins <- linkDependencies dependencies
     pushFrame builtins
     pushFrame Map.empty

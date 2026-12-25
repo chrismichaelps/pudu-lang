@@ -12,9 +12,7 @@ module Pudu.Eval.Vm.Tagged.Aggregate
   , emitMapAssign
   , emitMember
   , emitMethodCall
-  , emitNone
   , emitRecord
-  , emitSome
   , emitTuple
   ) where
 
@@ -25,7 +23,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Word (Word16)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), integerKindAt, lookupName)
+import Pudu.Eval.Env (Eval (..), Evaluator (..), integerKindAt, lookupName, envRecordFields)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp)
@@ -39,6 +37,7 @@ import Pudu.Frontend.Syntax.Tree
   ( Block (..), Expression (..), FieldInit (..), Function (..), FunctionBody (..), Parameter (..) )
 import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.Source (Span)
+import Pudu.IntegerLiteral (IntegerKind (..))
 import Text.Read (readMaybe)
 
 alloc1 :: TaggedKind -> (Word16 -> TState -> TState) -> TState -> Maybe Emitted
@@ -92,6 +91,13 @@ emitMethodCall em layout sp target method args st = do
     Nothing -> pure Nothing
     Just received@(r, kind, st1) -> case (kind, method, args) of
       (KindArray _, "length", []) -> pure (measure opArrayLen r st1)
+      (KindBytes, "at", [index]) -> do
+        emitted <- emExpr em layout index st1
+        pure $ case emitted of
+          Just (rIndex, KindInt PlatformSigned, st2) ->
+            alloc1 (KindOption (KindInt (UnsignedKind 8))) (\d -> tEmit Nothing opBytesAt d r rIndex) st2
+          _ -> Nothing
+      (KindStr, "length", []) -> pure (measure opStrScalars r st1)
       (KindBytes, "length", []) -> pure (measure opStrLen r st1)
       (KindMap _ _, "size", []) -> pure (measure opMapSize r st1)
       (KindArray _, "isEmpty", []) -> pure (empty opArrayLen r st1)
@@ -100,7 +106,8 @@ emitMethodCall em layout sp target method args st = do
       (KindMap _ _, "isEmpty", []) -> pure (empty opMapSize r st1)
       (KindMap keyKind valueKind, "get", [key]) -> lookupKey keyKind key r st1 opMapGet (KindOption valueKind)
       (KindMap keyKind _, "containsKey", [key]) -> lookupKey keyKind key r st1 opMapContains KindBool
-      (KindRecord _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout received method args st1
+      (KindRecord _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
+      (KindSum _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       _ -> pure Nothing
  where
   measure opc r = alloc1 platformInt (\d -> tEmit (Just sp) opc d r 0)
@@ -113,20 +120,6 @@ emitMethodCall em layout sp target method args st = do
       (rKey, kKey@(KindInt _), cur1) <- emitted
       _ <- joinKind keyKind kKey
       alloc1 answer (\d -> tEmit (Just sp) opc d r rKey) cur1
-
-emitSome :: Emitter -> Layout -> Located Expression -> TState -> Evaluator (Maybe Emitted)
-emitSome em layout payload st = do
-  emitted <- emExpr em layout payload st
-  pure $ do
-    (rPayload, kind, st1) <- emitted
-    if isFlatKind kind
-      then alloc1 (KindOption kind) (\d -> tEmit Nothing opMakeVariant d 1 rPayload) st1
-      else Nothing
-
-emitNone :: TState -> Maybe Emitted
-emitNone st = do
-  (rZero, st1) <- tConst (CInt 0) st
-  alloc1 (KindOption KindPending) (\d -> tEmit Nothing opMakeVariant d 0 rZero) st1
 
 {-| A tuple literal of copied items, evaluated left to right; each item is
     held across the ones after it, as a call's arguments are. -}

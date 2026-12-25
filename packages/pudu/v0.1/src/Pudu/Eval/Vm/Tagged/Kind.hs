@@ -1,24 +1,36 @@
 {-| @Eval.Vm.Tagged.Kind — Layer 0: what a value is to the tagged VM, which
     integer kinds it runs and how, and how two kinds of one place agree. -}
 module Pudu.Eval.Vm.Tagged.Kind
-  ( IntSpec (..)
+  ( CarriedSums
+  , IntSpec (..)
+  , SumShape
   , TaggedKind (..)
   , classifyValue
+  , comparesByBits
+  , sameScalar
   , intSpec
   , isCopiedKind
   , isFlatKind
   , joinKind
   , platformInt
+  , scalarKindNamed
+  , sumShape
+  , variantNumbered
+  , variantTags
+  , variantTagged
   ) where
 
 import Data.Foldable (toList)
+import qualified Data.IntMap.Strict as IntMap
+import Data.IntMap.Strict (IntMap)
 import qualified Data.Map.Strict as Map
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Word (Word16)
+import GHC.Float (castDoubleToWord64)
 import Pudu.Eval.Value (OrdValue (..), Value (..))
 import Pudu.FloatLiteral (FloatWidth (..))
-import Pudu.IntegerLiteral (IntegerKind (..), integerKindFits)
+import Pudu.IntegerLiteral (IntegerKind (..), integerKindFits, integerKindOf)
 
 {-| `KindPending` stands for a part no value has shown yet: the element of an
     empty array, the payload of `None`, the key and value of an empty map. -}
@@ -32,9 +44,47 @@ data TaggedKind
   | KindRecord !Text !(Map Text (Int, TaggedKind))
   | KindTuple ![TaggedKind]
   | KindOption !TaggedKind
+  | KindSum !Text !SumShape
   | KindMap !TaggedKind !TaggedKind
   | KindPending
   deriving stock (Eq, Ord, Show)
+
+{-| A declared sum's variants, each holding nothing or one scalar. A variant's
+    tag is its position in the declaration. -}
+data SumShape = SumShape
+  { shapeByName :: !(Map Text (Int, Maybe TaggedKind))
+  , shapeByTag :: !(IntMap (Text, Maybe TaggedKind))
+  }
+  deriving stock (Eq, Ord, Show)
+
+-- | The declared sums the VM carries, by the owner their values name.
+type CarriedSums = Map Text SumShape
+
+-- | How many variants a carried sum may have; a tag is one instruction operand.
+variantLimit :: Int
+variantLimit = 4096
+
+-- | The shape of variants in declaration order, when there are few enough to number.
+sumShape :: [(Text, Maybe TaggedKind)] -> Maybe SumShape
+sumShape variants
+  | null variants || length variants > variantLimit = Nothing
+  | otherwise = Just SumShape
+      { shapeByName = Map.fromList [(name, (tag, payload)) | (tag, (name, payload)) <- numbered]
+      , shapeByTag = IntMap.fromList numbered
+      }
+ where
+  numbered = zip [0 ..] variants
+
+-- | A variant's tag and payload, by its name.
+variantTagged :: SumShape -> Text -> Maybe (Int, Maybe TaggedKind)
+variantTagged shape name = Map.lookup name (shapeByName shape)
+
+-- | A variant's name and payload, by its tag.
+variantNumbered :: SumShape -> Int -> Maybe (Text, Maybe TaggedKind)
+variantNumbered shape tag = IntMap.lookup tag (shapeByTag shape)
+
+variantTags :: SumShape -> [Int]
+variantTags = IntMap.keys . shapeByTag
 
 {-| How the VM runs one integer kind: widths below 64 run on the 64-bit
     operations and a range check (`specRange`), 64-bit unsigned on its own. -}
@@ -63,6 +113,17 @@ intSpecs =
 intSpec :: IntegerKind -> Maybe IntSpec
 intSpec kind = Map.lookup kind intSpecs
 
+-- | The scalar kind a written type name stands for.
+scalarKindNamed :: Text -> Maybe TaggedKind
+scalarKindNamed name = case Map.lookup name otherScalars of
+  Just kind -> Just kind
+  Nothing -> do
+    kind <- integerKindOf name
+    KindInt kind <$ intSpec kind
+
+otherScalars :: Map Text TaggedKind
+otherScalars = Map.fromList [("Bool", KindBool), ("Float", KindFloat), ("Float64", KindFloat)]
+
 platformInt :: TaggedKind
 platformInt = KindInt PlatformSigned
 
@@ -78,7 +139,23 @@ isFlatKind kind = case kind of
 isCopiedKind :: TaggedKind -> Bool
 isCopiedKind kind = case kind of
   KindOption payload -> payload == KindPending || isFlatKind payload
+  KindSum _ _ -> True
   _ -> isFlatKind kind
+
+{-| Whether two scalars are one constant. Floats compare by their bits, since
+    two zeros are equal and still answer differently. -}
+sameScalar :: Value -> Value -> Bool
+sameScalar left right = case (left, right) of
+  (FloatValue wide a, FloatValue wide' b) -> wide == wide' && castDoubleToWord64 a == castDoubleToWord64 b
+  _ -> left == right
+
+{-| Kinds whose variants are equal exactly when their tags and payload words are.
+    A float is not: two zeros differ in bits and one not-a-number does not equal itself. -}
+comparesByBits :: TaggedKind -> Bool
+comparesByBits kind = case kind of
+  KindOption payload -> payload /= KindFloat
+  KindSum _ shape -> all ((/= Just KindFloat) . snd) (shapeByTag shape)
+  _ -> False
 
 flatKindOf :: Value -> Maybe TaggedKind
 flatKindOf value = case value of
@@ -87,29 +164,50 @@ flatKindOf value = case value of
   FloatValue Float64Width _ -> Just KindFloat
   _ -> Nothing
 
-copiedKindOf :: Value -> Maybe TaggedKind
-copiedKindOf value = case value of
+copiedKindOf :: CarriedSums -> Value -> Maybe TaggedKind
+copiedKindOf sums value = case value of
   SumValue "Option" "Some" [payload] -> KindOption <$> flatKindOf payload
   SumValue "Option" "None" [] -> Just (KindOption KindPending)
+  SumValue owner _ _ -> do
+    shape <- Map.lookup owner sums
+    if holdsVariant owner shape value then Just (KindSum owner shape) else Nothing
   _ -> flatKindOf value
 
-elementKindOf :: Value -> Maybe TaggedKind
-elementKindOf value = case value of
-  StrValue _ -> Just KindStr
-  TupleValue items | not (null items) -> KindTuple <$> traverse copiedKindOf items
-  _ -> copiedKindOf value
+{-| Whether a value is a variant of `shape` holding what the shape says. A
+    constructor not yet given its payload is not. -}
+holdsVariant :: Text -> SumShape -> Value -> Bool
+holdsVariant owner shape value = case value of
+  SumValue held name payload | held == owner -> case (variantTagged shape name, payload) of
+    (Just (_, Nothing), []) -> True
+    (Just (_, Just kind), [item]) -> flatKindOf item == Just kind
+    _ -> False
+  _ -> False
 
-classifyValue :: Value -> Maybe TaggedKind
-classifyValue value = case copiedKindOf value of
+elementKindOf :: CarriedSums -> Value -> Maybe TaggedKind
+elementKindOf sums value = case value of
+  StrValue _ -> Just KindStr
+  TupleValue items | not (null items) -> KindTuple <$> traverse (copiedKindOf sums) items
+  _ -> copiedKindOf sums value
+
+{-| The kind every element of an array has. The elements of a sum are each
+    checked against its shape, which is one lookup apiece. -}
+elementsKind :: CarriedSums -> [Value] -> Maybe TaggedKind
+elementsKind sums items = case items of
+  first : rest | Just kind@(KindSum owner shape) <- copiedKindOf sums first ->
+    if all (holdsVariant owner shape) rest then Just kind else Nothing
+  _ -> uniform (elementKindOf sums) items
+
+classifyValue :: CarriedSums -> Value -> Maybe TaggedKind
+classifyValue sums value = case copiedKindOf sums value of
   Just kind -> Just kind
   Nothing -> case value of
     StrValue _ -> Just KindStr
     BytesValue _ -> Just KindBytes
-    ArrayValue items -> KindArray <$> uniform elementKindOf (toList items)
+    ArrayValue items -> KindArray <$> elementsKind sums (toList items)
     RecordValue owner fields | not (null fields) -> do
-      kinds <- traverse (\(name, field) -> (name,) <$> copiedKindOf field) fields
+      kinds <- traverse (\(name, field) -> (name,) <$> copiedKindOf sums field) fields
       Just (KindRecord owner (Map.fromList [(name, (index, kind)) | (index, (name, kind)) <- zip [0 ..] kinds]))
-    TupleValue items | not (null items) -> KindTuple <$> traverse copiedKindOf items
+    TupleValue items | not (null items) -> KindTuple <$> traverse (copiedKindOf sums) items
     OrderedMapValue entries -> do
       keyKind <- uniform (keyKindOf . unOrdValue) (Map.keys entries)
       valueKind <- uniform flatKindOf (Map.elems entries)
@@ -123,7 +221,8 @@ classifyValue value = case copiedKindOf value of
 {-| The one kind every item has, `KindPending` for none, `Nothing` when they
     differ. The items of one collection share a declared type, so a first item
     whose kind is complete speaks for the rest; one with a pending part, such
-    as `None`, does not, and every item is read. -}
+    as `None`, or a sum, whose variants differ, does not, and every item is
+    read. -}
 uniform :: (a -> Maybe TaggedKind) -> [a] -> Maybe TaggedKind
 uniform kindOf items = case items of
   [] -> Just KindPending
@@ -141,6 +240,7 @@ settled kind = case kind of
   KindOption payload -> settled payload
   KindMap key value -> settled key && settled value
   KindTuple items -> all settled items
+  KindSum _ _ -> False
   KindRecord _ fields -> all (settled . snd) fields
   _ -> True
 

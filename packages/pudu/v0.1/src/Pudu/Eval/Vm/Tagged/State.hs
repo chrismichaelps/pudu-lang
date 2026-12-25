@@ -7,6 +7,8 @@ module Pudu.Eval.Vm.Tagged.State
   , Emitted
   , Emitter (..)
   , Layout
+  , Inlined (..)
+  , Reached (..)
   , SelfCall (..)
   , TState (..)
   , TaggedConst (..)
@@ -28,10 +30,13 @@ module Pudu.Eval.Vm.Tagged.State
   , tEmit
   , tPatchAll
   , tPatchJump
+  , tReplace
   , withLoopScope
   ) where
 
 import Data.Bits ((.&.))
+import Data.ByteString (ByteString)
+import qualified Data.ByteString.Internal as ByteString
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -39,8 +44,13 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Data.Word (Word16, Word64, Word8)
+import Foreign.Marshal.Array (pokeArray)
+import Foreign.Ptr (castPtr)
+import Foreign.Storable (sizeOf)
+import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
+import Pudu.Eval.Value (Value)
 import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
@@ -57,7 +67,8 @@ type Emitted = (Word16, TaggedKind, TState)
 
 data TaggedConst
   = CInt !Int64
-  | CFloat !Double
+  | CFloat !Word64
+  -- ^ A 64-bit float by its bits, so two zeros stay two constants.
   | CBool !Bool
   | CStr !Text
   | CArray ![TaggedConst]
@@ -77,7 +88,9 @@ data TState = TState
   { tRevCode :: ![Word64]
   , tPc :: !Int
   , tNextReg :: !Int
-  , tSpans :: !(Map Int Span)
+  , tSpans :: !(Map Int (Span, [Call]))
+  , tWithin :: ![Call]
+  -- ^ The calls whose bodies are being lowered in place, innermost first.
   , tOuter :: !(Set Word16)
   , tWrites :: !(Set Word16)
   , tConsts :: !(Map TaggedConst Word16)
@@ -91,16 +104,27 @@ data TState = TState
   , tBorrowed :: !(Set Word16)
   , tPinned :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
-  , tInlined :: ![(Text, Maybe Span)]
+  , tInlined :: ![Inlined]
+  , tScoped :: !Bool
+  -- ^ Whether the body being lowered has a declaring scope, whose scalars no loop changes.
   , tSelf :: !(Maybe SelfCall)
   , tCallSites :: ![CallSite]
   }
+
+{-| A called name a plan lowered in place: the span of the body it found, and
+    the names that body was found to read, each in the body's own scope.
+    `Held` is a scalar the body reads, planned as the constant it was. -}
+data Inlined = Inlined !Reached !(Maybe Span) ![Inlined] | Held !Text !Value
+
+-- | How a called body was reached: by a name in scope, or by a method's key.
+data Reached = ByName !Text | ByMethod !Text
 
 {-| The function a region is the body of: calls to its name run the region
     again in a new frame. `selfShared` are the registers every frame holds
     the same constant in; a call copies them into the new frame. -}
 data SelfCall = SelfCall
   { selfName :: !Text
+  , selfBody :: !Span
   , selfParams :: ![TaggedKind]
   , selfResult :: !TaggedKind
   , selfShared :: ![Word16]
@@ -118,9 +142,12 @@ data Emitter = Emitter
   }
 
 data TaggedRegion = TaggedRegion
-  { trCode :: ![Word64]
+  { trProgram :: ~ByteString
+  -- ^ The instructions as the engine reads them, laid out at the first run.
   , trRegCount :: !Int
-  , trSpans :: !(Map Int Span)
+  , trSpans :: !(Map Int (Span, [Call]))
+  -- ^ What an instruction that can fault stands for, and the calls lowered in
+  -- place around it, innermost first.
   , trSpan :: !Span
   , trWritten :: ![(Int, Text, TaggedKind)]
   , trWrittenNames :: !(Set Text)
@@ -128,7 +155,7 @@ data TaggedRegion = TaggedRegion
   , trNeedsArena :: !Bool
   , trChecks :: !(Map Int (IntegerKind, CheckedOperation))
     -- | Each called name the plan inlined, with the body it found there.
-  , trInlined :: ![(Text, Maybe Span)]
+  , trInlined :: ![Inlined]
     -- | A function body's answer kind, read from register 0; a loop has none.
   , trResult :: !(Maybe TaggedKind)
   }
@@ -141,6 +168,7 @@ initTState outer baseRegs =
     , tPc = 0
     , tNextReg = baseRegs
     , tSpans = Map.empty
+    , tWithin = []
     , tOuter = Set.fromList (map fromIntegral [0 .. outer - 1])
     , tWrites = Set.empty
     , tConsts = Map.empty
@@ -155,6 +183,7 @@ initTState outer baseRegs =
     , tPinned = Set.empty
     , tChecks = Map.empty
     , tInlined = []
+    , tScoped = False
     , tSelf = Nothing
     , tCallSites = []
     }
@@ -190,7 +219,7 @@ tConst c st = case Map.lookup c (tConsts st) of
 tEmit :: Maybe Span -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState
 tEmit mSp op dst s1 s2 st =
   let pc = tPc st
-      spans = maybe (tSpans st) (\s -> Map.insert pc s (tSpans st)) mSp
+      spans = maybe (tSpans st) (\s -> Map.insert pc (s, tWithin st) (tSpans st)) mSp
    in st{tRevCode = encodeInsn op dst s1 s2 : tRevCode st, tPc = pc + 1, tSpans = spans}
 
 -- | An instruction whose fault reports `kind` and `operation`.
@@ -200,10 +229,11 @@ tChecked sp kind operation op dst s1 s2 st =
    in st1{tChecks = Map.insert (tPc st) (kind, operation) (tChecks st1)}
 
 tPatchJump :: Int -> Word8 -> Word16 -> Int -> TState -> TState
-tPatchJump patchPc op s1 targetPc st =
-  let idx = tPc st - 1 - patchPc
-      patched = encodeInsn op 0 s1 (fromIntegral targetPc)
-   in st{tRevCode = replaceAt idx patched (tRevCode st)}
+tPatchJump patchPc op s1 targetPc = tReplace patchPc (encodeInsn op 0 s1 (fromIntegral targetPc))
+
+-- | Puts another instruction where one was emitted.
+tReplace :: Int -> Word64 -> TState -> TState
+tReplace pc word st = st{tRevCode = replaceAt (tPc st - 1 - pc) word (tRevCode st)}
  where
   replaceAt 0 v (_ : xs) = v : xs
   replaceAt n v (x : xs) = x : replaceAt (n - 1 :: Int) v xs
@@ -256,6 +286,10 @@ pin regs st = borrow regs st{tPinned = foldr Set.insert (tPinned st) regs}
 isPinned :: Word16 -> TState -> Bool
 isPinned reg st = Set.member reg (tPinned st)
 
+-- | Instruction words in memory, one after another.
+laidOut :: Int -> [Word64] -> ByteString
+laidOut count code = ByteString.unsafeCreate (count * sizeOf (0 :: Word64)) $ \target -> pokeArray (castPtr target) code
+
 finishRegion :: Span -> Layout -> TState -> Maybe TaggedRegion
 finishRegion sp layout st
   | tPc st >= 65535 = Nothing
@@ -267,7 +301,7 @@ finishRegion sp layout st
             ]
        in Just
             TaggedRegion
-              { trCode = reverse (tRevCode st)
+              { trProgram = laidOut (tPc st) (reverse (tRevCode st))
               , trRegCount = tNextReg st
               , trSpans = tSpans st
               , trSpan = sp

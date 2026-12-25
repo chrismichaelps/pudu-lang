@@ -7,6 +7,7 @@ module Pudu.Eval.Loop.Tier
   ( LoopTier (..)
   , ranOn
   , tryTagged
+  , tryTaggedAs
   , tryTaggedFunction
   , tryUnboxed
   , whenVm
@@ -18,14 +19,16 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting, envEffects, envVm, envVmRun, withCaptured)
 import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
 import Pudu.Eval.Value (Closure (..), Value (..))
+import Pudu.Eval.Vm.Tagged.Qualified (namesOwner)
 import qualified Pudu.Eval.Vm.Tagged as Tagged
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block, Function (..), Parameter (..))
+import Pudu.Source (Span)
 
 -- | Where one entry of a loop ran.
 data LoopTier = MachineWordVm | TaggedVm | TaggedVmFunction | BoxedKernel | TreeWalker
@@ -68,17 +71,27 @@ tryUnboxed names region orElse = do
 tryTagged
   :: [Text] -> [Value] -> Located Block -> (Map.Map Text (Int, Tagged.TaggedKind) -> Evaluator (Maybe Tagged.TaggedRegion))
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
-tryTagged names extra body plan = unlessRefused TaggedPlanner (locatedSpan body) $ do
-  values <- mapM lookupName names
+tryTagged names extra body = tryTaggedAs (locatedSpan body) [locatedSpan body] names extra body
+
+{-| The same, for a region that is not identified by its body alone: refusals
+    are counted against `counted`, and plans are kept under `identity`. -}
+tryTaggedAs
+  :: Span -> [Span] -> [Text] -> [Value] -> Located Block
+  -> (Map.Map Text (Int, Tagged.TaggedKind) -> Evaluator (Maybe Tagged.TaggedRegion))
+  -> Evaluator (Maybe (Evaluator (Maybe Value)))
+tryTaggedAs counted identity mentioned extra body plan = unlessRefused TaggedPlanner counted $ do
+  found <- mapM lookupName mentioned
+  -- A capitalized name that holds nothing is the module or type a path starts with.
+  let (names, values) = unzip [(name, value) | (name, value) <- zip mentioned found, isJust value || not (namesOwner name)]
   case sequence values of
     Nothing -> pure Nothing
-    Just initial -> case (traverse Tagged.classifyValue initial, traverse Tagged.classifyValue extra) of
-      (Just kinds, Just extraKinds) -> do
-        planned <- cachedPlan (locatedSpan body) (kinds ++ extraKinds) (plan (Map.fromList (zip names (zip [0 ..] kinds))))
+    Just initial -> ((,) <$> mapM Tagged.inputKind initial <*> mapM Tagged.inputKind extra) >>= \carriedKinds -> case carriedKinds of
+      (carried, given) | Just kinds <- sequence carried, Just extraKinds <- sequence given -> do
+        planned <- cachedPlan identity (kinds ++ extraKinds) (plan (Map.fromList (zip names (zip [0 ..] kinds))))
         case planned of
           Nothing -> declined (map (,True) names)
           Just region -> writable (Tagged.taggedWrittenNames region) (runTagged region (initial ++ extra))
-      _ -> declined (zip names (map (isJust . Tagged.classifyValue) initial))
+      (carried, _) -> declined (zip names (map isJust carried))
  where
   declined carried = do
     tally ("vm fallback: " <> Tagged.fallbackReason carried body)
@@ -90,18 +103,20 @@ tryTagged names extra body plan = unlessRefused TaggedPlanner (locatedSpan body)
     a body that never calls itself is refused once and then left alone. A
     run with no plan cache leaves every call to the evaluator, since every
     call would plan again. Whether the body calls itself is read from the
-    closure, where it was worked out once. -}
+    closure, where it was worked out once. The body is planned where the
+    function was declared, the scope its names belong to. -}
 tryTaggedFunction :: Closure -> [(Text, Value)] -> Evaluator (Maybe Value)
 tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalling of
   Just (name, Located bodySpan body, names)
     | envDepth env < callLimit
     , isJust (envVmRun env)
-    , Just args <- traverse (`lookup` bindings) names
-    , Just kinds <- traverse Tagged.classifyValue args ->
-        let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $ do
-              planned <- cachedPlan bodySpan kinds (Tagged.planTaggedFunction name bodySpan (zip names kinds) body)
+    , Just args <- traverse (`lookup` bindings) names ->
+        let Evaluator attempt = mapM Tagged.inputKind args >>= maybe (pure Nothing) (carried args) . sequence
+            carried given kinds = unlessRefused TaggedPlanner bodySpan $ do
+              planned <- withCaptured (closureCaptured closure) $
+                cachedPlan [bodySpan] kinds (Tagged.planTaggedFunction (isJust (closureCaptured closure)) name bodySpan (zip names kinds) body)
               case planned of
-                Just region | Just kind <- Tagged.taggedResult region -> runFunction region kind args
+                Just region | Just kind <- Tagged.taggedResult region -> runFunction region kind given
                 _ -> pure Nothing
          in attempt env
   _ -> pure (Done Nothing env)

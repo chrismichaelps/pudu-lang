@@ -11,7 +11,8 @@ aliases: [Std Http Message]
 ## Purpose
 Parse and render HTTP request/response text, validate declared body length, and decode chunked bodies.
 ## Interface
-Exports `MessageError`, request/response parsers and renderers, response constructors, framing
+Exports `MessageError`, request/response parsers (`parseHeadVersion` also returns the protocol
+version the request line names) and renderers, response constructors, framing
 completion, `checkLength`, chunk decoding, and `explain`.
 ## Governance and algorithm
 Protocol text accepts CRLF or LF, reports structural failures as `Result`, and never performs transport. Parsing separates head/body, validates lines and headers, then constructs [[Std Http]] values.
@@ -42,6 +43,10 @@ a missing version, and a version that never arrives as a line of text are each r
 exactly three digits from 100, then nothing or one space and a reason that may hold spaces. A code of
 any other width, a doubled space, and a later version are `BadStatusLine`, because whether a response
 carries a body is decided by its code. A missing reason is filled from the code.
+A request read from a head gives its protocol version with it. `parseHeadVersion` reads the request and the
+version its request line names in one pass, and `parseHead` is that function without the version. The
+server decides from that version whether the connection stays open, so one line decides both.
+
 ## Grill Log
 
 - **Q:** Export how a response is framed? **A:** `Framing` (`HeadOnly`, `Length`, `Chunked`, `UntilClose`) and `framingOf`. _Rationale:_ a reader decides the boundary once from the head instead of re-reading the message. `responseComplete` remains for callers holding a whole buffer.
@@ -53,6 +58,10 @@ carries a body is decided by its code. A missing reason is filled from the code.
 - **Q:** Is connection closure the only complete-response signal? **A:** No. _Rationale:_ HTTP/1.1
   length and chunk framing are complete while a reusable connection remains open. _Rejected:_ EOF as
   the boundary for every response.
+- 2026-12-25 **Q:** Ask for the protocol version as a separate call after parsing the head? **A:** No;
+  `parseHeadVersion` returns both. _Rationale:_ the request line is read once, so the request and the
+  keep-alive decision cannot come from two readings of the same line (#1367).
+
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http]] · [[Std Http Client]]
 

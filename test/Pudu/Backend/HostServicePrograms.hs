@@ -28,9 +28,11 @@ hostServicePrograms =
       , "    let numbers = [1, 2]"
       , "    let _ = print(display(numbers[5]))"
       , "  })))"
+      , "  print(show(attemptTracedAction(fn() -> () { let _ = print(display(10 / zero)) })))"
+      , "  print(show(attemptTracedAction(fn() -> () {})))"
       , "  0"
       , "}" ]
-    , "inside\nOk(())\nErr(\"division by zero\")\nErr(\"deep\")\nOk(())\nErr(\"index out of range\")\n" )
+    , "inside\nOk(())\nErr(\"division by zero\")\nErr(\"deep\")\nOk(())\nErr(\"index out of range\")\nErr((\"division by zero\", \"\"))\nOk(())\n" )
   , ( "stream endpoints: listening, connecting, echoing, budgets and closed tokens", program
       [ "fn echo(listener: Int) -> () {"
       , "  match tcpAccept(listener) { case Ok(peer) => {"

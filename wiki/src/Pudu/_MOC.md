@@ -85,6 +85,7 @@ tags: [moc, module]
 - [[Eval Builtin Numeric Method]] — applies those methods to values, with overflow refusals and the fixed-digit text.
 - [[Lower Kernel Numeric]] — native primitives for the non-kernel numeric methods, with their overflow guards.
 - [[Backend Runtime Host Numeric]] — native runtime parts for the non-kernel numeric methods.
+- [[Diagnostic Calls]] — the calls a run-time failure passed through, printed innermost first with the entry last.
 
 ## Package modules
 

@@ -26,6 +26,7 @@ data LoopNeeds = LoopNeeds
   { loopEvaluate :: Located Expression -> Evaluator Value
   , loopBlock    :: Located Block -> Evaluator Value
   , loopClosure  :: Closure -> [Value] -> Maybe Span -> Evaluator Value
+  , loopTurn     :: [(Text, Value)] -> Evaluator (Either Unwind Value) -> Evaluator (Either Unwind Value)
   }
 
 evaluateWhile, evaluateLoop, evaluateFor :: LoopNeeds -> Span -> ...
@@ -149,3 +150,21 @@ Resolved Grill Log: a region keeps its locals out of every scope, so it cannot r
 When a kernel runner returns `Nothing` (the VM arena would pass its 1 GiB cap, see [[Eval Loop Kernel]]),
 the loop falls back to its own loop: the ordinary condition and body evaluation described above. The
 fallback is whole-loop, so a partly executed region never leaks its writes.
+
+## Names read once per function (#1363)
+
+- The names a loop reads are worked out when the enclosing function is compiled, and the loop keeps that list. An entry of the loop does not scan its body again for names.
+- An entry of the loop still reads the values of those names. Only the finding of the names is moved to compile time.
+- The tagged engine keeps the packed inputs of the arrays it was entered with, for the duration of the run. See [[Eval Vm Tagged Inputs]].
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why work out the names once and not at each entry? **A:** The body does not change between entries, so a scan at each entry gives the same list. Doing it at compile time makes an entry cost what the loop reads, not what the body contains.
+
+## Turn bindings (#1369)
+
+`loopTurn` runs one turn of a `while let` or `for` with the bindings its pattern produced. The tree walker passes `withFrame`, so each turn binds in a frame of its own. A compiled loop passes the compiled body's binder, which writes each binding to its slot when the body runs on slots and falls back to a frame otherwise. `while` and `loop` bind no pattern and do not use it. `let ... else` and destructuring `let` are not loops; they are bound in the block that holds them.
+
+Resolved 2026-12-25, refs #1369.
+
+- **Q:** Why a field rather than a call to `withFrame` here? **A:** This module does not know where a body keeps its locals. The caller decides, and the loop runs the same way in both cases. _Rejected:_ a flag that selects slots, which would make the loop read the layout itself.

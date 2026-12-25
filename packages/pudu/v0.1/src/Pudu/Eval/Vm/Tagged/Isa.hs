@@ -12,7 +12,9 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opMakeVariant, opGetTag, opGetPayload
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
-  , opArrayCopy, opArrayPop, opStrConcat
+  , opArrayCopy, opArrayPop, opBytesAt, opStrConcat, opVariantEq
+  , opStrOf, opStrScalars, opArenaMark, opArenaReset
+  , textSigned, textUnsigned, textBool
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
   , faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory
@@ -132,10 +134,28 @@ opStrConcat = 68
 opArrayCopy :: Word8
 opArrayCopy = 69
 
+-- | The byte at an index as an Option, and whether two variants are the same.
+opBytesAt, opVariantEq :: Word8
+opBytesAt = 70
+opVariantEq = 71
+
+-- | A scalar as text, the characters in a string, and the arena's top kept and brought back.
+opStrOf, opStrScalars, opArenaMark, opArenaReset :: Word8
+opStrOf = 72
+opStrScalars = 73
+opArenaMark = 74
+opArenaReset = 75
+
+-- | What the word `opStrOf` writes stands for.
+textSigned, textUnsigned, textBool :: Word16
+textSigned = 0
+textUnsigned = 1
+textBool = 2
+
 -- | Instructions that may take memory from the region's arena.
 allocatingOps :: Set Word8
 allocatingOps =
-  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy]
+  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opStrOf]
 
 faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply :: Int32
 faultDivideByZero = 1

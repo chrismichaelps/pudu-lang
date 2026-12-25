@@ -263,4 +263,44 @@ corpus =
       , "while let Some(v) = cur {", "  t = t + v", "  cur = if v < {N} { Some(v + 1) } else { None }", "}"
       ]
       "t"
+  , Shape "array of a declared sum matched in a helper"
+      [ "type Figure = | Empty | Circle(Int) | Wide(Float)"
+      , "fn area(f: &Figure) -> Int {"
+      , "  match f { case Figure.Circle(r) => r * 3 case Figure.Wide(_) | Figure.Empty => 1 }"
+      , "}"
+      ]
+      [ "let figures = [Figure.Empty, Figure.Circle(2), Figure.Wide(0.5)]"
+      , "var t = 0", "for i in 0..{N} { t = t + area(&figures[i % 3]) }"
+      ]
+      "t"
+  , Shape "constants and captured values in called bodies"
+      ["const SCALE: Int = 7", "fn scaled(x: Int) -> Int { x * SCALE }"]
+      [ "let k = 3", "let f = fn(x: Int) -> Int { x + k }"
+      , "var t = 0", "for i in 0..{N} { t = t + scaled(i) + f(i) }"
+      ]
+      "t"
+  , Shape "map, filter and reduce over scalars" []
+      [ "let k = 3", "var xs: Array[Int] = []", "for i in 0..{N} { xs = xs.push(i) }"
+      , "let t = xs.map(fn(x: Int) -> Int { x * k }).filter(fn(x: Int) -> Bool { x % 2 == 0 }).reduce(fn(a: Int, x: Int) -> Int { a + x }, 0)"
+      ]
+      "t"
+  , Shape "text built and measured each turn" []
+      [ "var t = 0", "for i in 0..{N} { t = t + \"{i}:{i % 2 == 0}\".length() }" ]
+      "t"
+  , Shape "bytes read by position" []
+      [ "let data = \"a,b,c\".toBytes()", "var t = 0", "var i = 0"
+      , "while i < {N} {"
+      , "  if data.at(i % 7) == Some(44u8) { t = t + 1 }"
+      , "  if let Some(b) = data.at(i % 5) { if b != 44u8 { t = t + 2 } }"
+      , "  i = i + 1", "}"
+      ]
+      "t"
+  , Shape "a state stepped through a declared sum"
+      ["type Light = | Red | Amber | Green"]
+      [ "var light = Light.Red", "var t = 0"
+      , "for i in 0..{N} {"
+      , "  light = match light { case Light.Red => Light.Green case Light.Green => Light.Amber case Light.Amber => Light.Red }"
+      , "  if let Light.Red = light { t = t + 1 }", "}"
+      ]
+      "t"
   ]

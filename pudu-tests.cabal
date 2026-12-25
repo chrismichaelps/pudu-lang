@@ -189,6 +189,7 @@ test-suite pudu-test
     Pudu.Eval.IfUnitSpec
     Pudu.Eval.RecordOrderSpec
     Pudu.Eval.FloatOrderSpec
+    Pudu.Eval.CallTraceSpec
     Pudu.Eval.EntryAritySpec
     Pudu.Eval.Foreign.ResultSpec
     Pudu.Frontend.Lexer.CursorSpec
@@ -236,6 +237,7 @@ test-suite pudu-test
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
     Pudu.Eval.EnginePauseSpec
+    Pudu.Eval.BodyScopeSpec
     Pudu.Eval.VmCoverageSpec
     Pudu.Eval.VmResidencySpec
     Pudu.Eval.VmDifferentialSpec

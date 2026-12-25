@@ -291,3 +291,9 @@ identity, so a run never reuses a plan made for another program.
 Every `Closure` built here (function declarations through [[Eval Install]], and function literals) carries `closureCallsItself`, computed by `callsItself` from [[Eval Capture]]. The field is lazy in [[Eval Value]], so the scan runs at most once per closure, on its first call. The call path offers only closures whose flag is `True` to the tagged-VM whole-function tier (`tryTaggedFunction` in [[Eval Loop Tier]]).
 
 - **Q:** Why compute the flag once per closure rather than per call? **A:** Because a per-call answer pays a plan-cache lookup on every ordinary call, while a lazy field pays one scan per closure and nothing when a closure is never called. _Rejected:_ a per-call check, which taxes the common path to serve the rare one.
+
+## Compiled loops and turn bindings (#1369)
+
+The compiled evaluator compiles `while let`, `loop`, `let ... else` and destructuring `let`, in addition to the forms it compiled before ([[Eval Compile]]). Iteration and the step limit stay with the tree walker's loop ([[Eval Loop]]). The tree walker itself binds each turn's pattern bindings in a frame of its own, through `withFrame` in its loop needs. A destructuring `let` whose value does not match reports `E7013` in every mode.
+
+Resolved 2026-12-25, refs #1369: the walker and the compiled code share the loop and the diagnostic, so the two evaluators cannot disagree about either.

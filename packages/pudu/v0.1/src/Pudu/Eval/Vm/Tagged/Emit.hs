@@ -7,8 +7,10 @@ module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Evaluator, integerKindAt)
+import GHC.Float (castDoubleToWord64)
+import Pudu.Eval.Env (Evaluator, integerKindAt, lookupName)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Tagged.Aggregate
@@ -16,9 +18,12 @@ import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), intSpec, isCopiedKind, joinKind)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
+import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
+import Pudu.Eval.Vm.Tagged.Text (emitShown, shownNames)
+import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
@@ -35,22 +40,25 @@ constant c kind st = (\(r, st1) -> (r, kind, st1)) <$> tConst c st
 -- | A literal's constant and kind, for literals that fit one slot.
 literalConst :: Located Expression -> Evaluator (Maybe (TaggedConst, TaggedKind))
 literalConst (Located sp expr) = case expr of
-  LiteralExpression (Tree.BoolValue b) -> pure (Just (CBool b, KindBool))
-  LiteralExpression (Tree.StringValue txt) -> pure (Just (CStr txt, KindStr))
+  LiteralExpression (Tree.BoolValue b) -> pure (scalarConst (BoolValue b))
+  LiteralExpression (Tree.StringValue txt) -> pure (scalarConst (StrValue txt))
   LiteralExpression (Tree.FloatValue raw) -> pure $ case parseFloatLiteral raw of
-    Just ParsedFloat{parsedFloatFits = True, parsedFloatWidth = Float64Width, parsedFloatValue = d} -> Just (CFloat d, KindFloat)
+    Just ParsedFloat{parsedFloatFits = True, parsedFloatWidth = Float64Width, parsedFloatValue = d} -> scalarConst (FloatValue Float64Width d)
     _ -> Nothing
-  LiteralExpression (Tree.ResolvedInteger kind n) -> pure (intConst kind n)
+  LiteralExpression (Tree.ResolvedInteger kind n) -> pure (scalarConst (IntValue kind n))
   LiteralExpression lit@(Tree.IntegerValue _) -> do
     selected <- integerKindAt sp
-    pure $ case integerLiteralValue selected lit of
-      IntValue kind n -> intConst kind n
-      _ -> Nothing
+    pure (scalarConst (integerLiteralValue selected lit))
   _ -> pure Nothing
- where
-  intConst kind n
-    | Just _ <- intSpec kind, integerKindFits kind n = Just (CInt (fromInteger n), KindInt kind)
-    | otherwise = Nothing
+
+-- | A scalar value as a constant, for values that fit one slot.
+scalarConst :: Value -> Maybe (TaggedConst, TaggedKind)
+scalarConst value = case value of
+  BoolValue b -> Just (CBool b, KindBool)
+  StrValue text -> Just (CStr text, KindStr)
+  FloatValue Float64Width d -> Just (CFloat (castDoubleToWord64 d), KindFloat)
+  IntValue kind n | Just _ <- intSpec kind, integerKindFits kind n -> Just (CInt (fromInteger n), KindInt kind)
+  _ -> Nothing
 
 emitExpr :: Layout -> Located Expression -> TState -> Evaluator (Maybe Emitted)
 emitExpr layout located@(Located sp expr) st = case expr of
@@ -62,11 +70,25 @@ emitExpr layout located@(Located sp expr) st = case expr of
     pure $ case sequence lits of
       Just ((c0, k0) : rest) | all ((== k0) . snd) rest -> constant (CArray (c0 : map fst rest)) (KindArray k0) st
       _ -> Nothing
-  NameExpression (nm :| []) -> pure $ case Map.lookup nm layout of
-    Just entry -> Just (fromIntegral (fst entry), kindOf st entry, st)
+  NameExpression (nm :| []) -> case Map.lookup nm layout of
+    Just entry -> pure (Just (fromIntegral (fst entry), kindOf st entry, st))
     Nothing
-      | nm == "None" -> emitNone st
-      | otherwise -> Nothing
+      | nm == "None" -> pure (emitNone st)
+      | otherwise -> do
+          found <- lookupName nm
+          case found of
+            Just (SumValue owner label []) -> emitVariant emitter layout owner label Nothing st
+            Just value | tScoped st -> pure $ do
+              (c, kind) <- scalarConst value
+              constant c kind st{tInlined = Held nm value : tInlined st}
+            _ -> pure Nothing
+  MemberExpression (Located _ (NameExpression (owner :| []))) (Located _ field)
+    | namesOwner owner, not (Map.member owner layout) -> do
+        found <- qualifiedName owner field
+        pure $ do
+          (path, value) <- found
+          (c, kind) <- scalarConst value
+          constant c kind st{tInlined = Held path value : tInlined st}
   MemberExpression target (Located _ field) -> emitMember emitter layout sp target field st
   IndexExpression target index -> emitIndex emitter layout sp target index st
   CallExpression (Located _ (NameExpression ("Some" :| []))) [payload]
@@ -74,13 +96,22 @@ emitExpr layout located@(Located sp expr) st = case expr of
   CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| ["Option", "Some"])) [])) [payload] ->
     emitSome emitter layout payload st
   RecordExpression (ModuleName ("::constructor::" :| ["Option", "None"])) [] -> pure (emitNone st)
+  CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [])) [payload] ->
+    emitVariant emitter layout owner label (Just payload) st
+  RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [] -> emitVariant emitter layout owner label Nothing st
+  CallExpression (Located _ (MemberExpression (Located _ (NameExpression (owner :| []))) (Located _ method))) args
+    | tInlineDepth st > 0, namesOwner owner, not (Map.member owner layout) -> do
+        found <- qualifiedName owner method
+        maybe (pure Nothing) (\(path, _) -> emitInlinedCall emitter layout sp path args st) found
   CallExpression (Located _ (MemberExpression target (Located _ method))) args ->
     emitMethodCall emitter layout sp target method args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
     | Just self <- tSelf st, selfName self == fnName, not (Map.member fnName layout) ->
         emitSelfCall emitter layout sp self args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
-    | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout fnName args st
+    | [argument] <- args, Set.member fnName shownNames, not (Map.member fnName layout) ->
+        emitShown emitter layout sp fnName argument st
+    | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout sp fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st
   TupleExpression items | not (null items) -> emitTuple emitter layout sp items st
   IfExpression cond thenBlk (Just elseExpr) -> emitIfValue emitter layout cond thenBlk elseExpr st
@@ -104,6 +135,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
           Just (rR, kR, st2)
             | op == "<<" || op == ">>" -> emitShift sp (op == "<<") kL kR rL rR st2
             | kL == kR -> emitBinOp sp op kL rL rR st2
+            | Just kind <- joinKind kL kR, comparesByBits kind -> emitBinOp sp op kind rL rR st2
           _ -> Nothing
   _ -> pure Nothing
  where

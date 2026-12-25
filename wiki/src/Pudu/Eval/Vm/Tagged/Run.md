@@ -18,8 +18,8 @@ and [[Eval Vm Tagged State]].
 
 ## Arena growth
 
-The arena starts at 1 MiB when a region first allocates. A push, a record construction, or a map growth
-can all allocate. On an out-of-memory fault the arena doubles, up to 1 GiB. The region is then run again
+The arena starts at 32 KiB when a region first allocates. A push, a record construction, or a map growth
+can all allocate. When a run falls short, the arena grows eightfold, up to 1 GiB. The region is then run again
 from its packed inputs, because a region writes nothing back until it halts and the registers point into
 the arena (moving it mid-run would invalidate them).
 
@@ -38,7 +38,7 @@ identifies the checked instruction, and the region maps that record to the diagn
 | Fault | Source | Meaning |
 |---|---|---|
 | 7 | step limit | the allowance ran out: a `Steps` run answers the constant step limit; an `UntilStopped` run never answers 7 |
-| 10 | allocating instruction | the arena has no room; the arena doubles and the region runs again |
+| 10 | allocating instruction | the arena has no room; the arena grows eightfold and the region runs again |
 | 8 | CALL | the callee window passes the run's registers; a function run adds frames |
 | 13 RANGE | CHECK_RANGE | a value left the bounds of its width |
 | 14 SHIFT_NEGATIVE | SHIFT_CHECK | a negative shift count |
@@ -54,7 +54,7 @@ allowance for the run:
 |---|---|
 | `Finished` | the run halted, and the answer was read from the registers |
 | `Faulted pc fault` | the program reported a fault at a checked instruction |
-| `NeedsArena` | the arena ran out (fault 10): the caller doubles it |
+| `NeedsArena` | the arena ran out (fault 10): the caller grows it eightfold |
 | `NeedsFrames` | a CALL found no room for its window (fault 8): the caller adds frames |
 | `NeedsTime` | the allowance ran out (`Steps`, fault 7): the region runs again with `UntilStopped` |
 
@@ -69,9 +69,9 @@ A function run starts with `firstFrames` (64) frames of the stride. A `NeedsFram
 four times as many frames, up to `maxFrames`. The caller passes `maxFrames` as the frames the evaluator could
 still reach: the call depth limit minus the current depth minus 2. Past that bound the runner answers
 `Nothing`, and the call runs the ordinary way, so the evaluator reports the depth itself. An arena that
-runs out doubles as before, up to the 1 GiB cap.
+runs out grows eightfold as before, up to the 1 GiB cap.
 
-A region that never allocates starts with a 64-byte arena. A region that allocates starts with 1 MiB.
+A region that never allocates starts with a 64-byte arena. A region that allocates starts with 32 KiB.
 
 Resolved 2026-12-15, refs #1212.
 
@@ -117,3 +117,25 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Pack]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-core]]
+
+## Lowered call trace (#1336)
+
+`faultToEval` reads each fault site from `trSpans` together with its calls, and runs the report inside `within`, so the calls of a body lowered in place appear in the diagnostic.
+
+## Arena size from the arrays given (#1356)
+
+- The first arena is no longer sized from the longest array given. The start is 32 KiB for every region that allocates (see #1363 below), and growth covers any larger need.
+
+Resolved 2026-12-25, refs #1356.
+
+- **Q:** Why size the first arena from the arrays and not only grow after a fault? **A:** A loop that builds an array of the input's length always faults once and runs twice. Superseded by #1363: a smaller start with eightfold growth costs less for the common short run.
+
+## Smaller start and eightfold growth (#1363)
+
+- The arena starts at 32 KiB and grows eightfold when a run falls short, up to the same 1 GiB cap.
+- An input kept by [[Eval Vm Tagged Inputs]] does not count toward the inputs that send a run to the watched call. Only the inputs packed for this run do.
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why a smaller start? **A:** Most regions allocate little. A 1 MiB start made every entry pay for an arena it did not use, and eightfold growth reaches a large arena in few reruns.
+- **Q:** Why does a kept input not count toward the watched call? **A:** The count is the cost of packing. A kept input was already packed, so counting it would send a run to the watched call for work it does not do.

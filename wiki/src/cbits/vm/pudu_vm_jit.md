@@ -44,6 +44,23 @@ The encoders for each instruction are static inline functions grouped by kind.
 Resolved 2026-12-24, refs #1325: the code cache key includes the mode. Code compiled to watch the stop word
 must not serve a run that has no stop word, and the reverse.
 
+## BYTES_AT and VARIANT_EQ (#1354)
+
+The ARM64 generator compiles both opcodes. BYTES_AT loads the length, compares the index with it as an unsigned
+value, and loads the byte through an indexed byte load only when the index is inside; the payload is zero
+otherwise. VARIANT_EQ compares the lengths and, when they match, the payload words, and sets the result with a
+conditional set. The x86_64 generator declines both, so those regions run in the engine on that target.
+
 ## Referenced by
 
 [[Backend Runtime]]
+
+## Lookup before analysis and refused regions (#1363)
+
+- The generated code for a region is looked up in the code cache before the region is analysed. A region whose code is cached runs without a second analysis.
+- A region the generator refused is remembered by the hash of its instructions, in a table of 64 entries per thread. A remembered region goes straight to the dispatch loop, so the generator is not asked again for it.
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why look up the code before analysing the region? **A:** Analysis reads every instruction. A cached region already has its code, so the lookup answers first and the analysis runs only for a region that is new.
+- **Q:** Why remember refusals by hash and not by region? **A:** The instructions identify a region the same way the code cache does, so one key serves both tables. A refusal is kept per thread, so no lock is needed to read it.
