@@ -29,7 +29,7 @@ names as the checked one: the editor indexes the authored text, whose `derive` d
 elaboration removed before checking.
 
 ```haskell
--- DocKind is defined in Doc Kind: every form an entry can take, including DocTemplate !TemplateDoc.
+-- DocKind is defined in Doc Kind: every form an entry can take, including DocTemplate !HeaderDoc.
 data DocEntry = DocEntry { docName, docModule :: !Text, docKind :: !DocKind
                          , docSignature :: !(Maybe Signature), docComment :: ![Text]
                          , docSpan :: !(Int, Int), docLifecycle :: !Lifecycle }
@@ -77,7 +77,7 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
   rather than proved, including at a call site.
 - Every `template` declaration is indexed with a `DocTemplate` entry, in source order beside the checked
   declarations. A template has no callable signature: its header is rendered from its declaration, and
-  `docTemplateExported` records whether it is exported. Expansion removes templates before checking, so
+  `headerExported` records whether it is exported. Expansion removes templates before checking, so
   the frontend keeps the authored template declarations and the index is built from the checked
   declarations and those together. Each template entry carries its comment, span and lifecycle, as any
   other entry does ([[Lifecycle Collect]] covers templates like other exported declarations).

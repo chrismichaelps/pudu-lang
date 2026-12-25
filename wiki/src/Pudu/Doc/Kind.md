@@ -24,10 +24,10 @@ Name the forms a documented declaration takes and hold, in one table, everything
 ### Signatures
 
 ```haskell
-data DocKind = ... | DocTemplate !TemplateDoc
-data TemplateDoc = TemplateDoc { docTemplateHeader :: !Text, docTemplateExported :: !Bool }
-data KindForm = FunctionForm | TraitMethodForm | MethodForm | ConstantForm | TypeForm | TraitForm | MacroForm | DeriveForm | ForeignForm | AttributeForm | TemplateForm
-data KindFacts = KindFacts { factLabel, factSection, factSpace, factCallable, factMember, factOffered, factSymbol, factCompletion, factToken }
+data DocKind = ... | DocTemplate !HeaderDoc
+data HeaderDoc = HeaderDoc { headerText :: !Text, headerExported :: !Bool }
+data KindForm = ConstantForm | TypeForm | TemplateForm | TraitForm | DeriveForm | FunctionForm | TraitMethodForm | MethodForm | MacroForm | ForeignForm | AttributeForm
+data KindFacts = KindFacts { factLabel, factNoun, factSection, factSpace, factCallable, factMember, factOffered, factSymbol, factCompletion, factToken, factModifier }
 kindForm :: DocKind -> KindForm
 kindFacts :: DocKind -> KindFacts
 formFacts :: KindForm -> KindFacts
@@ -77,9 +77,9 @@ Consumers call `kindFacts . kindForm` or `kindFacts` directly and never pattern 
 ## Edge Cases
 
 - A template has no callable signature, so `factCallable` is false for `TemplateForm`, and its
-  header comes from `docTemplateHeader` rather than from a scheme.
+  header comes from `headerText` rather than from a scheme.
 - An exported template is listed as an export of its module. A template that is not exported is
-  indexed with `docTemplateExported` false.
+  indexed with `headerExported` false.
 
 ## Depth
 
