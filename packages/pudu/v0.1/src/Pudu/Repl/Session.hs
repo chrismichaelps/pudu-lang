@@ -7,6 +7,7 @@ module Pudu.Repl.Session
   , classifyEntry
   , contextSummary
   , emptySession
+  , entryBuffer
   , inspectContext
   , inspectDocs
   , inspectEntryType
@@ -250,6 +251,25 @@ inspectEntryType session entry = do
               then compileTypes result >>= entryType entryStart (Text.length entry)
               else Nothing
       pure (source, firstLine, diagnostics, found)
+
+{-| The buffer an unfinished entry would compile in, and the offset the entry
+    starts at. An entry no construct can start with has none: placed after the
+    session's last statement it would read as a continuation of it.
+
+    A statement is added after the session's others, as a submission at the
+    prompt adds it. -}
+entryBuffer :: Session -> Text -> IO (Maybe (Text, Int))
+entryBuffer session entry = do
+  probe <- newSource interactiveName entry
+  let LexResult{lexTokens} = lexSource probe
+      kind = classifyEntry lexTokens
+  case invalidEntryStart lexTokens of
+    Just _ -> pure Nothing
+    Nothing -> do
+      candidate <- case kind of
+        StatementEntry -> pure session{sessionStatements = sessionStatements session <> [entry]}
+        _ -> extend session kind entry
+      pure (Just (fst (renderBuffer candidate kind entry), bufferOffsetOf candidate kind entry))
 
 {-| Compile one submission against the current session. The session advances
     only when the entry is accepted, so a failed entry can never corrupt the

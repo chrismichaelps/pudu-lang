@@ -238,6 +238,7 @@ Compiler, evaluator, and harness test modules.
 - [[Repl Session Context Spec]]
 - [[Repl Session Evaluation Spec]]
 - [[Repl Session Spec]]
+- [[Repl Suggest Spec]]
 - [[Runtime Series Map Tests]]
 - [[Type Check Common]]
 - [[Type Check Bitwise Spec]]
