@@ -268,5 +268,15 @@ export fn main() -> Int {
     })
   if refused == Err("stopped early") { held = held + 1 }
 
+  // Where a program is, asked without running it. A directory is not one, a
+  // file that may not run is not one, and a name with a separator is a path.
+  if let Some(shell) = Process.find("sh") {
+    if Process.isAvailable(shell) { held = held + 1 }
+  }
+  if Process.find("/bin/sh") == Some("/bin/sh") { held = held + 1 }
+  if Process.find("no-such-program") == None && Process.find("") == None { held = held + 1 }
+  if Process.find("/bin") == None && Process.find("/etc/passwd") == None { held = held + 1 }
+  if Process.find("./sh") == None { held = held + 1 }
+
   held
 }
