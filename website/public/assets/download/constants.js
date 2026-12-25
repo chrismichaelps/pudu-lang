@@ -2,8 +2,7 @@
 
 export const BUTTONS = ".download-buttons";
 export const BUTTON = ".download-button";
-export const PRIMARY = "button-light";
-export const SECONDARY = "button-ghost";
+export const PRIMARY = "button-primary";
 
 export const PLATFORMS = ".download-platforms";
 export const PLATFORM = ".download-platform";
@@ -12,4 +11,4 @@ export const TAB_CLASS = "download-tab";
 export const TABBED_CLASS = "is-tabbed";
 
 // Archive targets by operating system; each system ships one archive.
-export const TARGETS = { mac: "darwin-arm64", linux: "linux-amd64" };
+export const TARGETS = { mac: "darwin-arm64", linux: "linux-amd64", windows: "windows-amd64" };

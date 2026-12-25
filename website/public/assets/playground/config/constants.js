@@ -36,7 +36,15 @@ export const SERVER_TRIGGERS = new Set(["{", ","]);
 export const PATH_TEXT = /^[A-Za-z0-9_.]*$/;
 export const COMPLETION_PAGE_ROWS = 8;
 
-export const SPLIT = Object.freeze({ storageKey: "pudu-playground-split", min: 25, max: 80, fallback: 50, step: 5 });
+export const SPLIT = Object.freeze({ storageKey: "pudu-playground-output", min: 15, max: 80, fallback: 35, step: 5 });
+
+export const SETTINGS_KEY = "pudu-playground-settings";
+export const DEFAULT_SETTINGS = Object.freeze({ lines: false, size: 16 });
+export const LINES_CLASS = "shows-lines";
+// The height of a line for each pixel of its text.
+export const LINE_RATIO = 1.5;
+// How long a button says it has copied.
+export const COPIED_MS = 2000;
 
 // The protocol's numbers for what a completion is, as the list names them.
 export const COMPLETION_KIND_NAMES = Object.freeze({
@@ -56,7 +64,7 @@ export const ASSIST = Object.freeze({
   signatureHelp: "signatureHelp",
 });
 
-export const ACTION = Object.freeze({ run: "run", format: "format" });
+export const ACTION = Object.freeze({ run: "run", format: "format", native: "native" });
 
 export const OUTCOME = Object.freeze({
   finished: "finished",

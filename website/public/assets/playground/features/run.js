@@ -5,7 +5,7 @@ import { MESSAGES } from "../config/messages.js";
 import { FAILURE } from "../net/errors.js";
 import { postJson } from "../net/request.js";
 
-export function createRunner({ form, endpoint, runMillis, editor, editing, output }) {
+export function createRunner({ form, endpoint, argumentsField, runMillis, editor, editing, output }) {
   const buttons = Array.from(form.querySelectorAll("button[name=action]"));
   let busy = false;
 
@@ -18,7 +18,9 @@ export function createRunner({ form, endpoint, runMillis, editor, editing, outpu
   // Without a way to ask in place, the form is posted and the server answers
   // with the whole page.
   function postForm(action) {
-    const button = document.getElementById(action === ACTION.format ? "playground-format" : "playground-run");
+    const button = document.getElementById(
+      action === ACTION.format ? "playground-format" : action === ACTION.native ? "playground-native" : "playground-run",
+    );
     form.requestSubmit(button);
   }
 
@@ -34,12 +36,13 @@ export function createRunner({ form, endpoint, runMillis, editor, editing, outpu
       return;
     }
     setBusy(true);
-    if (action === ACTION.run) {
+    // A native run builds before it runs, so it is worth the same "running"
+    // signal the interpreter run gives; a format answers in place instead.
+    if (action === ACTION.run || action === ACTION.native) {
       output.status("is-running", MESSAGES.running);
-      output.reveal();
     }
     try {
-      const { status, answer } = await postJson(endpoint, { source: asked, action }, { timeoutMs: runMillis + RUN_TIMEOUT_MARGIN_MS });
+      const { status, answer } = await postJson(endpoint, { source: asked, action, arguments: argumentsField.value }, { timeoutMs: runMillis + RUN_TIMEOUT_MARGIN_MS });
       if (typeof answer.outcome !== "string") output.status("is-refused", MESSAGES.badAnswer);
       else if (answer.outcome === OUTCOME.formatted) formatted(asked, answer.source);
       else if (status === HTTP_TOO_MANY && !answer.headline) output.status("is-refused", MESSAGES.tooManyRuns);

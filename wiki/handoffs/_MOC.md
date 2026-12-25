@@ -9,6 +9,7 @@ tags: [moc, handoff]
 
 - [[2026-12-14-live-mobile-run]] — `pudu ios run --live` and `pudu android run --live`: the program runs on the developer machine and the installed screen only draws; design pages written, implementation next (#1202).
 
+- [[2026-12-05-playground-native-runs]] — the playground offers native runs only behind bubblewrap; merged and deployed, runner-image native evidence pending.
 - [[2026-12-05-package-catalogue-dependencies]] — package catalogues install their locked dependencies before `pudu doc`; merged, deployed, and every package carries an API catalogue.
 - [[2026-12-05-build-json-refusal]] — a build refused before it began answers with a document too, so a JSON reader never finds an empty stream.
 - [[2026-12-04-cli-search-build-json]] — the `pudu search` usage guard, one-document `pudu build --json`, and a catalogue generator that survives a small machine.
@@ -460,3 +461,4 @@ tags: [moc, handoff]
 - [[Native iOS Warnings]] — iOS host compiles without warnings at iOS 15.0, gated by a -Werror compile (#1099).
 - [[1096-modal-styles]] — modal presentation styles for mobile sheets: full screen, form sheet and half sheet (#1096).
 - [[2026-12-14-vm-coverage]] — tagged VM coverage (#1212); next action is the C opcode handlers in pudu_vm_core.c.
+- [[2026-12-24-website-redesign]] — website redesign: Art layer, versioned assets, in-browser search program; next action is to verify the redesigned pages and deploy.

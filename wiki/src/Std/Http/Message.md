@@ -25,8 +25,10 @@ size, checked before each multiplication, rather than an overflow that stops the
 A chunked body's trailer is read field by field under the same header rules, its first field as much
 as the rest, and a malformed field refuses the body.
 
-**A header another reader could take differently is refused, not trimmed.** A name is a token —
-letters, digits, and ``!#$%&'*+-.^_`|~`` — with nothing between it and its colon. A line beginning
+**A header another reader could take differently is refused, not trimmed.** A name is a token: one or
+more characters, every one drawn from `TOKEN_CHARACTERS`, the text of letters, digits, and
+``!#$%&'*+-.^_`|~``, with nothing between it and its colon. `isToken` holds when the name is not empty
+and its leading run of those characters (`spanOf`) is the whole of it. A line beginning
 with a space or tab (a folded continuation) and a line still holding a carriage return or line feed
 are refused. Each answers `AmbiguousHeader(line)`, in requests and responses alike, and the server
 answers 400. The value is still trimmed of surrounding whitespace, which every reader agrees on.

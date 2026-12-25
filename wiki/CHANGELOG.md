@@ -9,8 +9,68 @@ tags: [changelog]
 
 - `template` declarations appear in `pudu doc --json` and the documentation index with their header, comment, span and lifecycle. An exported template is listed by `pudu api --json` as an export. The documentation kinds are held in one table, [[Doc Kind]], so a new form cannot be misclassified by a consumer that has a catch-all case.
 - A test reads every standard library module's exported names from its source tokens, so a name missing from either output fails the run without a list being edited. See [[Cli Api]].
-- Template declarations are read by the site and the compiler index with the same header rules: the documentation index keeps each template's authored header, and the site reads an `export template` as its header without the body. Kinds are held in one table on the site, [[website Domain Kinds]], which the `kind:` search filter, the row marks and the source reader all read. Two documentation files with one address now stop the site at startup with `DocsAddressTaken`. Catalogue normalization drops a private entry that shares an exported name. The language chapter is `/docs/types`; `29-types-from-types.md` is served at `/docs/types-from-types`.
+- Template declarations are read by the site and the compiler index with the same header rules: the documentation index keeps each template's authored header, and the site reads an `export template` as its header without the body. Kinds are held in one table on the site, [[website Domain Kinds]], which the `kind:` search filter, the row marks and the source reader all read. Two articles at one address are refused by `Articles.publish`. Catalogue normalization drops a private entry that shares an exported name. The chapter "Types from types" is `29-type-templates.md`, served at `/docs/type-templates`.
 - The compiler's built-in templates are catalogued once, in [[Builtin Templates]]. Twenty of the thirty-nine built-in templates had no template highlighting in an editor before this change. The expander, completion, hover and semantic tokens read that catalogue, and a test checks that each catalogued name is highlighted, completed and documented on hover.
+
+## Unreleased — Commands answer `--help` (#1275)
+
+- `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. Arguments that no command takes name the nearest command, or list the forms of a known command, instead of printing the whole help screen. A `.pudu` file named alone opens the prompt only when it exists; otherwise the command prints "pudu: cannot find <file>" and exits with status 1. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
+## Unreleased — Website redesign
+
+- The home page banner holds the name, a short lead, the release, and one action, on the `Field` pattern: a grid of blue tiles that a diagonal wave crosses every nine seconds. [[website Art Motif]] computes the tiles at compile time and writes them as `art/field.svg` and `art/panel.svg`. The wave is an animation declared only for readers without a reduced-motion preference, so those readers see the still pattern.
+- Animated tile pattern: dark containers (the banner and the tiled panels) share the one `art/panel.svg` ground, with a gradient that keeps their text legible. [[website Art Mark]] holds the logo's outlines and [[website Art Icon]] seventeen line icons.
+- Multiplatform page at `/multiplatform` ([[website View Multiplatform]]): a choice of how much to share and a choice of where to run, each a group of radio buttons with no script; a sample program with its phone drawing ([[website Art Device]]); a terminal window of the commands; and questions in disclosure elements.
+- Playground layout ([[website View Playground]]): a toolbar over the editor and output panes, with a program arguments field of up to 1000 characters. The arguments travel with the request, into the share link, and into the sandbox, where they follow `--` for `run`.
+- Assets are versioned by content: [[website Service Assets]] joins and compacts the layered stylesheets, [[website Web Assets]] serves every asset from one route with plain-name checks, and [[website AssetBuild]] writes the versioned asset folder. Every asset address is immutable and cached for a year.
+- The search dialog ([[website View Finder]], [[website View Suggest]], [[website public finder]]) runs [[website Browser]] in the browser, compiled natively to C11 and then to WebAssembly over [[website browser runtime]] and [[website browser build]].
+- The compact search index is one line per entry with tab-parted fields, headed `PUDU-SEARCH-2` ([[website Service Catalog]]).
+- New shared frame and page parts: [[website View Banner]], [[website View Masthead]], and [[website View Footer]]. The home page carries the runnable examples of [[website View Home Try]].
+- The masthead and footer show the logo in its own colours. The footer holds the project channels, including a link to X ([[website View Channels]]), one row of links, and the licence.
+- The search box hangs under the masthead ([[website View Finder]]). Type is Inter with JetBrains Mono for code, both under the Open Font License, self-hosted and preloaded ([[website public fonts]]).
+- The API reference has a library bar (name, version, search), and a tighter tree: its open branch shows the section's modules and the module's declarations, with a letter mark for each kind ([[website View LibraryNav]], [[website Domain Declaration]]). It keeps tabs for each kind of declaration, bordered rows with painted signatures, and links to the source at the documented version.
+- Static pages, the dynamic function, and the in-browser program share one ranking and one view ([[architecture/WEBSITE]]).
+- Shared page and text widths: the page width (`--max`) and the one prose measure (`--measure`) are set once in the tokens, so documents, docs and release notes share a measure. Documents and release notes open with the same Stage banner ([[website View Document]], [[website View Releases]], [[website public styles]]).
+- The playground's runtime takes no option from a program's arguments: `--RTS` precedes the first argument in the sandbox, so a reader's words cannot raise the memory bound or name a file to write ([[website playground sandbox]], [[website test Playground]]).
+
+- The pudu, an inline drawing that holds the edge of the last story in the news section ([[website Art Pudu]]). Its parts move on one nine-second clock in the `pudu` layer of [[website public styles]]: it pops up, looks each way, waves, hops, and drops out of sight; readers who ask for less motion see it standing and waving.
+- The documentation has an "On this page" contents list beside each chapter from 1000px wide, and folds it above the chapter on a narrower screen ([[website View Docs]]).
+- The download page has three numbered steps per system, each with its own shell: `shasum` on macOS, `sha256sum` on Linux, PowerShell on Windows, with cards for what to do next and a panel to the playground ([[website View Download]]).
+- The link preview image is 1200 by 630 pixels, with the home page's tile pattern, the P mark, the name and the tagline, so a shared link keeps the home page's ground ([[website Service Assets]]).
+- Word-to-value lookups are const maps that name each word once: talk kinds and their `mixed` and `drafts` flags ([[website Domain ProjectTab]]), owner types ([[website Service LiveIndex]]), declaration openers ([[website Domain Declarations]]), playground outcome and answer words ([[website Service Playground Wire]]), and the listing a project holds per talk kind ([[website View Packages Discussion]]).
+- The blog at `/blog`: posts are Markdown files in `website/blog/`, each with a header for its date, category and cover. There is a page for each of the four categories, a page for each post with a "Read next" block, and an RSS feed at `/blog/feed.xml` ([[website View Blog]], [[website Service Blog]], [[website Service Feed]]).
+- The community page at `/community` is a view of cards and bands rather than a document ([[website View Community]]).
+- The PUDA panel introduces the machine learning library on the home and community pages. Its banner is drawn as a small SVG of cells ([[website View Puda]], [[website Art Puda]]).
+- Sections are spaced by one token, `--space-section`: 64px, and 44px on a phone ([[website public styles]]).
+- Post headers move like the home page's opening: a post's cover is its category's moving drawing, while the category cards stay still ([[website Art Motif]], [[website public styles]]).
+
+## Unreleased — Std reading and regex diagnostics (#1279)
+
+- `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].
+- `Std.Regex` `UnknownEscape` carries the position of the backslash in the pattern. See [[Std Regex]].
+## Unreleased — Unchanged files keep their clean verdict (#1258)
+
+- A file that was clean before is answered from its stored verdict while nothing it was judged from has changed. The verdict covers the text of the file named on the command line whatever its extension, every other module reached, the search roots, and `pudu.toml` and `pudu.lock` in every directory above the file. Replay resolves every module name through the present search roots, so a new shadowing file is noticed.
+- `pudu check` and `pudu lint` use the verdict; a program with any diagnostic or finding, warnings included, is never recorded and is always produced fresh.
+- `PUDU_CACHE=off` disables the verdicts, and another compiler build reads none of them. See [[Compiler Verdict]].
+- Files without a clean verdict are compiled concurrently through [[Cli Judge]], with a bounded number at once. Each file's result prints as soon as it and every file before it are settled, so a long check shows progress and a failure on one file does not discard the output of the files before it. Output keeps the order the files were given.
+- A verdict is not used while the project has a diagnostic, and none is recorded when a project file changes during the work or when the file's path does not end in its module's name.
+## Unreleased — Header breaks and token characters checked in one step (#1287)
+
+- `Std.Http.Safe` searches a header name or value for carriage return, line feed and the zero character in one step, through `HEADER_BREAKS`, and refuses each the same way as before. See [[Std Http Safe]].
+- `Std.Http.Message` holds a token to one text of its characters, `TOKEN_CHARACTERS`, so `isToken` is one span test. Header names and request methods accept and refuse the same characters as before. See [[Std Http Message]].
+- The `UsesGuard` fixture gains header cases for breaks at each position, allowed spaces and multi-byte characters, empty names and values, token characters, and refused separators. See [[Uses Guard]]. refs #1287
+## Unreleased — Route tree dispatch (#1285)
+
+- Routes are arranged once as a tree keyed by the pieces of their patterns. `Route.dispatching` returns the handler that answers from it, `handlerOf` in the server uses it, and `Route.dispatch` answers one request through the same tree. A request reads only the pieces of its own path; the order routes are written still decides which one answers, and a path found only under another method is a wrong method. See [[Std Http Server Route]] and [[Std Http Server]]. refs #1285
+## Unreleased — Release 0.1.5 (#1250)
+
+- The compiler and the test package are 0.1.5.
+- `packages/pudu/v0.1/release-notes/0.1.5.md` records the release.
+- The download page offers the 0.1.5 pre-release archives and checksums, and the site was built with 0.1.5 and its musl runtime pack and deployed to https://www.pudu-lang.org.
+- The README, the website version copy and the API catalogue name 0.1.5.
+- The release branch carries main's 0.1.4 release edits, native playground runs (#1129) and package catalogue dependencies (#1131) back into dev's history.
+- The website library page gains a Native systems section for the layered systems modules (Std.Os, Std.C, Std.Posix and the platform families beneath them), so every library module has a section.
+- The website suite expects the larger List module: its List-module search checks now expect 107 `Std.List` declarations.
 
 ## Unreleased — Documentation examples rewritten
 
@@ -338,6 +398,8 @@ tags: [changelog]
 - `PUDU_PLAYGROUND_NATIVE` (`on`/`off`, default `off`) decides whether the site offers the native control; wrong values fail startup beside the other wrong settings. [[website Config]] · [[website View Playground]]
 - `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. website playground suite
 - Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. Playground Native Runs
+- `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. [[website playground suite]]
+- Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. [[Playground Native Runs]]
 
 ## 2026-12-05 — Package catalogues install their dependencies
 

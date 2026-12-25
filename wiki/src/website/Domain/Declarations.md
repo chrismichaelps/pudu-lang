@@ -12,7 +12,7 @@ reference must be built without the compiler. `read` takes the `module` line, th
 top-level `export fn`, `export async fn`, `export type`, `export trait`, and `export const`, each
 as a [[website Domain Entry]] of that module:
 
-- **Template:** an `export template` is read with its header only, the text before its body, so the entry's signature is the header without the body.
+- **Template:** an `export template` is read with its header, name included, and without its body, so the entry's signature is the header alone.
 - **Signature:** a function's header as declared after its name — type parameters, parameters,
   and result, joined across lines while brackets are open and cut before the body's `{`; a
   constant's declared type; nothing for a type or trait.
@@ -23,6 +23,11 @@ as a [[website Domain Entry]] of that module:
 - Text without a `module` line answers `None`; a module without exports answers no entries.
 
 The module is pure: no I/O, no HTTP, no HTML.
+
+`OPENERS` is a const table of `Opener` records. Each holds its `words`, the text that opens the
+declaration; its `kind`; and its `signature` reader, a function from the name and the header after it to the
+signature shown. Functions read their header, templates their header with the name included, constants their
+declared type, and types and traits read nothing.
 
 ## Grill Log
 

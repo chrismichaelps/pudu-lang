@@ -3,21 +3,30 @@ module Domain.Playground
 import Std.Bytes as ByteSeq
 import Std.Char as Chars
 import Std.Option as Option
+import Std.Text as Text
 
 /// What a reader asked the playground to do with a program.
+///
+/// `Native` asks for the program compiled to machine code. It is offered only
+/// where the playground isolates programs with bubblewrap, because a native
+/// binary performs real system calls and the interpreter runtime's refusals do
+/// not travel with it; a host that cannot honour it refuses in place of
+/// running one unisolated.
 export type Action
   = Run
   | Format
+  | Native
 
 /// The spelling of each action in a form and on the wire.
-const ACTIONS: Map[Str, Action] = mapOf([("run", Run), ("format", Format)])
+const ACTIONS: Map[Str, Action] = mapOf([("run", Run), ("format", Format), ("native", Native)])
 
 /// A program a reader asked to run or format, and the module it declares.
 ///
 /// The module is read once, when the program is accepted, because it decides
 /// the file the program is written to: the compiler refuses a module whose
-/// name does not match its path.
-export type Submission = { source: Str, moduleName: Str, action: Action }
+/// name does not match its path. `arguments` is the line of program arguments
+/// as the reader typed it.
+export type Submission = { source: Str, moduleName: Str, action: Action, arguments: Str }
 
 /// What running one program may cost.
 export type Limits = { sourceBytes: Int, runMillis: Int, outputBytes: Int }
@@ -91,6 +100,7 @@ export fn actionName(action: &Action) -> Str {
   match action {
     case Run => "run"
     case Format => "format"
+    case Native => "native"
   }
 }
 
@@ -106,7 +116,42 @@ export fn accept(source: Str, action: Action, limits: &Limits) -> Result[Submiss
     )
   }
   let moduleName = moduleOf(text)?
-  Ok(Submission{source: text, moduleName: moduleName, action: action})
+  Ok(Submission{source: text, moduleName: moduleName, action: action, arguments: ""})
+}
+
+/// The longest line of program arguments the playground passes on.
+export const ARGUMENT_CHARACTERS: Int = 1000
+
+/// A submission run with a line of program arguments, or why it is not.
+export fn acceptWith(source: Str, action: Action, line: Str, limits: &Limits) -> Result[Submission, Str] {
+  let submission = accept(source, action, limits)?
+  let given = line.trim()
+  if given.length() > ARGUMENT_CHARACTERS { return Err("Program arguments may be up to " + show(ARGUMENT_CHARACTERS) + " characters long.") }
+  if given.contains("\u{0}") { return Err("Program arguments cannot hold a null character.") }
+  Ok(Submission{..submission, arguments: given})
+}
+
+/// The arguments on a line: words between spaces, where a pair of double
+/// quotes keeps the spaces inside it. A quote left open runs to the end.
+export fn argumentsOf(line: Str) -> Array[Str] {
+  var found: Array[Str] = []
+  var word: Array[Char] = []
+  var begun = false
+  var quoted = false
+  for character in line.chars() {
+    if character == '"' {
+      quoted = !quoted
+      begun = true
+    } else if Chars.isWhitespace(character) && !quoted {
+      if begun { found = found.push(Text.fromChars(&word)) }
+      word = []
+      begun = false
+    } else {
+      word = word.push(character)
+      begun = true
+    }
+  }
+  if begun { found.push(Text.fromChars(&word)) } else { found }
 }
 
 /// The module a program declares, read from its first line that is not a
@@ -231,7 +276,7 @@ export fn headline(outcome: &Outcome, limits: &Limits) -> Str {
           + show(limits.outputBytes) + " bytes."
       }
       let finished = match failureOf(&run) {
-        case Compiling => "The program did not compile. Its problems are listed below."
+        case Compiling => "The program did not compile."
         case Evaluating => "The program stopped with an error after " + show(run.millis) + " ms."
         case Ended => {
           if run.status == 0 { "Finished in " + show(run.millis) + " ms." } else {
@@ -345,7 +390,7 @@ export fn acceptForQuestion(source: Str, limits: &Limits) -> Result[Submission, 
     case Ok(name) => name
     case Err(_) => "Main"
   }
-  Ok(Submission{source: text, moduleName: moduleName, action: Run})
+  Ok(Submission{source: text, moduleName: moduleName, action: Run, arguments: ""})
 }
 
 /// What the language server said.

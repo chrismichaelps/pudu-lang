@@ -20,7 +20,8 @@ sections, code blocks, contents, previous and next links, its sidebar mark, a 40
 the `/guide` canonical address, and sitemap coverage. A page must name its author and version, link
 its own Markdown source, label its code by language, and carry the folded narrow-screen page list.
 The library index must be sectioned, say what a module is for, show child modules beneath their family,
-and leave no module unplaced; home must link a new reader to the introduction. The Markdown renderer is checked directly: the
+and leave no module unplaced, so the native systems modules have their own section;
+the List-module search checks expect 107 `Std.List` declarations, because the standard library's List module grew in this release; home must link a new reader to the introduction. The Markdown renderer is checked directly: the
 title stays out of the body, a script in prose is escaped, a `javascript:` target is not a link,
 repeated headings get distinct anchors, and tables render.
 
@@ -45,6 +46,8 @@ searches inside one project (no project rows, declarations from that project onl
 serverless routes. Ranking itself is checked in [[website package search suite]]. The avatar checks
 cover the two-tone mark beneath a missing image.
 
+The blog is checked through the same routes: the listing, one category, one post, and the feed answer 200 with the feed's media type, and a missing category or post answers 404. The community page links to the blog, to X and to PUDA. The home page shows the newest posts and the PUDA panel. Every page names the feed in its head. The sitemap lists the blog's pages. The motif check serves all six patterns and `art/puda.svg`.
+
 Resolved Grill Log: tests call the pure route renderer rather than opening a socket, so failures
 identify website behavior and do not depend on a free local port.
 Search checks assert rank position and exclusion for module intent, explicit scope, exact names,
@@ -64,6 +67,14 @@ latest/star spans, and the home page includes the hydration script.
 
 Renders through quiet [[website App Static]] and [[website App Dynamic]] applications, one per site
 variant, so every page passes the mediator's layers as it does in production.
+
+The multiplatform page is checked for its share and run sections, its own section bar, and its
+presence in the sitemap.
+
+The download page checks that each system's install steps use its own shell: the macOS and Linux steps
+name `shasum` and `sha256sum`, and the Windows steps name `Get-FileHash`. The docs checks require the
+folded contents on a narrow screen and the "On this page" list beside the article. The home page checks
+that the pudu's drawing is present in the news section. 
 
 ## Grill Log
 

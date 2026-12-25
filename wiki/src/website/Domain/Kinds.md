@@ -21,14 +21,14 @@ export fn known(kind: Str) -> Bool  // true for exactly the kinds in MARKS
 export fn mark(kind: Str) -> Str    // the mark for a kind, from MARKS
 ```
 
-`MARKS` is the only list. `known` and `mark` read it, and `base` runs before either, so an owner
-never makes a kind unknown.
+`MARKS` is the only list. `known` compares the whole word without case, and `mark` reads the table
+after `base`, so an owner never changes the mark of a method.
 
 ## Consumers
 
 - [[website Domain Search]] accepts a `kind:` filter exactly when `known` holds for the word.
-- [[website View Packages Frame]] draws the mark beside each result and suggestion through `mark`.
-- [[website View Packages Reference]] draws the mark on each declaration row through `mark`.
+- [[website View Packages Catalog]] and [[website View Packages Reference]] draw the mark on each result and declaration row through `mark`.
+- [[website View Packages Suggest]] draws the mark on each suggestion through `mark`.
 - [[website Domain Declarations]] assigns each declaration its kind, from the `export` form it reads.
 
 ## Grill Log
@@ -37,6 +37,8 @@ never makes a kind unknown.
   list, and a new kind was missing from all three. _Rationale:_ with one table a kind is added in one
   place and every consumer reads it. _Rejected:_ accepting any word after `kind:`, because a
   misspelt filter must stay an ordinary search word rather than silently match nothing.
+
+- **Q:** Why are the package marks and the library letters separate tables? **A:** They are different drawings for two views: the package marks are the symbols on search results and reference rows, and the library letters are the one-letter marks of [[website Domain Declaration]] on the library tree. The `kind:` filter words come from this table alone. _Rationale:_ each view keeps its own drawing, and the filter has one list of words. _Dated:_ 2026-12-24.
 
 ## Referenced by
 

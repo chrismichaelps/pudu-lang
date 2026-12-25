@@ -51,6 +51,27 @@ string), failures from the mediator, and every playground run without the reader
 A level of `debug` or `verbose` also shows every message's start and end. Every wrong setting, the
 site's and the playground's, is named in one refusal at startup.
 
+## Writing a post
+
+A post is a Markdown file in `website/blog/`, named `NN-slug.md`. The number orders the posts and is left out of the address,
+so `website/blog/10-new-release.md` is served at `/blog/new-release`. The file opens with a header between `---` lines:
+
+```markdown
+---
+date: 2026-12-24
+category: releases
+cover: A few words for the card
+---
+
+# Title of the post
+
+The opening paragraph. It becomes the summary on the card, in the feed and in search results.
+```
+
+`date` is written `YYYY-MM-DD`. `category` is one of `news`, `releases`, `multiplatform` or `ecosystem`. `cover` is a few
+words set over that category's pattern. A header with a missing or malformed entry stops the site from starting, and the
+message names the file. `PUDU_BLOG_PATH` names another directory of posts, and the default is `website/blog`.
+
 ## Checks
 
 Regenerating the data the site reads, and the checks continuous integration runs:
@@ -61,7 +82,10 @@ node website/scripts/generate-releases.mjs
 (cd website && pudu install --locked)
 pudu check $(find website/src -name '*.pudu')
 pudu fmt --check website/src website/playground/examples
-pudu test website/src/Test/Website.pudu website/src/Test/Application.pudu website/src/Test/Playground.pudu
+pudu test website/src/Test/Application.pudu website/src/Test/Blog.pudu website/src/Test/Declarations.pudu website/src/Test/LivePackages.pudu \
+  website/src/Test/LivePages.pudu website/src/Test/Markdown.pudu website/src/Test/PackageSearch.pudu \
+  website/src/Test/Playground.pudu website/src/Test/Presentation.pudu \
+  website/src/Test/Website.pudu
 ```
 
 `generate-catalog.sh` reads the standard library in batches of 40 sources by default; set

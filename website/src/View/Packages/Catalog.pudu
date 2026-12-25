@@ -2,11 +2,17 @@ module View.Packages.Catalog
 
 import Std.Html.Build as H
 import Std.Html as Html
+import Std.List as List
 import Std.Option as Option
+import Std.Order {Ord}
+import Std.Show {Show}
 import Std.Url as Url
+import Art.Icon as Icon
 import Domain.Kinds as Kinds
+import Service.Assets as Assets
 import Service.PackageSearch as PackageSearch
 import Service.Packages as Packages
+import View.Banner as Banner
 import View.Layout as Layout
 import View.Packages.Frame as Frame
 import View.Packages.Reference as Reference
@@ -14,8 +20,13 @@ import View.Packages.State as State
 import View.Packages.Suggest as Suggest
 
 export const PATH: Str = "/packages"
-const PAGINATION_SCRIPT: Str = "/assets/packages/pagination.js?v=3"
-const PLACEHOLDER: Str = "Search @owner, a project, a name, or Str -> Int"
+/// What the listings' scripts do: fetch the next page in place, swap the
+/// listing when a topic is chosen, and suggest matches as a search is typed.
+const SCRIPTS: Array[Str] = ["packages/listing.js", Frame.SEARCH_SCRIPT]
+const RESULTS_PATH: Str = "/packages/search"
+
+/// How many topics are offered before the reader asks for the rest.
+const TOPICS_SHOWN: Int = 8
 
 export fn pages(length: Int) -> Int { Packages.listPages(length) }
 export fn resultPages(packages: &Packages.Packages, query: Str) -> Int {
@@ -42,48 +53,103 @@ fn nextLink(url: Str, pageIndex: Int, total: Int) -> H.Node {
   State.more(url)
 }
 
-/// One ledger row: mark, `@owner / name` over its description, then the
-/// latest release and the star count in their own columns.
-fn row(packages: &Packages.Packages, project: &Packages.Project) -> H.Node {
+/// How a list sets its projects: `Grid` in columns of short cards, and `Wide`
+/// one to a row, with each project's facts beside it.
+type ListKind = Grid | Wide derives Show, Ord
+
+const LIST_CLASSES: Map[ListKind, Str] = mapOf([(Grid, "package-list package-grid"), (Wide, "package-list package-wide")])
+
+/// One project: its name, owner, and stars, what it is for, its topics, and
+/// its license and latest release.
+fn card(packages: &Packages.Packages, project: &Packages.Project) -> H.Node {
   let owner = Packages.profile(packages, project.handle)
-  H.li().class("package-row").holding([
-      H.a().class("package-row-link").href(Frame.projectPath(project)).holding([
-          Frame.avatar(&owner, project.handle, "32"),
-          H.span().class("package-row-body").holding([
-              H.span().class("package-row-name").holding([
-                  H.span().class("package-owner").says(project.handle),
-                  H.span().class("package-slash").says(" / "),
-                  H.strong().says(project.project)
-                ]),
-              H.span().class("package-row-description").says(project.description)
+  H.li().class("package-item").holding([
+      H.a().class("package-card").href(Frame.projectPath(project)).at("data-tone", show(Frame.tone(project.name))).holding([
+          H.span().class("package-card-head").holding([
+              H.strong().class("package-card-name").says(project.project),
+              H.span().class("package-card-stars").at("aria-label", show(project.stars) + " stars").says("★ " + Frame.shortCount(project.stars))
             ]),
-          H.span().class("package-row-version").says(Option.unwrapOr(project.latest, "unreleased")),
-          H.span().class("package-row-stars").at("aria-label", show(project.stars) + " stars").says("★ " + Frame.shortCount(project.stars))
+          H.span().class("package-card-owner").holding([Frame.avatar(&owner, project.handle, "20"), H.span().says("by " + project.handle)]),
+          H.span().class("package-card-description").says(project.description),
+          H.span().class("package-card-topics").holding(project.keywords.map(|word: Str| H.span().says("#" + word))),
+          H.span().class("package-card-facts").holding([
+              fact("License", if project.license.isEmpty() { "Not stated" } else { project.license }),
+              fact("Latest release", Option.unwrapOr(project.latest, "unreleased"))
+            ])
         ])
     ])
 }
 
-fn rows(packages: &Packages.Packages, projects: &Array[Packages.Project], paged: Bool) -> H.Node {
-  let list = H.ul().class("package-rows").holding(projects.map(|project: Packages.Project| row(packages, &project)))
+fn fact(name: Str, value: Str) -> H.Node {
+  H.span().class("package-card-fact").holding([H.span().class("package-card-label").says(name), H.span().says(value)])
+}
+
+fn listed(packages: &Packages.Packages, projects: &Array[Packages.Project], kind: ListKind, paged: Bool) -> H.Node {
+  let list = H.ul().class(Option.unwrapOr(LIST_CLASSES.get(kind), "")).holding(projects.map(|project: Packages.Project| card(packages, &project)))
   if paged { list.at("data-page-items", "projects").at("data-state", "loaded") } else { list }
 }
 
-fn group(packages: &Packages.Packages, title: Str, count: Str, projects: &Array[Packages.Project], paged: Bool) -> H.Node {
+fn group(title: Str, count: Str, list: H.Node) -> H.Node {
   H.section().class("package-group").holding([
       H.h2().class("package-group-title").holding([H.span().says(title), if count.isEmpty() { H.nothing() } else { H.span().class("package-group-count").says(count) }]),
-      rows(packages, projects, paged)
+      list
     ])
 }
 
-/// Rows in the most-starred group, shown only when the catalogue holds more
-/// projects than this, so a small catalogue lists each project once. The home
-/// showcase shares the same selector (`Packages.featured`), so both agree on
-/// the same snapshot.
-const FEATURED: Int = 6
-
-fn featured(packages: &Packages.Packages) -> Array[Packages.Project] {
-  Packages.featured(packages, FEATURED)
+/// What opens every listing: which library is being searched, and the search,
+/// which stays at the top of the window as the list is read.
+fn finder(packages: &Packages.Packages, title: Str, query: Str, filter: Str) -> H.Node {
+  let count = packages.projects.length()
+  H.div().class("package-finder").holding([
+      H.header().class("package-stage on-dark").holding([
+          H.h1().class("skip").says(title),
+          H.nav().class("package-switch").label("Libraries").holding([
+              H.a().href(PATH).at("aria-current", "page").says("Packages"),
+              H.a().href("/modules").says("Standard library")
+            ])
+        ]),
+      H.div().class("package-search-bar on-dark").holding([Frame.searchBox("package-q", "", query, filter, "Search " + plural(count, "package", "packages"), false)]),
+      H.p().class("package-stage package-stage-note on-dark").says("Search by owner, project, declaration name, or signature, such as Str -> Int.")
+    ])
 }
+
+/// The topics, most used first, as filters over the listing. Each is a search
+/// of its own, so it works, and can be shared, without a script.
+fn topics(packages: &Packages.Packages, chosen: Str) -> H.Node {
+  let words = List.sortBy(&Packages.keywords(packages), |left: Str, right: Str| topicCount(packages, left) > topicCount(packages, right))
+  if words.isEmpty() { return H.nothing() }
+  let rest = words.slice(TOPICS_SHOWN, words.length())
+  H.nav().class("package-topics").label("Topics").holding([
+      H.h2().says("Top topics"),
+      H.div().class("package-topic-row").holding([topic("All", PATH, chosen.isEmpty())].concat(topicLinks(&words.slice(0, TOPICS_SHOWN), chosen)).concat([
+            if rest.isEmpty() { H.nothing() } else { more(&rest, chosen) }
+          ]))
+    ])
+}
+
+fn more(rest: &Array[Str], chosen: Str) -> H.Node {
+  let details = H.details().class("package-topic-more").holding([
+      H.summary().holding([H.span().says("Show more"), H.nothing().raw(Icon.icon(Icon.Expand))]),
+      H.div().class("package-topic-row").holding(topicLinks(rest, chosen))
+    ])
+  if rest.contains(chosen) { details.at("open", "") } else { details }
+}
+
+fn topicLinks(words: &Array[Str], chosen: Str) -> Array[H.Node] {
+  words.map(|word: Str| topic(word, RESULTS_PATH + "?q=" + Url.encodeComponent(word), word == chosen))
+}
+
+fn topic(label: Str, target: Str, chosen: Bool) -> H.Node {
+  let link = H.a().class("package-topic").at("data-topic", "").href(target).says(label)
+  if chosen { link.at("aria-current", "true") } else { link }
+}
+
+/// The part of a listing a chosen topic replaces.
+fn results(parts: Array[H.Node]) -> H.Node { H.div().class("package-results").at("data-results", "").holding(parts) }
+
+/// Cards in the most-starred group, shown only when the catalogue holds more
+/// projects than this, so a small catalogue lists each project once.
+const FEATURED: Int = 6
 
 /// A declaration match: its kind mark, qualified name over its project and
 /// release, and its signature.
@@ -108,20 +174,15 @@ fn searchResults(siteUrl: Str, packages: &Packages.Packages, query: Str, pageInd
   let declarations = PackageSearch.declarations(packages, query, filter)
   let within = if filter.isEmpty() { "" } else { " in " + filter }
   let longest = if found.length() > declarations.length() { found.length() } else { declarations.length() }
-  let panel = H.section().class("package-search-panel").holding([
-      Layout.banner("page-banner", "Packages", "Search packages", "", [
-          Frame.searchBox("package-q", "banner-search", query, filter, PLACEHOLDER, false),
-          H.p().class("package-search-count").says(plural(found.length(), "project", "projects") + " and " + plural(declarations.length(), "declaration", "declarations") + " for “" + query + "”" + within)
-        ]),
+  let answer = results([
+      H.p().class("package-search-count").at("role", "status").says(plural(found.length(), "project", "projects") + " and " + plural(declarations.length(), "declaration", "declarations") + " for “" + query + "”" + within),
       if found.isEmpty() && declarations.isEmpty() { State.empty("No matching packages", "Try an owner such as @alice, part of a project name, a declaration name, or the types of a signature such as Str -> Int.", []) } else { H.nothing() },
-      if found.isEmpty() { H.nothing() } else { group(packages, "Projects", "", &segment(&found, pageIndex), true) },
-      if declarations.isEmpty() { H.nothing() } else { H.section().class("package-group").holding([
-            H.h2().class("package-group-title").holding([H.span().says("Declarations")]),
-            H.ul().class("package-symbol-rows").at("data-page-items", "declarations").at("data-state", "loaded").holding(segment(&declarations, pageIndex).map(|held: PackageSearch.Found| declarationRow(&held)))
-          ]) },
+      if found.isEmpty() { H.nothing() } else { group("Projects", "", listed(packages, &segment(&found, pageIndex), Wide, true)) },
+      if declarations.isEmpty() { H.nothing() } else { group("Declarations", "", H.ul().class("package-symbol-rows").at("data-page-items", "declarations").at("data-state", "loaded").holding(segment(&declarations, pageIndex).map(|held: PackageSearch.Found| declarationRow(&held)))) },
       nextLink(Suggest.resultsPath(query, filter) + "&page=" + show(pageIndex + 1), pageIndex, longest)
     ])
-  Layout.page(siteUrl, "Search packages", "Search Pudu projects and public package declarations.", PATH + "/search", false, None, H.article().class("doc package-catalog package-search-page").holding([panel, H.script().kind("module").src(PAGINATION_SCRIPT), H.script().kind("module").src(Frame.SEARCH_SCRIPT_PATH)]).html())
+  let shown = Layout.unlisted("Search packages", "Search Pudu projects and public package declarations.", RESULTS_PATH)
+  Layout.page(siteUrl, &Layout.Page{..shown, sheets: [Assets.Packages], scripts: SCRIPTS, banner: finder(packages, "Search packages", query, filter), content: H.article().class("doc package-catalog package-search-page").holding([topics(packages, query), answer])})
 }
 
 fn step(number: Str, title: Str, command: Str) -> H.Node {
@@ -150,28 +211,19 @@ fn topicCount(packages: &Packages.Packages, word: Str) -> Int {
   packages.projects.filter(|held: Packages.Project| held.keywords.contains(word)).length()
 }
 
-/// The catalogue's side column: topics with their project counts, and how
-/// to publish.
-fn side(packages: &Packages.Packages) -> H.Node {
-  let words = Packages.keywords(packages)
-  H.aside().class("package-index-side").holding([
-      if words.isEmpty() { H.nothing() } else { H.nav().class("package-topics").label("Browse by topic").holding([
-            H.h2().says("Topics"),
-            H.ul().holding(words.map(|word: Str| H.li().holding([
-                    H.a().href(PATH + "/search?q=" + Url.encodeComponent(word)).holding([H.span().says(word), H.span().class("package-topic-count").says(show(topicCount(packages, word)))])
-                  ])))
-          ]) },
-      H.section().class("package-publish").holding([
-          H.h2().says("Publish yours"),
-          H.p().says("Tag a GitHub repository that has a pudu.toml, then run:"),
-          H.code().class("install-text").says("pudu release 0.1.0"),
-          H.a().href("/docs/dependencies#publishing-a-package").says("How publishing works")
+/// How to publish, after everything already published.
+fn publish() -> H.Node {
+  H.section().class("package-publish panel tiled on-dark").holding([
+      H.h2().says("Publish yours"),
+      H.p().says("A package is a GitHub repository with a pudu.toml. Tag it, and one command publishes the release."),
+      H.p().class("section-actions").holding([
+          H.a().class("button button-light").href("/docs/dependencies#publishing-a-package").says("How publishing works"),
+          H.a().class("button").href("/docs/dependencies").says("How dependencies work")
         ])
     ])
 }
 
-/// The catalogue: search, the most-starred projects, and every project, with
-/// topics beside them. With a query, the projects and declarations that match.
+/// The catalogue: search, topics, the most-starred projects, and every project. With a query, the projects and declarations that match.
 export fn page(siteUrl: Str, packages: &Packages.Packages, query: Str) -> Html.Html {
   pageNumber(siteUrl, packages, query, 1)
 }
@@ -182,20 +234,19 @@ export fn pageNumber(siteUrl: Str, packages: &Packages.Packages, query: Str, pag
 
 export fn pageNumberFiltered(siteUrl: Str, packages: &Packages.Packages, query: Str, pageIndex: Int, filter: Str) -> Html.Html {
   if !query.trim().isEmpty() { return searchResults(siteUrl, packages, query, pageIndex, filter) }
-  var content: Array[H.Node] = [
-    Layout.banner("", "Packages", "Build with what the community shares.", "Read the source and documentation of published Pudu packages, then add a release to your project with one command.", [if Packages.present(packages) { Frame.searchBox("package-q", "banner-search", query, "", PLACEHOLDER, false) } else { H.nothing() }])
-  ]
+  var content: Array[H.Node] = []
   if !Packages.present(packages) {
-    content = content.push(emptyState())
+    content = [emptyState()]
   } else {
-    var main: Array[H.Node] = []
-    if pageIndex == 1 && packages.projects.length() > FEATURED { main = main.push(group(packages, "Most starred", "", &featured(packages), false)) }
-    main = main.push(group(packages, "All packages", show(packages.projects.length()), &segment(&packages.projects, pageIndex), true))
-    main = main.push(nextLink(PATH + "/page/" + show(pageIndex + 1), pageIndex, packages.projects.length()))
-    content = content.push(H.div().class("package-index").holding([H.div().class("package-index-main").holding(main), side(packages)]))
+    var lists: Array[H.Node] = []
+    if pageIndex == 1 && packages.projects.length() > FEATURED { lists = lists.push(group("Most starred", "", listed(packages, &Packages.featured(packages, FEATURED), Grid, false))) }
+    lists = lists.push(group("All packages", show(packages.projects.length()), listed(packages, &segment(&packages.projects, pageIndex), Grid, true)))
+    lists = lists.push(nextLink(PATH + "/page/" + show(pageIndex + 1), pageIndex, packages.projects.length()))
+    content = [topics(packages, ""), results(lists), publish()]
   }
   let path = if pageIndex == 1 { PATH } else { PATH + "/page/" + show(pageIndex) }
-  Layout.page(siteUrl, "Pudu packages", "Find, read, and install Pudu packages published from GitHub.", path, true, None, H.article().class("doc package-catalog").holding(content.concat([H.script().kind("module").src(PAGINATION_SCRIPT), H.script().kind("module").src(Frame.SEARCH_SCRIPT_PATH)])).html())
+  let shown = Layout.listed("Pudu packages", "Find, read, and install Pudu packages published from GitHub.", path)
+  Layout.page(siteUrl, &Layout.Page{..shown, sheets: [Assets.Packages], scripts: SCRIPTS, banner: finder(packages, "Packages for Pudu", "", ""), content: H.article().class("doc package-catalog").holding(content)})
 }
 
 /// A handle's profile and its public projects.
@@ -207,7 +258,7 @@ export fn profilePage(siteUrl: Str, packages: &Packages.Packages, owner: Str, pa
   let projects = Packages.ofHandle(packages, owner)
   if projects.isEmpty() || pageIndex < 1 || pageIndex > pages(projects.length()) { return None }
   let found = Packages.profile(packages, owner)
-  let shown = match found {
+  let name = match found {
     case Some(held) => if held.name.isEmpty() { owner } else { held.name }
     case None => owner
   }
@@ -216,15 +267,20 @@ export fn profilePage(siteUrl: Str, packages: &Packages.Packages, owner: Str, pa
     case None => H.nothing()
   }
   let path = if pageIndex == 1 { "/" + owner } else { "/" + owner + "/page/" + show(pageIndex) }
-  Some(Layout.page(siteUrl, owner, "Pudu packages published by " + owner + ".", path, true, None, H.article().class("doc package-catalog").holding([
-          Layout.banner("page-banner package-profile-banner", "Owner", shown, "", [
-              H.div().class("package-profile-meta").holding([
-                  Frame.bannerAvatar(&found, owner, "56"),
-                  H.p().holding([H.span().class("package-profile-handle").says(owner), H.span().says(" · " + plural(projects.length(), "project", "projects") + " · "), github])
-                ])
-            ]),
-          group(packages, "Projects", show(projects.length()), &segment(&projects, pageIndex), true),
-          nextLink("/" + owner + "/page/" + show(pageIndex + 1), pageIndex, projects.length()),
-          H.script().kind("module").src(PAGINATION_SCRIPT)
-        ]).html()))
+  let shown = Layout.listed(owner, "Pudu packages published by " + owner + ".", path)
+  Some(Layout.page(siteUrl, &Layout.Page {
+        ..shown,
+        sheets: [Assets.Packages],
+        scripts: SCRIPTS,
+        banner: Banner.banner(Banner.Plain, "Owner", name, "", [
+            H.div().class("package-profile-meta").holding([
+                Frame.bannerAvatar(&found, owner, "56"),
+                H.p().holding([H.span().class("package-profile-handle").says(owner), H.span().says(" · " + plural(projects.length(), "project", "projects") + " · "), github])
+              ])
+          ]),
+        content: H.article().class("doc package-catalog").holding([
+            group("Projects", show(projects.length()), listed(packages, &segment(&projects, pageIndex), Grid, true)),
+            nextLink("/" + owner + "/page/" + show(pageIndex + 1), pageIndex, projects.length())
+          ])
+      }))
 }

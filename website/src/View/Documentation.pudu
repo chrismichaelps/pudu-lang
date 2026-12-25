@@ -4,14 +4,22 @@ import Std.Html.Build as H
 import Std.Html as Html
 import Std.Url as Url
 import Constants as Constants
+import Domain.Declaration as Declaration
 import Domain.Entry as Domain
 import Domain.Library as Library
 import Seo as Seo
 import Service.Catalog as Catalog
+import View.Banner as Banner
 import View.Dynamic as Dynamic
 import View.Layout as Layout
+import View.LibraryNav as LibraryNav
 import View.Markdown as Markdown
 import View.MarkdownInline as Inline
+import View.Syntax as Syntax
+
+/// What a reference page's scripts do: keep the open branch of the tree in
+/// view, and mark the group of declarations being read.
+const SCRIPTS: Array[Str] = ["docs/tree.js", "docs/contents.js", "docs/copy.js"]
 
 /// The standard library as a map: its sections, each module in a section with
 /// the sentence that says what it is for, and the modules beneath it.
@@ -34,23 +42,40 @@ export fn modules(siteUrl: Str, catalog: &Catalog.Catalog) -> Html.Html {
     jumps = jumps.push(H.li().holding([H.a().href("#other").says("Other")]))
     sections = sections.push(librarySection("other", "Other", "Modules not yet placed in a section.", rows))
   }
-  Layout.page(siteUrl, "Pudu standard library", "Every module in the Pudu standard library, grouped by what it is for.", "/modules", true, None, H.article().class("doc library").holding([
-        Layout.banner("page-banner", "Reference", "Pudu standard library", "The standard library ships with the compiler. Every module lives under Std, nothing is imported implicitly, and a program imports exactly the modules it uses.", [H.dl().class("docs-meta").holding([
-                H.dt().says("Author"),
-                H.dd().says(Constants.AUTHOR_NAME),
-                H.dt().says("Version"),
-                H.dd().says(catalog.languageVersion),
-                H.dt().says("Contents"),
-                H.dd().says(show(catalog.modules.length()) + " modules, " + show(catalog.entries.length()) + " public declarations")
-              ])]),
-        H.nav().label("Library sections").holding([H.ul().class("library-jump").holding(jumps)])
-      ].concat(sections)).html())
+  let shown = Layout.listed("Pudu standard library", "Every module in the Pudu standard library, grouped by what it is for.", "/modules")
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      scripts: SCRIPTS,
+      banner: LibraryNav.bar(catalog),
+      frame: Layout.Reference,
+      content: beside(catalog, &LibraryNav.TOP, H.article().class("doc library").holding([
+            Banner.heading("", "Pudu standard library", [
+                H.p().class("banner-lead").says("The standard library ships with the compiler. Every module lives under Std, nothing is imported implicitly, and a program imports exactly the modules it uses."),
+                H.p().class("meta").says("Pudu " + catalog.languageVersion + " · " + show(catalog.modules.length()) + " modules · " + show(catalog.entries.length()) + " public declarations")
+              ]),
+            H.nav().label("Library sections").holding([H.ul().class("library-jump").holding(jumps)])
+          ].concat(sections)))
+    })
+}
+
+/// A reference page's content with the library's list next to it.
+fn beside(catalog: &Catalog.Catalog, place: &LibraryNav.Place, content: H.Node) -> H.Node {
+  H.div().class("docs-layout docs-layout-index").holding([LibraryNav.sidebar(catalog, place), content])
+}
+
+/// The way from the library to the page being read.
+fn crumbs(moduleName: Str, name: Str) -> H.Node {
+  var steps: Array[H.Node] = [H.a().href("/modules").says("Standard library"), H.span().at("aria-hidden", "true").says(" / ")]
+  if name.isEmpty() { steps = steps.push(H.span().says(moduleName)) } else {
+    steps = steps.concat([H.a().href("/module/" + Url.encodeComponent(moduleName)).says(moduleName), H.span().at("aria-hidden", "true").says(" / "), H.span().says(name)])
+  }
+  H.p().class("docs-crumb").holding(steps)
 }
 
 fn librarySection(id: Str, title: Str, lead: Str, rows: Array[H.Node]) -> H.Node {
   H.section().class("library-section").holding([
       H.h2().id(id).says(title),
-      H.p().says(lead),
+      H.p().holding(Inline.render(lead)),
       H.div().class("table-wrap").holding([H.table().class("library-table").holding([H.tbody().holding(rows)])])
     ])
 }
@@ -80,24 +105,61 @@ fn moduleRow(catalog: &Catalog.Catalog, name: Str, children: Array[Str]) -> H.No
     ])
 }
 
+/// A module: what it is for, then its declarations in a group for each kind.
 export fn modulePage(siteUrl: Str, catalog: &Catalog.Catalog, moduleName: Str) -> Option[Html.Html] {
   let entries = Catalog.moduleEntries(catalog, moduleName)
-  if entries.length() == 0 { None } else {
-    var rows: Array[H.Node] = []
-    for entry in entries {
-      rows = rows.push(H.li().class("result").holding([
-            H.a().class("result-name").href(symbolPath(&entry)).says(entry.name),
-            H.code().class("signature").says(entry.signature),
-            H.p().class("summary").holding(Inline.render(Domain.summary(&entry))),
-            H.div().class("meta").says(metaLine(&entry))
+  if entries.isEmpty() { return None }
+  var tabs: Array[H.Node] = []
+  var groups: Array[H.Node] = []
+  for form in Declaration.FORMS {
+    let held = entries.filter(|entry: Domain.Entry| Domain.category(&entry) == form.word)
+    if !held.isEmpty() {
+      tabs = tabs.push(H.a().href("#" + form.id).holding([H.span().says(form.title), H.span().class("section-count").says(show(held.length()))]))
+      groups = groups.push(H.section().class("api-group").holding([
+            H.h2().id(form.id).says(form.title),
+            H.ul().class("api-rows").holding(held.map(|entry: Domain.Entry| declarationRow(&entry)))
           ]))
     }
-    Some(Layout.page(siteUrl, moduleName, "Public declarations in the " + moduleName + " Pudu module.", "/module/" + Url.encodeComponent(moduleName), true, None, H.article().class("doc").holding([
-            Layout.banner("page-banner", "Module", moduleName, show(entries.length()) + " public declarations", []),
-            H.ul().class("results").holding(rows)
-          ]).html()))
   }
+  let shown = Layout.listed(moduleName, "Public declarations in the " + moduleName + " Pudu module.", "/module/" + Url.encodeComponent(moduleName))
+  let lead = match Library.SUMMARIES.get(moduleName) {
+    case Some(text) => H.p().class("banner-lead").holding(Inline.render(text))
+    case None => H.nothing()
+  }
+  Some(Layout.page(siteUrl, &Layout.Page {
+        ..shown,
+        scripts: SCRIPTS,
+        banner: LibraryNav.bar(catalog),
+        frame: Layout.Reference,
+        content: beside(catalog, &LibraryNav.Place{..LibraryNav.TOP, moduleName: moduleName}, H.article().class("doc").holding([
+              crumbs(moduleName, ""),
+              Banner.heading("", moduleName, [lead, H.p().class("meta").holding([H.span().says(show(entries.length()) + " public declarations · "), source(catalog, moduleName, "Source")])]),
+              H.nav().class("section-tabs").label("Kinds of declaration").holding(tabs)
+            ].concat(groups)))
+      }))
 }
+
+/// A declaration in its module's list: its name, and beside it how it is
+/// declared and what it does.
+fn declarationRow(entry: &Domain.Entry) -> H.Node {
+  let lifecycle = lifecycleNote(entry)
+  H.li().class("api-row").holding([
+      H.a().class("api-name").href(Domain.path(entry)).says(entry.name),
+      H.div().holding([
+          H.code().class("signature").holding(Syntax.pudu(Declaration.written(entry))),
+          H.p().class("summary").holding(Inline.render(Domain.summary(entry))),
+          if lifecycle.isEmpty() { H.nothing() } else { H.p().class("meta").says(lifecycle) }
+        ])
+    ])
+}
+
+/// The way to a module's source, as it was in the version being documented.
+fn source(catalog: &Catalog.Catalog, moduleName: Str, label: Str) -> H.Node {
+  H.a().href(Constants.REPOSITORY_URL + "blob/v" + catalog.languageVersion + "/" + LIBRARY_FOLDER + moduleName.replace(".", "/") + ".pudu").at("rel", "external noopener noreferrer").says(label)
+}
+
+/// Where the repository keeps the library's modules.
+const LIBRARY_FOLDER: Str = "packages/pudu/v0.1/lib/"
 
 /// API documentation examples are Pudu by project convention: every bare
 /// fence in a doc comment holds usage, so it is painted like the guides'
@@ -111,13 +173,13 @@ fn fencedAsPudu(lines: &Array[Str]) -> Array[Str] {
   painted
 }
 
-export fn symbols(siteUrl: Str, entries: &Array[Domain.Entry]) -> Html.Html {
+export fn symbols(siteUrl: Str, catalog: &Catalog.Catalog, entries: &Array[Domain.Entry]) -> Html.Html {
   let primary = entries[0]
   var declarations: Array[H.Node] = []
   for entry in entries {
     var content: Array[H.Node] = [
-      H.h2().class("declaration-title").says(entry.kind),
-      H.code().class("signature").says(Domain.declared(&entry))
+      H.h2().class("declaration-title").holding([LibraryNav.kindMark(&entry), H.span().says(entry.kind)]),
+      H.div().class("declaration-code").holding([H.code().class("signature").holding(Syntax.pudu(Declaration.written(&entry))), source(catalog, entry.moduleName, "source")])
     ]
     let lifecycle = lifecycleNote(&entry)
     if !lifecycle.isEmpty() { content = content.push(H.p().class("meta").says(lifecycle)) }
@@ -126,14 +188,23 @@ export fn symbols(siteUrl: Str, entries: &Array[Domain.Entry]) -> Html.Html {
     for block in Markdown.parseBody(&fencedAsPudu(&entry.documentation)).blocks { content = content.push(block) }
     declarations = declarations.push(H.section().class("declaration").holding(content))
   }
-  Layout.page(siteUrl, Domain.qualifiedName(&primary), Markdown.plainText(Domain.summary(&primary)), Seo.symbolPath(&primary), true, Some(Seo.symbolSchema(siteUrl, &primary)), H.article().class("doc").holding([
-        Layout.banner("page-banner", "API reference", Domain.qualifiedName(&primary), if entries.length() == 1 { "1 declaration" } else { show(entries.length()) + " declarations with this name" }, []),
-        H.div().holding(declarations),
-        H.p().class("symbol-actions").holding([
-            H.a().href("/module/" + Url.encodeComponent(primary.moduleName)).says("Back to " + primary.moduleName),
-            H.a().href("/search?q=" + Url.encodeComponent(Domain.qualifiedName(&primary))).says("Search related declarations")
-          ])
-      ]).html())
+  let shown = Layout.listed(Domain.qualifiedName(&primary), Markdown.plainText(Domain.summary(&primary)), Domain.path(&primary))
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      structured: Some(Seo.symbolSchema(siteUrl, &primary)),
+      scripts: SCRIPTS,
+      banner: LibraryNav.bar(catalog),
+      frame: Layout.Reference,
+      content: beside(catalog, &LibraryNav.Place{moduleName: primary.moduleName, declaration: Domain.path(&primary)}, H.article().class("doc").holding([
+            crumbs(primary.moduleName, primary.name),
+            Banner.heading("", primary.name, []),
+            H.div().holding(declarations),
+            H.p().class("symbol-actions").holding([
+                H.a().href("/module/" + Url.encodeComponent(primary.moduleName)).says("Back to " + primary.moduleName),
+                H.a().href("/search?q=" + Url.encodeComponent(Domain.qualifiedName(&primary))).says("Search related declarations")
+              ])
+          ]))
+    })
 }
 
 /// Where a method comes from, for the two kinds that answer differently than
@@ -149,18 +220,9 @@ export fn missing(siteUrl: Str, path: Str) -> Html.Html {
   Dynamic.missing(siteUrl, path)
 }
 
-fn metaLine(entry: &Domain.Entry) -> Str {
-  let lifecycle = lifecycleNote(entry)
-  if lifecycle.isEmpty() { entry.kind } else { entry.kind + " · " + lifecycle }
-}
-
 fn lifecycleNote(entry: &Domain.Entry) -> Str {
   let sincePart = if entry.since.isEmpty() { "" } else { "since " + entry.since }
   if sincePart.isEmpty() { entry.stability }
   else if entry.stability.isEmpty() { sincePart }
   else { sincePart + " · " + entry.stability }
-}
-
-fn symbolPath(entry: &Domain.Entry) -> Str {
-  Seo.symbolPath(entry)
 }

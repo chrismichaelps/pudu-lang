@@ -3,12 +3,12 @@
 #
 #   sandbox.sh --workdir DIR --program REL --compiler PUDU --library LIB \
 #              --isolation bwrap|confined|none --memory-mb N --cpu-seconds N \
-#              [--action run|fmt|lsp] --
+#              [--action run|fmt|lsp] -- [ARGUMENT...]
 #
-# `run` compiles and runs the program, `fmt` writes it formatted to standard
-# output, and `lsp` starts the language server with the program beside it, for
-# the runner to ask one question of. All three read what a reader wrote, so all
-# three are isolated alike.
+# `run` compiles and runs the program with the arguments after `--`, `fmt`
+# writes it formatted to standard output, and `lsp` starts the language server
+# with the program beside it, for the runner to ask one question of. All three
+# read what a reader wrote, so all three are isolated alike.
 #
 # The playground runner calls this for every program and never runs one
 # directly. It owns everything a program must not be able to do:
@@ -22,6 +22,10 @@
 #   * outlive the runner's decision to stop it: this script `exec`s, so the
 #     runner's signal reaches bubblewrap itself, and `--die-with-parent` takes
 #     everything inside down with it.
+#
+# A reader's arguments are only ever the program's: `--RTS` before the first of
+# them ends the runtime's own options, so none can raise the heap bound or name
+# a file for the runtime to write.
 #
 # Every program is run with `pudu run --confined`, whatever the isolation: the
 # runtime itself refuses files, programs, connections, and foreign calls, and
@@ -72,10 +76,11 @@ done
 [[ "$memory_mb" =~ ^[1-9][0-9]*$ ]] || refuse "the memory bound is not a positive number"
 [[ "$cpu_seconds" =~ ^[1-9][0-9]*$ ]] || refuse "the CPU bound is not a positive number"
 case "$action" in
-  run) command_line=(run --confined "$program") ;;
+  run) command_line=(run --confined "$program" "$@") ;;
   fmt) command_line=(fmt --stdout "$program") ;;
   lsp) command_line=(lsp) ;;
-  *) refuse "the action must be run, fmt, or lsp" ;;
+  run-native) command_line=(run-native) ;;
+  *) refuse "the action must be run, fmt, lsp, or run-native" ;;
 esac
 compiler="$(command -v "$compiler" 2>/dev/null)" || refuse "no compiler"
 [[ -d "$library" ]] || refuse "no standard library at $library"
@@ -112,6 +117,37 @@ case "$isolation" in
     compiler_dir="$(dirname "$compiler")"
     binds+=(--ro-bind "$compiler_dir" "$compiler_dir" --ro-bind "$library" "$library")
 
+    if [[ "$action" == "run-native" ]]; then
+      # The build and the run share one namespace: the binary the compiler
+      # writes is executed here, still without network, users, or anything the
+      # binds do not show it. The exec keeps the runner's signal reaching the
+      # program through bubblewrap. A missing C compiler is a host gap, not
+      # isolation failing, so it answers as its own message rather than 125.
+      exec bwrap \
+        --unshare-all \
+        --die-with-parent \
+        --new-session \
+        --clearenv \
+        "${binds[@]}" \
+        --bind "$workdir" /work \
+        --tmpfs /tmp \
+        --proc /proc \
+        --dev /dev \
+        --chdir /work \
+        --hostname playground \
+        --setenv PATH /usr/bin:/bin \
+        --setenv HOME /work \
+        --setenv TMPDIR /tmp \
+        --setenv LANG C.UTF-8 \
+        --setenv PUDU_LIB "$library" \
+        --setenv GHCRTS "$heap" \
+        /bin/sh -eu -c '
+          command -v cc >/dev/null 2>&1 || { echo "sandbox: this runner carries no C compiler, so it cannot build a native program" >&2; exit 1; }
+          "$1" --RTS build --native -o pudu-native-run "$2" || exit $?
+          shift 2
+          exec ./pudu-native-run "$@"
+        ' sh "$compiler" "$program" "$@"
+    fi
     exec bwrap \
       --unshare-all \
       --die-with-parent \
@@ -130,9 +166,14 @@ case "$isolation" in
       --setenv LANG C.UTF-8 \
       --setenv PUDU_LIB "$library" \
       --setenv GHCRTS "$heap" \
-      "$compiler" "${command_line[@]}"
+      "$compiler" --RTS "${command_line[@]}"
     ;;
   confined|none)
+    # Defense in depth beside the runner's own gate: without namespaces there
+    # is nothing between a native binary's system calls and this host.
+    if [[ "$action" == "run-native" ]]; then
+      refuse "a native program needs bubblewrap isolation; this host runs programs without namespaces"
+    fi
     cd "$workdir"
     exec env -i \
       PATH=/usr/bin:/bin \
@@ -141,7 +182,7 @@ case "$isolation" in
       LANG=C.UTF-8 \
       PUDU_LIB="$library" \
       GHCRTS="$heap" \
-      "$compiler" "${command_line[@]}"
+      "$compiler" --RTS "${command_line[@]}"
     ;;
   *)
     refuse "isolation must be bwrap, confined, or none, not '$isolation'"

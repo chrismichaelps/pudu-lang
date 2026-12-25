@@ -1,0 +1,436 @@
+.playground,
+.playground-app,
+.playground-panes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.playground > pudu-island {
+  display: contents;
+}
+
+.playground-notice {
+  margin: 0;
+  padding: 10px var(--gutter);
+  background: var(--warn-soft);
+}
+
+.playground-app {
+  margin: 0;
+  background: #1b1b1b;
+}
+
+.playground-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px var(--gutter) 8px calc(var(--gutter) - 12px);
+  border-bottom: 1px solid var(--line);
+}
+
+.tool {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tool:hover {
+  background: var(--soft);
+  color: #fff;
+}
+
+.tool[aria-disabled="true"] {
+  color: var(--faint);
+  cursor: default;
+}
+
+.tool:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+.tool .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.tool-run {
+  min-width: 106px;
+  margin-left: 12px;
+  background: var(--accent);
+}
+
+.tool-run:hover {
+  background: var(--accent-hover);
+}
+
+.tool-run .icon path {
+  fill: currentColor;
+}
+
+.tool-select {
+  max-width: 220px;
+  min-height: 40px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: var(--round);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tool-select:hover {
+  background: var(--soft);
+}
+
+.tool-select option {
+  background: var(--surface);
+}
+
+.tool-field {
+  flex: 10 1 120px;
+  min-width: 120px;
+  max-width: 290px;
+  min-height: 40px;
+  margin-left: 12px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+}
+
+.tool-field:hover {
+  border-color: var(--line-strong);
+}
+
+.tool-field::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.tool-status {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-status.is-errors {
+  color: var(--bad);
+  cursor: pointer;
+}
+
+.tool-status.is-warnings {
+  color: var(--warn);
+  cursor: pointer;
+}
+
+.tool-scripted {
+  display: none;
+}
+
+.has-playground-script .tool-scripted {
+  display: inline-flex;
+}
+
+.has-playground-script .tool-open {
+  display: none;
+}
+
+/* Help opens upwards from the corner of the editor. */
+.tool-help {
+  position: absolute;
+  z-index: 5;
+  right: var(--gutter);
+  bottom: 22px;
+}
+
+.tool-help summary {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: #1b1b1b;
+  font-size: 1.125rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tool-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-help summary:hover {
+  border-color: #fff;
+}
+
+/* It stands beside its button in the window's corner, whatever height the
+   output has left the editor. */
+.tool-help-panel {
+  position: fixed;
+  right: calc(var(--gutter) + 52px);
+  bottom: 22px;
+  width: min(460px, calc(100vw - 2 * var(--gutter) - 52px));
+  max-height: calc(100dvh - 160px);
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: .875rem;
+}
+
+.tool-help-panel h2 {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+}
+
+.tool-help-panel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.tool-help-panel dt {
+  font-weight: 600;
+}
+
+.tool-help-panel dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.tool-help-panel p {
+  margin: 14px 0 0;
+}
+
+.tool-help-limits {
+  color: var(--muted);
+}
+
+.playground-splitter {
+  flex: 0 0 7px;
+  background: #303136;
+}
+
+.playground-splitter:has(+ .playground-output[hidden]) {
+  display: none;
+}
+
+.has-playground-script .playground-splitter {
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.playground-splitter:hover {
+  background: var(--line-strong);
+}
+
+.playground-output {
+  position: relative;
+  display: flex;
+  flex: 0 0 var(--output, 35%);
+  min-height: 0;
+  background: #303136;
+}
+
+.playground-output[hidden] {
+  display: none;
+}
+
+.playground-printed {
+  flex: 1;
+  min-width: 0;
+  padding: 12px calc(var(--gutter) + 60px) 24px var(--gutter);
+  overflow: auto;
+}
+
+.playground-close {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: var(--gutter);
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: #1b1b1b;
+  color: #fff;
+  cursor: pointer;
+}
+
+.playground-close:hover {
+  background: #000;
+}
+
+.playground-status,
+.playground-meaning,
+.playground-empty {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.playground-status.is-ok {
+  color: var(--good);
+}
+
+.playground-status.is-failed {
+  color: var(--bad);
+}
+
+.playground-status.is-refused {
+  color: var(--warn);
+}
+
+.playground-status.is-running::after {
+  content: "";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-left: 8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: playground-spin .7s linear infinite;
+}
+
+@keyframes playground-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.playground-stream {
+  margin: 0 0 12px;
+  background: none;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--editor-size, 16px);
+  line-height: var(--editor-line, 24px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.playground-stream code {
+  font: inherit;
+}
+
+.playground-stream.is-errors {
+  color: var(--bad);
+}
+
+.playground-share {
+  padding: 12px var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.playground-share label,
+.playground-share p {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+
+.is-resizing,
+.is-resizing * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+
+@media (max-width: 1160px) {
+  .playground-toolbar {
+    padding-right: calc(var(--gutter) - 6px);
+  }
+
+  .tool-select {
+    max-width: 170px;
+  }
+}
+
+@media (max-width: 960px) {
+  .tool-status {
+    display: none;
+  }
+
+  .tool-field {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+
+  .tool-select {
+    flex: 1 1 140px;
+    max-width: none;
+  }
+
+  .tool-run {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .tool {
+    padding: 0 9px;
+  }
+
+  .tool[id="playground-copy-link"] .icon,
+  .tool[id="playground-share"] .icon {
+    display: none;
+  }
+
+  .tool-select,
+  .tool-field {
+    flex: 1 1 42%;
+    margin-left: 0;
+  }
+
+  .tool-run {
+    flex: 1 1 auto;
+    margin-left: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .playground-output {
+    animation: playground-open .18s ease-out;
+  }
+
+  @keyframes playground-open {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playground-status.is-running::after {
+    animation: none;
+  }
+}

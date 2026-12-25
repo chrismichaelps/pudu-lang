@@ -9,11 +9,11 @@ aliases: [Package file icons]
 
 The source tree uses a local Pudu icon copied from `editors/vscode/icons/pudu-file.png` and SVG
 icons for Markdown, TOML, JSON, YAML, JavaScript, CSS, HTML, and text files from
-[vscode-icons](https://github.com/vscode-icons/vscode-icons), under its MIT license retained
+[vscode-icons](https://github.com/vscode-icons/vscode-icons), under its MIT license retained. The licence file is `LICENSE-vscode-icons.txt`; its name carries an extension so it is served as text
 beside the assets. Unknown file types use the text icon. Files are selected by extension on the
 server; the icon is decorative and the adjacent filename remains the accessible label.
 
-See [[website View Packages Source]] · [[website stylesheet]].
+See [[website View Packages Source]] · [[website public styles]].
 
 ## Grill Log
 

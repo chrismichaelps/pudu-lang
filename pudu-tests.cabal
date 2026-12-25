@@ -1,6 +1,6 @@
 cabal-version:      3.12
 name:               pudu-tests
-version:            0.1.4
+version:            0.1.5
 synopsis:           Repository regression suite for the Pudu language
 description:        Repository-only compiler, runtime, tooling, and standard-library regression tests.
 category:           Testing
@@ -46,6 +46,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.LifecycleSpec
     Pudu.Cli.InitSpec
     Pudu.PackageSpec
+    Pudu.Cli.JudgeSpec
     Pudu.Cli.LintSpec
     Pudu.LintSpec
     Pudu.DecimalLiteralSpec
@@ -88,6 +89,7 @@ test-suite pudu-test
     Pudu.Backend.WideFrameSpec
     Pudu.Backend.BrokenPipeSpec
     Pudu.Cli.MemorySpec
+    Pudu.Cli.UsageSpec
     Pudu.Backend.NativeSpec
     Pudu.Backend.LedgerSpec
     Pudu.Backend.AssetsSpec
@@ -161,6 +163,7 @@ test-suite pudu-test
     Pudu.Compiler.EntrySpec
     Pudu.Compiler.LiteralsSpec
     Pudu.Compiler.ProgramSpec
+    Pudu.Compiler.VerdictSpec
     Pudu.Compiler.Program.AuthenticationSpec
     Pudu.Compiler.Program.Common
     Pudu.Compiler.Program.CacheSpec
@@ -270,7 +273,7 @@ test-suite pudu-test
     containers >=0.7 && <0.8,
     directory >=1.3 && <1.4,
     filepath >=1.4 && <1.6,
-    pudu ==0.1.4,
+    pudu ==0.1.5,
     QuickCheck >=2.15 && <2.17,
     temporary >=1.3 && <1.4,
     process >=1.6 && <1.7,

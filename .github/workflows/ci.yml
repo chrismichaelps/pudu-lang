@@ -257,7 +257,7 @@ jobs:
           bash website/scripts/generate-catalog.sh "$PUDU"
           "$PUDU" check $(find website/src -name '*.pudu')
           "$PUDU" fmt --check website/src website/playground/examples
-          "$PUDU" test website/src/Test/Website.pudu website/src/Test/Application.pudu website/src/Test/Playground.pudu website/src/Test/PackageSearch.pudu website/src/Test/Markdown.pudu website/src/Test/Declarations.pudu website/src/Test/LivePackages.pudu website/src/Test/LivePages.pudu
+          "$PUDU" test website/src/Test/Website.pudu website/src/Test/Application.pudu website/src/Test/Playground.pudu website/src/Test/PackageSearch.pudu website/src/Test/Blog.pudu website/src/Test/Markdown.pudu website/src/Test/Declarations.pudu website/src/Test/Presentation.pudu website/src/Test/LivePackages.pudu website/src/Test/LivePages.pudu
       # The Linguist check reads every Pudu source, the website's among them,
       # so it runs where the website's packages are installed.
       - name: Verify the Linguist submission is consistent

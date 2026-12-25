@@ -48,10 +48,23 @@ export const SECTIONS: Array[Section] = [
   Section{id: "mobile", title: "Mobile", lead: "Native iOS and Android applications, platform views, navigation, gestures, sensors, and custom native plugins.", modules: [
       "Std.Mobile", "Std.Android"
     ] },
+  Section{id: "native", title: "Native systems", lead: "The host beneath a program: C and POSIX interfaces, each operating system's own calls, the processor, and memory-mapped hardware.", modules: [
+      "Std.Os", "Std.C", "Std.Posix", "Std.Linux", "Std.Darwin", "Std.Bsd", "Std.Windows", "Std.Arch", "Std.Embedded", "Std.Sys"
+    ] },
   Section{id: "testing", title: "Testing and measuring", lead: "Suites that `pudu test` runs, generated properties, and benchmarks.", modules: [
       "Std.Test", "Std.Bench"
     ] }
 ]
+
+/// The section a module belongs to: its own, or its nearest family's.
+export fn sectionOf(moduleName: Str) -> Option[Section] {
+  let parts = moduleName.split(".")
+  for shorter in 0..parts.length() {
+    let family = parts.slice(0, parts.length() - shorter).join(".")
+    for section in SECTIONS { if section.modules.contains(family) { return Some(section) } }
+  }
+  None
+}
 
 /// One sentence for each module a section opens with.
 export const SUMMARIES: Map[Str, Str] = mapOf([
@@ -180,6 +193,16 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Mobile", "Native iOS and Android applications, views, navigation, sensors, and plugins."),
     ("Std.Audio", "Exact PCM audio, processing graphs, and device playback."),
     ("Std.Video", "Exact video timing and tracks."),
+    ("Std.Os", "Which operating system the program runs on, and its common services."),
+    ("Std.C", "The C standard library's types, limits, errors, and calls."),
+    ("Std.Posix", "POSIX processes, files, memory maps, signals, sockets, and time."),
+    ("Std.Linux", "Linux-only interfaces such as epoll."),
+    ("Std.Darwin", "macOS and iOS kernel interfaces such as Mach time."),
+    ("Std.Bsd", "BSD kernel interfaces such as kqueue."),
+    ("Std.Windows", "Win32 memory, handles, and system calls."),
+    ("Std.Arch", "The processor's architecture and instruction-set extensions."),
+    ("Std.Embedded", "Memory-mapped hardware registers at fixed addresses."),
+    ("Std.Sys", "The native errors and shim shared by the systems modules."),
     ("Std.Test", "Test suites and generated properties."),
     ("Std.Bench", "Measuring how long code takes.")
   ])

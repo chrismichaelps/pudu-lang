@@ -1,0 +1,111 @@
+.signature {
+  display: block;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--code);
+  font-family: var(--mono);
+  font-size: .9rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-block {
+  margin: 1.25em 0;
+  padding: 16px 18px;
+  border-radius: var(--round);
+  background: var(--code);
+  color: var(--ink);
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: .875rem;
+  line-height: 1.6;
+}
+
+.code-block code {
+  font: inherit;
+  white-space: pre;
+}
+
+.code-figure {
+  position: relative;
+  margin: 1.25em 0;
+}
+
+.code-figure .code-block {
+  margin: 0;
+  padding-top: 42px;
+}
+
+.code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-height: 30px;
+  padding: 3px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.code-copy:hover {
+  background: var(--soft);
+}
+
+.code-copy[hidden] {
+  display: none;
+}
+
+.code-label {
+  position: absolute;
+  top: 9px;
+  left: 18px;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.tok-keyword {
+  color: var(--tok-keyword);
+}
+.tok-literal {
+  color: var(--tok-literal);
+}
+.tok-number {
+  color: var(--tok-literal);
+}
+.tok-string {
+  color: var(--tok-string);
+}
+.tok-escape {
+  color: var(--tok-escape);
+}
+.tok-interpolation {
+  color: var(--tok-escape);
+}
+.tok-comment {
+  color: var(--tok-comment);
+}
+.tok-doc {
+  color: var(--tok-comment);
+}
+.tok-type {
+  color: var(--tok-type);
+}
+.tok-constant {
+  color: var(--tok-constant);
+}
+.tok-function {
+  color: var(--tok-function);
+}
+.tok-label {
+  color: var(--tok-constant);
+}
+.tok-operator {
+  color: var(--tok-operator);
+}
