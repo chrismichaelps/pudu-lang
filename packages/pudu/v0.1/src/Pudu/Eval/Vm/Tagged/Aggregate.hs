@@ -1,5 +1,5 @@
 {-| @Eval.Vm.Tagged.Aggregate — Layer 3: arrays, records, tuples, Options and
-    integer-keyed maps. Reads lower to field, element and table lookups.
+    maps. Reads lower to field, element and table lookups.
     An aggregate inside another is shared: reading one borrows the register it
     is read into, and storing one borrows the register it came from. Writes
     change a register's storage in place, so they lower only on a register the
@@ -17,6 +17,9 @@ module Pudu.Eval.Vm.Tagged.Aggregate
   , emitMethodCall
   , emitRecord
   , emitTuple
+  , owning
+  , settled
+  , storedAs
   ) where
 
 import Data.List (sort)
@@ -26,15 +29,15 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.Word (Word16)
+import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Eval (..), Evaluator (..), integerKindAt, lookupName, envRecordFields)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp)
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedMethod)
 import Pudu.Eval.Vm.Tagged.Isa
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind)
-import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind, sharesStorage)
+import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns, rootName)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
@@ -50,39 +53,67 @@ alloc1 kind emit st = do
   (rDst, st1) <- tAlloc st
   pure (rDst, kind, emit rDst st1)
 
+{-| What becomes of an array or record read out of another: the register keeps
+    it, or the next read passes through it and it is not read again. -}
+data Use = Kept | Passing
+
 emitMember :: Emitter -> Layout -> Span -> Located Expression -> Text -> TState -> Evaluator (Maybe Emitted)
-emitMember em layout sp target field st = do
-  base <- emExpr em layout target st
+emitMember = emitMemberFor Kept
+
+emitMemberFor :: Use -> Emitter -> Layout -> Span -> Located Expression -> Text -> TState -> Evaluator (Maybe Emitted)
+emitMemberFor use em layout sp target field st = do
+  base <- emitPassing em layout target st
   pure $ case base of
     Just (rRec, KindRecord _ fields, st1) -> do
       (idx, kind) <- Map.lookup field fields
-      heldTwice <$> alloc1 kind (\d -> tEmit (Just sp) opGetField d rRec (fromIntegral idx)) st1
+      fieldAt use sp rRec idx kind st1
     Just (rTup, KindTuple kinds, st1) -> do
       idx <- readMaybe (Text.unpack field)
-      tupleAt sp rTup kinds idx st1
+      tupleAt use sp rTup kinds idx st1
     _ -> Nothing
 
-tupleAt :: Span -> Word16 -> [TaggedKind] -> Int -> TState -> Maybe Emitted
-tupleAt sp rTup kinds idx st
-  | idx >= 0 && idx < length kinds =
-      heldTwice <$> alloc1 (kinds !! idx) (\d -> tEmit (Just sp) opGetField d rTup (fromIntegral idx)) st
+fieldAt :: Use -> Span -> Word16 -> Int -> TaggedKind -> TState -> Maybe Emitted
+fieldAt use sp base idx kind = readInner use (keptField kind) opViewField kind (\op d -> tEmit (Just sp) op d base (fromIntegral idx))
+
+tupleAt :: Use -> Span -> Word16 -> [TaggedKind] -> Int -> TState -> Maybe Emitted
+tupleAt use sp rTup kinds idx st
+  | idx >= 0 && idx < length kinds = fieldAt use sp rTup idx (kinds !! idx) st
   | otherwise = Nothing
 
+readInner :: Use -> Word8 -> Word8 -> TaggedKind -> (Word8 -> Word16 -> TState -> TState) -> TState -> Maybe Emitted
+readInner use keeping viewing kind instruction st = case use of
+  Passing | sharesStorage kind -> alloc1 kind (instruction viewing) st
+  _ -> heldTwice <$> alloc1 kind (instruction keeping) st
+
+{-| The value a read goes through. A field or element of a name in the layout is
+    passed through without counting as held; anything else is evaluated as usual. -}
+emitPassing :: Emitter -> Layout -> Located Expression -> TState -> Evaluator (Maybe Emitted)
+emitPassing em layout located@(Located sp expr) st = case expr of
+  MemberExpression target (Located _ field) | rooted target -> emitMemberFor Passing em layout sp target field st
+  IndexExpression target index | rooted target, settled [index] -> emitIndexFor Passing em layout sp target index st
+  _ -> emExpr em layout located st
+ where
+  rooted target = maybe False (`Map.member` layout) (rootName target)
+
 emitIndex :: Emitter -> Layout -> Span -> Located Expression -> Located Expression -> TState -> Evaluator (Maybe Emitted)
-emitIndex em layout sp target index st = do
-  base <- (>>= holdAcross [index]) <$> emExpr em layout target st
+emitIndex = emitIndexFor Kept
+
+emitIndexFor :: Use -> Emitter -> Layout -> Span -> Located Expression -> Located Expression -> TState -> Evaluator (Maybe Emitted)
+emitIndexFor use em layout sp target index st = do
+  base <- (>>= holdAcross [index]) <$> (if settled [index] then emitPassing else emExpr) em layout target st
   case base of
     Just (rArr, KindArray element, st1) | element /= KindPending -> do
       ix <- emExpr em layout index st1
       pure $ case ix of
-        Just (rIdx, KindInt _, st2) -> heldTwice <$> alloc1 element (\d -> tEmit (Just (locatedSpan index)) opArrayGet d rArr rIdx) st2
+        Just (rIdx, KindInt _, st2) ->
+          readInner use (keptItem element) opViewItem element (\op d -> tEmit (Just (locatedSpan index)) op d rArr rIdx) st2
         _ -> Nothing
     Just (rTup, KindTuple kinds, st1) -> case locatedValue index of
-      LiteralExpression (Tree.ResolvedInteger _ n) -> pure (tupleAt sp rTup kinds (fromInteger n) st1)
+      LiteralExpression (Tree.ResolvedInteger _ n) -> pure (tupleAt use sp rTup kinds (fromInteger n) st1)
       LiteralExpression lit@(Tree.IntegerValue _) -> do
         selected <- integerKindAt (locatedSpan index)
         pure $ case integerLiteralValue selected lit of
-          IntValue _ n -> tupleAt sp rTup kinds (fromInteger n) st1
+          IntValue _ n -> tupleAt use sp rTup kinds (fromInteger n) st1
           _ -> Nothing
       _ -> pure Nothing
     _ -> pure Nothing
@@ -91,7 +122,7 @@ emitMethodCall
   :: Emitter -> Layout -> Span -> Located Expression -> Text -> [Located Expression] -> TState
   -> Evaluator (Maybe Emitted)
 emitMethodCall em layout sp target method args st = do
-  base <- (>>= holdAcross args) <$> emExpr em layout target st
+  base <- (>>= holdAcross args) <$> (if measured then emitPassing else emExpr) em layout target st
   case base of
     Nothing -> pure Nothing
     Just received@(r, kind, st1) -> case (kind, method, args) of
@@ -116,6 +147,7 @@ emitMethodCall em layout sp target method args st = do
       (KindSum _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       _ -> pure Nothing
  where
+  measured = null args && method `elem` ["length", "isEmpty"]
   measure opc r = alloc1 platformInt (\d -> tEmit (Just sp) opc d r 0)
   empty opc r cur = do
     (rLen, _, cur1) <- measure opc r cur
@@ -254,7 +286,7 @@ emitArrayAssign em layout sp nm pos element rhs st0
   st = owning pos st0
   lowerSet idx val = emitIndexAssign em layout sp pos element idx "=" val st
 
-{-| An array register about to be written in place. A borrowed one is first
+{-| An array or record register about to be written in place. A borrowed one is first
     given storage of its own, so the write reaches no other name; it stays
     borrowed, since a branch not taken leaves it shared. A pinned register is
     never handed here. -}
@@ -300,9 +332,9 @@ compoundBase op = Map.lookup op (Map.fromList [("+=", "+"), ("-=", "-"), ("*=", 
 emitFieldAssign
   :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Text -> Text -> Located Expression -> TState
   -> Evaluator (Maybe TState)
-emitFieldAssign em layout sp pos held field op rhs st = case held of
+emitFieldAssign em layout sp pos held field op rhs st0 = case held of
   KindRecord owner fields
-    | isOwned pos st, settled [rhs], Just (idx, fieldKind) <- Map.lookup field fields -> do
+    | not (isPinned pos st0), settled [rhs], Just (idx, fieldKind) <- Map.lookup field fields -> do
         emitted <- emExpr em layout rhs st
         pure $ do
           (rVal, kind, st1) <- emitted >>= combined idx fieldKind
@@ -313,6 +345,7 @@ emitFieldAssign em layout sp pos held field op rhs st = case held of
             else Nothing
   _ -> pure Nothing
  where
+  st = owning pos st0
   combined idx fieldKind emitted = case compoundBase op of
     Nothing -> storedAs fieldKind emitted
     Just base -> do

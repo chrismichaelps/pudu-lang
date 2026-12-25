@@ -97,6 +97,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Vm Tagged Inputs]] — arrays kept between entries of a run, found by identity (#1363).
 - [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Variant]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, variants of Option and declared sums, emission, and fallback reasons (#1212, #1351).
 - [[Eval Vm Tagged Qualified]] — functions and scalar constants written as `Owner.name`, looked up as paths (#1358).
+- [[Eval Vm Tagged Path]] — writes into an array or record inside another, and the push or pop of such an array, in place.
 - [[Eval Vm Tagged Reclaim]] — whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360).
 - [[Eval Vm Tagged Text]] — `display` and `show` of an integer or `Bool`, and `display` of text, lowered to STR_OF (#1360).
 - [[Eval Vm Tagged Function]] — a whole function that calls itself, planned as one region with frames of one width (#1212).
@@ -107,6 +108,8 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Test Eval Whole Slot]] — a loop that moves a value with a length or tag moves its header with its payload, against the evaluator and the interpreter.
 - [[Test Eval Nested Values]] — loops over arrays, records and tuples that hold one another, against the evaluator.
 - [[Test Eval Variant Values]] — variants with several parts, `Result` with `?`, nested patterns, and values that hold their own type, against the evaluator.
+- [[Test Eval Map Values]] — maps keyed by text, characters or integers, values of any kind, `toInt` on text, and writes whose value assigns, against the evaluator.
+- [[Test Eval Nested Writes]] — writes, pushes and pops into an array or record inside another, and values given away before a write, against the evaluator.
 - [[Test Eval Shared Storage]] — names that share one array or record inside a loop never see each other's writes, against the evaluator.
 - [[Eval Vm Residency Tests]] — every corpus loop runs inside a register VM; shapes that do not are listed in `knownGaps` (#1212).
 - [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.

@@ -27,7 +27,7 @@ import Pudu.Eval.Env (Evaluator, integerKindAt)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Tagged.Isa 
-  ( opCmpEq, opCmpLe, opCmpLt, opGetField, opGetPayload, opGetTag, opGetVariantField, opJmp, opJnz, opJz, opMov
+  ( opCmpEq, opCmpLe, opCmpLt, opGetPayload, opGetTag, opGetVariantField, opJmp, opJnz, opJz, opMov
   , opStrEq, opUcmpLe, opUcmpLt )
 import Pudu.Eval.Vm.Tagged.Reason (patternBinders)
 import Pudu.Eval.Vm.Tagged.Variant (tagCount, tagTest, variantIn)
@@ -265,7 +265,7 @@ armTest sp scrutinee@(Scrutinee rS kS mTag) (Located patternSpan pattern) st = c
   (ConstructorPattern (ModuleName segments) items, _)
     | Just (owner, _) <- variantIn kS, Just label <- constructor owner segments -> variant label items
   (TuplePattern items, KindTuple kinds)
-    | length items == length kinds -> parts CoverAll [] [Part item kind (field at) | (at, item, kind) <- zip3 [0 ..] items kinds] st
+    | length items == length kinds -> parts CoverAll [] [Part item kind (field kind at) | (at, item, kind) <- zip3 [0 ..] items kinds] st
   (RecordPattern _ fields _, KindRecord _ kinds)
     | Just fieldParts <- traverse (fieldPart kinds) fields -> parts CoverAll [] fieldParts st
   (AlternativePattern options, _)
@@ -289,10 +289,10 @@ armTest sp scrutinee@(Scrutinee rS kS mTag) (Located patternSpan pattern) st = c
       _ -> Nothing
   _ -> pure Nothing
  where
-  field at d = tEmit (Just sp) opGetField d rS (fromIntegral (at :: Int))
+  field kind at d = tEmit (Just sp) (keptField kind) d rS (fromIntegral (at :: Int))
   fieldPart kinds (Located fieldSpan (FieldPattern name value)) = do
     (at, kind) <- Map.lookup (locatedValue name) kinds
-    pure (Part (maybe (Located fieldSpan (BindingPattern name)) id value) kind (field at))
+    pure (Part (maybe (Located fieldSpan (BindingPattern name)) id value) kind (field kind at))
 
   -- The word a literal of the scrutinee's kind is compared as.
   numbered lit = case (lit, kS) of

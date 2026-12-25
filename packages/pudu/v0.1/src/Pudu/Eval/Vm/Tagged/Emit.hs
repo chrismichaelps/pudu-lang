@@ -21,6 +21,7 @@ import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, isNested, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
+import Pudu.Eval.Vm.Tagged.Path (emitPathAssign, emitPathGrow, isDeep)
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Text (emitShown, shownNames)
@@ -240,14 +241,17 @@ emitStmt layout located@(Located sp expr) st = case expr of
   BinaryExpression (Located _ (NameExpression (nm :| []))) op rhs
     | Just entry@(pos, _) <- Map.lookup nm layout, op `elem` assignmentOps ->
         assign (fromIntegral pos) (kindOf st entry) nm op rhs
-  BinaryExpression (Located _ (MemberExpression (Located _ (NameExpression (nm :| []))) (Located _ field))) op rhs
+  BinaryExpression target "=" rhs | isDeep target -> do
+    grown <- emitPathGrow emitter layout target rhs st
+    maybe (emitPathAssign emitter layout target rhs st) (pure . Just) grown
+  BinaryExpression target@(Located _ (MemberExpression (Located _ (NameExpression (nm :| []))) (Located _ field))) op rhs
     | Just entry@(pos, _) <- Map.lookup nm layout, op `elem` assignmentOps ->
-        emitFieldAssign emitter layout sp (fromIntegral pos) (kindOf st entry) field op rhs st
-  BinaryExpression (Located _ (IndexExpression (Located _ (NameExpression (nm :| []))) idx)) op rhs
+        growingFirst target op rhs (emitFieldAssign emitter layout sp (fromIntegral pos) (kindOf st entry) field op rhs st)
+  BinaryExpression target@(Located _ (IndexExpression (Located _ (NameExpression (nm :| []))) idx)) op rhs
     | Just entry@(pos, _) <- Map.lookup nm layout
     , KindArray element <- kindOf st entry
     , op `elem` assignmentOps ->
-        emitIndexAssign emitter layout sp (fromIntegral pos) element idx op rhs st
+        growingFirst target op rhs (emitIndexAssign emitter layout sp (fromIntegral pos) element idx op rhs st)
   LoopExpression Nothing body -> emitLoop emitter layout sp body st
   WhileLetExpression Nothing pattern subject body -> emitLoop emitter layout sp (whileLetBody sp pattern subject body) st
   WhileExpression Nothing cond body -> emitWhile emitter layout sp cond body st
@@ -261,6 +265,9 @@ emitStmt layout located@(Located sp expr) st = case expr of
   BlockExpression blk -> fmap snd <$> emitBlock layout blk st
   _ -> fmap (\(_, _, s) -> s) <$> emitExpr layout located st
  where
+  growingFirst target op rhs otherwise'
+    | op == "=" = emitPathGrow emitter layout target rhs st >>= maybe otherwise' (pure . Just)
+    | otherwise = otherwise'
   assign pos kDst nm op rhs = case (kDst, compoundOf op) of
     (_, Just base)
       | isCopiedKind kDst -> do

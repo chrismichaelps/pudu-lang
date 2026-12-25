@@ -83,7 +83,7 @@ Resolved 2026-12-25.
 
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]]
 
 ## Inlined callees (#1212)
 
@@ -185,3 +185,24 @@ Resolved 2026-12-25.
 - **Q:** Why does the repetition end? **A:** Sharing only grows over the registers the loop began with, and a kind only
   gains parts. Each lowering either adds a register or fills part of a kind, so a lowering that changes neither
   is the last.
+
+## Kept reads of nested storage
+
+`keptField` and `keptItem` choose the opcode that reads a field or an element into a register that keeps it. A kind
+that shares storage is read with KEEP_FIELD or KEEP_ITEM, which clears the mark on the slot. Any other kind is read with
+the plain read. Each caller in [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Branch]] and [[Eval Vm Tagged Loops]] uses
+these two functions, so the choice is made in one place.
+
+The finished program passes through `withoutOwning` from [[Eval Vm Tagged Isa]] before it is laid out. A region with no
+OWN instruction has no marks to read, so its VIEW and KEEP reads are written as the plain reads.
+
+## Resolved Grill Log (marks in the slot)
+
+Resolved 2026-12-25.
+
+- **Q:** Why does a mark live in the slot and not in the register? **A:** A register holds one reading of a value, and
+  several registers may read one slot. The fact that matters is whether anything else points at the storage, and that
+  is a fact about the slot, since the slot is the one pointer the program may write. A mark in a register would be
+  copied by a move and left behind by a store into the slot, so the register and the slot could disagree. Keeping the
+  mark in the slot means a store, a copy or a separation changes the one place the fact is kept. Registers never carry
+  the mark, so every read through a register sees the plain kind.

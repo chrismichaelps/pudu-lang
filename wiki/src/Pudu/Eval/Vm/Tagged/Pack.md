@@ -27,17 +27,18 @@ executes. Reading back runs after it halts, for the writeback. It imports [[Eval
 | record | owner, declared field order, each field packed in order behind the slot, so a field may be text, an array or another record |
 | `Option` | `VARIANT` value, tag 0 for `None`, tag 1 for `Some`, payload the 64-bit bits of a flat part |
 | declared sum, `Result` | `VARIANT` value, tag the variant's position in declaration order; one flat part in the payload, otherwise the parts behind the slot as a record |
-| map | kind 10 (MAP), `len` the entry count, pointer to `pudu_map_t` |
+| map | kind 10 (MAP), `len` the entry count, pointer to the map header; each entry's key and value are slots of the same buffer, with the storage behind them |
 
-A map is packed unindexed: `cap` is zero and `slots` holds the entries in key order. The first map
-operation inside the VM builds the open-addressing index in the arena. Keys are any classified integer
-kind; values are any scalar.
+A map is packed unindexed: `cap` is zero and `slots` holds the entries in key order. The header, the entry
+slots, and the storage behind every key and value share one buffer, so a map and its text are one allocation.
+The first map operation inside the VM builds the open-addressing index in the arena. Keys are a whole number, a
+character or text. Values are of any kind that may stand inside another.
 
 ## Writeback
 
 The writeback rebuilds each outer name from its register:
 
-- a map is rebuilt in key order,
+- a map is rebuilt in key order, each key and value read at the kind it was packed with,
 - an `Option` becomes `Some` or `None`, and a sum becomes the variant its tag names, with its parts read at the kinds it was packed with,
 - a record keeps its owner and declared field order,
 - an array keeps the element kind the region produced, and any classified element kind is allowed.
@@ -68,6 +69,12 @@ Resolved 2026-12-25.
 Resolved 2026-12-25.
 
 - **Q:** Why pack the parts of a variant behind its slot rather than widen the slot? **A:** A slot is one fixed size, and a copied kind must not carry storage with it. Parts behind the slot are sized by `storageOf`, so the same packing and writeback code covers every variant.
+
+Resolved 2026-12-25.
+
+- **Q:** Why put a map's keys and values in the same buffer as its header? **A:** A region reads the entries in order, and
+  a long text key or value is read where it lies. One buffer has one owner, so a map and everything behind its keys and
+  values need one allocation, not one for each key and value.
 
 ## Referenced by
 

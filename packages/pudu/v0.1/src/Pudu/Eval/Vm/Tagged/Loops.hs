@@ -174,7 +174,7 @@ emitForArray em layout sp mVar arrExpr body st
               Nothing -> pure (Just (layout, st5))
               Just nm -> pure $ do
                 (rElem, st6) <- tAlloc st5
-                let (_, _, st7) = heldTwice (rElem, element, tEmit (Just sp) opArrayGet rElem rArr rIdx st6)
+                let (_, _, st7) = heldTwice (rElem, element, tEmit (Just sp) (keptItem element) rElem rArr rIdx st6)
                 pure (Map.insert nm (fromIntegral rElem, element) layout, st7)
             case bound of
               Nothing -> pure Nothing

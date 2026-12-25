@@ -64,8 +64,8 @@ on every run. An array literal whose items are all constants lowers as a constan
 ## Dependencies and consumers
 
 Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Call]],
-[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], and [[Eval Vm Tagged Kind]]. Consumed by
-[[Eval Vm Tagged]].
+[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Path]], and [[Eval Vm Tagged Kind]].
+Consumed by [[Eval Vm Tagged]].
 
 ## Resolved Grill Log
 
@@ -121,3 +121,13 @@ A call to `display` or `show` whose argument is a value of the tagged engine is 
 - `value?` lowers through `emitTry` in [[Eval Vm Tagged Branch]], and a `let` with a pattern lowers through `emitLetPattern`. If either does not lower, the block is refused.
 - A `Char` literal is an integer constant of kind `KindChar`.
 - `None`, `Some(e)`, and a declared sum's constructors, with or without parts, are built by [[Eval Vm Tagged Variant]].
+
+## Writes into a nested place
+
+An `=` whose target is a chain of fields and elements is handled first. When the target is two or more steps from its
+name, `emitPathGrow` is tried for a push or pop of the same place, then `emitPathAssign` for a plain store, both from
+[[Eval Vm Tagged Path]]. A one-step field or element target tries `emitPathGrow` first and falls back to the one-step
+writes of [[Eval Vm Tagged Aggregate]]. Compound assignments to a nested place are not planned here.
+
+Indexes of a nested place are evaluated before the value, as in [[Eval Vm Tagged Path]]. A write the planner declines
+returns `Nothing`, and the statement falls back as any other construct does.

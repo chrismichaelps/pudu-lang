@@ -133,3 +133,9 @@ Resolved 2026-12-25.
 - **Q:** Why must a kind filled late reach the first instructions of the loop? **A:** The first lowering planned those
   reads with the kind the name began with. Only a second lowering that starts with the filled kind plans them for the
   value the next turn actually holds.
+
+## Element read with its mark
+
+An element that `for` reads out of an array is read with `keptItem`, from [[Eval Vm Tagged State]]. An element whose kind
+shares storage is read with KEEP_ITEM, which clears the mark on its slot, and any other element with ARRAY_GET. The
+element register is held twice as described above.

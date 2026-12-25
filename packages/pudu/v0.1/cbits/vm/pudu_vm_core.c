@@ -379,6 +379,44 @@ static inline int pudu_val_variant_eq(const pudu_val_t *a, const pudu_val_t *b) 
   return a->len == b->len && a->as.i == b->as.i;
 }
 
+/* Gives an array or record storage of its own. What stands behind its items is
+   then reached from both, so no item of either is marked sole any more. */
+static inline pudu_vm_fault_t pudu_val_separate(pudu_arena_t *arena, pudu_val_t *val) {
+  if (val->len == 0U) return PUDU_VM_OK;
+  /* ARRAY_PUSH reads an arena array of length n >= 8 that is not a power
+     of two as holding room up to the next power of two. */
+  uint64_t cap = 8U;
+  while (cap < (uint64_t)val->len) cap <<= 1;
+  if (val->kind == PUDU_VAL_RECORD) cap = val->len;
+  pudu_val_t *items = (pudu_val_t *)pudu_arena_alloc(arena, (size_t)cap * sizeof(pudu_val_t));
+  if (PUDU_UNLIKELY(!items)) return PUDU_VM_OOM;
+  for (uint32_t i = 0; i < val->len; i++) {
+    if (PUDU_UNLIKELY(val->as.items[i].kind & PUDU_VAL_SOLE)) val->as.items[i].kind &= ~PUDU_VAL_SOLE;
+    items[i] = val->as.items[i];
+  }
+  val->as.items = items;
+  return PUDU_VM_OK;
+}
+
+enum { PUDU_INNER_VIEW = 0, PUDU_INNER_KEEP = 2, PUDU_INNER_OWN = 4 };
+
+/* An array or record read out of the slot that holds it, for one of the three
+   uses above; the register never carries the mark. */
+static inline pudu_vm_fault_t pudu_val_inner(pudu_arena_t *arena, int use, pudu_val_t *slot, pudu_val_t *out) {
+  int sole = (slot->kind & PUDU_VAL_SOLE) != 0U;
+  pudu_val_t held = *slot;
+  held.kind &= ~PUDU_VAL_SOLE;
+  if (use == PUDU_INNER_KEEP && sole) slot->kind = held.kind;
+  if (use == PUDU_INNER_OWN && !sole) {
+    pudu_vm_fault_t st = pudu_val_separate(arena, &held);
+    if (PUDU_UNLIKELY(st != PUDU_VM_OK)) return st;
+    *slot = held;
+    slot->kind |= PUDU_VAL_SOLE;
+  }
+  *out = held;
+  return PUDU_VM_OK;
+}
+
 /* Fixed-width integer and map instructions (51..66), shared by both
    dispatch forms of the tagged engine. */
 static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict fr, pudu_arena_t *arena) {
@@ -475,20 +513,33 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
       fr[dst] = pudu_val_str(joined, (uint32_t)total);
       return PUDU_VM_OK;
     }
-    case PUDU_OP_ARRAY_COPY: {
-      pudu_val_t *arr = &fr[dst];
-      if (PUDU_UNLIKELY(arr->kind != PUDU_VAL_ARRAY)) return PUDU_VM_BAD_OP;
-      if (arr->len == 0U) return PUDU_VM_OK;
-      /* ARRAY_PUSH reads an arena array of length n >= 8 that is not a power
-         of two as holding room up to the next power of two. */
-      uint64_t cap = 8U;
-      while (cap < (uint64_t)arr->len) cap <<= 1;
-      pudu_val_t *items = (pudu_val_t *)pudu_arena_alloc(arena, (size_t)cap * sizeof(pudu_val_t));
-      if (PUDU_UNLIKELY(!items)) return PUDU_VM_OOM;
-      memcpy(items, arr->as.items, (size_t)arr->len * sizeof(pudu_val_t));
-      arr->as.items = items;
+    case PUDU_OP_ARRAY_COPY:
+      if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY && fr[dst].kind != PUDU_VAL_RECORD)) return PUDU_VM_BAD_OP;
+      return pudu_val_separate(arena, &fr[dst]);
+    case PUDU_OP_VIEW_ITEM:
+    case PUDU_OP_KEEP_ITEM:
+    case PUDU_OP_OWN_ITEM: {
+      int64_t idx = fr[s2].as.i;
+      if (PUDU_UNLIKELY(idx < 0 || (uint64_t)idx >= (uint64_t)fr[s1].len)) return PUDU_VM_INDEX_OOB;
+      return pudu_val_inner(arena, PUDU_DECODE_OP(insn) - PUDU_OP_VIEW_ITEM, &fr[s1].as.items[idx], &fr[dst]);
+    }
+    case PUDU_OP_VIEW_FIELD:
+    case PUDU_OP_KEEP_FIELD:
+    case PUDU_OP_OWN_FIELD:
+      if (PUDU_UNLIKELY((uint32_t)s2 >= fr[s1].len)) return PUDU_VM_INDEX_OOB;
+      return pudu_val_inner(arena, PUDU_DECODE_OP(insn) - PUDU_OP_VIEW_FIELD, &fr[s1].as.items[s2], &fr[dst]);
+    case PUDU_OP_PUT_ITEM: {
+      int64_t idx = fr[s1].as.i;
+      if (PUDU_UNLIKELY(idx < 0 || (uint64_t)idx >= (uint64_t)fr[dst].len)) return PUDU_VM_INDEX_OOB;
+      fr[dst].as.items[idx] = fr[s2];
+      fr[dst].as.items[idx].kind |= PUDU_VAL_SOLE;
       return PUDU_VM_OK;
     }
+    case PUDU_OP_PUT_FIELD:
+      if (PUDU_UNLIKELY((uint32_t)s1 >= fr[dst].len)) return PUDU_VM_INDEX_OOB;
+      fr[dst].as.items[s1] = fr[s2];
+      fr[dst].as.items[s1].kind |= PUDU_VAL_SOLE;
+      return PUDU_VM_OK;
     case PUDU_OP_STR_OF: return pudu_val_text_of(arena, fr[s1].as.i, s2, &fr[dst]);
     case PUDU_OP_STR_SCALARS:
       if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
@@ -610,7 +661,9 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended,               /* 67..69 */
     &&t_bytes_at, &&t_variant_eq,                           /* 70..71 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 72..75 */
-    &&t_extended, &&t_extended                              /* 76..77 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 76..79 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 80..83 */
+    &&t_extended, &&t_extended                              /* 84..85 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

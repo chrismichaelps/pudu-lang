@@ -62,7 +62,8 @@ target word = fromIntegral ((word `shiftR` 8) .&. 0xFFFF)
     turn, and calls, whose instructions are not the body's. -}
 sharingOps :: Set Word8
 sharingOps = Set.fromList
-  [opSetField, opArraySet, opArrayPush, opArrayCopy, opMapGet, opMapContains, opMapInsert, opMapRemove, opCall]
+  [opSetField, opArraySet, opArrayPush, opArrayCopy, opMapGet, opMapContains, opMapInsert, opMapRemove, opCall
+  , opOwnItem, opOwnField, opPutItem, opPutField]
 
 -- | Instructions whose first operand is not a register they write.
 registerFree :: Set Word8

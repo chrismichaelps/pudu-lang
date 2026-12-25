@@ -94,3 +94,9 @@ Resolved 2026-12-25.
 - `let (a, b) = value` lowers through `emitLetPattern`. A pattern that every value of its kind matches is accepted. A pattern that can fail is not lowered, so the block stays on the evaluator.
 - `value?` lowers through `emitTry`. The tag is tested first, so the held part is read only for `Some` or `Ok`. For `Ok` of a `Result`, the rest of the `Result` is answered as the body's early return, and its kind is joined with the body's answer through `joinKind`.
 - A `match` lowers only over the kinds its patterns test: an integer, Bool, Char, text, Option, a sum, a tuple or a record.
+
+## Parts read from a record or a tuple
+
+A pattern part read out of a record field or a tuple item is read with `keptField`, from [[Eval Vm Tagged State]]. A part
+that shares storage is read with KEEP_FIELD, which clears the mark on its slot, and any other part is read with GET_FIELD.
+A record pattern takes its field positions from the record kind, and the tuple pattern takes its items in order.

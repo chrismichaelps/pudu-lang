@@ -243,6 +243,7 @@ test-suite pudu-test
     Pudu.Eval.WholeSlotSpec
     Pudu.Eval.MapValuesSpec
     Pudu.Eval.NestedValuesSpec
+    Pudu.Eval.NestedWritesSpec
     Pudu.Eval.VariantValuesSpec
     Pudu.Eval.SharedStorageSpec
     Pudu.Eval.VmDifferentialSpec

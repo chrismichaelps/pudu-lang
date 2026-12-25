@@ -53,6 +53,7 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
 | [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text, lowered to STR_OF (#1360) |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
+| [[Eval Vm Tagged Path]] | 4 | writes into an array or record inside another, and the push or pop of such an array |
 | [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |
 | [[Eval Vm Tagged Qualified]] | 1 | `Owner.name` paths: a module's or type's functions and scalar constants (#1358) |
 | [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |

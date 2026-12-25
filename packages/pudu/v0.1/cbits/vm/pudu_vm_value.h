@@ -24,6 +24,10 @@ typedef enum {
   PUDU_VAL_MAP     = 10
 } pudu_val_kind_t;
 
+/* Set in the kind of an array's or record's slot: nothing else points at the
+   storage the slot points at. A register's kind never carries it. */
+#define PUDU_VAL_SOLE 0x80000000U
+
 typedef struct pudu_val pudu_val_t;
 
 typedef union {

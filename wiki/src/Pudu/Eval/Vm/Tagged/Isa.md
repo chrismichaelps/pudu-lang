@@ -54,7 +54,7 @@ Neither opcode is in `allocatingOps`. The native generators are described in [[p
 ## Allocating opcodes
 
 `allocatingOps` lists the instructions that may take memory from the region's arena: MAKE_RECORD, ARRAY_PUSH,
-MAP_GET, MAP_INSERT, MAP_CONTAINS, MAP_REMOVE, STR_CONCAT (68), and ARRAY_COPY (69). STR_CONCAT joins two strings and is
+MAP_GET, MAP_INSERT, MAP_CONTAINS, MAP_REMOVE, STR_CONCAT (68), ARRAY_COPY (69), and OWN_ITEM and OWN_FIELD (82, 83). STR_CONCAT joins two strings and is
 listed because it may write new bytes at the arena top, which [[pudu-vm-arena]] describes. ARRAY_COPY is listed for the
 same reason, since its copy is taken from the arena.
 
@@ -116,7 +116,7 @@ Resolved 2026-12-14, refs #1212.
 
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]]
 
 ## Array pop (#1212)
 
@@ -141,7 +141,7 @@ after the copy does not write past the copy's storage.
 - ARENA_MARK (74) saves the arena's position at the head of a loop turn.
 - ARENA_RESET (75) gives back the arena memory taken since the matching mark.
 
-The opcode count is 77 once opcode 76 (below) is counted. The generated-code path does not take the four new opcodes, so a region that holds one runs in the VM's dispatch loop. See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Reclaim]].
+The opcode count is 86 once opcodes 76 to 85 (below) are counted. The generated-code path does not take the four new opcodes, so a region that holds one runs in the VM's dispatch loop. See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Reclaim]].
 
 ## Opcode 76
 
@@ -150,3 +150,50 @@ The opcode count is 77 once opcode 76 (below) is counted. The generated-code pat
 | 76 | GET_VARIANT_FIELD | dst, s1 variant, s2 part index | the part at an index of a variant whose parts stand behind its slot |
 
 The slot's length word is the tag, so this instruction checks no length. Its dst and s1 operands are checked as for GET_FIELD. It is not in `allocatingOps`. The generated-code path loads it as GET_FIELD does, without the length comparison.
+
+## Opcode 77
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 77 | STR_TO_INT | dst, s1 text | Option of `Int`: the whole number the text spells |
+
+`text.toInt()` lowers to this opcode with the result kind `KindOption platformInt`. An optional sign, then one or more
+digits, is read from the text. Any other byte, an empty digit run, or a number outside the 64-bit signed range answers
+`None`. The opcode writes no storage, so it is not in `allocatingOps`. See [[pudu-vm-text]].
+
+## Nested place opcodes (78 to 85)
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 78 | VIEW_ITEM | dst, s1 array, s2 index | reads an element for a read that ends at once; no mark is cleared |
+| 79 | VIEW_FIELD | dst, s1 record, s2 field position | reads a field for a read that ends at once |
+| 80 | KEEP_ITEM | dst, s1 array, s2 index | reads an element to keep it and clears its mark |
+| 81 | KEEP_FIELD | dst, s1 record, s2 field position | reads a field to keep it and clears its mark |
+| 82 | OWN_ITEM | dst, s1 array, s2 index | gives the element's storage of its own unless marked, then the register holds it |
+| 83 | OWN_FIELD | dst, s1 record, s2 field position | gives the field's storage of its own unless marked, then the register holds it |
+| 84 | PUT_ITEM | dst array, s1 index, s2 value | stores a value into an element and marks the slot |
+| 85 | PUT_FIELD | dst record, s1 field position, s2 value | stores a value into a field and marks the slot |
+
+A slot is marked while nothing else points at the storage it points at. The mark is the sole-owner bit of the slot's kind
+word, and a register never carries it. VIEW and KEEP read a slot whether it is marked or not. OWN copies the storage
+when the slot is unmarked and then marks it. PUT stores the register that OWN or a grow left behind. The reads are
+described in [[Eval Vm Tagged Aggregate]], and the writes in [[Eval Vm Tagged Path]].
+
+OWN_ITEM and OWN_FIELD are in `allocatingOps`, since the copy is taken from the arena. PUT_ITEM and PUT_FIELD are in the
+sharing set of [[Eval Vm Tagged Reclaim]], since they leave a value inside a container.
+
+## Plain reads for a region without OWN
+
+`withoutOwning` takes the instructions of a region. A region with no OWN_ITEM or OWN_FIELD has no marks to write, so each
+VIEW or KEEP instruction is rewritten to the plain read that it stands for: VIEW_ITEM and KEEP_ITEM to ARRAY_GET, and
+VIEW_FIELD and KEEP_FIELD to GET_FIELD. A region with an OWN is left as it is, and it runs in the interpreter loop, which
+handles the marks.
+
+## Resolved Grill Log (nested place opcodes)
+
+Resolved 2026-12-25.
+
+- **Q:** Why is a region without OWN lowered to plain reads? **A:** Without an OWN there is no separate storage to write,
+  so no mark is ever cleared or set in a way that a read could see. VIEW and KEEP then give the same value as the plain
+  read, and the plain read is one that the native compiler already takes. Keeping the marked reads only where an OWN
+  makes them matter keeps the common loop on the faster path.

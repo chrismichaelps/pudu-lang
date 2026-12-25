@@ -33,7 +33,7 @@ is lowered and is not a reason.
 
 `expressionAssigns` is exported. It reports whether an expression assigns a name anywhere inside it. It
 covers every subexpression: calls, members, indices, tuples, arrays, records, branches, loops (`while let` included), and ranges.
-[[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register.
+[[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register. [[Eval Vm Tagged Aggregate]] uses it through `settled` to leave a write in place to the evaluator when its index, key or value assigns a name.
 
 ## Walk and aliasing
 
@@ -110,3 +110,9 @@ Resolved 2026-12-14, refs #1212.
 
 - `value?` gives no reason of its own. Its reason is the reason of its operand.
 - A `let` with a pattern is walked like a `let`: its right-hand side is read first, and the names its pattern binds are bound for the rest of the block.
+
+## Root name
+
+`rootName` is exported. It returns the name at the root of a chain of field and element steps, and `Nothing` for any other
+expression. [[Eval Vm Tagged Aggregate]] uses it to tell whether a read starts from a name in the layout, and the
+assignment scan of this module uses it for the holder of each assignment.

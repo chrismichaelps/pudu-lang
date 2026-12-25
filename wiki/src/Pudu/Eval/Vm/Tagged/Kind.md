@@ -27,6 +27,7 @@ spec table, value classification, and the join that merges two kinds. It imports
 | `holdsKind` | function | whether a value is one kind describes, without building the value's kind |
 | `uniform` | function | the one kind every item has, read item by item |
 | `isNested` | function | whether a kind may stand inside a record, tuple or array; a map may not |
+| `isKeyKind` | function | whether a map may be keyed by a kind: a whole number, a character or text |
 | `sharesStorage` | function | whether a kind's storage is written in place, so a second holder must be known |
 | `nestedKindOf` | function | the kind of a value that may stand inside another |
 | `recordKind` | function | the kind of a record from its fields' kinds, in the order they are held; refuses a record that holds its own type |
@@ -73,6 +74,7 @@ join that fails rejects the region.
 - `classifyValue` gives a map its kind from its keys and values, and every other value the kind `nestedKindOf` gives it.
 - `sumKind` refuses a part that holds the same sum, since the kind of such a sum would grow with each value.
 - `isInline` decides the layout of a variant's parts. A variant whose parts do not fit the slot stores them behind it.
+- `isKeyKind` is the only test of a map's key kind. Any other key kind is refused at plan time.
 
 ## Dependencies and consumers
 
@@ -152,3 +154,16 @@ records therefore gets a kind and runs in the tagged VM. Text and bytes classify
 - `sharesStorage` names the kinds written in place: arrays, records, tuples and maps. Text and bytes are never written in place, so they need no second holder to be known.
 - `nestedKindOf` classifies a value that may stand inside another. A map keeps the kind `classifyValue` gives it at the top of a region.
 - `holdsKind` accepts a bytes value for `KindBytes`, an array when every item is held by its element kind, and a record when its owner matches and each field is held at its declared place.
+
+## Map keys and values
+
+- A map's key kind is `KindInt`, `KindChar` or `KindStr`, as `isKeyKind` says. Its value kind is any kind `isNested` admits.
+  A map may therefore hold text, arrays, records, tuples, sums and options as values, but never another map.
+- `classifyValue` joins the keys of a map with one another, and its values through `nestedKindOf`. A map whose keys or
+  values do not join stays on the evaluator.
+
+## Sums join
+
+Two sums of the same declared type with the same variant names join variant by variant, so a pending part in one takes
+the part of the other. A sum whose variants name different tags does not join.
+

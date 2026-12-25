@@ -20,6 +20,8 @@ module Pudu.Eval.Vm.Tagged.State
   , isOwned
   , isPinned
   , heldTwice
+  , keptField
+  , keptItem
   , kindOf
   , lend
   , markWrite
@@ -54,7 +56,7 @@ import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Value (Value)
-import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov)
+import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov, opArrayGet, opGetField, opKeepField, opKeepItem, withoutOwning)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Frontend.Syntax.Located (Located)
@@ -285,6 +287,11 @@ borrow regs st = lend regs st{tShared = foldr Set.insert (tShared st) regs}
 heldTwice :: Emitted -> Emitted
 heldTwice (reg, kind, st) = (reg, kind, if sharesStorage kind then borrow [reg] st else st)
 
+-- | How a field or an element is read into a register that keeps it.
+keptField, keptItem :: TaggedKind -> Word8
+keptField kind = if sharesStorage kind then opKeepField else opGetField
+keptItem kind = if sharesStorage kind then opKeepItem else opArrayGet
+
 -- | Registers shared only while a called body is lowered.
 lend :: [Word16] -> TState -> TState
 lend regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
@@ -330,7 +337,7 @@ finishRegion sp layout st
             ]
        in Just
             TaggedRegion
-              { trProgram = laidOut (tPc st) (reverse (tRevCode st))
+              { trProgram = laidOut (tPc st) (reverse (withoutOwning (tRevCode st)))
               , trRegCount = tNextReg st
               , trSpans = tSpans st
               , trSpan = sp

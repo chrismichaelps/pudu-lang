@@ -154,7 +154,21 @@ typedef enum {
   /* A whole number read from text, as an Option. */
   PUDU_OP_STR_TO_INT   = 77,
 
-  PUDU_OP_COUNT        = 78
+  /* Storage inside an array or record that only its own slot points at is
+     marked `PUDU_VAL_SOLE` there. VIEW reads such a slot for a read that ends
+     at once, KEEP reads one to keep and clears the mark, OWN gives the slot
+     storage of its own unless it is marked, and PUT stores into the slot an
+     owned register is no longer needed for. */
+  PUDU_OP_VIEW_ITEM    = 78,
+  PUDU_OP_VIEW_FIELD   = 79,
+  PUDU_OP_KEEP_ITEM    = 80,
+  PUDU_OP_KEEP_FIELD   = 81,
+  PUDU_OP_OWN_ITEM     = 82,
+  PUDU_OP_OWN_FIELD    = 83,
+  PUDU_OP_PUT_ITEM     = 84,
+  PUDU_OP_PUT_FIELD    = 85,
+
+  PUDU_OP_COUNT        = 86
 } pudu_vm_opcode_t;
 
 /* What the word STR_OF writes stands for. */

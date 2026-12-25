@@ -59,9 +59,10 @@ A literal whose items are all constants keeps the constant path.
 | `m = m.remove(k)` | MAP_REMOVE (in place) |
 | `m.size()` | MAP_SIZE |
 
-Keys are any classified integer kind; values are any scalar. An empty map starts with `KindPending` key and
-value kinds. The first operation indexes the packed entries into an open-addressing table in the arena
-(splitmix64 hash, linear probing, backward-shift deletion, growth at 70 percent load). See [[pudu-vm-map]].
+Keys are a whole number, a character or text (`isKeyKind`). Values are of any kind that may stand inside another
+(`isNested`), so a map may hold text, arrays, records, tuples, sums and options. An empty map starts with `KindPending`
+key and value kinds. The first operation indexes the packed entries into an open-addressing table in the arena
+(splitmix64 mix, linear probing, backward-shift deletion, growth at 70 percent load). See [[pudu-vm-map]].
 
 ## Options
 
@@ -81,17 +82,27 @@ first emits `ARRAY_COPY` ([[Eval Vm Tagged Isa]], code 69), which gives the arra
 stays in the VM. The register stays borrowed, because a branch not taken leaves it shared. A pinned register still
 declines; see [[Eval Vm Tagged State]].
 
+## Writes that assign
+
+A write in place reads its index, and whether its storage is shared, before its value is evaluated. A value that
+assigns a name may change either, so a write whose index, key or value assigns is left to the evaluator. The check is
+`settled`, which tests each expression with `expressionAssigns` from [[Eval Vm Tagged Reason]]. It applies to array
+element and push writes, index writes, record field writes, and map inserts and removes.
+
+A value written into a map is held twice first, so a write through the value's own name is planned against that sharing.
+
 ## Invariants
 
 - An aggregate is mutated only through `a = a.op(...)` or `m = m.op(...)` on the same name.
 - No two names share an array or map register that is written. A borrowed array is copied before its first write.
-- A record is changed only by a field assignment on its own name.
+- A record is changed only by a write to one of its fields, reached from its own name.
 - Tuples are immutable once built. An array stores a nested value only by sharing its register.
+- A write in place whose index, key or value assigns a name is never planned by this module. `settled` decides it.
 
 ## Dependencies and consumers
 
-Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Kind]], and [[Eval Vm Tagged Pack]]. Consumed by
-[[Eval Vm Tagged Emit]].
+Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Pack]], and
+[[Eval Vm Tagged Reason]]. Consumed by [[Eval Vm Tagged Emit]] and [[Eval Vm Tagged Path]].
 
 ## Resolved Grill Log
 
@@ -122,9 +133,16 @@ Resolved 2026-12-25.
 
 - **Q:** Why may an array now hold a record and a tuple, when it was refused a record before? **A:** A stored value is marked as held twice at the store, so a field write through its own name is planned against that sharing and does not reach the array unseen. A map stays out, because a lookup may index it in place.
 
+Resolved 2026-12-25.
+
+- **Q:** Why leave a write to the evaluator when its value assigns, rather than read the value first? **A:** The index and
+  whether the storage is shared are read before the value. A value that assigns may change either, so the write would act
+  on what was read before that change. A loop could then write the wrong element, or write through an array another name
+  held. Leaving the write to the evaluator keeps its answer, at the cost of speed on that one statement.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
 
 ## Pop on owned arrays (#1212)
 
@@ -153,3 +171,43 @@ of any other kind is not lowered and falls back.
 - A record kind is made by `recordKind`, which refuses a record whose field holds the same record type. Such a record stays on the evaluator.
 - A field assignment is accepted only when the assigned kind is nested and does not mention the record's own type.
 - `Result` is a built-in sum whose `Ok` and `Err` parts are pending until a value shows their kinds.
+
+## Nested reads and writes
+
+Arrays and records may stand inside one another, so a read of a field or element of a name in the layout may
+take storage that the name's own slot points at. Two modes make the read:
+
+| Mode | Read | Used when |
+|---|---|---|
+| `Kept` | `KEEP_FIELD` or `KEEP_ITEM` for a kind that shares storage, otherwise a plain read | the result is held in a register |
+| `Passing` | `VIEW_FIELD` or `VIEW_ITEM` for a kind that shares storage | the next read or method consumes the value at once |
+
+`emitPassing` gives a read of a nested place the `Passing` mode when its root is a name in the layout. A method
+`length` or `isEmpty` with no arguments, and an index read whose index is settled, are read this way. Every other
+read is `Kept`. `readInner` chooses between the two, and `keptField` and `keptItem` in [[Eval Vm Tagged State]]
+choose the plain or the kept opcode for a kind.
+
+A field write to a record another name shares is no longer declined. `emitFieldAssign` gives the record its own
+storage first, through `owning`, as an element write does, and it is declined only when the record is pinned.
+
+`ARRAY_COPY` also copies a record. Copying clears the marks of the items in both copies, since the storage behind
+each item is then reached from two slots.
+
+`owning`, `settled` and `storedAs` are exported so that [[Eval Vm Tagged Path]] can plan writes into nested places
+with the same rules as the one-step writes here.
+
+### Invariants of nested reads
+
+- A passed read is not held twice, and the next read or method uses its result before any other read of the slot.
+- A kept read clears the mark on the slot, so a later write through the slot's own name copies first.
+- A record is written in place only after `owning` has given it storage of its own.
+
+## Resolved Grill Log (nested reads)
+
+Resolved 2026-12-25.
+
+- **Q:** Why separate a passed read from a kept one? **A:** A passed read ends at once, so the slot may keep its mark and
+  no storage is shared. A kept read gives the value to a register that outlives the read, so the slot's mark is cleared
+  and a later write copies first.
+- **Q:** Why copy a shared record on a field write instead of declining? **A:** A decline sends the loop to the evaluator
+  for one shared name. The copy costs one pass over the record, and the write then reaches no other name.

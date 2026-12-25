@@ -18,6 +18,15 @@ tags: [changelog]
 - `value?` on an `Option` or a `Result` is lowered: the held part is read only for `Some` or `Ok`, and any other value is answered from the body. See [[Eval Vm Tagged Branch]] and [[Eval Vm Tagged Call]]. refs #1379
 - A `Char` has a kind of its own and compares as its code point. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged Arith]]. refs #1379
 - A new opcode, GET_VARIANT_FIELD, reads a part of a variant from the storage behind its slot in the C interpreter and the generated code. The runtime revision is 27. See [[Eval Vm Tagged Isa]] and [[pudu-vm-isa]]. refs #1379
+- A map may be keyed by a whole number, a character or text, and hold values of any kind that may stand inside another. Its keys and values are packed with the storage behind them in one buffer. A map slot carries a mark from its key's hash, and the hash starts from where the map stands. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Pack]] and [[pudu-vm-map]]. refs #1379
+- `get` answers an Option of any kind of value. A value that is not one word is copied to storage of its own, since the entry may be written while the answer is held. See [[pudu-vm-map]] and [[pudu-vm-core]]. refs #1379
+- `text.toInt()` is lowered to a new opcode, STR_TO_INT, which answers an Option of an integer. See [[Eval Vm Tagged Isa]], [[Eval Vm Tagged Aggregate]] and [[pudu-vm-text]]. refs #1379
+- A new spec, Test Eval Map Values, runs maps keyed by text and characters, values of any kind, `toInt`, and writes that assign against the evaluator. See [[Test Eval Map Values]]. refs #1379
+- A loop writes into an array or record that stands inside another in place: `grid[i][j] = v`, `rows[i].name = v`, `state.items = state.items.push(v)`, `buckets[i % 64] = buckets[i % 64].push(v)`, and `pop` on the same shapes. Each step of the place is given storage of its own once, and the write lands in the last step. See [[Eval Vm Tagged Path]] and [[Eval Vm Tagged Aggregate]]. refs #1379
+- An array or record slot carries a mark while nothing else points at its storage. Eight opcodes read and write such slots, VIEW, KEEP, OWN and PUT, each for an item and for a field, numbered 78 to 85. The opcode count is 86. Copying a whole array or record clears the marks of its items in both copies, and ARRAY_COPY now copies a record too. See [[Eval Vm Tagged Isa]], [[pudu-vm-value]], [[pudu-vm-core]] and [[pudu-vm-isa]]. refs #1379
+- A field write to a record that another name shares copies the record first, instead of leaving the loop to the evaluator. See [[Eval Vm Tagged Aggregate]]. refs #1379
+- A region with no in-place write to a nested place reads its nested values as plain reads, so it keeps the faster path. See [[Eval Vm Tagged State]] and [[Eval Vm Tagged Branch]]. refs #1379
+- A new spec, Test Eval Nested Writes, runs writes, pushes and pops into nested places, values given away before a write, and random programs over shared places against the evaluator. See [[Test Eval Nested Writes]]. refs #1379
 
 Measured per item on the register engine, in nanoseconds, before and after:
 
@@ -33,8 +42,19 @@ Measured per item on the register engine, in nanoseconds, before and after:
 | Reading text by character | 1500 | 205 |
 | Characters of a text | 460 | 64 |
 | Carrying a tuple | 483 | 41 |
+| Counting words | 1087 | 75 |
+| Reading whole numbers from text | 779 | 37 |
+| Writing a grid cell | 789 | 27 |
+| Pushing into a field | 1016 | 44 |
+| Writing an element of a field | 912 | 25 |
+| Pushing into one of 64 buckets | 1188 | 34 |
+| Copying a record and writing it | 1095 | 55 |
 
 Each row is one item of its workload. refs #1379
+
+## Unreleased — A write in place waits for a value that assigns (#1394)
+
+- A write in place whose index, key or value assigns a name is left to the evaluator. The index and whether the storage is shared are read before the value, so a loop could write the wrong element, or write through an array another name held. The write is planned only when its parts assign nothing. See [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Reason]]. refs #1394
 
 ## Unreleased — A loop reads each dynamic element as its own type (#1393)
 

@@ -9,6 +9,7 @@ import Pudu.DecimalLiteralSpec (decimalProperties)
 import Pudu.Eval.BodyScopeSpec (bodyScopeProperties)
 import Pudu.Eval.MapValuesSpec (mapValuesProperties)
 import Pudu.Eval.NestedValuesSpec (nestedValuesProperties)
+import Pudu.Eval.NestedWritesSpec (nestedWritesProperties)
 import Pudu.Eval.VariantValuesSpec (variantValuesProperties)
 import Pudu.Eval.SharedStorageSpec (sharedStorageProperties)
 import Pudu.Eval.WholeSlotSpec (wholeSlotProperties)
@@ -218,7 +219,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> nestedValuesProperties <> variantValuesProperties <> mapValuesProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> nestedValuesProperties <> variantValuesProperties <> mapValuesProperties <> nestedWritesProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties

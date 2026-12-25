@@ -9,6 +9,7 @@ module Pudu.Eval.Vm.Tagged.Reason
   , fallbackReason
   , patternBinders
   , readsOf
+  , rootName
   , readsOfBlock
   ) where
 
