@@ -56,7 +56,12 @@ source root; the catalog is run only when the cursor is at an import site.
   qualifiers, and built-in primitive types.
 - In an import position, completion offers whole module paths from [[Lsp Import Completion]]: the
   server's on-disk catalog plus the modules the program already reached. Inside comments and quoted
-  literals, completion returns no unrelated code candidates.
+  text, completion offers nothing. An interpolation's hole completes as the expression in it: the
+  hole is found by [[Lsp Quotation]], and the expression is read from the text with the string
+  written over, so its names and members are the ones the program has at that position.
+- A receiver in an unfinished construct (`if xs.`, `match xs.`, `for x in xs.`, `(xs.`) is typed
+  from a text with that expression alone on its line ([[Lsp Repair]] `aloneOnLine`), so the members
+  of `xs` are offered without the rest of the construct being written.
 - Items keep the order they were found in when an editor sorts: an item with no rank of its own is
   given its position as `sortText`, so the nearest binding comes before the prelude and a sum's
   variants come as declared, `_` last. Import paths carry their own rank.
@@ -98,8 +103,9 @@ source root; the catalog is run only when the cursor is at an import site.
 3. If syntax proves a match-pattern position, use the checked subject type and canonical visible-sum
    facts to produce variants spelled according to the root module's imports.
 4. If syntax proves a type position, produce scoped type parameters and visible type names.
-5. If tokens prove an import site, offer module paths with an edit replacing the written path; if tokens prove comment or quoted-literal
-   text, return no code candidates.
+5. If tokens prove an import site, offer module paths with an edit replacing the written path; if tokens prove comment
+   text, return no code candidates. Quoted text is decided by [[Lsp Quotation]]: a hole completes as its expression,
+   any other place in a string returns no candidates.
 6. Otherwise return documented symbols from `analysisProgramIndex` merged with language keywords and primitive types.
 
 ## Negative Logic (Prohibited Paths)

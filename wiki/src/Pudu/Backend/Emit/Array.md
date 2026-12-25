@@ -24,6 +24,10 @@ box), and copies it otherwise.
 - Drop the initialized elements before using the runtime storage release
   helper for either inline or separate item buffers.
 
+## Shared counts
+
+Release of an array box calls `pudu_unshare` on the count ([[Native Share Counts]]). The in-place append path is taken when `pudu_sole` reports the box as held once, in place of a direct comparison with 1.
+
 ## Referenced by
 
 Backend Emit Aggregate · [[Native Arrays]]

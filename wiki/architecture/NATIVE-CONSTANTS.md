@@ -68,8 +68,11 @@ The first read builds the value and keeps it in a file-scope cell from the
 `emitConstants` registry; every later read of the same name takes the hit
 path and reads that cell. The cell holds one reference for the whole run, so
 a kept value is never handed out as an owned copy, and any in-place update
-copies it first. Threads take turns through the run gate, so each cell is
-written once and never raced. Interpreter semantics are unchanged.
+copies it first. In a program built for parallel threads (see [[Native Share Counts]]) two
+threads may compute the same kept value at once; the first to finish publishes
+it with `PUDU_KEEP` and the other keeps its own equal copy. In every other
+program threads take turns through the run gate, so each cell is written once
+and never raced. Interpreter semantics are unchanged.
 
 Measured evidence: parsing a typical browser request head natively
 (`Std.Http.Message.parseRequest`) went from 21.6 µs to 8.8 µs, because

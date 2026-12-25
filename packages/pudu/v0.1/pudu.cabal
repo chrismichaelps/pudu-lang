@@ -341,6 +341,7 @@ library
     Pudu.Backend.Runtime.Integer.Convert
     Pudu.Backend.Runtime.Integer.Arithmetic
     Pudu.Backend.Runtime.Integer.Bits
+    Pudu.Backend.Runtime.Share
     Pudu.Backend.Runtime.Text
     Pudu.Backend.Runtime.Text.Case
     Pudu.Backend.Runtime.Text.Number
@@ -540,6 +541,7 @@ library
     Pudu.Frontend.Expand.Hygiene
     Pudu.Frontend.Expand.ShapeKey
     Pudu.Frontend.Expand.Template
+    Pudu.Frontend.Expand.Template.Rest
     Pudu.Frontend.Lexer
     Pudu.Frontend.Lexer.Cursor
     Pudu.Frontend.Lexer.Identifier
@@ -619,6 +621,7 @@ library
     Pudu.Lsp.ImportCompletion
     Pudu.Lsp.ModuleCatalog
     Pudu.Lsp.Shapes
+    Pudu.Lsp.Quotation
     Pudu.Lsp.Receiver
     Pudu.Lsp.Analysis
     Pudu.Lsp.RepairCache
@@ -642,6 +645,7 @@ library
     Pudu.Repl.Complete
     Pudu.Repl.Outline
     Pudu.Repl.Session
+    Pudu.Repl.Suggest
     Pudu.Repl.Evaluation
     Pudu.Semantic
     Pudu.Semantic.Interface
@@ -750,6 +754,7 @@ library
     Pudu.Eval.Loop.Tier
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
+    Pudu.Eval.Vm.Engine
     Pudu.Eval.Vm.Tagged
     Pudu.Eval.Vm.Tagged.Aggregate
     Pudu.Eval.Vm.Tagged.Arith

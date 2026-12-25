@@ -109,7 +109,7 @@ then reports with the help in place of the site's.
 
 ## Referenced by
 
-[[src/_MOC]] · [[src/Pudu/Backend/_MOC]] · [[Native Emission Coverage]]
+[[src/_MOC]] · [[src/Pudu/Backend/_MOC]] · [[Native Emission Coverage]] · [[Native Share Counts]]
 
 ## Diagnostic ownership (#570)
 
@@ -136,3 +136,7 @@ uses the same store. A self-move preserves the reference.
 Resolved Grill Log: the stored expression is a C function argument. It
 completes before the helper can release the destination, including when it
 reads the destination. Computing a slot address has no side effect.
+
+## Parallel programs (#1292)
+
+In a parallel program a text owner's count is atomic, and `pudu_claim` moves an owner's written length forward only if nobody else has moved it, so two appends from one left side cannot both write the same bytes. In every other program these are plain arithmetic. See [[Native Share Counts]].
