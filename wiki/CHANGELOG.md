@@ -182,6 +182,14 @@ tags: [changelog]
 - Events that arrive while no activity exists are kept by `PuduLater` and sent when the program starts. See [[PuduLater]].
 - The three purchase requests answer `Unsupported` on Android, which links no store. See [[PuduCommerce]] and [[Std Mobile Purchases]].
 - The `test/mobile-handlers.mjs` gate checks that each mobile request has a handler on each host. See [[Mobile Handlers Gate]].
+
+## Unreleased — A watched service stays up while its sources change (#1335)
+
+- `pudu run --watch` compiles the program before it stops the running one. A source saved with a mistake leaves the service answering as before, its errors are printed and written to the file named by `PUDU_WATCH_PROBLEM`, and a page served through `Std.App.Reload` shows them over itself until the source compiles. A source the program does not use starts nothing, except a file under an `--also` path or a `pudu.toml`. See [[Pudu CLI Watch]] and [[Std App Reload]].
+- The listening sockets of a watched program are opened and kept by the watcher, so a request sent between two starts waits for the next start instead of being refused. A program asks for its socket through `PUDU_WATCH_LISTENERS`; where descriptors cannot be passed, it opens its own. See [[Eval Listener]] and [[Eval Socket]].
+- The watch loop has one set of times: a look at least every 50 ms, a settle of 25 ms, and a look paced to about a twentieth of its cost. The live mobile run uses the same loop and no longer carries its own times. See [[Pudu CLI Live]] and [[Pudu CLI Watch Stamps]].
+- A change is compared by the text of the sources the program was compiled from, so a touched file starts nothing. The check runs in the command, and `test/watch-service.mjs` covers a service through a change that does not compile. See [[Watch Service Script]].
+
 ## Unreleased — Template match arms name the type they match (#1290)
 
 - An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.

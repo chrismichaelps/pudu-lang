@@ -201,6 +201,7 @@ library
     Pudu.Cli.Live
     Pudu.Cli.Usage
     Pudu.Cli.Watch
+    Pudu.Cli.Watch.Stamps
     Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
@@ -521,6 +522,7 @@ library
     Pudu.Eval.Hash
     Pudu.Eval.HashMap
     Pudu.Eval.Io
+    Pudu.Eval.Listener
     Pudu.Eval.Keyed
     Pudu.Eval.Match
     Pudu.Eval.Loop

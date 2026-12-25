@@ -72,6 +72,7 @@ Compiler, evaluator, and harness test modules.
 - [[Trait Provider Gate]]
 - [[UIKit Coverage Tests]]
 - [[Watch Script]]
+- [[Watch Service Script]]
 
 ### Pudu
 
