@@ -57,7 +57,9 @@ pumpWebview milliseconds
       slices (started + fromIntegral milliseconds * 1000000)
  where
   {- A thread inside a foreign call receives no interrupt until it returns,
-     so the wait is cut into slices with the runtime in between. -}
+     so the wait is cut into slices with the runtime in between. An event
+     ends the wait at once, so a slice bounds only how late a request to stop
+     is noticed. -}
   slices deadline = do
     now <- getMonotonicTimeNSec
     let remaining = if now >= deadline then 0 else (deadline - now) `div` 1000000
@@ -70,7 +72,11 @@ pumpWebview milliseconds
         | otherwise -> slices deadline
       _ -> pure (IoFailed (statusTag status <> "the platform loop could not run"))
 
-drainWebviewEvents = guarded (IoDone <$> measuredCopy cEvents)
+drainWebviewEvents = guarded $ do
+  held <- cEvents nullPtr 0
+  if held < 0
+    then pure (IoFailed (statusTag (fromIntegral held) <> "events could not be read"))
+    else IoDone <$> measuredCopy cEvents
 
 webviewRequestBody request = guarded $ do
   held <- cBody (fromIntegral request) nullPtr 0
@@ -135,7 +141,7 @@ statusTag status = case status of
   _ -> "platform: "
 
 sliceMilliseconds :: Word64
-sliceMilliseconds = 16
+sliceMilliseconds = 100
 
 foreign import ccall unsafe "pudu_webview_send"
   cSend :: Ptr Word8 -> CSize -> IO CInt

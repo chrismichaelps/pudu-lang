@@ -1,0 +1,26 @@
+module EventsOffMain
+
+import Std.Concurrent as Concurrent
+import Std.Desktop.Webview as Webview
+
+/// Asks for events away from the main thread, which the platform refuses.
+fn ask() {
+  match Webview.events() {
+    case Ok(found) => {
+      let _ = print("events answered {found.length()}")
+    }
+    case Err(problem) => {
+      let _ = print("events refused: {Webview.explain(&problem)}")
+    }
+  }
+}
+
+fn main() -> Int {
+  match Concurrent.start(ask) {
+    case Ok(worker) => match Concurrent.join(&worker) {
+      case Ok(_) => 0
+      case Err(_) => 1
+    }
+    case Err(_) => 1
+  }
+}

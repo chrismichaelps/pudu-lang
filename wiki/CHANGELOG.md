@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Native web view host (#1306)
+- A native program emits the web view host calls (send, pump, events, body, respond) and links the macOS web view adapter, so `pudu build --native` builds a web view program on macOS. The interpreter and the native program share one adapter. A pump waits in slices of 100 milliseconds and ends the wait at once on an event; other platforms answer `unsupported:`. See [[Native Host Webview]] and [[Pudu Webview macOS Native]]. refs #1306
+- Events asked for away from the main thread are refused with a `thread:` message in the interpreter and in native programs, where they answered no events. The check runs on macOS without opening a window. See [[Native Host Webview]] and [[Eval Webview]].
+- Native programs also call `modifiedTime` (file modification time in milliseconds since the epoch) and `executablePath` (the file the process was started from, links followed). Measured on the same window program: 26 MB of memory as a native executable of 0.6 MB, against 188 MB under the interpreter.
 ## Unreleased — Package installs that scale and hold the lock (#1307)
 
 - A lock that satisfies the manifest installs the locked commits directly: a cached commit starts no git process, and an uncached one is fetched as a single commit without history. See [[architecture/PACKAGES]].

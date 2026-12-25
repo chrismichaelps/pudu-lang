@@ -14,7 +14,7 @@ import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
 
 hostPrimitives :: [(Text, Primitive)]
-hostPrimitives = mathPrimitives <> numericPrimitives <> processPrimitives <> concurrentPrimitives <> filePrimitives <> netPrimitives <> tlsPrimitives <> compressPrimitives <> childPrimitives <> lanePrimitives <> desktopPrimitives <> audioPrimitives
+hostPrimitives = mathPrimitives <> numericPrimitives <> processPrimitives <> concurrentPrimitives <> filePrimitives <> netPrimitives <> tlsPrimitives <> compressPrimitives <> childPrimitives <> lanePrimitives <> desktopPrimitives <> webviewPrimitives <> audioPrimitives
 
 {-| A host kernel over every operand in order. -}
 host :: Text -> Int -> Call
@@ -113,6 +113,8 @@ filePrimitives =
   , ("createDirectory", Primitive [text] (outcome unit) [] (Outcome (host "create_directory" 1)))
   , ("renamePath", Primitive [text, text] (outcome unit) [] (Outcome (host "rename_path" 2)))
   , ("fileSize", Primitive [text] (outcome int) [] (Outcome (host "file_size" 1)))
+  , ("modifiedTime", Primitive [text] (outcome int) [] (Outcome (host "modified_time" 1)))
+  , ("executablePath", Primitive [] (outcome text) [] (Outcome (host "executable_path" 0)))
   , ("permissionsOf", Primitive [text] (outcome int) [] (Outcome (host "permissions_of" 1)))
   , ("setPermissionsOf", Primitive [text, int] (outcome unit) [] (Outcome (host "set_permissions_of" 2)))
   , ("pathIsSymbolicLink", Primitive [text] (outcome CoreBoolType) [] (Outcome (host "is_symbolic_link" 1)))
@@ -205,6 +207,15 @@ desktopPrimitives =
   , ("desktopClipboardRead", Primitive [] (outcome CoreTextType) [] (Outcome (host "desktop_clipboard_read" 0)))
   , ("desktopAccessibilityReport", Primitive [int] (outcome CoreTextType) [] (Outcome (host "desktop_accessibility_report" 1)))
   , ("desktopMenuReport", Primitive [int] (outcome CoreTextType) [] (Outcome (host "desktop_menu_report" 1)))
+  ]
+
+webviewPrimitives :: [(Text, Primitive)]
+webviewPrimitives =
+  [ ("webviewSend", Primitive [text] (outcome unit) [] (Outcome (host "webview_send" 1)))
+  , ("webviewPump", Primitive [int] (outcome CoreBoolType) [] (Outcome (host "webview_pump" 1)))
+  , ("webviewEvents", Primitive [] (outcome bytes) [] (Outcome (host "webview_events" 0)))
+  , ("webviewBody", Primitive [int] (outcome bytes) [] (Outcome (host "webview_body" 1)))
+  , ("webviewRespond", Primitive [int, int, text, bytes] (outcome unit) [] (Outcome (host "webview_respond" 4)))
   ]
 
 audioPrimitives :: [(Text, Primitive)]

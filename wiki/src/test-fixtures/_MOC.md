@@ -150,6 +150,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 
 - [[Desktop Application Isolation Fixture]]
 - [[Desktop Configure Fixture]]
+- [[Desktop Events Off Main Fixture]]
 - [[Desktop Modules Fixture]]
 - [[Desktop Packages Fixture]]
 - [[Desktop Updates Fixture]]

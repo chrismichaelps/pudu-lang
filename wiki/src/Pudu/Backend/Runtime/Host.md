@@ -10,11 +10,13 @@ aliases: [Native Host Runtime]
 Export hostRuntimeParts: every host part in emission order, what the program
 asks of the machine it runs on. A family comes after the families its parts
 call: state, math, process, concurrency, input, files, handles, scopes, lanes, raster
-([[Native Host Raster]]), signals, sockets, compression, child programs, and time rendering and reading.
+([[Native Host Raster]]), signals, sockets, compression, child programs, time rendering and reading, and web views
+([[Native Host Webview]]).
 
 ## Grill Log
 
 - **Q:** Does a program that asks nothing of the host carry host parts? **A:** No. Parts are selected by need like every runtime part, so host code is only emitted for programs that use it.
+- **Q:** Why is the web view its own part group? **A:** A program that opens no window links none of it, so the web view parts are selected only for programs that open one.
 
 Parts are selected by need like every runtime part, so a program that asks
 nothing of the host carries none of this. [[Native Host Input]] supplies decoding\nhelpers before [[Native Host Files]] uses them.
@@ -25,7 +27,7 @@ nothing of the host carries none of this. [[Native Host Input]] supplies decodin
 
 ## Referenced by
 
-[[Backend Runtime]] · [[Native Host Services]] · [[Native Host Signals]] · [[Native Host Sockets]] · [[Native Host TLS]] · [[Native Host Compression]] · [[Native Host Child Programs]] · [[Native Host Time]] · [[Native Host Time Reading]]
+[[Backend Runtime]] · [[Native Host Services]] · [[Native Host Signals]] · [[Native Host Sockets]] · [[Native Host TLS]] · [[Native Host Compression]] · [[Native Host Child Programs]] · [[Native Host Time]] · [[Native Host Time Reading]] · [[Native Host Webview]]
 
 ## Native desktop (#856)
 

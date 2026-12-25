@@ -256,6 +256,10 @@ executable, packs the frontend, and writes each requested format ([[Std Desktop 
 A tool a format needs that is not installed is a typed `ToolMissing` naming it; nothing is
 skipped silently.
 
+`pudu build --native` builds a web view program on macOS. The native executable links the
+packaged web view adapter, so the program runs without the interpreter. Other platforms answer
+`unsupported:` for the web view calls ([[Native Host Webview]]).
+
 Every package ships the runtime executable unmodified and the program beside it as
 `<executable>.pudub` (in `Contents/Resources` on macOS). A signed executable cannot carry bytes after
 its image, so the program travels as a resource the signature seals; the runtime reads the sidecar
