@@ -16,7 +16,15 @@ request and rule records; the process-wide host; and the helpers both translatio
 Window owners retain independent per-axis minimum and maximum client dimensions, with zero meaning
 unbounded. Geometry helpers are declared here and implemented by [[Pudu Webview Windows Window]].
 
+Each view record also holds its developer-tools state: the inspector window it holds, the state last
+reported, and how many looks may still find an inspector that was asked for. The header declares
+`pudu_inspect` and `pudu_watch_inspectors`, implemented by [[Pudu Webview Windows Inspector]].
+
 ## Grill Log
+
+- **Q:** Where does a view's inspector state live? **A:** On the view record, beside its `devtools`
+  flag, so the view unit and the inspector unit read one state. A window is matched to a view by the
+  browser process the view already holds.
 
 - **Q:** Why one template instead of a class per handler? **A:** WebView2 has a dozen handler
   interfaces that differ only in `Invoke`'s parameters; a template with those parameters as its
@@ -27,6 +35,9 @@ unbounded. Geometry helpers are declared here and implemented by [[Pudu Webview 
   directly, then explicitly construct the declared COM signature; standard template deduction
   does not convert a lambda to std::function. The reference-counted handler is final so deletion
   through its concrete type cannot discard derived state.
+- **Q:** Why keep the program's `hide` apart from the window state? **A:** A view the program hides
+  must not be shown again when its window is restored, so the two requests combine rather than
+  override each other.
 
 ## Scoped callback creation
 
@@ -41,6 +52,13 @@ references for asynchronous use. Never use initial count zero or transfer owners
 [[Webview Windows Handler Harness]] observes captured-resource destruction on every lifecycle path.
 
 Resolved Grill Log: owners guard recursive layout; shared sizing/position helpers apply width-aware constraints.
+
+## Idle views (#1304)
+
+- `PuduWindow` has `keepsActive`, set by the program through the `keep-active` flag, default `false`.
+- `PuduView` has `shown`, the program's own `show` or `hide` for that view, default `true`. It is kept
+  apart from the window's state so a view hidden by the program stays hidden when its window is shown.
+- `pudu_rest_views(const PuduWindow *)` is declared here and defined in the control unit.
 
 ## Referenced by
 

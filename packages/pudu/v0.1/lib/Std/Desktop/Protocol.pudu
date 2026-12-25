@@ -24,6 +24,10 @@ export const DEFAULT_CSP: Str = "default-src 'self' pudu:; script-src 'self'; st
 /// The path prefix the bridge calls the program through.
 export const IPC_PREFIX: Str = "/.pudu/ipc/"
 
+/// How the bridge spells a command's URL. A name after it that holds no query, fragment
+/// or further path is the whole command, so the URL needs no parsing.
+const BRIDGE_PREFIX: Str = "pudu://app/.pudu/ipc/"
+
 /// Media types that are text and are served with a character set.
 const TEXT_TYPES: Set[Str] = #{"text/html", "text/css", "text/javascript", "application/json", "text/plain", "image/svg+xml", "application/xml", "text/markdown"}
 
@@ -54,6 +58,10 @@ export fn resolveAsset(urlPath: Str) -> Result[Str, AssetError] {
 
 /// The command named by a bridge call's URL, when the URL is one.
 export fn ipcCommand(url: Str) -> Option[Str] {
+  if url.startsWith(BRIDGE_PREFIX) {
+    let name = url.drop(BRIDGE_PREFIX.length())
+    if !name.contains("?") && !name.contains("#") && !name.contains("/") { return Some(if name.contains("%") { Url.decodeComponent(name) } else { name }) }
+  }
   match Url.parse(url) {
     case Ok(parsed) if parsed.path.startsWith(IPC_PREFIX) => Some(Url.decodeComponent(parsed.path.drop(IPC_PREFIX.length())))
     case _ => None

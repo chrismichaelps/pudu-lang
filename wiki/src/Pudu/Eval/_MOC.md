@@ -27,6 +27,7 @@ tags: [moc, module]
 - [[Eval Compress]] — bounded gzip compression and decompression through zlib.
 - [[Eval Tls]] — secured connections held for one evaluation.
 - [[Eval Concurrent]] — thread, channel, mutex, and atomic-cell tables.
+- [[Eval Collection]] — asks the run-time system to collect on several cores once a program starts a thread.
 - [[Eval Desktop]] — evaluation-owned desktop windows and serialized present/pump/close lifetimes.
 - [[Eval Audio Device]] — validated bounded PCM playback through a private target adapter.
 - [[Eval Audio Stream]] — evaluation-owned persistent playback, controls, telemetry, and media clock.

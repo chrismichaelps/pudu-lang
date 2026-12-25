@@ -17,6 +17,8 @@
 @interface PuduWebWindow : NSObject <NSWindowDelegate>
 @property(nonatomic) int64_t identifier;
 @property(nonatomic, strong) NSWindow *window;
+/* Its views run while it is hidden or minimised. */
+@property(nonatomic) BOOL keepsActive;
 @end
 
 /* One request WebKit is waiting on. */
@@ -26,12 +28,17 @@
 @property(nonatomic) BOOL stopped;
 @end
 
+/* The frame a view occupies, holding its page and its docked inspector. */
+@interface PuduWebStage : NSView
+@end
+
 @interface PuduWebView : NSObject <WKNavigationDelegate, WKUIDelegate, WKURLSchemeHandler>
 @property(nonatomic) int64_t identifier;
 @property(nonatomic) int64_t windowIdentifier;
 @property(nonatomic) NSRect frame;
 @property(nonatomic) BOOL fill;
 @property(nonatomic, strong) WKWebView *webView;
+@property(nonatomic, strong) PuduWebStage *stage;
 @property(nonatomic, strong) NSMutableArray<WKUserScript *> *scripts;
 @property(nonatomic, strong) NSMutableArray<NSString *> *allowed;
 @property(nonatomic, strong) NSMutableArray<NSString *> *ruleSources;
@@ -41,6 +48,10 @@
 @property(nonatomic, copy) NSString *dataStore;
 @property(nonatomic) BOOL ephemeral;
 @property(nonatomic) BOOL devtools;
+/* The inspector state last reported, and how many more looks may find an
+   inspector that was asked for still hidden. */
+@property(nonatomic) BOOL inspecting;
+@property(nonatomic) NSInteger inspectorPatience;
 @property(nonatomic) BOOL transparent;
 @property(nonatomic) double zoom;
 @property(nonatomic) BOOL fileDrop;
@@ -86,7 +97,15 @@ void pudu_report_window_scale(PuduWebWindow *owner);
 NSString *pudu_theme_name(NSAppearance *appearance);
 /* Window verbs beyond opening, sizing and closing; answers -3 for a verb it does not know. */
 int32_t pudu_webview_window_extra(PuduWebHost *host, PuduWebWindow *owner, NSString *verb, pudu_field *fields, int count);
+/* Sets whether a WebView keeps running while its window is hidden; NO when this system cannot. */
+BOOL pudu_webview_keep_active(WKPreferences *preferences, BOOL active);
 /* View verbs for the inspector, printing and stored data. */
+/* Applies one developer-tools action to a view. */
+int32_t pudu_webview_inspect(PuduWebHost *host, PuduWebView *view, NSString *verb);
+
+/* Reports inspectors a person opens or closes, while any view allows one. */
+void pudu_webview_watch_inspectors(void);
+
 int32_t pudu_webview_view_extra(PuduWebHost *host, PuduWebView *view, NSString *verb, pudu_field *fields, int count);
 
 /* Applies one native-component record (fields[0] is "app" or "surface"). */

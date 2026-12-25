@@ -167,7 +167,8 @@ int32_t pudu_window_extra(PuduWindow *owner, pudu_field *fields, int count) {
     else gtk_window_maximize(window);
   } else if (pudu_field_is(verb, "always-on-top") || pudu_field_is(verb, "decorations") ||
       pudu_field_is(verb, "closable") || pudu_field_is(verb, "minimizable") ||
-      pudu_field_is(verb, "maximizable") || pudu_field_is(verb, "resizable") || pudu_field_is(verb, "content-protected")) {
+      pudu_field_is(verb, "maximizable") || pudu_field_is(verb, "resizable") || pudu_field_is(verb, "content-protected") ||
+      pudu_field_is(verb, "keep-active")) {
     if (count != 4 || !(pudu_field_is(fields[3], "0") || pudu_field_is(fields[3], "1")))
       return pudu_refuse(PUDU_WEBVIEW_MALFORMED, "window flag needs 0 or 1");
     gboolean value = pudu_field_is(fields[3], "1");
@@ -177,7 +178,9 @@ int32_t pudu_window_extra(PuduWindow *owner, pudu_field *fields, int count) {
     else if (pudu_field_is(verb, "minimizable")) owner->minimizable = value;
     else if (pudu_field_is(verb, "maximizable")) owner->maximizable = value;
     else if (pudu_field_is(verb, "resizable")) gtk_window_set_resizable(window, value);
-    else return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "capture protection is not provided by this desktop protocol");
+    else if (pudu_field_is(verb, "keep-active")) {
+      if (value) return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "a hidden page always idles on this desktop");
+    } else return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "capture protection is not provided by this desktop protocol");
     pudu_window_functions(owner);
   } else if (pudu_field_is(verb, "background") && count == 7) {
     int64_t channels[4];

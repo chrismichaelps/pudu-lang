@@ -21,11 +21,21 @@ Window-manager actions are asynchronous and state reflects observed native event
   this boundary validates and translates them. Native handles, callbacks and memory stay private.
 - **Q:** Can an unavailable desktop feature report success? **A:** No. Unsupported operations return
   the shared typed status, and malformed records are refused before any mutation.
+- **Q:** Why accept `0` at all? **A:** A program that releases the flag on every platform should not
+  need a platform test before doing so.
+- **Q:** Why not silently ignore `1`? **A:** A program asking to keep a page running needs to know it
+  will idle here.
 
 ## Dependencies and consumers
 
 Uses [[Pudu Webview Records]] and [[Pudu Webview GTK Host]]. Consumed by
 [[Pudu Webview GTK Adapter]], [[Pudu Webview GTK View]] and [[Webview Drive Harness]].
+
+## Keeping pages active (#1304)
+
+- `keep-active` is accepted by the flag set. Value `1` answers Unsupported with the reason that a
+  hidden page always idles on this desktop. Value `0` is accepted and changes nothing.
+- The Linux harness, [[Webview Idle Harness]], expects Unsupported for `1` and skips the active measurements.
 
 ## Referenced by
 

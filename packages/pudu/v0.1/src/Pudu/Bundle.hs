@@ -35,6 +35,7 @@ module Pudu.Bundle
   , attachedBundle
   , materialise
   , sharesSources
+  , showsWindow
   ) where
 
 import Control.Exception (IOException, onException, try)
@@ -85,6 +86,14 @@ data Bundle = Bundle
   , bundleProducts :: ![(Text, ByteString.ByteString)]
   }
   deriving stock (Eq, Show)
+
+{-| Whether the program can put a window on the screen: it carries the module
+    every window goes through. -}
+showsWindow :: Bundle -> Bool
+showsWindow = any ((== windowModule) . fst) . bundleModules
+
+windowModule :: Text
+windowModule = Text.pack "Std.Desktop.Webview"
 
 {-| Whether a named runtime was built from the sources this compiler was.
 

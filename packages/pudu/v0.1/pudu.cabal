@@ -484,6 +484,7 @@ library
     Pudu.Eval.Call.Enter
     Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
+    Pudu.Eval.Collection
     Pudu.Eval.Concurrent
     Pudu.Eval.Desktop
     Pudu.Eval.AudioDevice
@@ -810,6 +811,7 @@ library
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
                    cbits/pudu_sys.c
+                   cbits/pudu_collect.c
                    cbits/vm/pudu_vm_core.c
                    cbits/vm/pudu_vm_jit.c
                    cbits/vm/pudu_vm_html.c
@@ -855,6 +857,7 @@ library
                     cbits/pudu_webview_macos_view.m
                     cbits/pudu_webview_macos_window.m
                     cbits/pudu_webview_macos_os.m
+                    cbits/pudu_webview_macos_inspector.m
                     cbits/pudu_webview_macos_native.m
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c
@@ -869,6 +872,7 @@ library
     c-sources:      cbits/pudu_webview_records.c
     cxx-sources:    cbits/pudu_webview_win.cpp
                     cbits/pudu_webview_win_window.cpp
+                    cbits/pudu_webview_win_inspector.cpp
                     cbits/pudu_webview_win_control.cpp
                     cbits/pudu_webview_win_view.cpp
                     cbits/pudu_webview_win_environment.cpp

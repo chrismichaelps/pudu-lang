@@ -2,6 +2,7 @@ module Modules
 
 import Std.Bytes as Bytes
 import Std.Crypto.Sign as Sign
+import Std.Desktop.App as App
 import Std.Desktop.Auth as Auth
 import Std.Desktop.Bridge as Bridge
 import Std.Desktop.Capability as Capability
@@ -159,6 +160,9 @@ fn protocol(tally: Tally) -> Tally {
   t = check(t, "encoded parent refused", Protocol.resolveAsset("/%2e%2e/x") == Err(Protocol.Escapes("/%2e%2e/x")))
   t = check(t, "backslash refused", Protocol.resolveAsset("/a\\b") == Err(Protocol.Escapes("/a\\b")))
   t = check(t, "ipc path", Protocol.ipcCommand("pudu://app/.pudu/ipc/pudu%3Aemit") == Some("pudu:emit"))
+  t = check(t, "ipc path without its query", Protocol.ipcCommand("pudu://app/.pudu/ipc/save?draft=1#top") == Some("save"))
+  t = check(t, "ipc path on another host", Protocol.ipcCommand("https://example.test/.pudu/ipc/save") == Some("save"))
+  t = check(t, "an asset is no command", Protocol.ipcCommand("pudu://app/index.html") == None)
   let assets = Protocol.Packed(mapOf([("index.html", "<p>hi</p>".toBytes()), ("app.js", "1".toBytes())]))
   let page = Protocol.serve(&assets, &Webview.Pending{..pending("", "", "", "GET"), url: "pudu://app/"}, &Protocol.policy())
   t = check(t, "asset served", page.status == 200 && bodyText(&page) == "<p>hi</p>")
@@ -267,6 +271,9 @@ fn windows(tally: Tally) -> Tally {
   t = check(t, "unknown action refused", Window.action(4, "execute", &[]) == Err("execute is not a window action"))
   t = check(t, "bad flag refused", Window.action(4, "fullscreen", &["yes"]) == Err("fullscreen was given values it cannot use"))
   t = check(t, "flag normalized", Window.action(4, "fullscreen", &["true"]) == Ok(["window", "4", "fullscreen", "1"]))
+  t = check(t, "keep active builds", Window.action(4, "keep-active", &["true"]) == Ok(Window.setKeepActive(4, true)))
+  t = check(t, "keep active needs a flag", Window.action(4, "keep-active", &[]) == Err("keep-active was given values it cannot use"))
+  t = check(t, "a window idles unless asked", !App.windowPlan("main", "Main", 10, 10).keepActive)
   t = check(t, "close in action catalogue", Window.actions().contains("close"))
   let grants = Capability.Grants{capabilities: [Capability.Capability {
         ..Capability.capability("windows"), views: ["main"],

@@ -128,6 +128,35 @@ tags: [changelog]
 - A prompt binding may be declared again (#1260). Inside one statement a repeated name is still E2001; a `:save`d module opens a nested block where a name is bound again so the file compiles. See [[Repl Session]] and [[Resolve State]]. A `:save`d session that declares its own `main` keeps that `main`, its statements are left out and counted, and `:save` reports the count. See [[Repl Save]].
 - [[Repl Context]] holds the queue of lines waiting to be read, so that loading a file does not drop the rest of a script.
 
+## Unreleased — Desktop developer tools open in place and report their state (#1342)
+
+- On macOS each view has its own frame holding its page and the inspector docked beneath it, with the origin at the bottom, so the inspector docks inside its view. Before, the inspector docked at the top of the window and the view's own area stayed blank. See [[Pudu Webview macOS View]] and [[Pudu Webview macOS Host]].
+- `devtools-open`, `devtools-close`, `devtools-toggle` and `devtools-state` are answered on macOS by [[Pudu Webview macOS Inspector]] and on Windows by [[Pudu Webview Windows Inspector]]. On Windows, close now works: the inspector is a window of the browser process, found by its title, matched to the view that asked, then to the page it names, then to the only candidate, and closed with its close message. Before, close answered unsupported.
+- Neither platform reports a person opening or closing an inspector, so both look at open inspectors twice a second, and only while a view allows developer tools. A change is recorded as `devtools <view> open|closed` within about half a second. The look stops when no view allows developer tools.
+- [[Webview Drive Harness]] toggles a view's inspector and requires the reports and the state to agree, open and then closed. [[Desktop Webview CI]] links the inspector units into the macOS drive, idle and network harnesses and into every Windows adapter harness. See [[architecture/DESKTOP-WEBVIEW]].
+- With developer tools on, an answer to a bridge call carries `Server-Timing: pudu;dur=<milliseconds>`, the time the program took from the request to the answer, which the inspector's network panel shows. See [[Std Desktop App]].
+- The bridge records each IPC call's `programMs` from that header, or `null` when the answer does not carry it, beside the whole-call `durationMs`. See [[Std Desktop Bridge]] and [[Pudu JS Bridge]].
+- `ipcCommand` reads the command name directly from a URL spelled as the bridge spells it, `pudu://app/.pudu/ipc/<name>`, when the name holds no query, fragment or further path, and parses any other URL as before. Measured on macOS, one call went from 0.25 ms to 0.17 ms inside the program. See [[Std Desktop Protocol]] and [[Desktop Modules Fixture]].
+- [[Webview Drive Harness]] runs the inspector check on Windows as well, and `inspector_settles` waits up to three seconds for the last report and the reported state to agree, so a report that arrives late no longer fails the check.
+
+## Unreleased — A window nobody can see idles (#1304)
+
+- A page in a hidden or minimised window idles. macOS and Linux do this in their engines; on Windows the adapter now tells each view whether it is seen and asks it for low memory use when it is not. A view the program hides stays hidden when its window is shown. See [[Desktop WebView Applications]], [[Pudu Webview Windows Control]] and [[Pudu Webview Windows View]].
+- `Window.setKeepActive(window, wanted)` (`@since("0.1.6")`), `WindowPlan.keepActive` and the bridge's `setKeepActive` keep a window's pages running while it is hidden or minimised. Linux answers Unsupported for `1`. On macOS a release takes effect the next time the window is hidden. See [[Std Desktop Window]], [[Std Desktop App]], [[Std Desktop Bridge]] and [[Pudu Webview macOS Window]].
+- Measured on macOS over 3 seconds: a shown page ran 253 timers and 182 frames, a hidden one 3 and 0, a minimised one 3 and 0, and a hidden one with keep-active 253 and 182. [[Webview Idle Harness]] checks this on macOS, Linux and Windows in [[Desktop Webview CI]].
+
+## Unreleased — An idle desktop application costs less (#1341)
+
+- The evaluator waits on the window adapter in slices of 250 milliseconds, not 16. An event ends a wait at once, so the slice only bounds how late an interrupt or a stop request is seen. See [[Eval Webview]].
+- A packaged program that carries `Std.Desktop.Webview` gives each core a 4 MB allocation area before it does any other work, instead of the linked 16 MB. Each send to the window adapter repeats the request, and an area chosen on the command line is kept. The areas are handed out in chunks, and the chunks shrink with them. See [[Eval Collection]], [[pudu-collect]], [[Pudu CLI]] and [[Pudu Bundle]].
+- An idle program collects at most once a minute, unless the command line set an idle interval, because each wake of a window program would otherwise earn an idle collection. See [[pudu-collect]].
+- Measured on macOS with 8 cores: processor time at rest over 10 seconds fell from 0.37 s to 0.04 s, and the peak footprint of a packaged application from 242 MB to 193 MB. Time to first page (0.55 s) and call time (1 ms) are unchanged. See [[Eval Collection]].
+
+## Unreleased — Threads share the work of collecting memory (#1293)
+
+- A program that starts a thread asks the run-time system to collect memory on half its cores, at least two, so each collection stops the threads for less time. With one core nothing changes, repeated starts change nothing, and a choice made with the run-time system's own options is kept. See [[Eval Collection]] and [[pudu-collect]].
+- Measured on eight threads building arrays of text, four collecting cores took 485 ms against 645 ms with one, and eight took 452 ms while using more processor time in collection. Programs with one thread are unchanged. See [[Eval Concurrent]].
+
 ## Unreleased — Template match arms name the type they match (#1290)
 
 - An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.

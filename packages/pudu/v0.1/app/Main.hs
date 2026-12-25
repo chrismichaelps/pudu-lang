@@ -12,6 +12,7 @@ import Data.Either (isRight)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
+import Pudu.Eval.Collection (allocateSparinglyFromNow)
 import Pudu.Eval.Confinement (confine)
 import qualified Pudu.Cli.RuntimePack as Pack
 import Pudu.Version (identityText, versionText)
@@ -58,6 +59,7 @@ import Pudu.Bundle
   , writeBundled
   , writeBundledOnto
   , sharesSources
+  , showsWindow
   )
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Frame (lowerFrames)
@@ -215,6 +217,7 @@ useEveryCore = do
     them away from it. -}
 runBundled :: Bundle -> IO ()
 runBundled bundle = withSystemTempDirectory "pudu-bundle" $ \root -> do
+  when (showsWindow bundle) allocateSparinglyFromNow
   style <- detectStyle
   entry <- materialise root bundle
   cache <- bundledCache bundle

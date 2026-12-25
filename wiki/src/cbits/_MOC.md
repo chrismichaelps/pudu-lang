@@ -58,6 +58,8 @@ tags: [moc, module, foreign, ffi]
 - [[Desktop Presentation Test]] · [[Desktop Presentation Gate]] — native presentation orientation regression.
 
 - [[Pudu Webview macOS Window]] · [[Pudu Webview macOS OS]] — window controls, state, vibrancy, tray, shortcuts, notifications, clipboard, power, displays and permitted drag regions.
+- [[Pudu Webview macOS Inspector]] — a view's page inspector: open, close, toggle and state, and the reports of a person opening or closing it (#1342).
+- [[Pudu Webview Windows Inspector]] — a view's page inspector: the browser process window found by title and matched to its view, opened, closed and reported (#1342).
 - [[Pudu Webview GTK Host]] · [[Pudu Webview GTK Context]] · [[Pudu Webview GTK View]] · [[Pudu Webview GTK Window]] · [[Pudu Webview GTK Interaction]] · [[Pudu Webview GTK OS]] — native state, controls, OS integration and authenticated interaction.
 - [[Pudu Webview Windows Window]] — retained native geometry and size constraints.
 - [[Pudu Webview Windows Control]] · [[Pudu Webview Windows OS]] — window chrome, state, fullscreen, vibrancy, tray, shortcuts, notifications, clipboard, power, displays and state events.
@@ -87,6 +89,7 @@ tags: [moc, module, foreign, ffi]
 - [[iOS Host Capability Test]] — self-test of the capability headers under the capability environment variable (#930).
 - [[pudu-ios-permission]] — iOS permission state mapping, requests, settings and foreground re-checks (#976).
 - [[pudu-ios-permission-location]] — Location and Location Always permission kinds: the location manager, settle rules and request loops, split from the permission header.
+- [[pudu-collect]] — sets the run-time system's parallel collection flags, so collections run on several cores once a program starts a thread (#1293).
 
 ## Referenced by
 

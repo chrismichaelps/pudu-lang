@@ -63,3 +63,11 @@ Resolved Grill Log: recursive ownership is a refusal, never a retry; bound admis
 ## Joined scope retirement (#480)
 
 mutexClose validates the mathematical token, stops admission atomically, and joins an existing foreign owner. Closing retains that owner identity; only its release may complete retirement. Unowned close retires immediately. Self-owned close refuses before state change. New/parked acquisition sees Missing. Owner release masks retirement/removal so a canceled closer cannot retain a completed registration. Disposal continues to refuse held or closing locks. Unknown/repeated close refuses. Resolved Grill Log: close admission before joining; preserve owner-only release; never force-release admitted work.
+
+## Collection on thread start
+
+`threadRegister` calls `shareCollection` from [[Eval Collection]] before it registers the thread, so
+the first thread a program starts turns on parallel collection. Repeated calls change nothing, and
+a choice made on the command line is kept.
+Resolved Grill Log: collection is requested per thread start rather than at program start, because a
+single-threaded program has little to collect and pays to wake the other cores.
