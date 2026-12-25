@@ -15,12 +15,14 @@ display, run the records test, and link the harness with [[Pudu Webview GTK Adap
 [[Pudu Webview Windows Adapter]]. These native harness jobs need no compiler build. The macOS jobs
 that link the drive, idle and network harnesses also compile the macOS inspector unit, and every Windows
 job that links the adapter compiles the Windows inspector unit, because the view unit calls it.
+The workflow runs on pull requests and on pushes to `dev`.
 
 ## Resolved Grill Log
 
 - **Q:** Why retain native harness jobs alongside the compiler application job? **A:** The harness
   exercises the six entry points directly and pinpoints native failures. The application job
   additionally checks evaluator linkage, library routing and run-loop behavior.
+- **Q:** Why does a feature-branch push not run this workflow? **A:** A branch is checked by its pull request; running again on its push checked the same commit twice and held macOS machines (refs #1347).
 
 ## Idle windows (#1304)
 

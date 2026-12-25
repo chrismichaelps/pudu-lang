@@ -17,7 +17,7 @@ on:
       - 'test/desktop-storage.ps1'
       - '.github/workflows/desktop-webview.yml'
   push:
-    branches: [dev, 'feature/**']
+    branches: [dev]
     paths:
       - 'packages/pudu/v0.1/cbits/pudu_webview*'
       - 'test/native/Webview*'
