@@ -31,8 +31,7 @@ import Pudu.Semantic
   ( ExportIndex
   , Resolution
   , emptyExportIndex
-  , resolveModule
-  , resolveModuleWith
+  , resolveModuleRebinding
   , writableReferences
   )
 import Pudu.Doc (DocIndex, buildIndex)
@@ -102,11 +101,14 @@ data CompileContext = CompileContext
   , contextStrictImports :: !Bool
   {-| Manifest lifecycle settings. -}
   , contextLifecycle :: !LifecycleSettings
+  {-| The function whose own statements may bind a name again: a prompt keeps
+      every entry as a statement of one function. -}
+  , contextRebinds :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 emptyCompileContext :: CompileContext
-emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False noSettings
+emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False noSettings Nothing
 
 {-| Preserve tooling syntax while the graph's earliest failed phase gates execution. -}
 rejectFrontend :: FrontendResult -> [Diagnostic] -> CompileResult
@@ -177,9 +179,8 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
         Just original ->
           let (parsed, expansionDiagnostics) = expandModule original
               (resolution, resolutionDiagnostics) =
-                if contextStrictImports context
-                  then resolveModuleWith (contextExports context) parsed
-                  else resolveModule parsed
+                resolveModuleRebinding (contextRebinds context)
+                  (if contextStrictImports context then Just (contextExports context) else Nothing) parsed
               resolved =
                 sortDiagnostics
                   (frontendDiagnostics <> expansionDiagnostics <> resolutionDiagnostics)

@@ -15,7 +15,8 @@ aliases: [Syntax Cache Provenance]
 
 `cacheableSpan :: Source -> Span -> Bool` checks one fact key.
 `cacheableModule :: Source -> Module -> Bool` verifies every syntax span belongs
-to the supplied authored snapshot and carries no generated origin. The compiler
+to the supplied authored snapshot, and that a generated origin is present only when its definition
+and request are among the sources listed as guests; otherwise it is refused. The compiler
 cache uses this before storing a tree with deferred declarations or bodies.
 
 ## Algorithm
@@ -59,3 +60,9 @@ Visit every located foreign group, class and extent field before writing a defer
 ## Resolved Grill Log for Objective-C delegates
 
 Provenance has instances for delegate syntax, so diagnostics on a delegate declaration point at its located members.
+
+## Sources and guests (#1349)
+
+- `cacheableModule` and `cacheableSpan` take `Sources`. `cacheableDeclarations` is added for the declarations of a module that holds implementations other modules asked for.
+- A span is storable when it lies in the module's own source or, for a module stored with guests, in one of them. A generated span is storable only when that module has guests and both its definition and its request lie in the module's own source or one of the guests.
+- This changes the earlier rule that a stored module holds no generated span: a module stored with guests may hold one whose anchors are among them.

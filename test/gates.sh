@@ -118,6 +118,8 @@ run 'pudu installs and publishes packages through git and a stand-in GitHub' \
   bash -c 'python3 test/package-registry.py --pudu "$PUDU"'
 run 'pudu install adds, moves, restores, and removes packages as a terminal uses it' \
   bash -c 'python3 test/package-install.py --pudu "$PUDU"'
+run 'both mobile hosts serve or refuse every request' \
+  node test/mobile-handlers.mjs
 run 'a generated project works outside the repository' \
   bash -c 'node test/scaffold.mjs "$PUDU"'
 run 'every build answers one machine-readable JSON document' \
@@ -130,6 +132,8 @@ run 'the language server survives what an editor sends it' \
   bash -c 'node test/lsp-robustness.mjs "$PUDU"'
 run 'a watched program starts again for its sources and its --also paths' \
   bash -c 'node test/watch.mjs "$PUDU"'
+run 'a watched service keeps its port and answers through a source that does not compile' \
+  bash -c 'node test/watch-service.mjs "$PUDU"'
 run 'a live run answers its screen and turns strangers away' \
   bash -c 'node test/live-run.mjs "$PUDU"'
 run 'the documentation site keeps its contract' \

@@ -51,6 +51,16 @@ set: none, the database marker only, the systems marker only, and both. Each
 archive must hold exactly the shim objects its selection names. Targets whose
 SDK is absent report an explicit skip, as the simulator check does.
 
+## Android components (manifest)
+
+Property "Android components the manifest names are packaged and closed to other applications".
+The Android manifest template declares the components the system starts by name. The property
+reads the component entries from the generated manifest and requires exactly the four components
+`PuduAlarm`, `PuduFence`, `PuduJob` and `PuduFiles`. Each must have its source among the
+packaged Android sources, because a component the system starts without its class fails only on a
+device. Each entry carries `android:exported="false"`. The job service must also carry the
+job-binding permission, so only the system can start it.
+
 ## Dependencies and consumers
 
 [[Backend Native Target]], [[Backend Toolchain Library]], [[Backend Emit]],

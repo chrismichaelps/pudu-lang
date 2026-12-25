@@ -46,6 +46,7 @@ import Pudu.Compiler.Program.LanguageSpec
   )
 import Pudu.Compiler.Program.StdlibSpec (testResolutionFreshness, testStandardLibrary)
 import Pudu.Compiler.Program.ReflectionSpec (reflectionProgramProperties)
+import Pudu.Compiler.Program.ReuseSpec (reuseProperties)
 import Pudu.Compiler.Program.TypeBoundarySpec
   ( testQualifiedTypeNames
   , testReplLoadContext
@@ -58,7 +59,7 @@ import Test.QuickCheck (Property)
 {-| Aggregated properties covering dependency graph discovery, interfaces,
     type boundaries, foreign crossings, and standard library evaluation. -}
 programProperties :: [(String, IO Property)]
-programProperties = reflectionProgramProperties <> viewProperties <> keptProperties <>
+programProperties = reflectionProgramProperties <> reuseProperties <> viewProperties <> keptProperties <>
   [ ("program compilation resolves imported trait methods", testImportedMethods)
   , ("program compilation preserves module privacy and trait scope", testImportFailures)
   , ("program discovery diagnoses missing and mismatched modules", testDiscoveryFailures)

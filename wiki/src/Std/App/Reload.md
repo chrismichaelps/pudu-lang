@@ -14,12 +14,19 @@ for an absent or nonpositive generation; a positive generation obtains a fresh r
 `watched` reads the watcher generation once at startup. `middleware` validates an explicit revision
 and builds the pure request transformation used by exact fixtures. No package wiring is required.
 
+`problem` returns the text of the file that `PUDU_WATCH_PROBLEM` names: what keeps the sources from
+starting, as the compiler says it, and the empty string when they compile or nothing watches. The
+revision answer carries it after its first line, so a page learns of a mistake on its next poll.
+
 ## Algorithm and invariants
 
 Reserve `/_pudu/reload` and `/_pudu/reload.js` only while enabled. GET and HEAD serve an opaque
 revision or the same-origin script; other methods receive 405 with Allow. Responses prohibit caching.
 The script polls sequentially, pauses while hidden, bounds each request and retries during restart.
-Only a successful changed revision triggers refresh. No source names or settings are returned.
+Only a successful changed revision triggers refresh. The answer names no settings. Its only other text
+is the watcher's problem report, which can name source files and carries compiler messages; that text
+is shown as plain text in a panel over the page, never parsed as markup. The panel is removed once the
+report is empty, and the page keeps polling while it shows the report.
 Script media types come from [[Std Mime]] rather than a second extension registry.
 
 Append an external script to successful GET text HTML responses. Require an uncompressed response,
@@ -42,6 +49,12 @@ Policies that deliberately prohibit same-origin scripts also prohibit refresh.
   **A:** No. `forGeneration` returns no middleware, so reserved routes are not claimed when reload is off.
 - **Q:** Does a supervisor restart keep the revision?
   **A:** No. A positive watched generation receives a fresh revision even when its supervisor restarted.
+- **Q:** Why does the problem travel in the revision answer rather than on its own route?
+  **A:** The page already polls that answer, so a mistake reaches the page within one poll and no
+  second request is needed. The revision line still decides whether the page reloads; the problem
+  only changes the panel.
+- **Q:** Why is the problem text shown as text? **A:** Compiler messages quote source text, so they
+  may contain characters that would be read as markup.
 
 ## Referenced by
 

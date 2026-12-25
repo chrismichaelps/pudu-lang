@@ -43,6 +43,12 @@ data ResolveState = ResolveState
   , stateInDerive :: !Bool
   , stateCanonicalTypes :: !Bool
   , stateModuleQualifiers :: !(Set SymbolId)
+  {-| The function whose own statements may bind a name again, when the module
+      is a prompt's buffer. -}
+  , stateRebinds :: !(Maybe Text)
+  {-| Inside a statement of that function, the offset the statement starts at.
+      A binding made before it may be replaced; one made since may not. -}
+  , stateReplaceable :: !(Maybe Int)
   }
 
 {-| @Semantic.Resolve.Action — threads resolver state explicitly -}
@@ -86,4 +92,6 @@ initialState =
     , stateInDerive = False
     , stateCanonicalTypes = False
     , stateModuleQualifiers = Set.empty
+    , stateRebinds = Nothing
+    , stateReplaceable = Nothing
     }

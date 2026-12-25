@@ -107,6 +107,11 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduLocation.java
                     android/org/pudu/PuduNotify.java
                     android/org/pudu/PuduAlarm.java
+                    android/org/pudu/PuduRefusal.java
+                    android/org/pudu/PuduLater.java
+                    android/org/pudu/PuduFence.java
+                    android/org/pudu/PuduJob.java
+                    android/org/pudu/PuduCapture.java
                     android/org/pudu/PuduAuth.java
                     android/org/pudu/PuduMedia.java
                     android/org/pudu/PuduWeb.java
@@ -196,6 +201,7 @@ library
     Pudu.Cli.Live
     Pudu.Cli.Usage
     Pudu.Cli.Watch
+    Pudu.Cli.Watch.Stamps
     Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
@@ -223,6 +229,7 @@ library
     Pudu.Cli.Lint
     Pudu.Cli.Options
     Pudu.Cli.Replace
+    Pudu.Cli.Prepare
     Pudu.Lint
     Pudu.Lint.Config
     Pudu.Lint.Constants
@@ -239,6 +246,7 @@ library
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle
+    Pudu.Cache.Pack
     Pudu.Cache.Persist
     Pudu.Cache.Location
     Pudu.Backend.Emit
@@ -369,6 +377,9 @@ library
     Pudu.Compiler.Constants
     Pudu.Compiler.Cache
     Pudu.Compiler.ComptimeDependencies
+    Pudu.Compiler.Image
+    Pudu.Compiler.Reach
+    Pudu.Compiler.Vocabulary
     Pudu.Compiler.Literals
     Pudu.Compiler.Library
     Pudu.Compiler.Lower
@@ -484,6 +495,7 @@ library
     Pudu.Eval.Call.Enter
     Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
+    Pudu.Eval.Collection
     Pudu.Eval.Concurrent
     Pudu.Eval.Desktop
     Pudu.Eval.AudioDevice
@@ -515,6 +527,7 @@ library
     Pudu.Eval.Hash
     Pudu.Eval.HashMap
     Pudu.Eval.Io
+    Pudu.Eval.Listener
     Pudu.Eval.Keyed
     Pudu.Eval.Match
     Pudu.Eval.Loop
@@ -647,6 +660,16 @@ library
     Pudu.Repl.Answer
     Pudu.Repl.Options
     Pudu.Repl.Command
+    Pudu.Repl.Context
+    Pudu.Repl.Dispatch
+    Pudu.Repl.Held
+    Pudu.Repl.Listing
+    Pudu.Repl.Lookup
+    Pudu.Repl.Save
+    Pudu.Repl.Script
+    Pudu.Repl.Setting
+    Pudu.Repl.Shell
+    Pudu.Repl.Startup
     Pudu.Repl.Input
     Pudu.Repl.Describe
     Pudu.Repl.Complete
@@ -800,6 +823,7 @@ library
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
                    cbits/pudu_sys.c
+                   cbits/pudu_collect.c
                    cbits/vm/pudu_vm_core.c
                    cbits/vm/pudu_vm_jit.c
                    cbits/vm/pudu_vm_html.c
@@ -845,6 +869,7 @@ library
                     cbits/pudu_webview_macos_view.m
                     cbits/pudu_webview_macos_window.m
                     cbits/pudu_webview_macos_os.m
+                    cbits/pudu_webview_macos_inspector.m
                     cbits/pudu_webview_macos_native.m
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c
@@ -859,6 +884,7 @@ library
     c-sources:      cbits/pudu_webview_records.c
     cxx-sources:    cbits/pudu_webview_win.cpp
                     cbits/pudu_webview_win_window.cpp
+                    cbits/pudu_webview_win_inspector.cpp
                     cbits/pudu_webview_win_control.cpp
                     cbits/pudu_webview_win_view.cpp
                     cbits/pudu_webview_win_environment.cpp

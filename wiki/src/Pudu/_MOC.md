@@ -24,6 +24,7 @@ tags: [moc, module]
 - [[Pudu Lint Security]] — syntax-only secret-literal and blanket-unsafe concerns (`W7102`, `W7103`).
 - [[Pudu Lint Constants]] — lint codes, secret word tables and the literal length floor.
 - [[Cache Persist]] — the compact binary form stored products are written in, with deferred parts.
+- [[Cache Pack]] — the products carried in one file beside a library, read by table and entry on demand.
 - [[Source]] — immutable source identity, cached scalar length, positions, and spans.
 - [[Diagnostic Model]] — phase-independent structured diagnostics, deterministic ordering, and error gating.
 - [[Integer Literal]] — shared arbitrary-precision integer decoding, suffix vocabulary, and concrete-type fit laws.
@@ -48,8 +49,10 @@ tags: [moc, module]
 - Diagnostic Native — the `E6xxx` family: native-subset refusals and toolchain failures.
 - [[Pudu CLI]] — the `pudu` executable and its exit-status contract.
 - [[Pudu CLI Doctor]] — `pudu doctor --native`: the native platform state, one line per item (#926).
+- [[Pudu CLI Prepare]] — `pudu prepare`: compiles the library and named programs and keeps their products beside the library.
 - [[Pudu CLI Watch]] — the source watch loop behind `pudu run --watch` and the live run, driven by a plan record (#1202).
 - [[Pudu CLI Live]] — `pudu ios run --live` and `pudu android run --live`: the program runs on the developer machine and the screen only draws (#1202).
+- [[Pudu CLI Watch Stamps]] — the files a watch sees, and the stamps it last read of each.
 - [[Pudu Version]] — Cabal-derived version reporting, language constraints, and semver checking.
 - [[Cli RuntimePack]] — the release's musl runtime, fetched, verified, and kept for `pudu build --target`.
 - [[Cli ReleaseCatalogue]] — the API reference `pudu release` attaches to a GitHub release as `pudu-api.json`.

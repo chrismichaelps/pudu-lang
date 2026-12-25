@@ -24,6 +24,7 @@ Hold what an interactive session remembers, place each submission where the gram
 ### Signatures
 
 ```haskell
+data LoadedModule = LoadedModule { loadedPath :: !FilePath, loadedRoot :: !FilePath, loadedText :: !Text, loadedPrefix :: !Text, loadedRest :: !Text }
 data Session = Session
   { sessionImports :: ![Text]
   , sessionDeclarations :: ![Text]
@@ -36,19 +37,40 @@ data Session = Session
   , sessionRetainedTypes :: !(Maybe TypeInfo)
   }
 data EntryKind = ImportEntry | DeclarationEntry | StatementEntry | ExpressionEntry
-data EntryResult
+data EntryResult = EntryResult
+  { resultSession :: !Session
+  , resultKind :: !EntryKind
+  , resultSource :: !Source
+  , resultFirstLine :: !Int
+  , resultDiagnostics :: ![Diagnostic]
+  , resultResolution :: !(Maybe Resolution)
+  , resultValue :: !(Maybe Value)
+  , resultType :: !(Maybe Type)
+  , resultAccepted :: !Bool
+  }
+data Produced = Produced { producedType :: !Type, producedValue :: !Value, producedAfter :: !Int }
 emptySession :: Session
 classifyEntry :: [Token] -> EntryKind
 invalidEntryStart :: [Token] -> Maybe Diagnostic
 submitEntry :: Session -> Text -> IO EntryResult
 submitEntryInContext :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
+submitProduced :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> Type -> Value -> Text -> IO EntryResult
+insertStatement :: Int -> Text -> Session -> (Session, Session)
+submitEntryInContext :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
+submitProduced :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> Type -> Value -> Text -> IO EntryResult
 inspectEntryType :: Session -> Text -> IO (Source, Int, [Diagnostic], Maybe Type)
 typeOfEntry :: Session -> Text -> IO (Maybe Type)
 entryBuffer :: Session -> Text -> IO (Maybe (Text, Int))
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
+inspectContext :: Session -> IO (Maybe Resolution, Maybe Module, [Diagnostic])
+inspectDocs :: Session -> IO (Maybe DocIndex)
+inspectWorld :: Session -> IO SessionWorld
 loadModule :: FilePath -> Text -> IO (Session -> Session, [Diagnostic], Maybe Resolution)
 contextSummary :: Session -> [Text]
 sessionExports :: Resolution -> [Text]
+sessionDeclaredNames :: Resolution -> [Text]
+sessionVisibleNames :: Resolution -> [Text]
+sessionFunction :: Text
 ```
 
 ### Governance
@@ -69,6 +91,7 @@ sessionExports :: Resolution -> [Text]
 - An expression is compiled and evaluated but never remembered: it produces no binding, and replaying it would repeat work without adding context.
 - Only an expression yields a value to show. A declaration or binding is still evaluated as part of the buffer so its runtime failure surfaces, but it prints nothing when it succeeds.
 - Loading delegates dependency discovery and checking to [[Compiler Program]], retains its pure `CompileContext`, then splits the admitted root text after its last import so session entries remain grammatically placed. Every later submission and inspection uses that context. Loading replaces the prior session entirely: nothing typed against the previous context survives a load it cannot explain.
+- `LoadedModule` holds `loadedRoot`, the directory the loaded file's imports are found from. It is the file's source root as [[Compiler Program]] derives it (`sourceRootFor`) from the file's path and declared module name, made absolute when the file is loaded. A session with a loaded file compiles its imports from `loadedRoot`, so `:cd` and loading a file from another directory keep its imports resolvable. With no loaded file the root is the working directory at the time of the submission.
 - An expression entry also reports its static type, taken as the widest expression the checker typed inside the entry's own region of the buffer.
 - `inspectEntryType` assembles and compiles the same buffer as a submission but
   stops before evaluation. It returns the real assembled source, the entry's
@@ -152,7 +175,7 @@ DEPTH 0.70 (MEDIUM). It hides classification, buffer assembly, line mapping, acc
 
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Repl Suggest]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Repl Suggest]] · [[Repl Lookup]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
 
 
 
@@ -207,3 +230,32 @@ The session holds `sessionKept`, the imported modules of its last compile, as a 
 
 Resolved Grill Log: compare dependencies by name and text. _Rationale:_ the text is the exact input to compilation, and no tree needs to be rendered to decide that nothing changed. _Rejected:_ pretty-printing dependency trees to compare them.
 Resolved Grill Log: update the kept program only on acceptance. _Rationale:_ the kept program is the state of the last accepted compile, so a rejected entry cannot leave imports that the session does not hold. _Rejected:_ updating it on every submission.
+
+## Prompt rebinding (#1260)
+
+A prompt binding may be declared again. Each statement entered at the prompt is a separate statement in the synthetic function, so a later `let` of a name an earlier statement bound shadows it, and the later binding reads the earlier one in its initializer. Inside one statement a repeated name is still E2001.
+
+Resolved Grill Log: the rebinding rule applies to the prompt's synthetic function only. _Rationale:_ the reader rebinds a name to refine a value, and the earlier binding must stay readable where the new one is built. _Rejected:_ allowing repeated names in every function and block, which would weaken the diagnostic for ordinary programs.
+
+## Loaded file root (#1296)
+
+Entries resolve a loaded file's imports from `loadedRoot`, the file's own source root, instead of the working directory. A session that loads a file from another directory, or changes directory with `:cd`, keeps resolving that file's imports from where the file is.
+
+## Session world for inspection (#1297, #1333)
+
+`inspectWorld` returns the session's whole world for the commands that answer about names:
+the session's own module (`worldSession`), the modules it imports with their names (`worldModules`),
+and the documentation of all of them (`worldDocs`). It
+compiles the session through the same program path as `inspectContext`, so an imported module
+resolves exactly as it does at submission. It never evaluates code and never changes the session.
+[[Repl Lookup]] is its consumer; `:doc`, `:info` and `:instances` read the result.
+
+Resolved Grill Log: the world is one value built per answer, not kept between prompts. _Rationale:_
+the answer must describe the session as it is now, and a kept copy could drift after a submission or
+`:load`. _Rejected:_ caching the documentation index on the session.
+
+Resolved Grill Log: imported modules are reported with their paths, not only their documentation.
+_Rationale:_ a lookup qualified by a module path needs the module it names, and the documentation
+alone cannot answer for declarations. _Rejected:_ returning documentation text alone.
+
+Resolved Grill Log: the root is recorded when the file is loaded. _Rationale:_ the imports a file names are found from its own location, which does not change when the reader moves about. _Rejected:_ reading the working directory at each submission, which resolves the same import to different files after a `:cd`.

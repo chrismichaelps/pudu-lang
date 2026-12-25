@@ -29,6 +29,12 @@ Every Std export carries since — test/api-since lists each non-derive export o
 The compiler ships only the Std namespace — test/shipped-namespaces fails when a second namespace is shipped or an unshipped directory is admitted.
 `pudu api check` classifies changes against a baseline — test/api-check runs `api check --baseline` over the compat fixture and requires the exact findings and a failing verdict.
 
+## Mobile handlers
+
+[[Mobile Handlers Gate]] (`test/mobile-handlers.mjs`) runs after the package install gate. The
+continuous verification workflow runs the same script as a step before the generated-project
+check, so both mobile hosts must serve or refuse every request.
+
 ## Governance and algorithm
 
 [[Refresh Installation Test]] checks optimized installation orchestration before compiler builds.

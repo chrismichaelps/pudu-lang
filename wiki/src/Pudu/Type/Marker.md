@@ -26,11 +26,13 @@ Decide the markers the compiler controls — `Copy`, `Send`, and `Sync` — from
 ```haskell
 isMarkerTrait :: NominalId -> Bool
 isUserImplementable :: NominalId -> Bool
+markerNames :: [Text]
 satisfiesMarker :: NominalId -> Type -> Checker Bool
 ```
 
 ### Governance
 
+- `markerNames` is exported as the list `["Copy", "Send", "Sync"]`, so a caller that lists the markers, such as the prompt's `:instances` answer, reads the same names this module decides.
 - These markers are structural facts, not declarations. [[grammar/pudu]] states each rule directly, so answering them by looking up an `impl` would make every builtin fail a bound no program can satisfy.
 - `Copy` holds for integer, floating, boolean, and character scalars, for unit, for a shared reference, and for a tuple, record, or sum whose every stored component is `Copy`. It does not hold for owned text, for a growable collection, for an exclusive reference, or for a function value.
 - `Send` and `Sync` follow the same structural walk, with owned text and collections included: a value crosses into a task when everything it holds does. A shared reference is `Send` exactly when its referent is `Sync`, which is the rule that keeps sharing across tasks honest.

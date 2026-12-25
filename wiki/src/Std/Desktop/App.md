@@ -63,6 +63,11 @@ answers every request, and returns when the last window closes.
   through the `DEVTOOLS_ACTIONS` `Map[Str, DevtoolsFactory]` table and succeed whenever `isDev()`
   or `app.devtools` is enabled. `rememberWindows` persists known placements. `ViewPlan.fileDrop`
   intercepts file drops.
+- An answer to a bridge call carries `Server-Timing: pudu;dur=<milliseconds>` when developer tools are
+  on (`app.devtools`, or a development build). `timed` measures from the start of the request to the
+  moment the answer is built and rounds to the microsecond. The header is set on the answer before it
+  is sent, so the inspector's network panel shows the program's share of the call. Release builds
+  without developer tools send no timing header.
 - `Chrome.observe` updates state and emits per-window notifications before handling each event.
   Both platform close requests and frontend close actions use the same persistence and teardown.
 
@@ -77,6 +82,17 @@ answers every request, and returns when the last window closes.
 - **Q:** Can a common view label share data across applications? **A:** Distinct logical names
   must remain separate. Encode both names as a JSON pair to prevent delimiter collisions. Do not
   migrate an old label-only store: it may contain data from several unrelated applications.
+- **Q:** Why a plan field and not only the builder? **A:** The plan states the choice with the window
+  it belongs to, so an application that needs it cannot forget it when it opens the window.
+- **Q:** Why is a refusal ignored at open? **A:** An application that asks for a page to keep running
+  on a desktop that cannot do it should still open and run, as the idle page does.
+- **Q:** Why put the timing in a header rather than in the body or a separate record? **A:** The
+  inspector already lists every response with its headers, so the figure appears beside the request
+  it describes without a second channel. The body stays the command's declared type, and the header
+  is only added when developer tools are on, so release answers keep their bytes.
+- **Q:** Why time the answer on the program side instead of only in the page? **A:** The page measures
+  the whole trip, including the window adapter and the network stack. The program's share is the part
+  a developer can change, so it is measured where the work happens and reported with the trip.
 
 ## Dependencies and consumers
 
@@ -85,6 +101,15 @@ Uses [[Std Desktop Webview]], [[Std Desktop Protocol]], [[Std Desktop Ipc]], [[S
 [[Std Desktop Reload]], [[Std Env]], [[Std Process]], [[Std Hex]], [[Std Io]], [[Std Json]] and
 [[Std Path]].
 Consumed by applications and by [[Std Desktop Cli]] templates.
+
+## Idle pages (#1304)
+
+- `WindowPlan` has a `keepActive: Bool` field. `windowPlan` sets it to `false`. A program that wants
+  a window's pages to keep running while the window is hidden sets it to `true`.
+- When `opened` builds the windows, each plan with `keepActive` is recorded. After the batch that
+  creates and shows the windows is sent, each recorded window is sent `Window.setKeepActive(window,
+  true)`. The request is optional: a refusal, including Linux's Unsupported, does not stop the
+  application.
 
 ## Referenced by
 

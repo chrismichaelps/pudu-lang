@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A prepared program starts from its image (#1376)
+
+- `pudu prepare` keeps each named program's image in the library's pack, so a later run of that program reads the image and stores nothing. Named programs start through `startProgram` and library modules compile through `compileProgramCached`. See [[Pudu CLI Prepare]]. refs #1376
+- The pack names each entry by the digest that ends its name, so entries whose names have a kind prefix, such as images and verdicts, are carried with the products. See [[Cache Pack]]. refs #1376
+
 ## Unreleased — A kept connection says it continues when its version closes by default (#1374)
 
 - A kept connection of a version that closes by default is answered `Connection: keep-alive`, because the client otherwise waits for the close. An answer on a version whose default already keeps the connection states nothing. See [[Std Http Server]] and [[UsesHttpServerOpen]]. refs #1374
@@ -104,6 +109,10 @@ tags: [changelog]
 
 - A loop that calls a function of another module reads the names in that function's body in the module that declares it, not in the loop's module. A self-calling function is planned in its declaring scope too. A reused plan checks each nested name in its own scope, and a name that means another body there refuses the plan. See [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Function]]. refs #1353
 
+## Unreleased — One run of the desktop and simulator checks per commit (#1347)
+
+- The desktop presentation, desktop WebView and iOS simulator workflows run on pull requests and on pushes to `dev` only. A feature branch is checked by its pull request, so its push no longer starts the same checks again. refs #1347
+
 ## Unreleased — Options switched off in place (#1254)
 
 - An option is disabled by a `/` after its first dash: `-/-out x`, `-/-out=x`, `-/o x`, `-/ox`, `-/abc`. The slash applies to every flag in a cluster. A disabled option consumes the same arguments as if enabled and has no effect on what the readers answer. The value given to a disabled value option, single or repeated, is kept for `numberChecked` alone, which refuses one that is not a number; `allOf` leaves it out. A disabled required option is still missing, and a disabled repetition leaves the other occurrences. After `--`, and as an option's value, `-/x` is ordinary text. See [[Std Args]].
@@ -113,6 +122,95 @@ tags: [changelog]
 - `--` ends the options of `pudu check`, `pudu lint` and `pudu fmt`, and the paths after it are read as written. An unknown option is reported without quotes, as `pudu check: unknown option -x`. refs #1254
 - File replacement keeps the file's whole permission set, and a symbolic link stays a link while the file it names is replaced. A file that may not be written is refused before a copy is made, and other hard links keep the old text. [[Cli Replace]]
 - The [[Format Command Gate]] runs in CI and checks that `pudu fmt` refuses a file it cannot read without changing it, formats the other files, and holds a switched-off option to its name.
+
+## Unreleased — Prompt describes imported and built-in names (#1297, #1333)
+
+- `:doc`, `:info` and `:instances` answer from everything the session has loaded: its own module, the modules it imports, and the names the compiler provides. A qualified name is looked up in the module its alias or path names, a full module path not yet imported is compiled for the answer without joining the session, and a provided name such as `print` or a provided type such as `Option` shows its checker type, cases and built-in methods. See [[Repl Lookup]], [[Repl Describe]] and [[Repl Session]].
+- `:instances` lists the implementations of every loaded module with the module each comes from, and marks a provided type with no parameters as Copy, Send or Sync when the compiler grants it. See [[Repl Lookup]] and [[Repl Dispatch]].
+
+## Unreleased — Prompt: last result, scripts, macros, shell and source commands (#1296, #1260)
+
+- Texts that read one another stop at 64 deep: the next one is not read, the lines waiting are dropped, and the prompt reports the stop. See [[Repl Script]].
+- The prompt names its last result `it`. An expression's value is kept beside the session and bound to `it` when a later entry uses it, without running the expression again; the kept value is refused when its type no longer matches in the present session. See [[Repl Held]].
+- New colon commands: `:!` runs a host command, `:cd` changes the working directory, `:script` and `:cmd` read lines from a file or text, `:def` and `:undef` manage macros, `:main` runs the entry point, `:list` shows the loaded source, `:trust` and `:untrust` manage the directories allowed to run startup files, and `:` alone repeats the last command. See [[Repl Command]], [[Repl Dispatch]], [[Repl Script]], [[Repl Shell]], [[Repl Listing]] and [[Repl Startup]].
+- Startup files are read from the home directory and from an allowed working directory, only at a terminal; `PUDUCI_STARTUP` skips them or names another file. See [[Repl Startup]].
+- The prompt settings `prompt`, `continuation`, `editor` and `args` are added. See [[Repl Options]].
+- A prompt binding may be declared again (#1260). Inside one statement a repeated name is still E2001; a `:save`d module opens a nested block where a name is bound again so the file compiles. See [[Repl Session]] and [[Resolve State]]. A `:save`d session that declares its own `main` keeps that `main`, its statements are left out and counted, and `:save` reports the count. See [[Repl Save]].
+- [[Repl Context]] holds the queue of lines waiting to be read, so that loading a file does not drop the rest of a script.
+
+## Unreleased — The desktop application loads fewer modules (#1345)
+
+- Compression moved below the protocols into [[Std Compress Codec]], which holds gzip members and the CRC-32 and imports no HTTP or routing module. [[Std Archive Zip]], [[Std Desktop Protocol]] and [[Std Desktop Update]] import it, so they no longer load the HTTP server. [[Std Compress Gzip]] keeps its public names, its structured `GzipError` and its own compression and decompression calls, and takes only the checksum and the three named limits from the codec.
+- A decompression failure reaches a person as one of four plain sentences (the data is not gzip, ends early, is larger than allowed, or is damaged) rather than a constructor's name. `pack` answers an error when compression fails instead of stopping the program. See [[Std Compress Codec]] and [[Std Desktop Protocol]].
+- `Std.Desktop.App` reaches 45 modules rather than 56. A program importing `Std.Desktop.Protocol` reaches its first line in 62 ms rather than 113.
+
+## Unreleased — Desktop developer tools open in place and report their state (#1342)
+
+- On macOS each view has its own frame holding its page and the inspector docked beneath it, with the origin at the bottom, so the inspector docks inside its view. Before, the inspector docked at the top of the window and the view's own area stayed blank. See [[Pudu Webview macOS View]] and [[Pudu Webview macOS Host]].
+- `devtools-open`, `devtools-close`, `devtools-toggle` and `devtools-state` are answered on macOS by [[Pudu Webview macOS Inspector]] and on Windows by [[Pudu Webview Windows Inspector]]. On Windows, close now works: the inspector is a window of the browser process, found by its title, matched to the view that asked, then to the page it names, then to the only candidate, and closed with its close message. Before, close answered unsupported.
+- Neither platform reports a person opening or closing an inspector, so both look at open inspectors twice a second, and only while a view allows developer tools. A change is recorded as `devtools <view> open|closed` within about half a second. The look stops when no view allows developer tools.
+- [[Webview Drive Harness]] toggles a view's inspector and requires the reports and the state to agree, open and then closed. [[Desktop Webview CI]] links the inspector units into the macOS drive, idle and network harnesses and into every Windows adapter harness. See [[architecture/DESKTOP-WEBVIEW]].
+- With developer tools on, an answer to a bridge call carries `Server-Timing: pudu;dur=<milliseconds>`, the time the program took from the request to the answer, which the inspector's network panel shows. See [[Std Desktop App]].
+- The bridge records each IPC call's `programMs` from that header, or `null` when the answer does not carry it, beside the whole-call `durationMs`. See [[Std Desktop Bridge]] and [[Pudu JS Bridge]].
+- `ipcCommand` reads the command name directly from a URL spelled as the bridge spells it, `pudu://app/.pudu/ipc/<name>`, when the name holds no query, fragment or further path, and parses any other URL as before. Measured on macOS, one call went from 0.25 ms to 0.17 ms inside the program. See [[Std Desktop Protocol]] and [[Desktop Modules Fixture]].
+- [[Webview Drive Harness]] runs the inspector check on Windows as well, and `inspector_settles` waits up to three seconds for the last report and the reported state to agree, so a report that arrives late no longer fails the check.
+
+## Unreleased — A window nobody can see idles (#1304)
+
+- A page in a hidden or minimised window idles. macOS and Linux do this in their engines; on Windows the adapter now tells each view whether it is seen and asks it for low memory use when it is not. A view the program hides stays hidden when its window is shown. See [[Desktop WebView Applications]], [[Pudu Webview Windows Control]] and [[Pudu Webview Windows View]].
+- `Window.setKeepActive(window, wanted)` (`@since("0.1.6")`), `WindowPlan.keepActive` and the bridge's `setKeepActive` keep a window's pages running while it is hidden or minimised. Linux answers Unsupported for `1`. On macOS a release takes effect the next time the window is hidden. See [[Std Desktop Window]], [[Std Desktop App]], [[Std Desktop Bridge]] and [[Pudu Webview macOS Window]].
+- Measured on macOS over 3 seconds: a shown page ran 253 timers and 182 frames, a hidden one 3 and 0, a minimised one 3 and 0, and a hidden one with keep-active 253 and 182. [[Webview Idle Harness]] checks this on macOS, Linux and Windows in [[Desktop Webview CI]].
+
+## Unreleased — An idle desktop application costs less (#1341)
+
+- The evaluator waits on the window adapter in slices of 250 milliseconds, not 16. An event ends a wait at once, so the slice only bounds how late an interrupt or a stop request is seen. See [[Eval Webview]].
+- A packaged program that carries `Std.Desktop.Webview` gives each core a 4 MB allocation area before it does any other work, instead of the linked 16 MB. Each send to the window adapter repeats the request, and an area chosen on the command line is kept. The areas are handed out in chunks, and the chunks shrink with them. See [[Eval Collection]], [[pudu-collect]], [[Pudu CLI]] and [[Pudu Bundle]].
+- An idle program collects at most once a minute, unless the command line set an idle interval, because each wake of a window program would otherwise earn an idle collection. See [[pudu-collect]].
+- Measured on macOS with 8 cores: processor time at rest over 10 seconds fell from 0.37 s to 0.04 s, and the peak footprint of a packaged application from 242 MB to 193 MB. Time to first page (0.55 s) and call time (1 ms) are unchanged. See [[Eval Collection]].
+
+## Unreleased — Threads share the work of collecting memory (#1293)
+
+- A program that starts a thread asks the run-time system to collect memory on half its cores, at least two, so each collection stops the threads for less time. With one core nothing changes, repeated starts change nothing, and a choice made with the run-time system's own options is kept. See [[Eval Collection]] and [[pudu-collect]].
+- Measured on eight threads building arrays of text, four collecting cores took 485 ms against 645 ms with one, and eight took 452 ms while using more processor time in collection. Programs with one thread are unchanged. See [[Eval Concurrent]].
+
+## Unreleased — Open parameters in template conditions (#1269)
+
+- A template condition, comprehension filter or `match` arm that compares a type holding an open type parameter is answered only when every type the parameter can stand for gives the same answer. Otherwise it reports `E1078`. A program that relied on such a condition being answered for one arbitrary type is now refused. See [[Expand Template]] and [[Template Pattern Spec]].
+- A comprehension's field type is held under a name carrying its key, so a comprehension nested inside another over a different key keeps both field types. A diagnostic at one place is reported once. See [[Expand Template]].
+- In an implementation, `Self` in a template names the type the implementation is for, so a condition on it is answered rather than reported. In a trait `Self` stays open, and a target that holds the implementation's own type parameter keeps that parameter open. Signatures keep the `Self` they were written with. See [[Expand Template]] and [[Template Pattern Spec]].
+
+## Unreleased — Mobile requests that cannot be served say so (#1301)
+
+- A mobile request the host cannot serve reports `View.Unavailable(reported, code, text)` (event kind 111) instead of going unanswered. `Std.Mobile.Unavailable` decodes it into a `Refusal` whose reason is `Unsupported`, `NotAllowed` or `Declined`. See [[Std Mobile Unavailable]] and [[PuduRefusal]].
+- Geofence regions move to the Android receiver `PuduFence`. See [[PuduFence]] and [[Std Mobile Geofence]].
+- Background jobs move to the Android job service `PuduJob`. See [[PuduJob]] and [[Std Mobile BackgroundTask]].
+- Screenshot observation moves to `PuduCapture` and answers `Unsupported` before API level 34. See [[PuduCapture]] and [[Std Mobile ScreenCapture]].
+- Events that arrive while no activity exists are kept by `PuduLater` and sent when the program starts. See [[PuduLater]].
+- The three purchase requests answer `Unsupported` on Android, which links no store. See [[PuduCommerce]] and [[Std Mobile Purchases]].
+- The `test/mobile-handlers.mjs` gate checks that each mobile request has a handler on each host. See [[Mobile Handlers Gate]].
+
+## Unreleased — A watched service stays up while its sources change (#1335)
+
+- `pudu run --watch` compiles the program before it stops the running one. A source saved with a mistake leaves the service answering as before, its errors are printed and written to the file named by `PUDU_WATCH_PROBLEM`, and a page served through `Std.App.Reload` shows them over itself until the source compiles. A source the program does not use starts nothing, except a file under an `--also` path or a `pudu.toml`. See [[Pudu CLI Watch]] and [[Std App Reload]].
+- The listening sockets of a watched program are opened and kept by the watcher, so a request sent between two starts waits for the next start instead of being refused. A program asks for its socket through `PUDU_WATCH_LISTENERS`; where descriptors cannot be passed, it opens its own. See [[Eval Listener]] and [[Eval Socket]].
+- The watch loop has one set of times: a look at least every 50 ms, a settle of 25 ms, and a look paced to about a twentieth of its cost. The live mobile run uses the same loop and no longer carries its own times. See [[Pudu CLI Live]] and [[Pudu CLI Watch Stamps]].
+- A change is compared by the text of the sources the program was compiled from, so a touched file starts nothing. The check runs in the command, and `test/watch-service.mjs` covers a service through a change that does not compile. See [[Watch Service Script]].
+
+## Unreleased — A program none of whose files changed starts from a stored image (#1349)
+
+- A program whose text, project files and search roots are unchanged since its last clean run starts from a stored image: the modules in link order, each with the digest of its text, its checked product's name and its guests. Nothing is parsed, elaborated or keyed. A program with any diagnostic leaves no image, and a project file edited during the compile leaves none either. See [[Compiler Image]].
+- A bundle keeps its image among its products, and starts from it without looking outside itself. See [[Compiler Image]] and [[Compiler Cache]].
+- A module given implementations another module asked for is now stored under a name keyed by its requesters' texts, instead of being compiled and never stored. Its spans may point into the requesters' text, which the stored product records by name. See [[Compiler Program]], [[Cache Persist]] and [[Syntax Cache Provenance]].
+- Spans into a guest module, and generated spans whose definition and request lie in stored modules, are written with their source and origin, so a stored tree is read back with its origins. See [[Cache Persist]] and [[Source]].
+
+## Unreleased — A program reuses the library's checks (#1334)
+
+- A checked module's stored product is keyed by the modules its check can observe: the modules it imports, and the modules that introduce a bare name it or a reached module mentions. Bare names are installed for the whole program, so unimported modules are included where they are mentioned. The set is computed once per program by [[Compiler Reach]], from the words of each module held by [[Compiler Vocabulary]]. The key also holds the lifecycle settings. See [[Compiler Cache]].
+- A new or edited program reuses the library's checks, and an edit re-checks only the modules that can see it. `Std.Index` and any module holding an implementation that breaks the ownership rule are reached by every module, and a module whose words are unknown reaches the whole program. Implementations need no edge of their own. A module given an implementation another module asked for is neither read from nor written to the product cache, because its contents depend on the program that asked, so a program importing a strategy's module no longer stores it bare for a later derive to lose its implementation. See [[Compiler Program]].
+- [[Compile-Time Dependency Closure]] now answers only whether a module's expansion or folding reads its imports' text; the closure itself moved to [[Compiler Reach]]. Modules that read text keep source keys, as before.
+- `pudu prepare [<program>...]` compiles every module of the library and the named programs, and keeps their products in the library's `.products` file, which [[Compiler Cache]] reads before the user's cache directory. See [[Pudu CLI Prepare]] and [[Cache Pack]].
+- The site deployment runs `pudu prepare` over the library and the playground examples when the playground runner is local, so a reader's run checks only the reader's program. See [[Vercel output builder]].
+
 ## Unreleased — Template match arms name the type they match (#1290)
 
 - An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.
@@ -132,6 +230,8 @@ tags: [changelog]
 - [[Repl Complete]] keeps only what the text alone decides: colon commands, `:show` topics, `:set` flags, filenames and the name pool. The hand-written module list is removed, since it named 40 of several hundred modules.
 - [[Repl Session]] exports `entryBuffer`, which returns the assembled buffer for an unfinished entry and the offset where it starts. Completion compiles that buffer and evaluates nothing. refs #1253
 - Quoted text and comments offer nothing in the editor or at the prompt. An interpolation's hole completes as the expression in it, found by [[Lsp Quotation]], and a receiver in an unfinished `if`, `match`, `for` or parenthesis is typed from a text with that expression alone on its line ([[Lsp Repair]], `aloneOnLine`). [[Repl Suggest]] offers nothing inside quoted text, and a word that matches nothing yields an empty list with the typed word as the replaced word. refs #1253
+
+
 ## Unreleased — Long engine runs stop on request (#1325)
 
 - A loop of arithmetic no longer stops other threads while it runs. Ctrl-C, timeouts and cancelled scopes stop it, and the asking thread waits until the engine has stopped. See [[Eval Vm Engine]]. refs #1325

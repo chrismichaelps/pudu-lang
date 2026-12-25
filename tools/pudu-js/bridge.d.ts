@@ -60,6 +60,7 @@ export interface PuduWindow {
   setMinimizable(wanted: boolean): Promise<null>;
   setMaximizable(wanted: boolean): Promise<null>;
   setContentProtected(wanted: boolean): Promise<null>;
+  setKeepActive(wanted: boolean): Promise<null>;
   setTitleBar(style: 'visible' | 'transparent' | 'overlay'): Promise<null>;
   requestAttention(critical?: boolean): Promise<null>;
   setBadge(label: string | null): Promise<null>;
@@ -74,6 +75,8 @@ export interface PuduIpcRecord {
   readonly ok: boolean;
   readonly errorKind: PuduErrorKind | null;
   readonly durationMs: number;
+  /** What the program took to answer, without the trip; null when it did not say. */
+  readonly programMs: number | null;
   readonly requestBytes: number;
   readonly responseBytes: number;
   readonly timestamp: number;

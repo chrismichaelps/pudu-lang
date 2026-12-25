@@ -12,13 +12,24 @@ For changes to the WebView adapters, their native tests, or the page bridge: on 
 the bridge tests with the generator check; on Ubuntu 24.04, install WebKitGTK and a virtual
 display, run the records test, and link the harness with [[Pudu Webview GTK Adapter]] under
 `xvfb-run`; on Windows, fetch the WebView2 SDK, run the records test, and link the harness with
-[[Pudu Webview Windows Adapter]]. These native harness jobs need no compiler build.
+[[Pudu Webview Windows Adapter]]. These native harness jobs need no compiler build. The macOS jobs
+that link the drive, idle and network harnesses also compile the macOS inspector unit, and every Windows
+job that links the adapter compiles the Windows inspector unit, because the view unit calls it.
+The workflow runs on pull requests and on pushes to `dev`.
 
 ## Resolved Grill Log
 
 - **Q:** Why retain native harness jobs alongside the compiler application job? **A:** The harness
   exercises the six entry points directly and pinpoints native failures. The application job
   additionally checks evaluator linkage, library routing and run-loop behavior.
+- **Q:** Why does a feature-branch push not run this workflow? **A:** A branch is checked by its pull request; running again on its push checked the same commit twice and held macOS machines (refs #1347).
+
+## Idle windows (#1304)
+
+- Each of the three native jobs (macOS, Ubuntu 24.04 and Windows) has a step named "A page nobody can
+  see idles". It compiles [[Webview Idle Harness]] against the job's adapter with the same flags as the
+  drive harness step, and runs it. On Ubuntu the run is under `xvfb-run` with Openbox.
+- The step runs after the drive harness, so a failure in the basic window path is reported first.
 
 ## Referenced by
 
@@ -92,3 +103,5 @@ geometry.
 ## Run concurrency (#1321)
 
 The workflow holds one concurrency group per pull request, so a new push cancels the run of the commit it replaces. Runs for `dev` and `main` keep their own group and are not cancelled.
+
+Resolved Grill Log: the idle harness is a separate binary rather than another check inside the drive harness, so a failure names the behaviour that broke and the drive harness keeps its runtime.

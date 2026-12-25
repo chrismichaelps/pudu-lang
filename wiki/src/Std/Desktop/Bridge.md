@@ -31,10 +31,31 @@ the view's configuration; `declarations()` is its TypeScript surface (`PuduBridg
 - **Q:** Why generate the module rather than write JavaScript in a Pudu string? **A:** A string
   literal interpolates braces, so hand-escaped JavaScript is unreadable and untestable. The source
   of truth stays a JavaScript file tested under Node ([[Pudu JS Bridge Test]]).
+- **Q:** Why a bridge method for a flag the program already sends? **A:** A page can ask for its
+  own window to stay active without a round trip through the program, under the same grant as the
+  other window controls.
 
 ## Dependencies and consumers
 
 Uses [[Std Json]]. Consumed by [[Std Desktop Ipc]] and [[Std Desktop App]].
+
+## Keep active (#1304)
+
+- The bridge object's `window` section gains `setKeepActive(wanted: boolean): Promise<null>`, which
+  sends the `keep-active` control with the flag. The same line is in the generated declaration file
+  under `tools/pudu-js` (`bridge.js` and `bridge.d.ts`), and the bridge generator check compares the
+  two.
+
+## Program time (#1342)
+
+- Each IPC record carries `programMs`: the milliseconds the program reported in the `Server-Timing`
+  header of the answer, or `null` when the answer does not carry the header (developer tools off,
+  or an error answered before the program ran). The value is read by `programTime` in the generated
+  source, and the record's `durationMs` still measures the whole call. The field is declared in the
+  generated declaration file as `PuduIpcRecord.programMs: number | null`.
+- Grill Log: **Q:** Why `null` rather than `0` when the answer does not say? **A:** Zero reads as a
+  program that took no time. An absent figure means the program was not asked to report, which is a
+  different fact a developer needs to see.
 
 ## Referenced by
 

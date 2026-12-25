@@ -20,6 +20,8 @@ templatePatternProperties =
   , ("a tuple pattern with two rests is refused where it is written", testTwoRests)
   , ("a match arm names what it matched", computes arms)
   , ("a match no arm takes is reported, and an arm's name is a type's", testArms)
+  , ("a condition on an open parameter is answered only when every type agrees", testOpenParameters)
+  , ("a comprehension inside another keeps both field types", testNestedFields)
   ]
 
 {-| Templates, then each application with the type it must be. -}
@@ -175,6 +177,54 @@ testTwoRests = do
   named <- codesOf ["template Split[T] { T extends (..infer A, infer X, ..infer B) ? A : B }"]
   unnamed <- codesOf ["template Middle[T] { T extends (.._, infer X, .._) ? X : Bool }"]
   pure (conjoin [named === ["E1077"], unnamed === ["E1077"]])
+
+testNestedFields :: IO Property
+testNestedFields = do
+  codes <- codesOf
+    [ "template Cross[T, U] { { for K in keyof T => K: { for J in keyof U => J: (T[K], U[J]) } } }"
+    , "type Left = { a: Int }"
+    , "type Right = { b: Str }"
+    , "fn read(x: Cross[Left, Right]) -> (Int, Str) { x.a.b }"
+    ]
+  pure (codes === [])
+
+testOpenParameters :: IO Property
+testOpenParameters = conjoin <$> mapM verdict
+  [ ("a match that names the parameter", [], ["fn f[T](x: Inner[Option[T]]) -> T { x }"])
+  , ("a refusal by the outer type", [], ["fn f[T](x: Inner[Array[T]]) -> Bool { x }"])
+  , ("a parameter compared with itself", [], ["fn f[T](x: Same[(T, T)]) -> Int { x }"])
+  , ("a function built for each type", [], ["fn f[T extends _](x: Whole[T]) -> Whole[T] { x }", "fn main() -> Int { f[Int](1) }"])
+  , ("a whole parameter", undecided, ["fn f[T](x: Whole[T]) -> Int { 1 }"])
+  , ("a parameter inside a type", undecided, ["fn f[T](x: Inner[T]) -> Int { 1 }"])
+  , ("two parameters", undecided, ["fn f[A, B](x: Same[(A, B)]) -> Int { 1 }"])
+  , ("a type declaration", undecided, ["type Held[T] = { value: Whole[T] }"])
+  , ("Self in a trait", undecided, ["trait Put { fn put(self: &Self, x: Whole[Self]) -> Int }"])
+  , ("Self in an implementation", [],
+      [ "type Point = { x: Int }", "template Named[T] { T extends Point ? Int : Str }"
+      , "trait Tell { fn tell(self: &Self) -> Str }"
+      , "impl Tell for Point { fn tell(self: &Self) -> Str { let held: Named[Self] = self.x\n let _ = held\n \"\" } }" ])
+  , ("Self inside a type in an implementation", [],
+      [ "trait Tell { fn tell(self: &Self) -> Int }"
+      , "impl Tell for Int { fn tell(self: &Self) -> Int { let held: Inner[Option[Self]] = 3\n held } }" ])
+  , ("Self in an implementation for a parameter", undecided,
+      [ "type Box[T] = { value: T }", "template Whole2[T] { T extends Box[Int] ? Int : Str }"
+      , "trait Tell { fn tell(self: &Self) -> Int }"
+      , "impl[T] Tell for Box[T] { fn tell(self: &Self) -> Int { let held: Whole2[Self] = 1\n 1 } }" ])
+  , ("a filter", undecided, ["type Row[T] = { a: T, b: T, c: Int }", "fn f[T](x: Numbers[Row[T]]) -> Int { 1 }"])
+  , ("a match arm", undecided, ["fn f[T](x: Opened[T]) -> Int { 1 }"])
+  ]
+ where
+  undecided = ["E1078"]
+  verdict (name, expected, declarations) = do
+    codes <- codesOf (templates <> declarations)
+    pure (counterexample name (codes === expected))
+  templates =
+    [ "template Whole[T] { T extends Int ? Int : Str }"
+    , "template Inner[T] { T extends Option[infer U] ? U : Bool }"
+    , "template Same[T] { T extends (infer A, infer A) ? Int : Str }"
+    , "template Numbers[T] { { for K in keyof T when T[K] extends Int => K: T[K] } }"
+    , "template Opened[T] { match T { case Option(U) => U case Other => Other } }"
+    ]
 
 codesOf :: [Text] -> IO [Text]
 codesOf declarations = do

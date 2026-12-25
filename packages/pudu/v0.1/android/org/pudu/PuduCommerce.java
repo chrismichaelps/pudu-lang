@@ -13,10 +13,10 @@ import android.os.StatFs;
 import java.io.File;
 import java.util.UUID;
 
-/** In-app billing hooks, audio session + AAC recording, thermal/disk/RAM
+/** Purchases, which this host links no store for, audio session + AAC recording, thermal/disk/RAM
  *  diagnostics, and ongoing live progress notifications. */
 final class PuduCommerce {
-  static final int IAP_PRODUCTS = 98, IAP_PURCHASED = 99, AUDIO_RECORDED = 100, DIAG_REPORT = 101;
+  static final int AUDIO_RECORDED = 100, DIAG_REPORT = 101;
   private static final String LIVE_CHANNEL = "org.pudu.live_progress";
 
   private static MediaRecorder recorder;
@@ -25,15 +25,15 @@ final class PuduCommerce {
   private PuduCommerce() {}
 
   static void iapQuery(int tag, String productIds) {
-    PuduBridge.event(IAP_PRODUCTS, tag, "", 0, null);
+    PuduRefusal.send(PuduRefusal.PURCHASES, tag, productIds, PuduRefusal.UNSUPPORTED);
   }
 
   static void iapPurchase(int tag, String productId) {
-    PuduBridge.event(IAP_PURCHASED, tag, "", 0, null);
+    PuduRefusal.send(PuduRefusal.PURCHASES, tag, productId, PuduRefusal.UNSUPPORTED);
   }
 
   static void iapRestore(int tag) {
-    PuduBridge.event(IAP_PURCHASED, tag, "", 0, null);
+    PuduRefusal.send(PuduRefusal.PURCHASES, tag, "", PuduRefusal.UNSUPPORTED);
   }
 
   static void audioSession(int categoryCode, int flags) {

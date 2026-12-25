@@ -7,6 +7,10 @@
 
 Controls screenshot and screen-recording protection (`FLAG_SECURE` on Android; secure layer shielding on iOS) and screenshot detection (`UIApplicationUserDidTakeScreenshotNotification` on iOS; `ScreenCaptureCallback` on Android) over `SCREEN_CAPTURE = 166` / `View.Screenshot`.
 
+## Screenshot observation on Android (#1301)
+
+Observation on Android is served by [[PuduCapture]], which registers the activity's screen capture callback on API level 34 and later. Below level 34, a request to observe answers `Unavailable` with `Unsupported`, decoded by [[Std Mobile Unavailable]].
+
 ## Grill Log
 
 - **Q:** Should protection and screenshot observation be independent flags?

@@ -7,7 +7,7 @@ module Pudu.Repl.Suggest
 import Data.List (nub, sort)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Lsp.Analysis (analyseIn, documentSourceRoot)
+import Pudu.Lsp.Analysis (analyseEntries, documentSourceRoot)
 import Pudu.Lsp.Completion (completionRepaired)
 import Pudu.Lsp.Documents (emptyDocuments, rememberAnalysis)
 import Pudu.Lsp.Feature (positionAt)
@@ -17,7 +17,7 @@ import Pudu.Lsp.Protocol (positionJson)
 import Pudu.Lsp.Quotation (Quotation (..), quotationAt)
 import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
 import Pudu.Repl.Complete (CompletionSource, completionsFor, isNameCharacter)
-import Pudu.Repl.Session (LoadedModule (..), Session (..), entryBuffer)
+import Pudu.Repl.Session (LoadedModule (..), Session (..), entryBuffer, sessionFunction)
 import System.Directory (getCurrentDirectory, makeAbsolute)
 
 {-| The end of the line a choice replaces, and the choices, sorted and without
@@ -88,13 +88,14 @@ engineNames session entry = do
     Nothing -> pure []
     Just (buffer, start) -> do
       root <- sessionRoot session
-      analysis <- analyseIn root interactiveUri buffer
+      let analyse = analyseEntries sessionFunction root interactiveUri
+      analysis <- analyse buffer
       let cursor = positionAt buffer (start + Text.length entry)
           request = JsonObject
             [ ("textDocument", JsonObject [("uri", JsonText interactiveUri)])
             , ("position", positionJson cursor)
             ]
-      reply <- completionRepaired (analyseIn root interactiveUri) (moduleCatalog root)
+      reply <- completionRepaired analyse (moduleCatalog root)
         (rememberAnalysis interactiveUri analysis emptyDocuments) request
       pure $ case reply of
         JsonArray items ->
