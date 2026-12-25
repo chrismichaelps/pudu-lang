@@ -276,6 +276,7 @@ Compiler, evaluator, and harness test modules.
 - [[Webview Policy JSON Harness]]
 - [[Webview Windows Profile Harness]]
 - [[Webview Records Test]]
+- [[Webview Idle Harness]]
 - [[Webview Windows SDK Harness]]
 - [[Webview Storage Harness]]
 - [[Webview Windows Storage Probe]]

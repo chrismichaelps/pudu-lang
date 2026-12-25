@@ -56,11 +56,19 @@ results.
 - **Q:** Why put each WebView in its own frame? **A:** The inspector docks at the top of the view that
   holds the page, and that view must be the frame it docks in. In a shared window the inspector docked
   at the window's top and the view's area stayed blank.
+- **Q:** Why set it before the view is created? **A:** The configuration is read when the view is made,
+  so a setting applied later would reach the next window and not this one.
 
 ## Dependencies and consumers
 
 Uses [[Pudu Webview Records]] and [[Pudu Webview macOS Host]]; driven by
 [[Pudu Webview macOS Adapter]].
+
+## Keeping pages active (#1304)
+
+- Realizing a view whose window has `keepsActive` set calls `pudu_webview_keep_active` with YES on the
+  view's configuration preferences before the WebKit view is created, so the first page loads with the
+  setting in place.
 
 ## Referenced by
 

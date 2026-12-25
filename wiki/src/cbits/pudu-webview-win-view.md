@@ -54,6 +54,8 @@ controller registration, deferred startup, script readiness and live view operat
 - **Q:** Why does close now reach the inspector? **A:** Earlier builds answered close as unsupported,
   because no inspector window was known to close. The inspector unit now finds that window, so close
   is applied to it. See [[Pudu Webview Windows Inspector]].
+- **Q:** Why does a new view not start visible? **A:** A view created in a hidden window would
+  otherwise run until the next window message. The window decides its state at attach time.
 
 ## Dependencies and consumers
 
@@ -62,6 +64,14 @@ by pudu_handler; WebView's retained reference owns asynchronous lifetime after r
 
 Uses [[Pudu Webview Records]] and [[Pudu Webview Windows Host]]; driven by
 [[Pudu Webview Windows Adapter]].
+
+## Idle views (#1304)
+
+- `show` and `hide` set the view's `shown` flag and then re-run `pudu_rest_views` for its window,
+  instead of setting the controller directly. A view is therefore visible only when its window is
+  seen as well.
+- When a controller is attached, the view no longer forces itself visible. It asks its window to
+  settle the state, so a view of a hidden window starts idle.
 
 ## Referenced by
 

@@ -47,11 +47,20 @@ verification that finishes while the pump is idle is not delayed to the next pas
   turns a missing loader into a typed `unsupported` refusal instead of a start-up failure.
 - **Q:** May min/max records succeed without enforcement? **A:** No. Native commands and tracking
   share retained bounds, and invalid updates preserve the previous limits.
+- **Q:** Why react to position changes and not only to `WM_SIZE`? **A:** Hiding and showing a window
+  sends a position change with the show or hide flag and no size change, so only that message reports
+  it.
 
 ## Dependencies and consumers
 
 Uses [[Pudu Webview Records]]. Called by [[Eval Webview]] when built with the `webview2` flag; driven
 in CI by [[Webview Drive Harness]].
+
+## Idle views (#1304)
+
+- `pudu_window_proc` calls `pudu_rest_views` for the window on `WM_SIZE`, after the views are fitted,
+  and on `WM_WINDOWPOSCHANGED` when the position change carries `SWP_SHOWWINDOW` or `SWP_HIDEWINDOW`.
+  The window's own visible and minimised state therefore reaches its views at each change.
 
 ## Referenced by
 

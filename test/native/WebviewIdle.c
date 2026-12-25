@@ -136,7 +136,8 @@ int main(void) {
     return failed != 0;
   }
   counts active, idle;
-  if (kept != PUDU_WEBVIEW_DONE || !window("hide") || !measure("kept", &active) || !send(drop, 4) || !measure("released", &idle)) {
+  if (kept != PUDU_WEBVIEW_DONE || !window("hide") || !measure("kept", &active) || !send(drop, 4) || !window("show") ||
+      !window("hide") || !measure("released", &idle)) {
     return 1;
   }
   failed += check("a hidden page keeps running when asked", active.timers > shown.timers / IDLE_FRACTION);

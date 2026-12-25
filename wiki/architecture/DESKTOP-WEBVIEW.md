@@ -226,6 +226,30 @@ unsupported conditions refuse rather than disappearing. Native requests and gene
 share bounded evaluation budgets. Actual cookie/network actions and native selector-failure
 reporting remain required evidence before complete Windows plugin-policy conformance is claimed.
 
+### Hidden and minimised windows (#1304)
+
+A page in a window nobody can see idles. macOS and Linux do this in their engines. On Windows the
+adapter reports each window's state to its views: a view is visible when its window is kept active, or
+when the window is visible and not minimised, and when the program has not hidden the view itself. A view that is not
+seen is given the low memory-usage target when the runtime offers it. The `keep-active` window action
+(`Window.setKeepActive`, `WindowPlan.keepActive`, and the bridge `setKeepActive`) keeps a window's
+pages running. Linux answers Unsupported for `1`. On macOS a release takes effect the next time the
+window is hidden.
+
+Measured on macOS over 3 seconds for a page with a 10 ms interval timer and an animation loop: shown
+253 timers and 182 frames, hidden 3 and 0, minimised 3 and 0, and hidden with keep-active 253 and 182.
+[[Webview Idle Harness]] checks this on each platform in [[Desktop Webview CI]].
+
+Resolved Grill Log: a hidden page idles by default, because a program that does not ask for more is
+not paying for work nobody sees. Keeping it running is an explicit window action, so the cost is
+chosen by the program that wants it.
+
+Resolved Grill Log: Linux answers Unsupported for keep-active rather than accept and ignore it, since
+its engine cannot keep a hidden page running and a silent refusal would mislead the program.
+
+Resolved Grill Log: macOS applies keep-active by changing two WebKit preferences. The change reaches
+pages that become hidden after it, so a release is effective at the next hide.
+
 ## Developer experience
 
 - `pudu desktop init <dir>` writes a working application: `pudu-desktop.toml`, `src/Main.pudu`,
