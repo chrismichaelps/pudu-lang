@@ -15,7 +15,7 @@ import Data.Text (Text)
 import Data.Word (Word16, Word8)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
 import Pudu.Eval.Vm.Tagged.Isa
-import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), intSpec)
+import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), comparesByBits, intSpec)
 import Pudu.Eval.Vm.Tagged.State (Emitted, TState, TaggedConst (..), tAlloc, tChecked, tConst, tEmit)
 import Pudu.IntegerLiteral (IntegerKind, integerKindFits)
 import Pudu.Source (Span)
@@ -102,7 +102,11 @@ emitBinOp sp op kind rL rR st = case kind of
         pure (rDst, KindStr, tEmit (Just sp) opStrConcat rDst rL rR st1)
     | otherwise -> strings
   KindBytes -> strings
-  _ -> Nothing
+  _ | comparesByBits kind -> case op of
+        "==" -> plain sp kind (Lowering opVariantEq True False) rL rR st
+        "!=" -> negated opVariantEq
+        _ -> Nothing
+    | otherwise -> Nothing
  where
   lowered resultKind lowering = plain sp resultKind lowering rL rR st
   strings = case op of

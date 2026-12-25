@@ -16,7 +16,7 @@ import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), intSpec, isCopiedKind, joinKind)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
@@ -112,6 +112,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
           Just (rR, kR, st2)
             | op == "<<" || op == ">>" -> emitShift sp (op == "<<") kL kR rL rR st2
             | kL == kR -> emitBinOp sp op kL rL rR st2
+            | Just kind <- joinKind kL kR, comparesByBits kind -> emitBinOp sp op kind rL rR st2
           _ -> Nothing
   _ -> pure Nothing
  where

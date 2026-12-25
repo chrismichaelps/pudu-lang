@@ -37,6 +37,7 @@ import Pudu.Frontend.Syntax.Tree
   ( Block (..), Expression (..), FieldInit (..), Function (..), FunctionBody (..), Parameter (..) )
 import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.Source (Span)
+import Pudu.IntegerLiteral (IntegerKind (..))
 import Text.Read (readMaybe)
 
 alloc1 :: TaggedKind -> (Word16 -> TState -> TState) -> TState -> Maybe Emitted
@@ -90,6 +91,12 @@ emitMethodCall em layout sp target method args st = do
     Nothing -> pure Nothing
     Just received@(r, kind, st1) -> case (kind, method, args) of
       (KindArray _, "length", []) -> pure (measure opArrayLen r st1)
+      (KindBytes, "at", [index]) -> do
+        emitted <- emExpr em layout index st1
+        pure $ case emitted of
+          Just (rIndex, KindInt PlatformSigned, st2) ->
+            alloc1 (KindOption (KindInt (UnsignedKind 8))) (\d -> tEmit Nothing opBytesAt d r rIndex) st2
+          _ -> Nothing
       (KindBytes, "length", []) -> pure (measure opStrLen r st1)
       (KindMap _ _, "size", []) -> pure (measure opMapSize r st1)
       (KindArray _, "isEmpty", []) -> pure (empty opArrayLen r st1)

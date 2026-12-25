@@ -6,6 +6,7 @@ module Pudu.Eval.Vm.Tagged.Kind
   , SumShape
   , TaggedKind (..)
   , classifyValue
+  , comparesByBits
   , intSpec
   , isCopiedKind
   , isFlatKind
@@ -138,6 +139,14 @@ isCopiedKind kind = case kind of
   KindOption payload -> payload == KindPending || isFlatKind payload
   KindSum _ _ -> True
   _ -> isFlatKind kind
+
+{-| Kinds whose variants are equal exactly when their tags and payload words are.
+    A float is not: two zeros differ in bits and one not-a-number does not equal itself. -}
+comparesByBits :: TaggedKind -> Bool
+comparesByBits kind = case kind of
+  KindOption payload -> payload /= KindFloat
+  KindSum _ shape -> all ((/= Just KindFloat) . snd) (shapeByTag shape)
+  _ -> False
 
 flatKindOf :: Value -> Maybe TaggedKind
 flatKindOf value = case value of

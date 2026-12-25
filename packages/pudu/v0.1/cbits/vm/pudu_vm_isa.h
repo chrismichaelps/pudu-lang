@@ -131,7 +131,13 @@ typedef enum {
      the arena, so a later write in place reaches no other register. */
   PUDU_OP_ARRAY_COPY   = 69,
 
-  PUDU_OP_COUNT        = 70
+  /* The byte at an index as an Option, tag 0 past either end. */
+  PUDU_OP_BYTES_AT     = 70,
+
+  /* Whether two variants have one tag and one payload word. */
+  PUDU_OP_VARIANT_EQ   = 71,
+
+  PUDU_OP_COUNT        = 72
 } pudu_vm_opcode_t;
 
 /* Range codes of CHECK_RANGE and WRAP, indexing pudu_range_table. */
