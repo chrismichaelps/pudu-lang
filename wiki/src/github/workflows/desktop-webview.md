@@ -12,13 +12,14 @@ For changes to the WebView adapters, their native tests, or the page bridge: on 
 the bridge tests with the generator check; on Ubuntu 24.04, install WebKitGTK and a virtual
 display, run the records test, and link the harness with [[Pudu Webview GTK Adapter]] under
 `xvfb-run`; on Windows, fetch the WebView2 SDK, run the records test, and link the harness with
-[[Pudu Webview Windows Adapter]]. These native harness jobs need no compiler build.
+[[Pudu Webview Windows Adapter]]. These native harness jobs need no compiler build. The workflow runs on pull requests and on pushes to `dev`.
 
 ## Resolved Grill Log
 
 - **Q:** Why retain native harness jobs alongside the compiler application job? **A:** The harness
   exercises the six entry points directly and pinpoints native failures. The application job
   additionally checks evaluator linkage, library routing and run-loop behavior.
+- **Q:** Why does a feature-branch push not run this workflow? **A:** A branch is checked by its pull request; running again on its push checked the same commit twice and held macOS machines (refs #1347).
 
 ## Referenced by
 

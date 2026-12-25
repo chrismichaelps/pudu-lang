@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — One run of the desktop and simulator checks per commit (#1347)
+
+- The desktop presentation, desktop WebView and iOS simulator workflows run on pull requests and on pushes to `dev` only. A feature branch is checked by its pull request, so its push no longer starts the same checks again. refs #1347
+
 ## Unreleased — Options switched off in place (#1254)
 
 - An option is disabled by a `/` after its first dash: `-/-out x`, `-/-out=x`, `-/o x`, `-/ox`, `-/abc`. The slash applies to every flag in a cluster. A disabled option consumes the same arguments as if enabled and has no effect on what the readers answer. The value given to a disabled value option, single or repeated, is kept for `numberChecked` alone, which refuses one that is not a number; `allOf` leaves it out. A disabled required option is still missing, and a disabled repetition leaves the other occurrences. After `--`, and as an option's value, `-/x` is ordinary text. See [[Std Args]].
