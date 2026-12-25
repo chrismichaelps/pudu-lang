@@ -104,3 +104,16 @@ Resolved 2026-12-25, refs #1356.
 
 - **Q:** Why record the value and not only the name? **A:** A name can hold a different value on a later entry of the same loop, for example after the declaring scope rebinds it. A plan that embedded the first value would then answer with it. The recorded value lets the check see the change and replan.
 - **Q:** Why compare floats by their bits? **A:** Equality on `Float` treats a not-a-number as unequal to itself and two zeros of different sign as equal. Comparing bits keeps the check exact, so a changed constant is always seen.
+
+## Answers that share storage
+
+- An inlined body whose answer is an array or record marks the answer register and its source register as shared
+  through `borrow`, because the answer may be the argument itself. A scalar or text answer is copied and marks nothing.
+- The aggregate arguments of the call are lent with `lend` on entry, so they are shared only while the body is lowered.
+- Leaving the call gives back the lent registers that were not shared since. An argument that the answer now shares
+  therefore stays borrowed after the call. [[Eval Vm Tagged State]] describes both sets.
+
+Resolved 2026-12-25.
+
+- **Q:** Why not give back every lent register on leave? **A:** The answer may be a value that a caller name now
+  holds. Returning its storage to the caller's writes would let a later write change the answer the caller reads.

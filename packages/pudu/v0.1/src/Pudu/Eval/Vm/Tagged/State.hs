@@ -20,6 +20,8 @@ module Pudu.Eval.Vm.Tagged.State
   , isOwned
   , isPinned
   , kindOf
+  , lateShared
+  , lend
   , markWrite
   , pin
   , refine
@@ -78,7 +80,8 @@ data TaggedConst
     the region assigns, written back on success. `tRefined` holds the kind a
     register reached after planning saw a pending part filled. `tBorrowed`
     registers share storage with another name or a constant and are never
-    mutated in place; `tPinned` registers are read by another name or a
+    mutated in place; `tShared` are those of them whose sharing outlasts the
+    call being lowered, where one lent for the call's length does not. `tPinned` registers are read by another name or a
     constant directly, so their storage may not even be replaced. `tChecks` maps an instruction to the integer kind and
     operation its fault reports. `tInlined` lists each called name the plan
     inlined, with the body it found, so a kept plan can be checked against
@@ -102,6 +105,7 @@ data TState = TState
   , tReturnJumps :: ![Int]
   , tRefined :: !(Map Word16 TaggedKind)
   , tBorrowed :: !(Set Word16)
+  , tShared :: !(Set Word16)
   , tPinned :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
   , tInlined :: ![Inlined]
@@ -180,6 +184,7 @@ initTState outer baseRegs =
     , tReturnJumps = []
     , tRefined = Map.empty
     , tBorrowed = Set.empty
+    , tShared = Set.empty
     , tPinned = Set.empty
     , tChecks = Map.empty
     , tInlined = []
@@ -271,8 +276,20 @@ markWrite reg st
   | Set.member reg (tOuter st) = st{tWrites = Set.insert reg (tWrites st)}
   | otherwise = st
 
+-- | Registers sharing storage with another name from here on.
 borrow :: [Word16] -> TState -> TState
-borrow regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
+borrow regs st = lend regs st{tShared = foldr Set.insert (tShared st) regs}
+
+-- | Registers shared only while a called body is lowered.
+lend :: [Word16] -> TState -> TState
+lend regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
+
+{-| Registers `start` had as owned and `ended` leaves shared. A loop that ends
+    so begins its next turn with them shared, which its first instructions
+    were not lowered for. -}
+lateShared :: TState -> TState -> [Word16]
+lateShared start ended =
+  [reg | reg <- Set.toList (Set.difference (tShared ended) (tBorrowed start)), fromIntegral reg < tNextReg start]
 
 -- | Whether the register's storage may be changed in place.
 isOwned :: Word16 -> TState -> Bool
@@ -280,7 +297,7 @@ isOwned reg st = not (Set.member reg (tBorrowed st))
 
 -- | Registers other names read directly: shared, and also never given new storage.
 pin :: [Word16] -> TState -> TState
-pin regs st = borrow regs st{tPinned = foldr Set.insert (tPinned st) regs}
+pin regs st = lend regs st{tPinned = foldr Set.insert (tPinned st) regs}
 
 -- | Whether the register may be given storage of its own before a write.
 isPinned :: Word16 -> TState -> Bool

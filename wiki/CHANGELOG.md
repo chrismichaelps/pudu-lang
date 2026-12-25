@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A loop never writes through storage another name holds (#1390)
+
+- A loop no longer writes into an array or record that another name in the loop still holds. A called body that returns its argument, or a sharing made late in a turn, is seen before the loop is final, and the loop is planned again with that storage shared, so each turn copies before it writes. Results match the evaluator on every case in the shared storage suite. See [[Eval Vm Tagged Loops]] and [[Test Eval Shared Storage]]. refs #1390
+
 ## Unreleased — A loop moves the whole of a value with a length or tag (#1389)
 
 - A loop that moves a text, `Option`, sum, or an element or field of one copies the value's header with its payload, so a length or tag is no longer left at its old value. Only a register that an instruction shows to be an integer, `Bool`, or float is kept in hardware, and the other registers stay in their slots. See [[VM ARM64 JIT]] and [[Test Eval Whole Slot]]. refs #1389

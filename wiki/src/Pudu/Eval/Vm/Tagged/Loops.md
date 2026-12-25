@@ -46,9 +46,9 @@ described in [[Eval Vm Tagged Reason]].
   different arrays.
 - The range loop's index is bound to the loop variable in the body layout. The name is shadowed only inside
   the body.
-- `guardAliases` runs before every loop form. For each aliasing pair from `aliasedNames` in [[Eval Vm Tagged Reason]]
-  whose holder is an aggregate, the holder and its source are borrowed for the whole body. The body runs again
-  after the sharing, so an in-place write on the next turn would land in storage the other name still reads.
+- `guardAliases` runs before every loop form as a first guess. For each aliasing pair from `aliasedNames` in
+  [[Eval Vm Tagged Reason]] whose holder is an aggregate, the holder and its source are borrowed before the body
+  is lowered. `withTurns` finds the sharing the guess misses; see the section below.
 - `while let P = s { body }` is built by `whileLetBody` as a block holding `if let P = s { body } else { break }`,
   and `emitLoop` lowers that block. Each turn re-tests the subject, `continue` returns to that test, and `break`
   leaves the loop. A labelled `while let` is not built here; the region refuses it (see [[Eval Vm Tagged Reason]]).
@@ -96,3 +96,22 @@ Requires [[Eval Vm Tagged Isa]] for opcodes, [[Eval Vm Tagged Kind]] for `intSpe
 ## Turns and reclaim (#1360)
 
 Each loop turn opens a turn before the loop's head and closes it where the turn ends and where `continue` lands. A turn whose body takes memory and writes no container is given back with ARENA_MARK and ARENA_RESET; any other turn keeps its memory, and its reserved instruction becomes a jump to the next one. See [[Eval Vm Tagged Reclaim]].
+## Sharing a turn leaves
+
+- `withTurns` lowers the loop once, then reads the registers the end of the body leaves shared that the loop began
+  with owned (`lateShared` in [[Eval Vm Tagged State]]). When there are any, it borrows them for the whole loop and
+  lowers the loop again. It stops when a lowering adds none.
+- A turn begins with the sharing the turn before it left. The first lowering did not assume that sharing, so the
+  second lowering starts with those registers shared, and each write in the body is planned as a copy.
+- Each lowering adds at least one register from the finite set the loop began with, so the repetition stops.
+- `guardAliases` is now only the first guess. It borrows the aliases the body states plainly, which saves the second
+  lowering in most loops. The lowering that follows still catches what the guess misses.
+
+Resolved 2026-12-25.
+
+- **Q:** Why lower the loop again rather than borrow every aggregate a loop can reach? **A:** Borrowing every
+  aggregate would copy storage that no turn shares, and turn ordinary in-place writes into copies. A second lowering
+  adds only what a turn was seen to leave shared.
+- **Q:** Why is a loop lowered again rather than trusted after one lowering? **A:** A sharing made late in a body, such
+  as a call that returns its argument, is visible only after the body has been lowered. The turn that follows must
+  start with it, so the loop is lowered with that sharing from the start.

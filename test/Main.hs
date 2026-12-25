@@ -7,6 +7,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.DecimalLiteralSpec (decimalProperties)
 import Pudu.Eval.BodyScopeSpec (bodyScopeProperties)
+import Pudu.Eval.SharedStorageSpec (sharedStorageProperties)
 import Pudu.Eval.WholeSlotSpec (wholeSlotProperties)
 import Pudu.Eval.VmCoverageSpec (vmCoverageProperties)
 import Pudu.Eval.EnginePauseSpec (enginePauseProperties)
@@ -214,7 +215,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties

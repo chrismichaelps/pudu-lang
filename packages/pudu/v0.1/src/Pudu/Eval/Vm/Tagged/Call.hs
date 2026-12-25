@@ -153,17 +153,19 @@ inline em sp closure pairs st
             case tReturnDst st2 of
               Just (_, Just kPrev) | kPrev /= kFinal -> Nothing
               _ -> do
-                let st3 = tEmit Nothing opMov rRet rFinal 0 st2
+                let st3 = answered kFinal rFinal rRet (tEmit Nothing opMov rRet rFinal 0 st2)
                     st4 = tPatchAll (tReturnJumps st3) (tPc st3) st3
                 pure (rRet, kFinal, leave st4)
       Nothing -> pure Nothing
+  -- An aggregate answer may be an argument, or part of the caller's by now.
+  answered kind from to cur = if isCopiedKind kind then cur else borrow [from, to] cur
   fn = closureFunction closure
   params = map locatedValue (functionParameters fn)
   inner = Map.fromList (zip (map (locatedValue . parameterName) params) [(fromIntegral r, k) | (r, k) <- pairs])
   shared = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
   pinned = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
   enter self returnDst cur =
-    (pin pinned (borrow shared cur)){tSelf = self, tScoped = tScoped st || isJust (closureCaptured closure), tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []
+    (pin pinned (lend shared cur)){tSelf = self, tScoped = tScoped st || isJust (closureCaptured closure), tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []
       , tWithin = Call (closureName closure) (Just sp) : tWithin st}
   leave cur =
     cur
@@ -174,6 +176,6 @@ inline em sp closure pairs st
       , tAllowCtrl = tAllowCtrl st
       , tReturnDst = tReturnDst st
       , tReturnJumps = tReturnJumps st
-      , tBorrowed = foldr Set.delete (tBorrowed cur) shared
+      , tBorrowed = foldr Set.delete (tBorrowed cur) (filter (`Set.notMember` tShared cur) shared)
       , tPinned = foldr Set.delete (tPinned cur) pinned
       }

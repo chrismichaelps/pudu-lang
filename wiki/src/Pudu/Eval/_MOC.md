@@ -105,6 +105,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Test Eval Engine Pause]] — counted and patient runs agree, and a timeout or stop word ends endless runs without pausing other threads (#1325).
 - [[Test Eval Body Scope]] — a called body reads its names in the scope that declares it, with the VM on and off (#1353).
 - [[Test Eval Whole Slot]] — a loop that moves a value with a length or tag moves its header with its payload, against the evaluator and the interpreter.
+- [[Test Eval Shared Storage]] — names that share one array or record inside a loop never see each other's writes, against the evaluator.
 - [[Eval Vm Residency Tests]] — every corpus loop runs inside a register VM; shapes that do not are listed in `knownGaps` (#1212).
 - [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.
 

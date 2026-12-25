@@ -140,3 +140,22 @@ The planner state records the reserved instruction of each open turn, so the clo
 - The buffer is written once, when the region is finished. Later entries read it, and no entry writes it.
 
 Resolved 2026-12-25, refs #1363: the instructions are fixed once the plan is complete, so one buffer serves every entry, and a planner that changed them afterward would be a defect of the plan, not a case the buffer covers.
+
+## Shared and lent registers
+
+- `tBorrowed` holds every register whose storage another name may read, so an in-place write to it is declined.
+  `tShared` holds the registers of that set whose sharing outlasts the call being lowered.
+- `borrow` adds registers to both sets. Sharing made by a `let`, an assignment, or an answer that returns an
+  argument lasts for the rest of the plan.
+- `lend` adds registers to `tBorrowed` only. [[Eval Vm Tagged Call]] lends the aggregate arguments of an inlined
+  body, so they are shared only while that body is lowered. `pin` uses `lend` as well.
+- `lateShared start ended` lists the registers that `start` had as owned and `ended` leaves shared. Only registers
+  that existed when the loop began are listed. [[Eval Vm Tagged Loops]] uses the list to lower the loop again.
+
+Resolved 2026-12-25.
+
+- **Q:** Why keep lent sharing apart from `tShared` instead of one set? **A:** Lent sharing ends when the body is
+  left, and sharing made inside the body may not. Keeping the two apart lets the leave of a call restore the first
+  kind without touching the second.
+- **Q:** Why does `lateShared` list only registers that existed when the loop began? **A:** A register the body
+  creates is local to one turn. The next turn never reads it, so sharing it does not change how the next turn is planned.
