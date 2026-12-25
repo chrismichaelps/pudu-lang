@@ -5,6 +5,9 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Threads of a native program run at the same time (#1292)
+
+- A native executable that starts threads and uses no foreign block, callback, window or audio device runs its threads at the same time. Reference counts become atomic in that program only, and the run gate becomes a lock held only during host calls that share state. Every other program is emitted as before. See [[Native Share Counts]] and [[Native Host State]].
 ## Unreleased — Prompt completion of program text uses the language server (#1253)
 
 - Tab after a program entry at `puduci` is answered by the language server's completion engine, over the session's assembled buffer with the unfinished entry placed where the grammar would put it. After a dot only the part after the last dot is replaced, and only members are offered; a receiver of unknown type offers nothing. The argument of `:type` and `:time` completes as an expression, and the name after `import` and `:browse` completes from the full module catalog. See [[Repl Suggest]] and [[Repl Complete]].

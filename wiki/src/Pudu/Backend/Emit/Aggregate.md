@@ -97,6 +97,10 @@ value is; its equality still compares receivers. A record or tuple whose
 members are all Unit renders without reading its box, so its show helper marks
 the box used and the generated C stays free of warnings.
 
+## Shared count release
+
+Box release tests the count through `pudu_unshare` in place of a bare decrement, so the release and the zero test are one shared step ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[Backend Frame Runtime]] · [[Backend Frame Values]] · [[Native Tuple Delivery]] · [[src/_MOC]]
