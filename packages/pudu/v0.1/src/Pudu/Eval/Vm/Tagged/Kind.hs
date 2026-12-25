@@ -20,7 +20,7 @@ module Pudu.Eval.Vm.Tagged.Kind
   , variantTagged
   ) where
 
-import Data.Foldable (foldlM, toList)
+import Data.Foldable (toList)
 import qualified Data.IntMap.Strict as IntMap
 import Data.IntMap.Strict (IntMap)
 import qualified Data.Map.Strict as Map
@@ -193,12 +193,15 @@ elementKindOf sums value = case value of
     `Option`, arrays and maps that are empty are of every kind of theirs. -}
 holdsKind :: TaggedKind -> Value -> Bool
 holdsKind kind value = case (kind, value) of
+  (KindInt wanted, IntValue found n) -> wanted == found && integerKindFits found n
+  (KindFloat, FloatValue Float64Width _) -> True
+  (KindBool, BoolValue _) -> True
   (KindStr, StrValue _) -> True
   (KindOption _, SumValue "Option" "None" []) -> True
   (KindOption held, SumValue "Option" "Some" [payload]) -> flatKindOf payload == Just held
   (KindSum owner shape, _) -> holdsVariant owner shape value
   (KindTuple kinds, TupleValue items) -> length kinds == length items && and (zipWith holdsKind kinds items)
-  _ -> flatKindOf value == Just kind
+  _ -> False
 
 classifyValue :: CarriedSums -> Value -> Maybe TaggedKind
 classifyValue sums value = case copiedKindOf sums value of
@@ -225,11 +228,13 @@ classifyValue sums value = case copiedKindOf sums value of
     differ. Every item is read: the items of one collection share a declared
     type, but a `dynamic` one holds values of many kinds. -}
 uniform :: (Value -> Maybe TaggedKind) -> [Value] -> Maybe TaggedKind
-uniform kindOf = foldlM widened KindPending
+uniform kindOf = go KindPending
  where
-  widened kind item
-    | holdsKind kind item = Just kind
-    | otherwise = kindOf item >>= joinKind kind
+  go !kind items = case items of
+    [] -> Just kind
+    item : rest
+      | holdsKind kind item -> go kind rest
+      | otherwise -> kindOf item >>= joinKind kind >>= (`go` rest)
 
 {-| The kind both sides describe, a pending part taking the other side's part;
     `Nothing` when they disagree. -}
