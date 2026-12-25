@@ -20,6 +20,7 @@ module Pudu.Diagnostic
   , withCall
   , withHelp
   , withRelated
+  , withSpan
   ) where
 
 import Data.Foldable (toList)
@@ -126,6 +127,10 @@ diagnosticRelated = toList . relatedValues
 
 withHelp :: Text -> Diagnostic -> Diagnostic
 withHelp helpText value = value{helpValue = Just helpText}
+
+{-| The same report at another place. -}
+withSpan :: Span -> Diagnostic -> Diagnostic
+withSpan place value = value{spanValue = place}
 
 withRelated :: Related -> Diagnostic -> Diagnostic
 withRelated related value =

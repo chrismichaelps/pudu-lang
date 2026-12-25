@@ -127,6 +127,8 @@ DEPTH 0.57 (MEDIUM). The interface centralizes a durable cross-phase product con
 
 - A diagnostic registry module will later validate code uniqueness and provide canonical templates.
 
+Resolved Grill Log (#1277): `withSpan` replaces only the primary span, and the message, code and related locations are kept. _Rationale:_ moving a report must not change what it says. _Rejected:_ rebuilding the report at a new place.
+
 ## Referenced by
 
 [[src/Pudu/_MOC]] · [[Source]] · [[Diagnostic]]

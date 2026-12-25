@@ -140,7 +140,7 @@ Supporting judgements:
 ## Recoverable Failure and Panic
 
 - Recoverable failures are values, canonically `Result[T, E]`.
-- `?` elaborates to an exhaustive match that returns `Err(convert(error))` early; it never catches panic or cancellation.
+- `?` elaborates to an exhaustive match that returns `Err(convert(error))` early; it never catches panic or cancellation. At the prompt, each entry's `?` is checked against its own carrier, so an entry may use `?` on `Option` or `Result` whatever an earlier entry used; a failure ends that entry with E7001 and binds nothing.
 - A function returning ordinary `T` cannot propagate recoverable failure.
 - `panic` aborts the current task after deterministic cleanup of initialized safe resources. It is intended for violated invariants, not expected input/domain failure.
 - Double panic during cleanup terminates the process with a runtime diagnostic; it cannot be represented as `Result` because the original invariant is already lost.

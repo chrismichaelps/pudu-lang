@@ -180,6 +180,8 @@ the `Result` default. A declared result still decides alone. Grill Log — **Q:*
 checking for literals instead? **A:** That is a larger checker change; reading an already-known
 operand carrier removes a case that could only fail, and changes no program that checked before.
 
+Resolved Grill Log (#1277): a call's arguments carry the place each is written, and `?` in a prompt entry uses a fresh carrier when the function result is the entry's. _Rationale:_ a mismatch belongs to the argument that does not fit, and each entry stands alone. _Rejected:_ marking the whole call; one carrier shared across entries.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Check]]

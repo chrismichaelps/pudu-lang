@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — The prompt marks what was typed (#1277)
+
+- A mismatch in a call marks the argument that does not fit, at the place it is written, and not the whole call. A literal's type is refused at the later use that conflicts with it, so `let xs = [1, 2]` followed by `xs.push("a")` marks `"a"`. See [[Type Unify]] and [[Type Check Argument]]. refs #1277
+- A prompt entry may use `?` on `Option` or `Result`, and each entry uses its own carrier. A failure ends the entry with E7001 that names the value met, and binds nothing. A `return` at the prompt marks the entry. See [[Repl Session]]. refs #1277
+- A report made after an entry's text is moved to where the entry ends, and only the first of the misplaced ones is kept. A declaration's own report stays where it is. See [[Repl Place]] and [[Diagnostic]]. refs #1277
+- Unsolved types shown together are named from `a` in reading order, skipping declared parameter names. See [[Type Naming]]. refs #1277
+- `:info` shows a template as it was written and `:browse` lists it. Importing the same module again at the prompt is accepted and changes nothing. See [[Repl Authored]] and [[Repl Lookup]]. refs #1277
+
 ## Unreleased — A prepared program starts from its image (#1376)
 
 - `pudu prepare` keeps each named program's image in the library's pack, so a later run of that program reads the image and stores nothing. Named programs start through `startProgram` and library modules compile through `compileProgramCached`. See [[Pudu CLI Prepare]]. refs #1376

@@ -124,6 +124,8 @@ find.
 
 - **Q:** Do linking frames need slots? **A:** No. _Rationale:_ linking runs before any compiled body,
   so every frame it reads and replaces is a name map, wrapped and unwrapped at its boundary.
+Resolved Grill Log (#1277): an entry that stops at `?` on a failure reports the failure it met; other early exits keep their message. _Rationale:_ the reader needs the value that ended the entry, while other exits have no function to leave. _Rejected:_ one message for every early exit.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Compiler Pipeline]]

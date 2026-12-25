@@ -76,6 +76,7 @@ import Pudu.Type.Check.Rule
   , binaryType
   , enclosingFunctionType
   , enclosingReturnType
+  , openedForEntry
   , instantiateWith
   , callType
   , rangeType
@@ -259,13 +260,14 @@ inferExpression around declared rigid spanValue expression = case expression of
     checkAssignment operator left
     binaryType spanValue operator leftType rightType
   CallExpression callee arguments -> do
+    let written = zip (map locatedSpan arguments)
     admitLending arguments
     checkComptimeCall spanValue callee
     dispatched <- traitQualifiedCall (expressionChecker around) declared rigid callee arguments
     case dispatched of
       Just (calleeType, argumentTypes) -> do
         checkLending calleeType Nothing arguments argumentTypes
-        callType spanValue calleeType argumentTypes
+        callType spanValue calleeType (written argumentTypes)
       Nothing -> do
         let direct = CheckExpression $ \scope parameters operand ->
               checkExpressionUse (locatedSpan operand == locatedSpan callee && directName callee)
@@ -285,11 +287,11 @@ inferExpression around declared rigid spanValue expression = case expression of
             case (callbackRecordMembers calleeType, arguments, argumentTypes) of
               (Just members, [argument], [actual]) -> do
                 handlers <- callbackGroupInput members (locatedSpan argument) actual
-                callType spanValue calleeType [handlers]
+                callType spanValue calleeType [(locatedSpan argument, handlers)]
               _ -> do
                 checkLending calleeType receiver arguments argumentTypes
                 checkAttributeRead declared callee arguments
-                result <- callType spanValue calleeType argumentTypes
+                result <- callType spanValue calleeType (written argumentTypes)
                 checkStaticArguments declared callee result arguments
                 pure result
   MemberExpression target member -> do
@@ -329,7 +331,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     targetType <- checkExpression around declared rigid target
     finalizeIntegerLiteralsSince checkpoint
     resolvedTarget <- zonk targetType
-    declaredResult <- enclosingReturnType selfName
+    declaredResult <- enclosingReturnType selfName >>= openedForEntry
     tryType spanValue resolvedTarget declaredResult
   AwaitExpression target -> do
     checkpoint <- integerLiteralCheckpoint

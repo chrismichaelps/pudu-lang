@@ -51,7 +51,8 @@ import Pudu.Eval.Install
   ( installBuiltinConstructors
   , loadNamedModuleDeclarationsWith
   )
-import Pudu.Eval.State (settingMethods)
+import Pudu.Eval.Render (renderValue)
+import Pudu.Eval.State (Unwind (..), settingMethods)
 import Pudu.Eval.Value
   ( Closure (..)
   , Frame (..)
@@ -247,12 +248,26 @@ evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue
   Evaluator $ \env -> do
     result <- execute env
     case result of
-      Unwound _ _ ->
-        let Evaluator reject = abortAt (Just (locatedSpan block)) "E7001"
-              "an interactive entry must finish without returning, breaking or continuing its outer frame"
-              (Just "put early-return control flow inside a named function")
+      Unwound transfer _ ->
+        let Evaluator reject = uncurry (abortAt (Just (locatedSpan block)) "E7001") (endedEarly transfer)
          in reject env
       _ -> pure result
+
+{-| What an entry that stopped before its end is reported as: `?` leaves with
+    the failure it met, and anything else has no function to leave. -}
+endedEarly :: Unwind -> (Text, Maybe Text)
+endedEarly transfer = case transfer of
+  ReturnUnwind failure | isFailure failure ->
+    ( "the entry stopped at `?` with " <> renderValue failure
+    , Just "nothing it would have bound is bound; use `match` to go on after a failure" )
+  _ ->
+    ( "an interactive entry must finish without returning, breaking or continuing its outer frame"
+    , Just "put early-return control flow inside a named function" )
+ where
+  isFailure value = case value of
+    VariantValue "Err" _ -> True
+    VariantValue "None" [] -> True
+    _ -> False
 
 {-| Evaluate a module for its constants alone, with no access to the world.
 

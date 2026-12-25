@@ -127,6 +127,8 @@ through the record.
 
 Permit a nullable foreign signature in direct callee position. Reuse the ordinary reference type for present arguments, and contextualize a bare None only at the declared positions.
 
+Resolved Grill Log (#1277): call arguments are paired with their written spans before the call is typed. _Rationale:_ the written span is the only place a mismatch can be shown where the reader wrote it. _Rejected:_ recovering spans from the parameter list.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Check]]
