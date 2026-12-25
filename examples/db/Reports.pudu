@@ -33,14 +33,14 @@ import Std.Result as Result
 export fn main() -> () {
   match Driver.connect(&[Sqlite.driver()], "sqlite:examples/db/orders.db", 2) {
     case Err(problem) => {
-      let _said = print("could not open: " + problem.message)
-      let _also = print("run examples/db/Orders.pudu first")
+      print("could not open: " + problem.message)
+      print("run examples/db/Orders.pudu first")
       ()
     }
     case Ok(client) => {
       let outcome = exercise(&client)
       let _closed = Driver.close(&client)
-      let _done = print("checks passed: " + show(outcome))
+      print("checks passed: " + show(outcome))
       ()
     }
   }
@@ -204,7 +204,7 @@ fn rowsOf(client: &Driver.Client, query: &Shape.Select) -> Result[Driver.Rows, S
 fn counted(client: &Driver.Client, query: &Shape.Select, label: Str, wanted: Int) -> Int {
   match rowsOf(client, query) {
     case Err(problem) => {
-      let _said = print("  not run: " + label + ": " + problem)
+      print("  not run: " + label + ": " + problem)
       0
     }
     case Ok(rows) => check(0, label, rows.rows.length() == wanted)
@@ -215,12 +215,12 @@ fn check(passed: Int, label: Str, held: Bool) -> Int {
   if held {
     passed + 1
   } else {
-    let _said = print("  not held: " + label)
+    print("  not held: " + label)
     passed
   }
 }
 
 fn report(passed: Int, label: Str) -> Int {
-  let _said = print("  not built: " + label)
+  print("  not built: " + label)
   passed
 }

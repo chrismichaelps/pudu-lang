@@ -21,15 +21,15 @@ import Std.Posix.Unistd as Unistd
 
 fn assertTrue(cond: Bool, label: Str) -> () {
   if !cond {
-    let _ = print("FAIL: " + label)
+    print("FAIL: " + label)
     panic("assertion failed: " + label)
   }
 }
 
 fn main() -> () {
-  let _ = print("OS:   " + Os.osName())
-  let _ = print("Arch: " + Arch.featureSummary())
-  let _ = print("ABI:  " + CTypes.abiSummary())
+  print("OS:   " + Os.osName())
+  print("Arch: " + Arch.featureSummary())
+  print("ABI:  " + CTypes.abiSummary())
 
   // 1. Native C23 heap, aligned memory, string ops, and atomic CAS
   let cell = match CStdlib.alignedAlloc(8, 8) {
@@ -210,5 +210,5 @@ fn main() -> () {
   assertTrue(doubleUnmapRejected, "MappedRegion double-unmap rejected")
 
   let _ = C.errno()
-  let _ = print("SYSTEMS_SUITE_OK")
+  print("SYSTEMS_SUITE_OK")
 }

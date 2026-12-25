@@ -338,9 +338,9 @@ fn consoleReported(app: &App, live: &Live, request: &Webview.Pending, body: &Byt
         let source = read("source")
         let line = read("line")
         let column = read("column")
-        let _ = printError("[{live.label} {level}] {message} ({source}:{line}:{column})")
+        printError("[{live.label} {level}] {message} ({source}:{line}:{column})")
         let stack = read("stack")
-        if !stack.isEmpty() { let _ = printError(stack) }
+        if !stack.isEmpty() { printError(stack) }
       }
     }
   }
@@ -510,7 +510,7 @@ fn handled(app: &App, before: Loop, event: &Webview.Event, dev: Bool) -> Result[
     }
     case Webview.Refused(_, why) => { return Err(Platform(why)) }
     case Webview.Evaluated(_, _, Err(why)) => {
-      if dev { let _ = printError("[script] {why}") }
+      if dev { printError("[script] {why}") }
       state
     }
     case Webview.ClipboardRead(ticket, text) => {

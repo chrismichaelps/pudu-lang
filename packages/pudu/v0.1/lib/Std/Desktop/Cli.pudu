@@ -80,7 +80,7 @@ fn initCommand(rest: &Array[Str]) -> Result[(), Str] {
     Io.makeDirectory(Path.directoryOf(path))?
     Io.write(path, content)?
   }
-  let _ = print("created {name} in {directory}; run `pudu desktop dev` there")
+  print("created {name} in {directory}; run `pudu desktop dev` there")
   Ok(())
 }
 
@@ -120,7 +120,7 @@ fn typesCommand(rest: &Array[Str]) -> Result[(), Str] {
   let plan = Process.launch(compiler()?, &["run", config.entry]).withVariable("PUDU_DESKTOP_TYPES", target)
   let finished = Process.runLaunch(&plan, "")?
   if finished.status != 0 { return Err(Process.describe(&finished)) }
-  let _ = print("wrote {target}")
+  print("wrote {target}")
   Ok(())
 }
 
@@ -179,7 +179,7 @@ fn built(config: &Config.Config) -> Result[Str, Str] {
 fn buildCommand(rest: &Array[Str]) -> Result[(), Str] {
   let config = configured()?
   let output = built(&config)?
-  let _ = print("built {output}")
+  print("built {output}")
   Ok(())
 }
 
@@ -231,7 +231,7 @@ fn bundleCommand(rest: &Array[Str]) -> Result[(), Str] {
     case Ok(found) => found
     case Err(problem) => { return Err(Config.explainBundle(&problem)) }
   }
-  for held in produced { let _ = print("{held.target}: {held.path}") }
+  for held in produced { print("{held.target}: {held.path}") }
   if let Some(pair) = signingKey()? {
     let platform = optionOr("--platform", hostPlatform())
     let archive = Bundle.updateArchive(&config, &inputs, platform, 1700000000)
@@ -241,7 +241,7 @@ fn bundleCommand(rest: &Array[Str]) -> Result[(), Str] {
     ioStep(Io.writeAllBytes(packed, &artifact), packed)?
     ioStep(Io.writeAllBytes(packed.replace(".tar.gz", ".tar"), &archive), packed)?
     Io.write(packed + ".sig", Sign.encodeSignature(&pair.public, &Sign.sign(&pair, &artifact)))?
-    let _ = print("update: {packed}")
+    print("update: {packed}")
   }
   Ok(())
 }
@@ -258,8 +258,8 @@ fn keygenCommand(rest: &Array[Str]) -> Result[(), Str] {
     case Ok(_) => ()
     case Err(why) => { return Err(show(why)) }
   }
-  let _ = print("secret key: {target} (keep it out of version control)")
-  let _ = print("updater.publicKey = \"{Sign.encodePublic(&pair.public)}\"")
+  print("secret key: {target} (keep it out of version control)")
+  print("updater.publicKey = \"{Sign.encodePublic(&pair.public)}\"")
   Ok(())
 }
 
@@ -275,7 +275,7 @@ fn signCommand(rest: &Array[Str]) -> Result[(), Str] {
   }
   let content = ioStep(Io.readAllBytes(file), file)?
   Io.write(file + ".sig", Sign.encodeSignature(&pair.public, &Sign.sign(&pair, &content)))?
-  let _ = print("signed {file}")
+  print("signed {file}")
   Ok(())
 }
 
@@ -285,7 +285,7 @@ fn deltaCommand(rest: &Array[Str]) -> Result[(), Str] {
   let new = ioStep(Io.readAllBytes(rest[1]), rest[1])?
   let patch = Delta.diff(&old, &new)
   ioStep(Io.writeAllBytes(rest[2], &patch), rest[2])?
-  let _ = print("{rest[2]}: {patch.length()} bytes for {new.length()}")
+  print("{rest[2]}: {patch.length()} bytes for {new.length()}")
   Ok(())
 }
 
@@ -324,7 +324,7 @@ fn manifestCommand(rest: &Array[Str]) -> Result[(), Str] {
   let text = Update.manifest(config.version, optionOr("--notes", ""), "", &track, &[(platform, entry)])
   match Env.option("--out") {
     case Some(target) => Io.write(target, text)?
-    case None => { let _ = print(text) }
+    case None => { print(text) }
   }
   Ok(())
 }
@@ -342,7 +342,7 @@ fn main() -> () {
   match outcome {
     case Ok(_) => ()
     case Err(why) => {
-      let _ = printError("pudu desktop: {why}")
+      printError("pudu desktop: {why}")
       exit(1)
     }
   }

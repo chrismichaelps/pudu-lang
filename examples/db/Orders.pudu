@@ -107,7 +107,7 @@ fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, 
   // answer 84 here; only one of them would still be right after enough
   // arithmetic, and which one it is belongs in the open rather than in a
   // surprise months later.
-  let _noted = print("  money came back " + (if exactMoney(&spend, 0, "total") { "exact" } else { "as a float — this backend has no decimal of its own" }))
+  print("  money came back " + (if exactMoney(&spend, 0, "total") { "exact" } else { "as a float — this backend has no decimal of its own" }))
 
   // A left join whose right side is missing for one row. Every customer
   // appears; the one with no shipped order still has a row, and its total is
@@ -299,7 +299,7 @@ fn check(passed: Int, label: Str, held: Bool) -> Int {
   if held {
     passed + 1
   } else {
-    let _said = print("  not held: " + label)
+    print("  not held: " + label)
     passed
   }
 }
