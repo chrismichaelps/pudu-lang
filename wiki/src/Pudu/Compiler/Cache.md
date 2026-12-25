@@ -65,8 +65,10 @@ pruneProducts :: ProductCache -> IO ()
   see it, and a new or edited program reuses the checks of every library module it does not change.
 - **Only clean products are stored.** A parse or check with any diagnostic is never stored, so every
   diagnostic is produced fresh by the compiler reporting it.
-- **Integrity.** Every entry ends with a BLAKE2b digest of its payload, is written to a temporary
-  file and renamed into place, and is a miss when it does not verify. A failed write removes its
+- **Integrity.** Every entry ends with a BLAKE2b digest of its name and its payload, is written to a
+  temporary file and renamed into place, and is a miss when it does not verify. A whole entry stored
+  under another entry's name is a miss and is compiled again. The same rule holds on disk, in memory,
+  in a bundle and in the library's pack. A failed write removes its
   temporary file, and so does a write interrupted part way, as the language server interrupts an
   analysis nobody needs any more. A cache that cannot be opened or written is no cache; compiling never depends on it.
 - **Isolation.** Entries live under a directory named by the compiler's identity from
@@ -129,6 +131,10 @@ pruneProducts :: ProductCache -> IO ()
   when first called, so an unreadable span is discovered at run time, not at lookup; refusing the
   write turns it into a cache miss. _Rejected:_ persisting span origins (it would bind the cache to
   other sources' text).
+- **Q (2026-12-25):** Does an entry say what it is stored as? **A:** Yes; its digest covers its name.
+  _Rationale:_ a partly restored or hand-copied store can hold a whole entry in the wrong place, and its
+  payload alone still verifies. _Rejected:_ writing the name inside the payload, which every reader
+  would have to take off again.
 
 ## Measurement
 

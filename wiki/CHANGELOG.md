@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A stored product is read under its own name only (#1395)
+
+- Each entry of the program store ends with a digest of its name and its payload. A whole entry stored under another entry's name is a miss and is compiled again; before, it ended the program or ran an older version of it. The same rule holds for a store on disk, in memory, in a bundle, and in the library's pack. See [[Compiler Cache]]. refs #1395
+- A test stores two versions of one program, gives each entry the bytes of the other, and checks that the program is compiled again and answers with its current text. See [[Program Cache Spec]]. refs #1395
+
 ## Unreleased — A prepared program starts from its image (#1376)
 
 - `pudu prepare` keeps each named program's image in the library's pack, so a later run of that program reads the image and stores nothing. Named programs start through `startProgram` and library modules compile through `compileProgramCached`. See [[Pudu CLI Prepare]]. refs #1376

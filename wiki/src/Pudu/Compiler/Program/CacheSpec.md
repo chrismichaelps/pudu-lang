@@ -17,7 +17,8 @@ Verify compiled product cache equivalence, invalidation, corruption recovery and
 ## Interface
 
 Exports `testCacheCorruption`, `testCacheEquivalence`, `testCacheInvalidation`,
-`testFoldedConstants`, `testImportedConstants`, and `testProductPublication`, each `IO Property`.
+`testFoldedConstants`, `testImportedConstants`, `testMisplacedEntries`, and
+`testProductPublication`, each `IO Property`.
 
 ## Algorithm
 
@@ -27,6 +28,10 @@ bytes to exercise safe fallback. Compare tallied execution with and without froz
 Imported constant coverage creates temporary modules with explicit aliases, default qualifiers,
 selected imports (including a function shadowing builtin `show`) and transitive constants, checks frozen values and warm-cache equivalence,
 and refuses imported effectful calls before runtime.
+
+Misplaced-entry coverage stores two versions of one program, then gives each
+entry the bytes of the other. The program is compiled again and answers with
+its current text, never with the other version.
 
 Product-publication coverage also checks the frontend boundary directly on
 valid text, an invalid scalar and an unclosed body. Cache-disabled, cold and
