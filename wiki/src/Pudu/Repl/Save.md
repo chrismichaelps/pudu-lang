@@ -22,14 +22,19 @@ as a file and compiled again.
 
 ```haskell
 savedModuleName :: FilePath -> Either Text Text
-renderSavedModule :: Text -> Session -> IO Text
+renderSavedModule :: Text -> Session -> IO Saved
 ```
+
+`Saved` holds `savedText`, the module's text, and `savedOmitted`, the number of the session's statements
+the text leaves out.
 
 ### Governance
 
 - The saved module holds the session's imports and declarations at the top level, and its statements
   inside an exported `main` that returns `0`. Expressions entered at the prompt are not kept by the
   session, so they are not in the saved module.
+- A session that declares its own `main` keeps that `main`. No second `main` is written, the session's
+  statements are left out, and `savedOmitted` counts them. `:save` reports the count in its message.
 - A statement that binds a name already bound by an earlier statement opens a nested block, and the
   statements that follow it are written inside that block.
 - The module name is the file's own name. `savedModuleName` answers the name a file holds: the base name
@@ -65,6 +70,8 @@ is written inside a new block, and the rest of the statements are written inside
 
 - A statement that does not parse binds no names, so it is written where it stands.
 - A session with no statements renders a `main` that returns `0` and nothing else.
+- A session that declares its own `main` renders its declarations and imports only, with `savedOmitted`
+  equal to the number of statements.
 
 ## Grill Log
 
@@ -90,6 +97,11 @@ is written inside a new block, and the rest of the statements are written inside
   how the reader writes a session out again after more entries, and a refusal would force a new name for
   every save. _Rejected:_ refusing an existing path or merging into it.
   (refs #1296)
+- **Q:** What happens when the session declares its own `main`? **A:** The module keeps the reader's `main`
+  and no second one is written, and the statements are left out and counted in `savedOmitted`. Two `main`
+  functions in one module would not compile. _Rejected:_ renaming the reader's `main`, which changes a name
+  the reader wrote and that other code may call, and refusing to save, which would leave the session with
+  no saved form at all. (refs #1296)
 
 ## Referenced by
 

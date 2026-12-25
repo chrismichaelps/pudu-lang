@@ -27,6 +27,7 @@ result, and the commands that read, list and save. The spec checks that:
 - when the last result can no longer be named, an entry that means something without it goes on, and any
   other entry that reads it is refused
 - a saved session that binds a name again compiles, with the repeated binding in a nested block
+- a saved session keeps the main it declares
 - a saved module is named after its file: `savedModuleName` answers `Notes` for `work/Notes.pudu`, and the
   nearest usable name for a file whose name cannot name a module (`my-session.pudu` answers `Mysession`,
   `2026.pudu` answers `Session`, `2026day.pudu` answers `Day`), which the save refuses with that suggestion

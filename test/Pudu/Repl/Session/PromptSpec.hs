@@ -12,7 +12,7 @@ import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
 import Pudu.Repl.Held (heldFrom, mentionsHeld, nameHeld)
 import Pudu.Repl.Listing (listSource)
 import Pudu.Repl.Options (ReplSettings (..), defaultReplSettings)
-import Pudu.Repl.Save (renderSavedModule, savedModuleName)
+import Pudu.Repl.Save (Saved (..), renderSavedModule, savedModuleName)
 import Pudu.Repl.Script (deepestScript, enqueue, nextContinuation, nextLine)
 import Pudu.Repl.Session (EntryResult (..), Session (..), emptySession, loadModule, submitEntryInContext)
 import Pudu.Repl.Session.Common (codeOf, codesOf, feed, loadFixture, submit, valueOf)
@@ -32,6 +32,7 @@ promptProperties =
   , ("the last result keeps its place and is refused when its type changed", testHeldPlace)
   , ("a word of its own reads the last result", testMentions)
   , ("a saved session that binds a name again compiles", testSaved)
+  , ("a saved session keeps the main it declares", testSavedMain)
   , ("a loaded file's imports are found from any directory", testLoadedRoot)
   , ("prompt commands parse beside the ones before them", testCommands)
   , ("argument words keep quoted spaces and refuse an open quote", testWords)
@@ -123,7 +124,7 @@ testMentions = do
 testSaved :: IO Property
 testSaved = do
   session <- feed emptySession ["let n = 1", "let n = n + 1", "let m = n", "let n = \"text\""]
-  text <- renderSavedModule "Notes" session
+  Saved{savedText = text} <- renderSavedModule "Notes" session
   source <- newSource (SourceName "Notes.pudu") text
   result <- runCompile source
   pure $ conjoin
@@ -131,6 +132,18 @@ testSaved = do
         filter (Text.isPrefixOf "E") (map codeOf (compileDiagnostics result)) === []
     , map savedModuleName ["work/Notes.pudu", "notes.pudu", "my-session.pudu", "2026.pudu", "2026day.pudu"]
         === [Right "Notes", Left "Notes", Left "Mysession", Left "Session", Left "Day"]
+    ]
+
+testSavedMain :: IO Property
+testSavedMain = do
+  session <- feed emptySession ["fn main() -> Int { 7 }", "let n = main()"]
+  saved <- renderSavedModule "Notes" session
+  source <- newSource (SourceName "Notes.pudu") (savedText saved)
+  result <- runCompile source
+  pure $ counterexample (Text.unpack (savedText saved)) $ conjoin
+    [ map codeOf (compileDiagnostics result) === []
+    , savedOmitted saved === 1
+    , Text.count "fn main" (savedText saved) === 1
     ]
 
 testLoadedRoot :: IO Property

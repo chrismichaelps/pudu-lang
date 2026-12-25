@@ -1,6 +1,7 @@
 {-| @Repl.Save.Module — writes a session as a module -}
 module Pudu.Repl.Save
-  ( renderSavedModule
+  ( Saved (..)
+  , renderSavedModule
   , savedModuleName
   ) where
 
@@ -9,29 +10,36 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Compiler (FrontendResult (..), runFrontend)
 import Pudu.Frontend.Lexer (LexResult (..), lexSource)
 import Pudu.Frontend.Parser.Declaration.Block (parseBlock)
 import Pudu.Frontend.Parser.State (runParser)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Pattern (patternBindings)
-import Pudu.Frontend.Syntax.Tree (Block (..), Declaration (..), Statement (..))
+import Pudu.Frontend.Syntax.Tree (Block (..), Declaration (..), Function (..), Module (..), Statement (..))
 import Pudu.Repl.Session (Session (..))
 import Pudu.Source (SourceName (SourceName), newSource)
 import System.FilePath (takeBaseName)
 
+{-| A module's text, and how many of the session's statements it leaves out. -}
+data Saved = Saved
+  { savedText :: !Text
+  , savedOmitted :: !Int
+  }
+
 {-| A session as a module that runs: its declarations, and a `main` holding its
     statements. A name bound again opens a block, because a file declares a name
-    once in a block. -}
-renderSavedModule :: Text -> Session -> IO Text
+    once in a block. A session that declares its own `main` keeps it, and its
+    statements, which have no place left, are counted instead of written. -}
+renderSavedModule :: Text -> Session -> IO Saved
 renderSavedModule name session = do
   statements <- mapM (\text -> (,) text <$> boundNames text) (sessionStatements session)
-  pure . Text.unlines $
-    ["module " <> name]
-      <> sessionImports session
-      <> sessionDeclarations session
-      <> ["export fn main() -> Int {"]
-      <> nested 1 Set.empty statements
-      <> ["  0", "}"]
+  ownMain <- declaresMain (sessionDeclarations session)
+  let heading = ["module " <> name] <> sessionImports session <> sessionDeclarations session
+      entry = ["export fn main() -> Int {"] <> nested 1 Set.empty statements <> ["  0", "}"]
+  pure $ if ownMain
+    then Saved (Text.unlines heading) (length statements)
+    else Saved (Text.unlines (heading <> entry)) 0
 
 nested :: Int -> Set Text -> [(Text, Set Text)] -> [Text]
 nested depth bound statements = case statements of
@@ -59,6 +67,16 @@ savedModuleName path
     first : rest -> toUpper first : rest
   startsName character = isAsciiUpper (toUpper character)
   inName character = isAscii character && (isAlphaNum character || character == '_')
+
+{-| Whether one of the declarations is a function named `main`. -}
+declaresMain :: [Text] -> IO Bool
+declaresMain declarations = do
+  source <- newSource (SourceName "<interactive>") (Text.unlines ("module Session" : declarations))
+  pure (maybe False (any named . moduleDeclarations) (frontendModule (runFrontend source)))
+ where
+  named (Located _ declaration) = case declaration of
+    FunctionDeclaration held -> locatedValue (functionName held) == "main"
+    _ -> False
 
 {-| The names a statement leaves bound in its block. -}
 boundNames :: Text -> IO (Set Text)

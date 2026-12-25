@@ -39,6 +39,7 @@ The module is called by [[Pudu REPL]] for each colon entry.
 - `readNext` reports `stopped: more than 64 scripts were reading one another` when [[Repl Script]] refuses the lines, and the waiting lines are dropped.
 - An entry that ends the process ends only itself: the status it ended with is reported and the session continues.
 - `:main` runs the program's `main` with the arguments given, or with the `args` setting when none are given. It awaits `main` when it answers a task.
+- `:save` reports how many statements were left out when the session declares its own `main`, which the saved module keeps. See [[Repl Save]].
 - `:def` keeps a function from `Str` to `Str` under a name that runs no command, whole or abbreviated. A name
   that is a whole command or an abbreviation of one (`:def l ...` where `:l` runs `:load`) is refused with the
   command it runs, so the defined name cannot shadow a command the reader types. Its function is checked to

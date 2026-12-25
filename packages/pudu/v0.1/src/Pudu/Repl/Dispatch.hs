@@ -43,7 +43,7 @@ import Pudu.Repl.Input (isTriviaOnly)
 import Pudu.Repl.Listing (listSource)
 import Pudu.Repl.Lookup (documented, informed, instancesOf)
 import Pudu.Repl.Options (ReplOptions, ReplSettings (..))
-import Pudu.Repl.Save (renderSavedModule, savedModuleName)
+import Pudu.Repl.Save (Saved (..), renderSavedModule, savedModuleName)
 import Pudu.Repl.Script (deepestScript, enqueue, nextContinuation)
 import Pudu.Repl.Session
   ( EntryResult (..)
@@ -98,10 +98,10 @@ runCommand context session command = case command of
             <> "' cannot hold one; try " <> nearest <> ".pudu")
           Right name -> do
             rendered <- liftIO (renderSavedModule name session)
-            written <- liftIO (try (TextIO.writeFile target rendered) :: IO (Either IOException ()))
+            written <- liftIO (try (TextIO.writeFile target (savedText rendered)) :: IO (Either IOException ()))
             say $ case written of
               Left err -> "could not save '" <> Text.strip path <> "': " <> Text.pack (show err)
-              Right () -> "saved session to " <> Text.strip path
+              Right () -> "saved session to " <> Text.strip path <> leftOut (savedOmitted rendered)
         pure (Just session)
   TimeExpr expr
     | Text.null (Text.strip expr) -> do
@@ -462,3 +462,14 @@ readBlock context session = collect []
         if trivia
           then pure session
           else runSource context session combined
+
+{-| What `:save` adds when the session's own `main` left no place for its
+    statements. -}
+leftOut :: Int -> Text
+leftOut count
+  | count == 0 = ""
+  | otherwise = "; it has its own main, so " <> counted <> " left out"
+ where
+  counted
+    | count == 1 = "1 statement was"
+    | otherwise = Text.pack (show count) <> " statements were"
