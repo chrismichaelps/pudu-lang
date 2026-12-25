@@ -36,9 +36,10 @@ controller registration, deferred startup, script readiness and live view operat
 - Callbacks require the captured lifetime identity as well as the numeric id; closed or replaced views cannot receive late events.
 - Scripts limited to the main frame are wrapped to run only in the top window; scripts for the end
   of parsing wait for `DOMContentLoaded`.
-- `devtools-open` and `devtools-toggle` open the inspector window (when `view->devtools` is
-  enabled) and emit `["devtools", id, "open"]`; `devtools-state` emits the current tracked state;
-  `devtools-close` answers `-7`, since WebView2 offers no API to close an opened inspector window.
+- Every `devtools-` verb is answered by [[Pudu Webview Windows Inspector]]. Open and toggle open the
+  inspector window when `view->devtools` is enabled, close posts the close message to the window the
+  view holds, and state reports the tracked state. Each answer emits `["devtools", id, open|closed]`.
+  Developer-tools watching starts when a view's settings enable developer tools.
 
 ## Grill Log
 
@@ -50,6 +51,9 @@ controller registration, deferred startup, script readiness and live view operat
 - **Q:** Why split the view module before extending it? **A:** Environment configuration and
   resource policy are independently owned phase boundaries. Move their bodies unchanged while
   preserving script readiness, callback ownership and deferred-command ordering in this unit.
+- **Q:** Why does close now reach the inspector? **A:** Earlier builds answered close as unsupported,
+  because no inspector window was known to close. The inspector unit now finds that window, so close
+  is applied to it. See [[Pudu Webview Windows Inspector]].
 
 ## Dependencies and consumers
 

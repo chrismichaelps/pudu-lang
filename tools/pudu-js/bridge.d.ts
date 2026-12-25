@@ -75,6 +75,8 @@ export interface PuduIpcRecord {
   readonly ok: boolean;
   readonly errorKind: PuduErrorKind | null;
   readonly durationMs: number;
+  /** What the program took to answer, without the trip; null when it did not say. */
+  readonly programMs: number | null;
   readonly requestBytes: number;
   readonly responseBytes: number;
   readonly timestamp: number;

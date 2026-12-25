@@ -30,6 +30,13 @@
     return 0;
   }
 
+  // What the program itself took to answer, when it says so.
+  function programTime(response) {
+    const said = response && response.headers.get('Server-Timing');
+    const found = said && /pudu;dur=([0-9.]+)/.exec(said);
+    return found ? Number(found[1]) : null;
+  }
+
   function recordIpc(entry) {
     if (!devtoolsEnabled && ipcListeners.size === 0) return;
     ipcRecords.push(entry);
@@ -97,22 +104,23 @@
       response = await (nativeFetch || fetch)(IPC + encodeURIComponent(command), { method: 'POST', body, headers });
     } catch (cause) {
       const err = new PuduError({ kind: 'transport', message: String(cause), command });
-      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: 0, timestamp: stamp });
+      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: roundMs(nowMs() - started), programMs: null, requestBytes: reqBytes, responseBytes: 0, timestamp: stamp });
       throw err;
     }
+    const programMs = programTime(response);
     if (!response.ok) {
       const err = await failure(response, command);
-      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: 0, timestamp: stamp });
+      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: roundMs(nowMs() - started), programMs, requestBytes: reqBytes, responseBytes: 0, timestamp: stamp });
       throw err;
     }
     const kind = response.headers.get('Content-Type') || '';
     if (kind.startsWith('application/octet-stream')) {
       const buf = await response.arrayBuffer();
-      recordIpc({ command, ok: true, errorKind: null, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: byteLength(buf), timestamp: stamp });
+      recordIpc({ command, ok: true, errorKind: null, durationMs: roundMs(nowMs() - started), programMs, requestBytes: reqBytes, responseBytes: byteLength(buf), timestamp: stamp });
       return buf;
     }
     const text = await response.text();
-    recordIpc({ command, ok: true, errorKind: null, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: text.length, timestamp: stamp });
+    recordIpc({ command, ok: true, errorKind: null, durationMs: roundMs(nowMs() - started), programMs, requestBytes: reqBytes, responseBytes: text.length, timestamp: stamp });
     return text.length === 0 ? null : JSON.parse(text);
   }
 

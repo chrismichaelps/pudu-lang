@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Desktop developer tools open in place and report their state (#1342)
+
+- On macOS each view has its own frame holding its page and the inspector docked beneath it, with the origin at the bottom, so the inspector docks inside its view. Before, the inspector docked at the top of the window and the view's own area stayed blank. See [[Pudu Webview macOS View]] and [[Pudu Webview macOS Host]].
+- `devtools-open`, `devtools-close`, `devtools-toggle` and `devtools-state` are answered on macOS by [[Pudu Webview macOS Inspector]] and on Windows by [[Pudu Webview Windows Inspector]]. On Windows, close now works: the inspector is a window of the browser process, found by its title, matched to the view that asked, then to the page it names, then to the only candidate, and closed with its close message. Before, close answered unsupported.
+- Neither platform reports a person opening or closing an inspector, so both look at open inspectors twice a second, and only while a view allows developer tools. A change is recorded as `devtools <view> open|closed` within about half a second. The look stops when no view allows developer tools.
+- [[Webview Drive Harness]] toggles a view's inspector and requires the reports and the state to agree, open and then closed. [[Desktop Webview CI]] links the inspector units into the macOS drive, idle and network harnesses and into every Windows adapter harness. See [[architecture/DESKTOP-WEBVIEW]].
+
 ## Unreleased — Threads share the work of collecting memory (#1293)
 
 - A program that starts a thread asks the run-time system to collect memory on half its cores, at least two, so each collection stops the threads for less time. With one core nothing changes, repeated starts change nothing, and a choice made with the run-time system's own options is kept. See [[Eval Collection]] and [[pudu-collect]].

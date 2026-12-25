@@ -156,7 +156,9 @@ static NSUUID *pudu_store_identifier(NSString *name) {
     [self.webView removeObserver:self forKeyPath:@"title"];
     [self.webView stopLoading];
     [self.webView removeFromSuperview];
+    [self.stage removeFromSuperview];
     self.webView = nil;
+    self.stage = nil;
   }
 }
 
@@ -273,11 +275,11 @@ static void pudu_compile_rules(PuduWebView *view, WKUserContentController *conte
 
 static void pudu_apply_bounds(PuduWebView *view, NSView *container) {
   if (view.fill) {
-    view.webView.frame = container.bounds;
-    view.webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    view.stage.frame = container.bounds;
+    view.stage.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   } else {
-    view.webView.frame = view.frame;
-    view.webView.autoresizingMask = NSViewNotSizable;
+    view.stage.frame = view.frame;
+    view.stage.autoresizingMask = NSViewNotSizable;
   }
 }
 
@@ -329,8 +331,15 @@ static int32_t pudu_realize(PuduWebHost *host, PuduWebView *view) {
   view.webView = webView;
   [webView addObserver:view forKeyPath:@"title" options:NSKeyValueObservingOptionNew context:NULL];
   NSView *container = owner.window.contentView;
+  view.stage = [[PuduWebStage alloc] initWithFrame:NSZeroRect];
   pudu_apply_bounds(view, container);
-  [container addSubview:webView];
+  webView.frame = view.stage.bounds;
+  webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  [view.stage addSubview:webView];
+  [container addSubview:view.stage];
+  if (view.devtools) {
+    pudu_webview_watch_inspectors();
+  }
   if (view.initialHTML == nil && view.initialURL != nil && [NSURL URLWithString:view.initialURL] == nil) {
     return pudu_view_refuse(host, PUDU_WEBVIEW_INVALID, @"the view's URL is not a URL");
   }
@@ -449,15 +458,15 @@ static int32_t pudu_operate(PuduWebHost *host, PuduWebView *view, NSString *verb
     }
     view.fill = NO;
     view.frame = NSMakeRect(x, y, width, height);
-    pudu_apply_bounds(view, webView.superview);
+    pudu_apply_bounds(view, view.stage.superview);
   } else if ([verb isEqualToString:@"zoom"] && count == 4) {
     webView.pageZoom = value.doubleValue / 1000.0;
   } else if ([verb isEqualToString:@"user-agent"] && count == 4) {
     webView.customUserAgent = value;
   } else if ([verb isEqualToString:@"show"]) {
-    webView.hidden = NO;
+    view.stage.hidden = NO;
   } else if ([verb isEqualToString:@"hide"]) {
-    webView.hidden = YES;
+    view.stage.hidden = YES;
   } else if ([verb isEqualToString:@"focus"]) {
     [webView.window makeFirstResponder:webView];
   } else if ([verb isEqualToString:@"close"]) {

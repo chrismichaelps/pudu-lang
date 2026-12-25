@@ -238,6 +238,21 @@ reporting remain required evidence before complete Windows plugin-policy conform
   opening remains conditional on platform support; an unavailable inspector does not abort startup.
 - `pudu desktop types`, `build`, `bundle`, `keygen`, `sign` and `manifest` cover the release path.
 
+### Developer tools
+
+Each view's inspector is answered by a `devtools-` verb: open, close, toggle or state. Every applied
+request records `devtools <view> open|closed`. A refused request records nothing.
+
+| Platform | Open | Close | Toggle | State | Closed by the person |
+| --- | --- | --- | --- | --- | --- |
+| macOS | `devtools-open` shows the inspector; unsupported when the system does not allow it | `devtools-close` closes the inspector | opens it when hidden, closes it when shown | records the visibility | reported within about half a second, while a view allows developer tools |
+| Windows | `devtools-open` opens the inspector window through WebView2; a failed open is a platform refusal | `devtools-close` posts the close message to the inspector window the view holds | opens it when closed, closes it when open | records the state tracked for the view | reported within about half a second, found by window title and matched to the view |
+| Linux (GTK) | not changed by this work; see [[Pudu Webview GTK Window]] | not changed by this work | not changed by this work | not changed by this work | not changed by this work |
+
+Neither macOS nor Windows reports a person opening or closing an inspector, so both look at the open
+inspectors twice a second, and only while a view allows developer tools. The look stops when no view
+allows them.
+
 ## Packaging
 
 `pudu-desktop.toml` is the single declaration. `pudu desktop bundle` builds the program into one

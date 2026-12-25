@@ -17,6 +17,7 @@ import Std.Io as Io
 import Std.Json as Json
 import Std.Path as Path
 import Std.Process as Process
+import Std.Time as Time
 
 /// One WebView in a window: its label, the page it opens, and where it sits.
 export type ViewPlan = {
@@ -444,7 +445,14 @@ fn answer(app: &App, state: &Loop, live: &Live, request: &Webview.Pending) -> Re
   }
 }
 
+/// The answer with the time the program took, which an inspector shows beside the request.
+fn timed(response: &Webview.Response, started: Int) -> Webview.Response {
+  let micros = (Time.monotonicNanos() - started) / 1000
+  Webview.Response{..*response, headers: response.headers.push(("Server-Timing", "pudu;dur={micros.toFloat() / 1000.0}"))}
+}
+
 fn responded(app: &App, state: Loop, request: &Webview.Pending) -> Result[Loop, AppError] {
+  let started = Time.monotonicNanos()
   var reserved = match state.views.get(request.view) {
     case Some(live) => answer(app, &state, &live, request)
     case None => plain(Protocol.text(404, "no such view"))
@@ -455,7 +463,8 @@ fn responded(app: &App, state: Loop, request: &Webview.Pending) -> Result[Loop, 
       reserved = plain(Ipc.failure(name, Capability.originOf(request.page), &Ipc.failed(Webview.explain(&problem))))
     }
   }
-  match Webview.respond(request, &reserved.response) {
+  let response = if app.devtools || isDev() { timed(&reserved.response, started) } else { reserved.response }
+  match Webview.respond(request, &response) {
     case Ok(_) => ()
     case Err(Webview.RequestGone(_)) => ()
     case Err(problem) => { return Err(Platform(problem)) }

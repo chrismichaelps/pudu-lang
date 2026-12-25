@@ -14,7 +14,7 @@ Window chrome and state beyond opening and sizing: `minimize`, `unminimize`, `ma
 `unmaximize`, `toggle-maximize`, `always-on-top`, `decorations`, `closable`, `minimizable`,
 `maximizable`, `resizable`, `background`, `titlebar`, `attention`, `badge`, `content-protected` and
 `state`; `window-state`, `scale` and `theme` events; native drag regions; file drops onto views;
-and `devtools-toggle`, `devtools-state`, `print` and `clear-data` for views.
+and `print` and `clear-data` for views. Every `devtools-` verb is passed to [[Pudu Webview macOS Inspector]].
 
 ## Semantics
 
@@ -27,7 +27,8 @@ and `devtools-toggle`, `devtools-state`, `print` and `clear-data` for views.
   the button remains held. Delayed messages outside that event are ignored.
 - File drops: a view configured with `file-drop` consumes dropped files instead of navigating to
   them and records `drop-enter`, `drop-over` and `drop <view> <x> <y> <paths>` or `drop-leave`.
-- `devtools-toggle` opens or closes the inspector and records `devtools <view> open|closed`.
+- `devtools-` verbs (open, close, toggle and state) are answered by [[Pudu Webview macOS Inspector]],
+  which records `devtools <view> open|closed` for each answer.
 - `print` shows the print panel for the page; `clear-data` removes the view's website data.
 
 ## Grill Log
@@ -52,7 +53,7 @@ arity and flags before applying any side effect.
 
 Resolved Grill Log: dragging requires the current event to be a left-button press in the same window with the button still held. A script message alone is insufficient. Drop paths use a JSON array field.
 
-Resolved Grill Log: all inspector commands (open, close, toggle and state) are owned here, including developer-tools admission and explicit state events.
+Resolved Grill Log: the inspector commands (open, close, toggle and state) moved to [[Pudu Webview macOS Inspector]] (#1342), which owns developer-tools admission, the inspector's state and its events. This unit only passes `devtools-` verbs on.
 
 Resolved Grill Log: this unit also owns window-action parsing and interactive view construction (message delegate, view id and drop configuration). The view unit retains realization and navigation ownership.
 

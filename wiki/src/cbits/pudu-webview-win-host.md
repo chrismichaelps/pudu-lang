@@ -16,7 +16,15 @@ request and rule records; the process-wide host; and the helpers both translatio
 Window owners retain independent per-axis minimum and maximum client dimensions, with zero meaning
 unbounded. Geometry helpers are declared here and implemented by [[Pudu Webview Windows Window]].
 
+Each view record also holds its developer-tools state: the inspector window it holds, the state last
+reported, and how many looks may still find an inspector that was asked for. The header declares
+`pudu_inspect` and `pudu_watch_inspectors`, implemented by [[Pudu Webview Windows Inspector]].
+
 ## Grill Log
+
+- **Q:** Where does a view's inspector state live? **A:** On the view record, beside its `devtools`
+  flag, so the view unit and the inspector unit read one state. A window is matched to a view by the
+  browser process the view already holds.
 
 - **Q:** Why one template instead of a class per handler? **A:** WebView2 has a dozen handler
   interfaces that differ only in `Invoke`'s parameters; a template with those parameters as its

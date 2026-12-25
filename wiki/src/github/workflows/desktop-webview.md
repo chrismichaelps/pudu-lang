@@ -12,7 +12,9 @@ For changes to the WebView adapters, their native tests, or the page bridge: on 
 the bridge tests with the generator check; on Ubuntu 24.04, install WebKitGTK and a virtual
 display, run the records test, and link the harness with [[Pudu Webview GTK Adapter]] under
 `xvfb-run`; on Windows, fetch the WebView2 SDK, run the records test, and link the harness with
-[[Pudu Webview Windows Adapter]]. These native harness jobs need no compiler build.
+[[Pudu Webview Windows Adapter]]. These native harness jobs need no compiler build. The macOS jobs
+that link the drive, idle and network harnesses also compile the macOS inspector unit, and every Windows
+job that links the adapter compiles the Windows inspector unit, because the view unit calls it.
 
 ## Resolved Grill Log
 

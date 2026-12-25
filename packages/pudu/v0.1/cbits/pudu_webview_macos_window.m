@@ -233,39 +233,13 @@ int32_t pudu_webview_window_extra(PuduWebHost *host, PuduWebWindow *owner, NSStr
   return PUDU_WEBVIEW_DONE;
 }
 
-static BOOL pudu_inspector_visible(WKWebView *webView) {
-  id inspector = [webView valueForKey:@"_inspector"];
-  SEL visible = NSSelectorFromString(@"isVisible");
-  if (inspector == nil || ![inspector respondsToSelector:visible]) {
-    return NO;
-  }
-  return ((BOOL(*)(id, SEL))objc_msgSend)(inspector, visible);
-}
-
 int32_t pudu_webview_view_extra(PuduWebHost *host, PuduWebView *view, NSString *verb, pudu_field *fields, int count) {
   (void)fields;
   (void)count;
   WKWebView *webView = view.webView;
   if (count != 3) { return PUDU_WEBVIEW_MALFORMED; }
-  if ([verb isEqualToString:@"devtools-toggle"] || [verb isEqualToString:@"devtools-state"] ||
-      [verb isEqualToString:@"devtools-open"] || [verb isEqualToString:@"devtools-close"]) {
-    if (!view.devtools) {
-      host.failure = @"developer tools are disabled for this view";
-      return PUDU_WEBVIEW_UNSUPPORTED;
-    }
-    BOOL open = pudu_inspector_visible(webView);
-    if (![verb isEqualToString:@"devtools-state"]) {
-      BOOL wanted = [verb isEqualToString:@"devtools-open"] || ([verb isEqualToString:@"devtools-toggle"] && !open);
-      id inspector = [webView valueForKey:@"_inspector"];
-      SEL action = NSSelectorFromString(wanted ? @"show" : @"close");
-      if (inspector == nil || ![inspector respondsToSelector:action]) {
-        host.failure = @"the inspector cannot be opened programmatically";
-        return PUDU_WEBVIEW_UNSUPPORTED;
-      }
-      ((void (*)(id, SEL))objc_msgSend)(inspector, action);
-      open = wanted;
-    }
-    [host event:@[ @"devtools", @(view.identifier).stringValue, open ? @"open" : @"closed" ]];
+  if ([verb hasPrefix:@"devtools-"]) {
+    return pudu_webview_inspect(host, view, verb);
   } else if ([verb isEqualToString:@"print"]) {
     NSPrintOperation *operation = [webView printOperationWithPrintInfo:[NSPrintInfo sharedPrintInfo]];
     operation.showsPrintPanel = YES;

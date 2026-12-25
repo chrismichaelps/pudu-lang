@@ -134,6 +134,11 @@ struct PuduView {
   RECT frame = {0, 0, 0, 0};
   bool fill = true;
   bool devtools = false;
+  /* The inspector's window, the state last reported, and how many more looks
+     may find an inspector that was asked for without a window. */
+  HWND inspector = nullptr;
+  bool inspecting = false;
+  int inspectorPatience = 0;
   bool ephemeral = false;
   bool transparent = false;
   /* What the program asked of the view itself, apart from its window. */
@@ -169,6 +174,10 @@ struct PuduHost {
 };
 
 PuduHost &pudu_host();
+/* Applies one developer-tools action to a view. */
+int32_t pudu_inspect(PuduView *view, const std::string &verb);
+/* Reports inspectors a person opens or closes, while any view allows one. */
+void pudu_watch_inspectors();
 /* Lets the views of a window nobody can see idle, and wakes the others. */
 void pudu_rest_views(const PuduWindow *owner);
 inline constexpr const wchar_t *PUDU_INLINE = L"pudu://app/.pudu/inline/";

@@ -15,7 +15,9 @@ navigates outside the allowlist and requires `navigation-blocked`. A content rul
 which also shows the page loaded only after the rule list compiled. On every platform it also installs a
 menu bar and requires a native surface to accept a frame of its size, refuse one of another size,
 and close. CI links it with the macOS
-adapter and with the WebKitGTK adapter under a virtual display.
+adapter and with the WebKitGTK adapter under a virtual display. After the window checks, it toggles
+view 2's inspector: the toggle must be reported open and the state request must agree, then a second
+toggle must be reported closed and agree.
 
 ## Grill Log
 

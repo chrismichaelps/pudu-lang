@@ -42,6 +42,7 @@ static HRESULT pudu_on_controller(PuduView *view, ICoreWebView2Controller *contr
   if (SUCCEEDED(view->web->get_Settings(&settings))) {
     settings->put_AreDevToolsEnabled(view->devtools);
     settings->put_AreDefaultContextMenusEnabled(view->devtools);
+    if (view->devtools) pudu_watch_inspectors();
     ICoreWebView2Settings2 *agent = nullptr;
     if (!view->agent.empty() && SUCCEEDED(settings->QueryInterface(pudu_uuid<ICoreWebView2Settings2>(), (void **)&agent))) {
       agent->put_UserAgent(pudu_wide(view->agent).c_str());
@@ -301,19 +302,8 @@ static int32_t pudu_operate(PuduView *view, const std::vector<std::string> &fiel
     if (settings != nullptr) {
       settings->Release();
     }
-  } else if (verb == "devtools-open" || verb == "devtools-toggle") {
-    if (!view->devtools) {
-      return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "developer tools are disabled for this view");
-    }
-    view->web->OpenDevToolsWindow();
-    pudu_event({"devtools", std::to_string(view->id), "open"});
-  } else if (verb == "devtools-state") {
-    if (!view->devtools) {
-      return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "developer tools are disabled for this view");
-    }
-    pudu_event({"devtools", std::to_string(view->id), "closed"});
-  } else if (verb == "devtools-close") {
-    return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "the inspector window is closed by the person on this platform");
+  } else if (verb.compare(0, 9, "devtools-") == 0) {
+    return pudu_inspect(view, verb);
   } else if (verb == "show" || verb == "hide") {
     view->shown = verb == "show";
     auto holder = pudu_host().windows.find(view->window);
