@@ -273,6 +273,14 @@ corpus =
       , "var t = 0", "for i in 0..{N} { t = t + area(&figures[i % 3]) }"
       ]
       "t"
+  , Shape "bytes read by position" []
+      [ "let data = \"a,b,c\".toBytes()", "var t = 0", "var i = 0"
+      , "while i < {N} {"
+      , "  if data.at(i % 7) == Some(44u8) { t = t + 1 }"
+      , "  if let Some(b) = data.at(i % 5) { if b != 44u8 { t = t + 2 } }"
+      , "  i = i + 1", "}"
+      ]
+      "t"
   , Shape "a state stepped through a declared sum"
       ["type Light = | Red | Amber | Green"]
       [ "var light = Light.Red", "var t = 0"

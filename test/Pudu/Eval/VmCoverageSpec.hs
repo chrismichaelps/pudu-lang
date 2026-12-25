@@ -21,6 +21,8 @@ vmCoverageProperties =
   [ ("vm coverage: fixed-width integers match the evaluator", agrees widths)
   , ("vm coverage: Option, if let and match match the evaluator", agrees options)
   , ("vm coverage: declared sums match the evaluator", conjoin <$> mapM agrees sums)
+  , ("vm coverage: bytes read by position match the evaluator", conjoin <$> mapM agrees bytesRead)
+  , ("vm coverage: options and sums compare as the evaluator compares them", conjoin <$> mapM agrees comparisons)
   , ("vm coverage: integer-keyed maps match the evaluator", agrees maps)
   , ("vm coverage: records match the evaluator", agrees records)
   , ("vm coverage: arrays that start empty match the evaluator", agrees arrays)
@@ -53,6 +55,34 @@ agrees program = do
   reference <- withVm "off" (observe program)
   checked <- withVm "on" (observe program)
   pure (counterexample (show reference) (checked === reference))
+
+{-| Reads run past both ends: an index below zero and one at the length are
+    None, and so is every index of an empty buffer. -}
+bytesRead :: [Program]
+bytesRead =
+  [ ([], text "a,b\\u{e9},c" <> ranged "if let Some(b) = data.at(i) { if b == 44u8 { acc = acc + 1 } } else { acc = acc + 100 }", "acc")
+  , ([], text "abcabc" <> ranged "if data.at(i) == data.at(i + 3) { acc = acc + 1 }", "acc")
+  , ([], text "abcabc" <> ranged "if data.at(i) != Some(98u8) { acc = acc + 1 }", "acc")
+  , ([], text "abcabc" <> ranged "if data.at(i) == None { acc = acc + 1 }", "acc")
+  , ([], text "" <> ranged "if data.at(i) == None { acc = acc + 1 }", "acc")
+  , ([], text "abc" <> ["var last = data.at(0)"] <> ranged "last = data.at(i)", "last")
+  ]
+ where
+  text held = ["let data = \"" <> held <> "\".toBytes()", "var acc = 0"]
+  ranged body = ["var i = 0 - 3", "while i < 12 { " <> body <> "\n i = i + 1 }"]
+
+{-| A float payload is left to the evaluator, whose two zeros are equal and
+    whose not-a-number is equal to nothing. -}
+comparisons :: [Program]
+comparisons =
+  [ (shapes, start <> ["var light = Light.Red"] <> over "if light == Light.Green { acc = acc + 1 }\n light = if i % 2 == 0 { Light.Green } else { Light.Red }", "acc")
+  , ([], start <> ["let zero = 0.0", "let below = -0.0"] <> over "if Some(zero) == Some(below) { acc = acc + 1 }", "acc")
+  , ([], start <> ["let hole = 0.0 / 0.0"] <> over "if Some(hole) == Some(hole) { acc = acc + 1 }", "acc")
+  , ([], start <> over "if Some(i % 2 == 0) == Some(true) { acc = acc + 1 }", "acc")
+  ]
+ where
+  start = ["var acc = 0", "var i = 0"]
+  over body = ["while i < 9 { " <> body <> "\n i = i + 1 }"]
 
 shapes :: [Text]
 shapes =

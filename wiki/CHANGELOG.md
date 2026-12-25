@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Loops read bytes and compare options on the tagged engine (#1354)
+
+- `bytes.at(i)` lowers to BYTES_AT (70), which gives the byte at an index as an `Option` of `UInt8`, and `None` below zero or past the end. The check is one unsigned comparison. See [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Isa]] and [[pudu-vm-isa]].
+- `==` and `!=` on options and carried sums lower to VARIANT_EQ (71), which compares the tag and the payload word. A sum or option with a `Float` payload is left to the evaluator, because two zeros differ in bits and a not-a-number is not equal to itself. See [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Kind]] and [[pudu-vm-core]].
+- The ARM64 generator compiles both opcodes; the x86_64 generator declines them. See [[pudu-vm-jit]] and [[pudu_vm_jit]]. refs #1354
+
 ## Unreleased — Loops over a declared sum run on the tagged engine (#1351)
 
 - A sum whose variants each hold nothing or one positional scalar (`Bool`, an integer of 64 bits or fewer, or `Float`) is carried by the tagged register engine in one slot: the variant's position is the tag and the payload is the value. Other sums stay in the evaluator. The carried table is built when a type's variants are installed and kept in `Fixed`. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged State]] and [[Eval Install]].

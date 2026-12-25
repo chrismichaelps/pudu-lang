@@ -76,6 +76,11 @@ Resolved 2026-12-25, refs #1351.
 - **Q:** Why does the declaration's order give the tags? **A:** Every value of the type then has one encoding, whichever region packs it.
 - **Q:** Why refuse a payload that does not match the declaration rather than trust it? **A:** A module can declare the same type name again. A refusal costs speed, never an answer.
 
+Resolved 2026-12-25, refs #1354.
+
+- **Q:** Why are floats left out of `==` and `!=` on options and carried sums? **A:** Equality on the tag and payload word is exact for every payload except a float. Two zeros have different bit patterns and are equal, and a not-a-number is equal to nothing, not even itself. Comparing the words would give a wrong answer for both, so `comparesByBits` refuses any kind whose payload is a float and the evaluator answers.
+- **Q:** Why does a sum check every variant rather than the one in use? **A:** A value of the sum can hold any variant, and the instruction runs on the whole register. One float variant would make the comparison wrong for some value, so the rule is decided once for the type.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]

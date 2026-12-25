@@ -37,6 +37,12 @@ The file depends on the instruction set, arena, value, operations and frame head
 
 [[Backend Runtime]]
 
+## BYTES_AT and VARIANT_EQ (#1354)
+
+Opcodes 70 and 71 run in the shared tagged dispatch, with a label in the computed-goto table and a case in the
+extended switch. BYTES_AT compares the index against the length as an unsigned value, so a negative index yields
+the None variant. VARIANT_EQ compares the tag and the payload word. See [[pudu-vm-isa]] for the codes.
+
 ## Engine entries: limit and running (#1325)
 
 Every engine entry takes `limit` and `running`. `limit` is the number of back edges and calls the run may take;

@@ -126,3 +126,10 @@ unchanged. A pop that does not have this exact assignment shape is not lowered a
 
 - A carried sum is a single scalar slot, so it adds no aggregate form. Sums that do not meet the carried rule are left to the evaluator.
 - Option construction moved to [[Eval Vm Tagged Variant]], which builds and tests both `Option` and declared sums.
+
+## Bytes at an index (#1354)
+
+`bytes.at(i)` with an integer index lowers to BYTES_AT (70, [[Eval Vm Tagged Isa]]). The result kind is
+`KindOption (KindInt (UnsignedKind 8))`, so `if let Some(b) = data.at(i)` and comparisons with `None` or with a
+`Some` of a byte use the existing option paths. The receiver is a bytes register and nothing is allocated. An index
+of any other kind is not lowered and falls back.

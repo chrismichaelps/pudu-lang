@@ -84,3 +84,7 @@ it enforces is recorded in [[Eval Vm Tagged Aggregate]].
 
 - A constructor lowers to the variant instruction.
 - A bare variant name and a constructor call are resolved when the plan is made, to the constructor they name at that time. A kept plan does not resolve them again.
+
+## Comparisons of variants (#1354)
+
+- A binary operator whose two operands join to a kind that `comparesByBits` accepts is emitted by the arithmetic layer, which lowers `==` and `!=` to VARIANT_EQ (71). Operands of different kinds that do not join take no lowering.

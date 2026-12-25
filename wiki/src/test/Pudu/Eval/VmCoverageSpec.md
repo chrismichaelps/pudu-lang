@@ -102,3 +102,8 @@ partial run, so the property checks both sides of the bound.
 ## Carried sums (#1351)
 
 - The property "vm coverage: declared sums match the evaluator" runs a `Shape` sum with a guarded arm, a literal payload arm, an alternative of two bodies, an `if let`, a `known()` method, and a sum stored in an array, and compares each value with the evaluator under `PUDU_VM=off`.
+
+## Bytes and comparisons (#1354)
+
+- The property "vm coverage: bytes read by position match the evaluator" reads a byte with `data.at(i)` over indexes from below zero to past the end. It covers `if let`, equality between two reads, a read against `Some(98u8)`, a read against `None`, and an empty buffer, and compares each result with the evaluator under `PUDU_VM=off`.
+- The property "vm coverage: options and sums compare as the evaluator compares them" covers `==` and `!=` on a carried sum, on options of a `Float` (two zeros with different signs, and a not-a-number), and on an option of a `Bool`. The float cases stay in the evaluator, so the property checks the answer the evaluator gives.

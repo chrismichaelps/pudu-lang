@@ -42,6 +42,15 @@ Codes 0 to 50 are unchanged. The codes below are appended.
 | 68 | STR_CONCAT | dst, s1, s2 | joins two strings; the left grows in place when it ends at the arena top |
 | 69 | ARRAY_COPY | dst array (in place) | gives a borrowed array storage of its own; see below |
 
+## Opcodes added in #1354
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 70 | BYTES_AT | dst, s1 bytes, s2 index | the byte at an index as an Option of UInt8; None below zero or past the end |
+| 71 | VARIANT_EQ | dst, s1, s2 | Bool; equal when tag and payload word are equal |
+
+Neither opcode is in `allocatingOps`. The native generators are described in [[pudu-vm-jit]].
+
 ## Allocating opcodes
 
 `allocatingOps` lists the instructions that may take memory from the region's arena: MAKE_RECORD, ARRAY_PUSH,

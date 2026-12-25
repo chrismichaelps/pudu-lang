@@ -101,3 +101,7 @@ Resolved 2026-12-14, refs #1212.
 ## Carried sums (#1351)
 
 - A binding whose sum is not carried records a reason. `pudu explain` names that binding and says it is not carried.
+
+## Bytes at an index (#1354)
+
+`at` joins the lowered method names, so a `bytes.at(i)` call is not a reason for fallback.
