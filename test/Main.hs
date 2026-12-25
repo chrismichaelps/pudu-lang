@@ -7,6 +7,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.DecimalLiteralSpec (decimalProperties)
 import Pudu.Eval.VmCoverageSpec (vmCoverageProperties)
+import Pudu.Eval.EnginePauseSpec (enginePauseProperties)
 import Pudu.Eval.VmResidencySpec (vmResidencyProperties)
 import Pudu.Eval.EntryAritySpec (entryArityProperties)
 import Pudu.Eval.RecordOrderSpec (recordOrderProperties)
@@ -75,6 +76,7 @@ import Pudu.Compiler.LiteralsSpec (literalsProperties)
 import Pudu.Compiler.ProgramSpec (programProperties)
 import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
 import Pudu.Cli.InitSpec (initProperties)
+import Pudu.Package.ScaleSpec (packageScaleProperties)
 import Pudu.PackageSpec (packageProperties)
 import Pudu.Cli.JudgeSpec (judgeProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
@@ -89,6 +91,7 @@ import Pudu.Frontend.RefinementSpec (refinementProperties)
 import Pudu.Frontend.DeepTemplateSpec (deepTemplateProperties)
 import Pudu.Frontend.StdTypesGapsSpec (stdTypesGapsProperties)
 import Pudu.Frontend.MutFieldPatternSpec (mutFieldPatternProperties)
+import Pudu.Frontend.TemplatePatternSpec (templatePatternProperties)
 import Pudu.Frontend.TemplateScopeSpec (templateScopeProperties)
 import Pudu.Frontend.TemplateSpec (templateProperties)
 import Pudu.Frontend.LexerSpec (lexerProperties)
@@ -183,7 +186,7 @@ runTests = do
   literalsOutcomes <- traverse (uncurry check) literalsProperties
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
-  packageOutcomes <- traverse (uncurry check) packageProperties
+  packageOutcomes <- traverse (uncurry check) (packageProperties <> packageScaleProperties)
   lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties
@@ -192,7 +195,7 @@ runTests = do
   numberSymbolOutcomes <- traverse (uncurry check) numberSymbolProperties
   quotedOutcomes <- traverse (uncurry check) quotedProperties
   expandOutcomes <- traverse (uncurry check) expandProperties
-  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templateScopeProperties <> deepTemplateProperties
+  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templatePatternProperties <> templateScopeProperties <> deepTemplateProperties
       <> stdTypesGapsProperties
       <> mutFieldPatternProperties)
   lexerOutcomes <- traverse (uncurry check) lexerProperties
@@ -207,7 +210,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> vmResidencyProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties

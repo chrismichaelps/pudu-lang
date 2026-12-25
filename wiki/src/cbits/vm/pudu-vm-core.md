@@ -98,3 +98,16 @@ contains the opcode, as they do for other extended opcodes. See [[pudu-vm-isa]] 
 
 Resolved 2026-12-15, refs #1216: the capacity follows the push growth rule so that a push after the copy stays
 inside the copy's storage.
+
+## Engine entries: limit and running (#1325)
+
+Every engine entry takes two more arguments:
+
+| Argument | Meaning |
+|---|---|
+| `limit` | back edges and calls the run may take; negative for no count |
+| `running` | a word the caller sets to 0 to stop the run, or NULL for a run that cannot be stopped |
+
+When the count is spent, or `running` reads 0 at a back edge or a call, the run ends with fault 7. The
+evaluator reaches the entries only through [[Eval Vm Engine]], which chooses the values. The JIT modes that
+read `running` are described in [[pudu-vm-jit]].

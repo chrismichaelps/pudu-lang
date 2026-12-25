@@ -130,7 +130,7 @@ testJsonCleanup = withCompiler $ \cc root -> do
              result === (ExitFailure 1, "", "pudu: memory allocation failed\n")
            | (attempt, result) <- zip [1 :: Int ..] failures]
   where
-    selected = foldl' add Set.empty ["prelude", "cleanup", "error_io", "json_decode"]
+    selected = foldl' add Set.empty ["prelude", "share", "cleanup", "error_io", "json_decode"]
     add seen name
       | Set.member name seen = seen
       | otherwise = foldl' add (Set.insert name seen) (runtimeDependencies name)

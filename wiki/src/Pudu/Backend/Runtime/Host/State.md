@@ -26,6 +26,16 @@ Yield checks the scheduler clock while workers are live or an external
 callback can enter. The last worker's exit restores the single-thread path
 in runs without external callback admission.
 
+## Parallel programs (#1292)
+
+In a program emitted with `PUDU_PARALLEL` the gate is a plain lock, not a
+turn-taking token. It is held only during a host call that touches state threads
+share (tokens, handles, sockets, channels, output buffers), never while Pudu code
+runs. Host calls that touch only their operands are listed in `ungatedHosts`
+(Emit/Kernel.hs) and do not take it. The exiting thread takes the lock and keeps
+it, so no other thread is inside a host call during teardown. See
+[[Native Share Counts]].
+
 ## Referenced by
 
-[[Native Host Runtime]] · [[Native Host Services]]
+[[Native Host Runtime]] · [[Native Host Services]] · [[Native Share Counts]]

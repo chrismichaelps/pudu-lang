@@ -26,22 +26,20 @@ module Pudu.Package.Install
 
 import Control.Exception (IOException, try)
 import Control.Monad (filterM, forM, forM_, unless, when)
-import Data.Maybe (fromMaybe)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Manifest
-  ( Dependency (..)
-  , DependencySource (..)
-  , Manifest (..)
+  ( Manifest (..)
   , findManifestRoot
   , parseManifest
   )
 import Pudu.Package.Concurrent (concurrentLimit, forConcurrently)
 import Pudu.Package.Digest (cachedTreeDigest, copyTree, renderTreeProblem, treeDigest, treeFingerprint)
-import Pudu.Package.Git (GitCheckout (..), GitSession, checkoutGit, newGitSession)
+import Pudu.Package.Expand (Expansion (..), expandDependencies)
+import Pudu.Package.Git (GitSession, newGitSession)
 import Pudu.Package.GitHubIndex (repositoryUrl)
 import Pudu.Package.Identity
   ( PackageId (..)
@@ -50,7 +48,6 @@ import Pudu.Package.Identity
   , parsePackageId
   , renderPackageId
   , reservedRoots
-  , validRoot
   )
 import Pudu.Package.Lock (Lock (..), LockEntry (..), emptyLock, lockFileName, parseLock, renderLock)
 import Pudu.Package.Progress (Event (..), Progress, emit, silentProgress)
@@ -59,7 +56,6 @@ import Pudu.Package.Solve
   , NodeSource (..)
   , Preference (..)
   , Registry (..)
-  , Want (..)
   , solve
   )
 import System.Directory
@@ -72,7 +68,7 @@ import System.Directory
   , renameDirectory
   , renameFile
   )
-import System.FilePath (isAbsolute, normalise, takeDirectory, (</>))
+import System.FilePath (takeDirectory, (</>))
 
 data Options = Options
   { optionOffline :: !Bool
@@ -133,7 +129,7 @@ synchronise registry given root manifestText oldLock = do
   let options = given{optionGit = Just session}
       manifest = parseManifest manifestText
       preference = Preference (Map.fromList [(entryName e, entryVersion e) | e <- lockEntries oldLock]) (optionRefresh options)
-  expanded <- wantsOf options oldLock root root True (manifestDependencies manifest)
+  expanded <- expandDependencies (Expansion session oldLock (optionRefresh options)) root (manifestDependencies manifest)
   case expanded of
     Left problem -> pure (Left problem)
     Right wants -> do
@@ -151,7 +147,7 @@ synchronise registry given root manifestText oldLock = do
                 Left problem -> pure (Left problem)
                 Right () -> do
                   entries <- forConcurrently concurrentLimit [(n, d) | (n, Just d) <- located] (entryFor registry)
-                  case sequence entries of
+                  case sequence entries >>= \new -> new <$ unchangedContent (optionRefresh options) oldLock new of
                     Left problem -> pure (Left problem)
                     Right lockEntriesNew -> finish options root oldLock (Lock (sortOn (renderPackageId . entryName) lockEntriesNew)) located
 
@@ -196,89 +192,41 @@ describeChange change = case change of
 
 difference :: Lock -> Lock -> [Change]
 difference (Lock old) (Lock new) =
-  [Added (entryName e) (entryVersion e) | e <- new, entryName e `notElem` map entryName old]
-    <> [Removed (entryName e) (entryVersion e) | e <- old, entryName e `notElem` map entryName new]
+  [Added (entryName e) (entryVersion e) | e <- new, Map.notMember (entryName e) before]
+    <> [Removed (entryName e) (entryVersion e) | e <- old, Map.notMember (entryName e) after]
     <> [ Moved (entryName e) (entryVersion o) (entryVersion e)
        | e <- new
-       , o <- old
-       , entryName o == entryName e
+       , Just o <- [Map.lookup (entryName e) before]
        , entryVersion o /= entryVersion e || entrySource o /= entrySource e
        ]
+ where
+  before = byName old
+  after = byName new
+  byName entries = Map.fromList [(entryName e, e) | e <- entries]
 
-{-| Each dependency of a manifest as what it asks for.
-
-    Repositories and directories are read here, before solving, because what
-    they contain does not depend on anything else chosen. `top` marks the
-    project's own manifest: a directory may be named there, and not by a
-    package that came from a repository, which would name a directory on
-    whoever published it. -}
-wantsOf :: Options -> Lock -> FilePath -> FilePath -> Bool -> [Dependency] -> IO (Either Text [(PackageId, Want)])
-wantsOf options lock projectRoot base top dependencies = do
-  results <- forConcurrently concurrentLimit dependencies $ \dependency -> do
-    let key = dependencyName dependency
-        at = "pudu.toml:" <> Text.pack (show (dependencyLine dependency)) <> ": "
-    case parsePackageId key of
-      Left problem -> pure (Left (at <> problem))
-      Right package -> case dependencySource dependency of
-        UnreadableSource reason -> pure (Left (at <> key <> ": " <> reason))
-        RegistrySource requirement -> pure (Right (package, WantRelease requirement))
-        PathSource path
-          | not top -> pure (Left (key <> " is a path dependency of a package from a repository or the registry; only a project may name a directory"))
-          | otherwise -> do
-              let directory = normalise (if isAbsolute path then path else base </> path)
-              exists <- doesDirectoryExist directory
-              if not exists
-                then pure (Left (at <> key <> " names " <> Text.pack directory <> ", which does not exist"))
-                else fixedFrom options lock projectRoot package (FromPath directory) directory True
-        GitSource url revision -> do
-          let lockedCommit = do
-                entry <- lookupEntry package lock
-                if optionRefresh options package then Nothing else lockedGitCommit url revision (entrySource entry)
-          session <- maybe (newGitSession (optionOffline options) (optionProgress options)) pure (optionGit options)
-          fetched <- checkoutGit session url (fromMaybe (fromMaybe "HEAD" revision) lockedCommit)
-          case fetched of
-            Left problem -> pure (Left (at <> key <> ": " <> problem))
-            Right checkout ->
-              fixedFrom options lock projectRoot package
-                (FromGit (gitSourceText url revision) (checkoutCommit checkout) (checkoutDirectory checkout))
-                (checkoutDirectory checkout) False
-  pure (sequence results)
-
-fixedFrom :: Options -> Lock -> FilePath -> PackageId -> NodeSource -> FilePath -> Bool -> IO (Either Text (PackageId, Want))
-fixedFrom options lock projectRoot package source directory isPath = do
-  hasManifest <- doesFileExist (directory </> "pudu.toml")
-  if not hasManifest
-    then
-      if isPath
-        then pure (Right (package, WantFixed source "0.0.0" "" []))
-        else pure (Left (renderPackageId package <> " has no pudu.toml at the revision asked for, so it is not a Pudu package"))
-    else do
-      own <- parseManifest <$> TextIO.readFile (directory </> "pudu.toml")
-      let version = maybe "0.0.0" id (manifestVersion own)
-          root = maybe (defaultRoot (named own)) id (manifestRoot own)
-          named m = case manifestName m >>= either (const Nothing) Just . parsePackageId of
-            Just identity -> identity
-            Nothing -> package
-      case validRoot root of
-        Left problem -> pure (Left (renderPackageId package <> ": " <> problem))
-        Right _ -> do
-          inner <- wantsOf options lock projectRoot directory isPath (manifestDependencies own)
-          pure $ case inner of
-            Left problem -> Left (renderPackageId package <> " → " <> problem)
-            Right wants -> Right (package, WantFixed source version root [(renderPackageId p, w) | (p, w) <- wants])
-
-gitSourceText :: Text -> Maybe Text -> Text
-gitSourceText url revision = "git+" <> url <> maybe "" ("?rev=" <>) revision
-
-lockedGitCommit :: Text -> Maybe Text -> Text -> Maybe Text
-lockedGitCommit url revision source = do
-  rest <- Text.stripPrefix (gitSourceText url revision <> "#") source
-  if Text.null rest then Nothing else Just rest
-
-lookupEntry :: PackageId -> Lock -> Maybe LockEntry
-lookupEntry package (Lock entries) = case filter ((== package) . entryName) entries of
-  entry : _ -> Just entry
-  [] -> Nothing
+{-| Refuse files that are not the ones the lock recorded. An entry that still
+    names the version and source it did holds the same files, so its checksum
+    may not change; an entry that moved, or that `refresh` selects, is recorded
+    anew. -}
+unchangedContent :: (PackageId -> Bool) -> Lock -> [LockEntry] -> Either Text ()
+unchangedContent refresh (Lock old) new = case differing of
+  [] -> Right ()
+  _ -> Left (Text.intercalate "\n" (map explain differing) <> "\nnothing was installed")
+ where
+  recorded = Map.fromList [(entryName e, e) | e <- old]
+  differing =
+    [ (was, now)
+    | now <- new
+    , not (refresh (entryName now))
+    , Just was <- [Map.lookup (entryName now) recorded]
+    , entryVersion was == entryVersion now
+    , entrySource was == entrySource now
+    , entryChecksum was /= entryChecksum now
+    ]
+  explain (was, now) =
+    let name = renderPackageId (entryName now)
+     in "the files of " <> name <> " have digest " <> entryChecksum now <> ", and pudu.lock records " <> entryChecksum was
+          <> "; if the lock is wrong, run pudu update " <> name <> " to record it again"
 
 {-| Where a chosen package's files are, or nothing for a directory used in place. -}
 contentOf :: Registry -> Node -> IO (Either Text (Node, Maybe FilePath))
