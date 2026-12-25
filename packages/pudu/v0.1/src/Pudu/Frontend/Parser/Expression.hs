@@ -41,6 +41,7 @@ import Pudu.Frontend.Parser.Expression.Recovery
   , reservedKeywordGuidance
   , reservedPrefix
   , reportAmbiguousLineBreak
+  , prefixPairs
   , unaryOperators
   )
 import Pudu.Frontend.Parser.State
@@ -208,6 +209,7 @@ parsePrefix recovery blockParser = do
       | symbol == SymLeftBracket -> parseArrayLiteral controlParsers blockParser
       | symbol == SymHash -> parseSetLiteral controlParsers blockParser
       | symbol `elem` unaryOperators -> parseUnary recovery blockParser token symbol
+      | Just inner <- lookup symbol prefixPairs -> parseReferencePair recovery blockParser token inner
     Keyword keyword | Just guidance <- reservedKeywordGuidance keyword ->
       reservedPrefix token guidance
     _ -> invalidPrefix token
@@ -531,6 +533,20 @@ parseUnary recovery blockParser operatorToken operator = do
   operand <- parseExpressionAtWith recovery blockParser (highestBinaryPrecedence + 1)
   pure (Located (mergedOrLeft (tokenSpan operatorToken) (locatedSpan operand))
     (UnaryExpression rendered operand))
+
+{-| Parse `&-value` or `&*value`: a reference to an operand with a prefix. -}
+parseReferencePair
+  :: AmbiguityRecovery
+  -> BlockParser
+  -> Token
+  -> SymbolKind
+  -> Parser (Located Expression)
+parseReferencePair recovery blockParser pairToken inner = do
+  _ <- advanceToken
+  operand <- parseExpressionAtWith recovery blockParser (highestBinaryPrecedence + 1)
+  let spanned = Located (mergedOrLeft (tokenSpan pairToken) (locatedSpan operand))
+  pure (spanned (UnaryExpression (symbolText SymAmpersand)
+    (spanned (UnaryExpression (symbolText inner) operand))))
 
 {-| The precedence of the tightest-binding binary operator.
 

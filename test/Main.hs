@@ -55,6 +55,7 @@ import Pudu.Type.Check.OwnershipSpec (moveProperties)
 import Pudu.Backend.TextCaseSpec (textCaseProperties)
 import Pudu.Backend.BrokenPipeSpec (brokenPipeProperties)
 import Pudu.Cli.MemorySpec (memoryProperties)
+import Pudu.Cli.UsageSpec (usageProperties)
 import Pudu.Backend.EmitSpec (backendEmitProperties)
 import Pudu.Backend.OutputSpec (outputProperties, runOutputOracle)
 import Pudu.Backend.NativeSpec (backendNativeProperties)
@@ -73,6 +74,7 @@ import Pudu.Compiler.LiteralsSpec (literalsProperties)
 import Pudu.Compiler.ProgramSpec (programProperties)
 import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
 import Pudu.Cli.InitSpec (initProperties)
+import Pudu.Package.ScaleSpec (packageScaleProperties)
 import Pudu.PackageSpec (packageProperties)
 import Pudu.Cli.JudgeSpec (judgeProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
@@ -177,11 +179,11 @@ runTests = do
   renderOutcomes <- traverse (uncurry check) renderProperties
   programOutcomes <- traverse (uncurry check) (programProperties <> authenticationProperties)
   persistOutcomes <- traverse (uncurry check) (persistProperties <> verdictProperties)
-  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
+  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> usageProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
   literalsOutcomes <- traverse (uncurry check) literalsProperties
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
-  packageOutcomes <- traverse (uncurry check) packageProperties
+  packageOutcomes <- traverse (uncurry check) (packageProperties <> packageScaleProperties)
   lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties

@@ -35,6 +35,12 @@ on:
       - '.github/workflows/desktop-webview.yml'
 permissions:
   contents: read
+# A new push to a pull request replaces the run of the commit before it; any
+# other run keeps its own group and is not stopped.
+concurrency:
+  group: desktop-webview-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # Each adapter is driven through the six entry points by the same harness,
   # without building the compiler: the adapter is plain C or Objective-C.

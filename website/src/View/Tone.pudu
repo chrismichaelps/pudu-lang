@@ -1,0 +1,19 @@
+module View.Tone
+
+import Std.Order {Ord}
+import Std.Show {Show}
+
+/// The colours a note or a kind of declaration is marked with, each a full tone
+/// and a pale one.
+export type ToneKind = Blue | Orange | Green | Red derives Show, Ord
+
+/// The class that carries each tone to the stylesheet.
+const CLASSES: Map[ToneKind, Str] = mapOf([(Blue, "tone-blue"), (Orange, "tone-orange"), (Green, "tone-green"), (Red, "tone-red")])
+
+/// The class of a tone, for an element whose stylesheet reads it.
+export fn className(tone: ToneKind) -> Str {
+  match CLASSES.get(tone) {
+    case Some(found) => found
+    case None => ""
+  }
+}

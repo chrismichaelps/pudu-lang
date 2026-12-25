@@ -18,6 +18,31 @@ package loader reads the compact project index without requiring release trees. 
 documentation is already emitted to the edge. Search ranking, result HTML, and response policy remain
 shared with the local server and tests, while omitting unrelated page and asset modules from startup.
 
+## Startup and the playground
+
+`main` loads the serving settings through `Config.loadServing`, which returns the settings and an
+optional reason the playground is off. The compact search index is read from
+`website/data/search-index.pudu-data`, the playground examples from their configured path, and the package
+snapshot through `Packages.loadCompact`. Each failure is `couldNotStart`: the reason is written, sent to
+the platform's runtime when `Lambda.fromEnvironment` finds one, and the process returns `1`.
+
+The playground runs programs in this function only when the runner is local and the isolation is
+`Config.ISOLATION_CONFINED`. Any other combination logs a warning and serves the playground switched
+off with `Config.switchedOff()`.
+
+## Invocation shapes
+
+`requestOf` builds the route request from the invocation. Vercel's runtime wraps the HTTP request as JSON
+text in `body` when the event is marked `Action: Invoke`; a gateway event carries it in place. The method
+is read from `method`, `httpMethod`, or `requestContext.http.method`, defaulting to `GET`. The body is
+decoded from base64 when the event says so, and kept as binary when it is not text. `pathIn` reads the
+target from `rawPath`, `path`, or `url`, and appends `rawQueryString` when the target has no query.
+`headersIn` lower-cases the names and joins a repeated header with `, `.
+
+`answered` writes the response envelope: `statusCode`, `headers` as an object, `body`, and
+`isBase64Encoded: false`. Headers are carried so content type, caching, and the canonical address reach
+the reader.
+
 ## Live packages (#367)
 
 The function builds its `Web.Dynamic` with `LivePackages.over(LiveSource.fromEnvironment())`, which
