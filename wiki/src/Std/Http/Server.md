@@ -119,7 +119,7 @@ copy helpers. No tests, builds, reviews or measurements run.
 Server starts `workers` threads (16 by default, at least one) and starts another whenever an accepted
 connection finds every started thread busy, up to `connections` open at once (1024 by default).
 `withConnections` sets that bound. `withWorkers` sets the starting count and the bound together, so it
-still limits the threads. Each worker holds one connection until its client closes it or the server
+still limits the threads. A program that writes the whole `Server.Server` record, or a `ServerLimits[Server.Server]` value, must state `connections`; a server made with `Server.server` needs no change. Each worker holds one connection until its client closes it or the server
 stops, and serves the requests on it in turn. `queueCapacity` (64 by default) bounds accepted
 connections waiting for a worker. App validates server.workers in 1..1024, server.openConnections in
 1..65536 and server.queueCapacity in 1..65536 before startup. The operating-system listen backlog is

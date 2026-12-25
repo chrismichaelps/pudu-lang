@@ -40,6 +40,7 @@ tags: [changelog]
 - A refused accept lowers the open bound, waits 50 ms and retries, up to 200 refusals in a row. See [[Std Http Server]]. refs #1366
 - Bytes that arrive after a request begin the next one, so pipelined requests and requests split across writes are answered in order. `Std.Net.Read.untilAfter` reads a delimiter from bytes already received, and `Std.Http.Message.parseHeadVersion` reads a head and its protocol version in one pass. Each answer is built in one pass over its headers. See [[Std Net Bounded Read]], [[Std Http Message]] and [[UsesHttpServerOpen]]. refs #1367
 - A `HEAD` request with no `HEAD` route is answered by the `GET` route without its body. A 405 names the methods the path answers in `Allow`. See [[Std Http Server Route]]. refs #1368
+- `Std.Http.Server.Server` has a new field `connections`, so a program that writes the whole record, or a `ServerLimits[Server.Server]` value, must state it; a server made with `Server.server` needs no change. See [[Std Http Server]].
 
 ## Unreleased — A WebSocket frame is unmasked in one pass (#1365)
 
