@@ -479,6 +479,7 @@ library
     Pudu.Eval.Call.Path
     Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
+    Pudu.Eval.Collection
     Pudu.Eval.Concurrent
     Pudu.Eval.Desktop
     Pudu.Eval.AudioDevice
@@ -785,6 +786,7 @@ library
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
                    cbits/pudu_sys.c
+                   cbits/pudu_collect.c
                    cbits/vm/pudu_vm_core.c
                    cbits/vm/pudu_vm_jit.c
                    cbits/vm/pudu_vm_html.c

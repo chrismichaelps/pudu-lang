@@ -87,6 +87,7 @@ tags: [moc, module, foreign, ffi]
 - [[iOS Host Capability Test]] — self-test of the capability headers under the capability environment variable (#930).
 - [[pudu-ios-permission]] — iOS permission state mapping, requests, settings and foreground re-checks (#976).
 - [[pudu-ios-permission-location]] — Location and Location Always permission kinds: the location manager, settle rules and request loops, split from the permission header.
+- [[pudu-collect]] — sets the run-time system's parallel collection flags, so collections run on several cores once a program starts a thread (#1293).
 
 ## Referenced by
 
