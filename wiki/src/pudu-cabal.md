@@ -96,6 +96,11 @@ links, which made a clean `cabal install exe:pudu` fail even though in-tree buil
   request benchmark after linking the default, rather than reporting flag-only
   experiments as delivered behavior. No library or repository-test default
   changes, additional dependency or hard-coded optimization level is introduced.
+  A program that starts a thread turns parallel collection on at run time with
+  its own collector count, through [[pudu-collect]] (compiled from
+  `cbits/pudu_collect.c`, listed in the library's C sources) and [[Eval Collection]];
+  a choice made on the command line is kept. The default above applies until a
+  thread starts.
 
 - **Q:** Let lane kernel buffers count against the nursery? **A:** No; the executable also
   links `-AL32m`. Each lane kernel allocates a whole pinned buffer, and with the default limit
