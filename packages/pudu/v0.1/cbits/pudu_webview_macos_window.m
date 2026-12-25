@@ -207,12 +207,14 @@ int32_t pudu_webview_window_extra(PuduWebHost *host, PuduWebWindow *owner, NSStr
   } else if ([verb isEqualToString:@"content-protected"] && count == 4) {
     window.sharingType = value ? NSWindowSharingNone : NSWindowSharingReadOnly;
   } else if ([verb isEqualToString:@"keep-active"] && count == 4) {
+    if (value && !pudu_webview_keep_active([[WKPreferences alloc] init], YES)) {
+      host.failure = @"this system does not let a hidden page keep running";
+      return PUDU_WEBVIEW_UNSUPPORTED;
+    }
     owner.keepsActive = value;
     for (PuduWebView *view in host.views.allValues) {
-      if (view.windowIdentifier == owner.identifier && view.webView != nil &&
-          !pudu_webview_keep_active(view.webView.configuration.preferences, value)) {
-        host.failure = @"this system does not let a hidden page keep running";
-        return PUDU_WEBVIEW_UNSUPPORTED;
+      if (view.windowIdentifier == owner.identifier && view.webView != nil) {
+        pudu_webview_keep_active(view.webView.configuration.preferences, value);
       }
     }
   } else if ([verb isEqualToString:@"vibrancy"] && count == 4) {

@@ -48,9 +48,11 @@ Uses [[Pudu Webview macOS Host]]; dispatched from [[Pudu Webview macOS Adapter]]
 
 ## Keeping pages active (#1304)
 
-- `keep-active` is accepted by the flag set with the `0` or `1` shape. It sets `keepsActive` on the
-  window and then, for each view of the window that has a WebKit view, calls
-  `pudu_webview_keep_active`. A refusal sets the host's failure text and answers Unsupported.
+- `keep-active` is accepted by the flag set with the `0` or `1` shape (`packages/pudu/v0.1/cbits/pudu_webview_macos_window.m`,
+  the `keep-active` branch). Asking for `1` is tried first on a fresh `WKPreferences`. A system without
+  the settings refuses there: the host's failure text is set and the verb answers Unsupported with
+  nothing changed. Only when that probe succeeds, or for `0`, is `keepsActive` set on the window and
+  then, for each view of the window that has a WebKit view, `pudu_webview_keep_active` is called.
 - `pudu_webview_keep_active` sets `hiddenPageDOMTimerThrottlingEnabled` and
   `pageVisibilityBasedProcessSuppressionEnabled` to the negation of the flag. The keys are set through
   key-value coding inside an exception handler, so a system without them returns NO.
@@ -75,3 +77,5 @@ Resolved Grill Log: all inspector commands (open, close, toggle and state) are o
 Resolved Grill Log: this unit also owns window-action parsing and interactive view construction (message delegate, view id and drop configuration). The view unit retains realization and navigation ownership.
 
 Resolved Grill Log: the `vibrancy` window verb dispatches to `pudu_webview_window_vibrancy` in [[Pudu Webview macOS OS]].
+
+Resolved Grill Log: `keep-active 1` probes support on a fresh preferences object before touching the window or its views. A refusal after some views had changed would leave the window marked although the program was told no.
