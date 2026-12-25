@@ -247,6 +247,7 @@ test-suite pudu-test
     Pudu.Repl.Session.PromptSpec
     Pudu.Repl.Session.SuggestSpec
     Pudu.Repl.Session.ContextSpec
+    Pudu.Repl.Session.LookupSpec
     Pudu.Repl.Session.EvaluationSpec
     Pudu.Semantic.QualifiedImportSpec
     Pudu.Semantic.QualifiedShadowSpec

@@ -64,6 +64,7 @@ entryBuffer :: Session -> Text -> IO (Maybe (Text, Int))
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
 inspectContext :: Session -> IO (Maybe Resolution, Maybe Module, [Diagnostic])
 inspectDocs :: Session -> IO (Maybe DocIndex)
+inspectWorld :: Session -> IO SessionWorld
 loadModule :: FilePath -> Text -> IO (Session -> Session, [Diagnostic], Maybe Resolution)
 contextSummary :: Session -> [Text]
 sessionExports :: Resolution -> [Text]
@@ -174,7 +175,7 @@ DEPTH 0.70 (MEDIUM). It hides classification, buffer assembly, line mapping, acc
 
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Repl Suggest]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Repl Suggest]] · [[Repl Lookup]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
 
 
 
@@ -239,5 +240,22 @@ Resolved Grill Log: the rebinding rule applies to the prompt's synthetic functio
 ## Loaded file root (#1296)
 
 Entries resolve a loaded file's imports from `loadedRoot`, the file's own source root, instead of the working directory. A session that loads a file from another directory, or changes directory with `:cd`, keeps resolving that file's imports from where the file is.
+
+## Session world for inspection (#1297, #1333)
+
+`inspectWorld` returns the session's whole world for the commands that answer about names:
+the session's own module (`worldSession`), the modules it imports with their names (`worldModules`),
+and the documentation of all of them (`worldDocs`). It
+compiles the session through the same program path as `inspectContext`, so an imported module
+resolves exactly as it does at submission. It never evaluates code and never changes the session.
+[[Repl Lookup]] is its consumer; `:doc`, `:info` and `:instances` read the result.
+
+Resolved Grill Log: the world is one value built per answer, not kept between prompts. _Rationale:_
+the answer must describe the session as it is now, and a kept copy could drift after a submission or
+`:load`. _Rejected:_ caching the documentation index on the session.
+
+Resolved Grill Log: imported modules are reported with their paths, not only their documentation.
+_Rationale:_ a lookup qualified by a module path needs the module it names, and the documentation
+alone cannot answer for declarations. _Rejected:_ returning documentation text alone.
 
 Resolved Grill Log: the root is recorded when the file is loaded. _Rationale:_ the imports a file names are found from its own location, which does not change when the reader moves about. _Rejected:_ reading the working directory at each submission, which resolves the same import to different files after a `:cd`.

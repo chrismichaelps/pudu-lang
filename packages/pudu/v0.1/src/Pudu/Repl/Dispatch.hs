@@ -19,11 +19,12 @@ import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import qualified GHC.Conc as Conc
 import GHC.Clock (getMonotonicTime)
-import Pudu.Doc (entriesFor, renderEntryLinesWith)
+import Pudu.Doc (renderEntryLinesWith)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Eval.Value (Value (StrValue))
 import Pudu.Repl.Answer
-  ( browseModule
+  ( answerNamed
+  , browseModule
   , emptyAs
   , performLoad
   , readSourceFile
@@ -36,10 +37,11 @@ import Pudu.Repl.Answer
   )
 import Pudu.Repl.Command (Command (..), commandNamed)
 import Pudu.Repl.Context (ReplContext (..), say)
-import Pudu.Repl.Describe (describeInstances, describeKindLines, describeName)
+import Pudu.Repl.Describe (describeKindLines)
 import Pudu.Repl.Held (heldFrom, heldName, heldSession, mentionsHeld, nameHeld)
 import Pudu.Repl.Input (isTriviaOnly)
 import Pudu.Repl.Listing (listSource)
+import Pudu.Repl.Lookup (documented, informed, instancesOf)
 import Pudu.Repl.Options (ReplOptions, ReplSettings (..))
 import Pudu.Repl.Save (renderSavedModule, savedModuleName)
 import Pudu.Repl.Script (deepestScript, enqueue, nextContinuation)
@@ -143,28 +145,17 @@ runCommand context session command = case command of
   EndBlock -> do
     say "no multi-line block is open"
     pure (Just session)
-  ShowInfo name -> describe "info" describeName name
+  ShowInfo name -> asking "info" informed (notInScope name) name
   ShowKind name -> describe "kind" describeKindLines name
   ShowInstances name ->
-    describe "instances" (\moduleValue wanted -> emptyAs ("no instances for '" <> wanted <> "'") (describeInstances moduleValue wanted)) name
+    asking "instances" instancesOf ("no instances for '" <> Text.strip name <> "'") name
   ShowSetting flag -> adjust flag True
   ClearSetting flag -> adjust flag False
   ShowState topic -> do
     lines' <- liftIO (showState (contextSettings context) session (Text.strip topic))
     mapM_ say lines'
     pure (Just session)
-  ShowDoc name
-    | Text.null (Text.strip name) -> do
-        say "usage: :doc <name>"
-        pure (Just session)
-    | otherwise -> do
-        index <- liftIO (inspectDocs session)
-        let found = foldMap (entriesFor (Text.strip name)) index
-        mapM_ say $
-          if null found
-            then ["not in scope: '" <> Text.strip name <> "'"]
-            else concatMap (renderEntryLinesWith False) found
-        pure (Just session)
+  ShowDoc name -> asking "doc" documented (notInScope name) name
   Search query
     | Text.null (Text.strip query) -> do
         say "usage: :search <name or type>"
@@ -228,6 +219,14 @@ runCommand context session command = case command of
  where
   options = contextOptions context
 
+  notInScope name = "not in scope: '" <> Text.strip name <> "'"
+
+  asking cmdName answer missing name
+    | Text.null (Text.strip name) = usage (":" <> cmdName <> " <name>")
+    | otherwise = do
+        liftIO (answerNamed answer missing session (Text.strip name)) >>= mapM_ say
+        pure (Just session)
+
   describe cmdName render name
     | Text.null (Text.strip name) = do
         say ("usage: :" <> cmdName <> " <name>")
@@ -239,7 +238,7 @@ runCommand context session command = case command of
           Just moduleValue ->
             mapM_ say $
               emptyAs
-                ("not in scope: '" <> Text.strip name <> "'")
+                (notInScope name)
                 (render moduleValue (Text.strip name))
         pure (Just session)
 

@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Prompt describes imported and built-in names (#1297, #1333)
+
+- `:doc`, `:info` and `:instances` answer from everything the session has loaded: its own module, the modules it imports, and the names the compiler provides. A qualified name is looked up in the module its alias or path names, a full module path not yet imported is compiled for the answer without joining the session, and a provided name such as `print` or a provided type such as `Option` shows its checker type, cases and built-in methods. See [[Repl Lookup]], [[Repl Describe]] and [[Repl Session]].
+- `:instances` lists the implementations of every loaded module with the module each comes from, and marks a provided type with no parameters as Copy, Send or Sync when the compiler grants it. See [[Repl Lookup]] and [[Repl Dispatch]].
+
 ## Unreleased — Prompt: last result, scripts, macros, shell and source commands (#1296, #1260)
 
 - Texts that read one another stop at 64 deep: the next one is not read, the lines waiting are dropped, and the prompt reports the stop. See [[Repl Script]].
@@ -14,10 +19,6 @@ tags: [changelog]
 - The prompt settings `prompt`, `continuation`, `editor` and `args` are added. See [[Repl Options]].
 - A prompt binding may be declared again (#1260). Inside one statement a repeated name is still E2001; a `:save`d module opens a nested block where a name is bound again so the file compiles. See [[Repl Session]] and [[Resolve State]].
 - [[Repl Context]] holds the queue of lines waiting to be read, so that loading a file does not drop the rest of a script.
-
-## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
-
-- A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
 
 ## Unreleased — Template match arms name the type they match (#1290)
 

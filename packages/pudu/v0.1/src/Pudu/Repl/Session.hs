@@ -12,6 +12,7 @@ module Pudu.Repl.Session
   , insertStatement
   , inspectContext
   , inspectDocs
+  , inspectWorld
   , inspectEntryType
   , inspectSession
   , invalidEntryStart
@@ -27,6 +28,7 @@ module Pudu.Repl.Session
   ) where
 
 import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler (CompileContext (..), CompileResult (..), emptyCompileContext, runCompileWith)
@@ -36,9 +38,11 @@ import Pudu.Compiler.Program
   , compileProgramSourceKeeping
   , sourceRootFor
   , programDependencies
+  , programDocs
   , rootCompileResult
   )
 import Pudu.Compiler.Program.Kept (KeptProgram)
+import Pudu.Repl.Lookup (SessionWorld (..))
 import System.Directory (getCurrentDirectory, makeAbsolute)
 import Pudu.Diagnostic
   ( Diagnostic
@@ -440,6 +444,7 @@ compileBuffer session candidate source
             , bufferDependencies = programDependencies program
             , bufferTexts = dependencyTexts program
             , bufferKept = kept
+            , bufferDocs = programDocs program
             }
  where
   alone = do
@@ -449,6 +454,7 @@ compileBuffer session candidate source
       , bufferDependencies = sessionDependencies session
       , bufferTexts = sessionDependencyTexts session
       , bufferKept = sessionKept session
+      , bufferDocs = fromMaybe mempty (compileDocs result)
       }
 
 {-| A compiled buffer, with what it links against and what the next compile
@@ -458,6 +464,7 @@ data CompiledBuffer = CompiledBuffer
   , bufferDependencies :: ![(Text, Module)]
   , bufferTexts :: ![(Text, Text)]
   , bufferKept :: !(Maybe KeptProgram)
+  , bufferDocs :: DocIndex
   }
 
 {-| The text of every module a program imports, by name: two programs with the
@@ -475,6 +482,20 @@ inspectDocs session = do
   let (buffer, _) = renderBuffer session StatementEntry Text.empty
   source <- newSource interactiveName buffer
   compileDocs . bufferResult <$> compileBuffer session session source
+
+{-| Everything the session has loaded: its own module, what it imports, and the
+    documentation of both. -}
+inspectWorld :: Session -> IO SessionWorld
+inspectWorld session = do
+  let (buffer, _) = renderBuffer session StatementEntry Text.empty
+  source <- newSource interactiveName buffer
+  compiled <- compileBuffer session session source
+  let result = bufferResult compiled
+  pure SessionWorld
+    { worldSession = compileModule result *> compileSyntax result
+    , worldModules = bufferDependencies compiled
+    , worldDocs = bufferDocs compiled
+    }
 
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
 inspectSession session = do

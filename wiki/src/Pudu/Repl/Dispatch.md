@@ -50,7 +50,7 @@ The module is called by [[Pudu REPL]] for each colon entry.
 
 ### Linkage
 
-- **Requires:** [[Repl Context]], [[Repl Command]], [[Repl Script]], [[Repl Shell]], [[Repl Startup]], [[Repl Listing]], [[Repl Held]], [[Repl Options]], [[Repl Answer]].
+- **Requires:** [[Repl Context]], [[Repl Command]], [[Repl Script]], [[Repl Shell]], [[Repl Startup]], [[Repl Listing]], [[Repl Held]], [[Repl Options]], [[Repl Answer]], [[Repl Lookup]].
 - **Consumed by:** [[Pudu REPL]].
 
 ## Algorithm
@@ -59,6 +59,7 @@ Match the parsed command from [[Repl Command]] to its handler. Each handler read
 
 ## Negative Logic (Prohibited Paths)
 
+- `:doc`, `:info` and `:instances` answer through [[Repl Lookup]], which reads the session's world from [[Repl Session]] (`inspectWorld`). The handler prints the answer and returns the context it was given.
 - No command evaluates program text itself; submission belongs to [[Repl Session]].
 - No command reads the terminal directly; reads go through [[Repl Script]].
 

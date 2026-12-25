@@ -15,6 +15,7 @@ tags: [moc, module]
 - [[Repl Complete]] — what completes at the cursor from the text alone: commands, topics, flags, filenames, or the name pool.
 - [[Repl Suggest]] — what a program entry may continue with, asked of the language server's completion engine over the session's buffer.
 - [[Repl Describe]] — what the session knows about a name, for `:info`, `:kind`, and `:instances`.
+- [[Repl Lookup]] — what the session and its loaded modules, and the names the compiler provides, answer for `:doc`, `:info`, and `:instances`.
 - [[Repl Outline]] — compact structural rendering for `:ast`.
 - [[Repl Context]] — the state every prompt command reads and writes, including the queue of waiting lines.
 - [[Repl Held]] — the last result, named `it` when a later entry uses it.

@@ -238,6 +238,7 @@ Compiler, evaluator, and harness test modules.
 - [[Repl Session Command Spec]]
 - [[Repl Session Common]]
 - [[Repl Session Context Spec]]
+- [[Repl Session Lookup Spec]]
 - [[Repl Session Prompt Spec]]
 - [[Repl Session Evaluation Spec]]
 - [[Repl Session Spec]]

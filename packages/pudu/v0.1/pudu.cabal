@@ -642,6 +642,7 @@ library
     Pudu.Repl.Dispatch
     Pudu.Repl.Held
     Pudu.Repl.Listing
+    Pudu.Repl.Lookup
     Pudu.Repl.Save
     Pudu.Repl.Script
     Pudu.Repl.Setting
