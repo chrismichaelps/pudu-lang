@@ -148,7 +148,8 @@ machine, so the same graph writes the same bytes and a change to it reads as a c
 
 - A package release is locked to the commit its tag named when it was chosen, from the repository the
   name denotes; its checksum is the tree digest of the files it contributes. A tag moved later changes
-  nothing that is locked, and copied files whose digest differs from the lock are refused.
+  nothing that is locked, and copied files whose digest differs from the lock are refused. A lock checksum
+that no longer matches stops the install with or without `--locked`; an update records it anew.
 - A git dependency is locked to a commit, never a branch or tag; its checksum is the tree digest of
   the files it contributes.
 - A path dependency is not locked: it is the code on this machine, used as it is.
@@ -157,8 +158,10 @@ The tree digest of a directory is the SHA-256 of its sorted listing, one line pe
 `<relative path> NUL <size> NUL <sha256 of content> LF`. It is how `deps/` is checked against the
 lock: an edited installed file is reported and restored by `pudu install`.
 
-When a lock is present and satisfies the manifest, `pudu install` makes no network request for
-anything already in the cache. `pudu check`, `run`, `test`, and the language server never make one.
+When a lock is present and satisfies the manifest, `pudu install` installs the locked commits directly.
+A locked commit already in the cache starts no git process; one that is not cached is fetched as a single
+commit without history. Releases are listed only when the lock does not decide. `pudu check`, `run`,
+`test`, and the language server never make a request.
 
 ## Module resolution
 
@@ -232,7 +235,8 @@ Installing does each thing once: a locked commit already in the cache starts no 
 repository is fetched at most once per run, a checkout's tree digest is computed when it is written
 and kept beside it, a copy hashes the bytes it writes, and an installed package is re-hashed only
 when the sizes or modification times of its files changed. Repositories are fetched and packages
-copied side by side, up to eight at a time.
+copied side by side, up to eight at a time. Processes sharing the cache take turns per repository, and a
+checkout under `cache/trees/` holds the commit's exact bytes.
 
 ### Publisher path
 
@@ -249,7 +253,7 @@ released @alice/json-schema 1.4.3 — install with: pudu install @alice/json-sch
 ```
 
 `pudu release` refuses if the manifest's `version` is not the version given or the working tree has
-changes not committed. It checks the project, runs its tests, creates the annotated tag `v<version>`
+changes not committed. It refuses dependencies named by repository or path. It checks the project, runs its tests, creates the annotated tag `v<version>`
 (reusing one already on this commit, refusing one on another), and pushes it: from that moment the
 release exists, because a release is a tag. With a token it also creates the GitHub release with the
 notes and adds the `pudu-package` topic; either failing is reported and leaves the release standing.
@@ -290,11 +294,20 @@ answered by git or by GitHub:
 | Who can install a private package? | whoever git can authenticate to the repository |
 
 A tag is a release of `@owner/repo` only when the `pudu.toml` at it names `@owner/repo` and gives the
-tag's version, so a stray tag or a fork's manifest is never chosen. The solver asks for releases once
-per package per run; the tag list, peeled commits, and times come from one `git for-each-ref`, and the
-manifests at every tag from one `git cat-file --batch`. `git ls-remote` bounds the list to tags that
-still exist, so a deleted tag stops being chosen; its commit stays in the bare clone, where a lock that
-names it still installs. A locked version keeps its locked commit even when its tag has moved.
+tag's version, so a stray tag or a fork's manifest is never chosen. The solver asks for releases only when
+the lock does not decide, once per package per run; the tag list, peeled commits, and times come from
+one `git for-each-ref`, and the manifests at every tag from one `git cat-file --batch`. `git ls-remote`
+runs before a fetch, and a repository whose tags are unchanged is not fetched. It bounds the list to
+tags that still exist, so a deleted tag stops being chosen for new resolutions; a lock that names its
+commit still installs from it on any machine while the commit exists. A locked version keeps its locked
+commit even when its tag has moved.
+
+A release younger than the minimum release age is chosen only when the lock holds it or the
+project's own requirement names it exactly. A requirement from a dependency, exact or not, does not
+admit one, and the failure names the exact `pudu install` that would. A package named by a
+repository or directory is settled before any release is chosen: a registry requirement on it is
+checked against that source's version whichever is written first. Two different repositories or
+directories for one package remain a conflict.
 
 Without the network (`--offline`) or when a package's locked version is already in the bare clone,
 nothing is fetched. `git` runs with prompts disabled, so a repository needing credentials fails with

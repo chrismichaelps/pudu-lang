@@ -12,6 +12,33 @@ tags: [changelog]
 - Template declarations are read by the site and the compiler index with the same header rules: the documentation index keeps each template's authored header, and the site reads an `export template` as its header without the body. Kinds are held in one table on the site, [[website Domain Kinds]], which the `kind:` search filter, the row marks and the source reader all read. Two articles at one address are refused by `Articles.publish`. Catalogue normalization drops a private entry that shares an exported name. The chapter "Types from types" is `29-type-templates.md`, served at `/docs/type-templates`.
 - The compiler's built-in templates are catalogued once, in [[Builtin Templates]]. Twenty of the thirty-nine built-in templates had no template highlighting in an editor before this change. The expander, completion, hover and semantic tokens read that catalogue, and a test checks that each catalogued name is highlighted, completed and documented on hover.
 
+## Unreleased — Package installs that scale and hold the lock (#1307)
+
+- A lock that satisfies the manifest installs the locked commits directly: a cached commit starts no git process, and an uncached one is fetched as a single commit without history. See [[architecture/PACKAGES]].
+- Releases are listed only when the lock does not decide the version.
+- `git ls-remote` runs before a fetch, and a repository whose tags are unchanged is not fetched.
+- A deleted tag still installs from a lock while the locked commit exists.
+- Processes sharing the cache take turns per repository.
+- Checkouts under `cache/trees/` hold the commit's exact bytes.
+- A lock checksum that no longer matches stops the install, with or without `--locked`; an update records it anew.
+- `pudu release` refuses dependencies named by repository or path, naming each one.
+- A failed choice returns to the latest package that took part in the conflict.
+- Path dependencies that share a third dependency are one package, and a cycle of path dependencies is reported with its members.
+- A requirement that a locked release does not meet makes the install look for newer releases.
+- A dependency's requirement no longer admits a release younger than the minimum release age, exact or not; only the project's own requirement does, and the message names the exact install.
+- A package named by a repository or directory is settled before any release is chosen, so a registry requirement on it is checked against that source whichever is written first.
+- A lock written on a machine whose git converts line endings may now report a checksum that does not match; `pudu update <package>` records it anew.
+- Measured against local repositories: 100 packages install into an empty cache in 5.0 s (12.6 s before), an unchanged project in 0.08 s (2.7 s before), and a conflict beside five unrelated packages of twenty releases is reported in 0.4 s (45 s before).
+## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
+
+- A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
+## Unreleased — Std.Math answers every result that fits (#1274, 2026-12-22)
+
+- Std.Math answers every result that fits its type. No step on the way leaves the type: `pow`, `choose`, `powMod`, `isqrt`, `gcd`, `binaryGcd`, `digitCount` and the branchless functions each avoid an intermediate overflow. A result that does not fit still stops with E7005, except `branchlessAbs`, which wraps for the most negative value as documented. See [[Std Math]].
+- `isPrime` now asks for `Integer`. Below 3317044064679887385961981 it answers exactly with a strong probable prime test over the first thirteen primes, which covers every fixed-width integer up to 64 bits. Above the bound a strong Lucas test is also required, and the answer is not a proof. Trial division is no longer used. See [[Std Math]].
+## Unreleased — A new push stops the runs it replaces (#1321)
+
+- For `ci`, `desktop-webview` and `desktop-presentation`, a newer push to a pull request replaces only that pull request's run; push runs are never cancelled. `musl-runtime` and `website-linux` replace the run of the same branch.
 ## Unreleased — Reference to a prefixed operand (#1280)
 
 - `&-x` is a reference to `-x` and `&*x` a reference to `*x` where an expression starts. Between two operands `&-` and `&*` remain the wrapping operators. The parser reads the pair, see [[Parser Expression]] and [[Parser Expression Recovery]]. The formatter attaches them to what follows when no operand precedes them, and keeps the space of a line opening with `&-` or `&*` that continues an operand above it, see [[Format Spacing]] and [[Format]]. The language rules are in [[grammar/pudu]].
