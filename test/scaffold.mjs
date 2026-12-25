@@ -12,7 +12,7 @@
 //
 // Usage: node test/scaffold.mjs <path-to-pudu>
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -191,8 +191,9 @@ try {
   libraryRun("library check with dependency", ["check", "src/Package.pudu"]);
   libraryRun("library test with dependency", ["test"]);
 
-  // Publication validates the generated manifest, sources, tests, clean tree,
-  // and tag path against a bare local remote.
+  // Publication refuses a dependency its installers could not find by name,
+  // and validates the generated manifest, sources, tests, clean tree, and tag
+  // path against a bare local remote.
   const remote = join(workspace, "package-remote.git");
   execFileSync("git", ["init", "-q", "--bare", remote]);
   execFileSync("git", ["init", "-q"], { cwd: library });
@@ -201,6 +202,16 @@ try {
   execFileSync("git", ["add", "."], { cwd: library });
   execFileSync("git", ["commit", "-qm", "publishable"], { cwd: library });
   execFileSync("git", ["remote", "add", "origin", remote], { cwd: library });
+  const refusal = spawnSync(executable, ["release", "0.1.0"], {
+    cwd: library, env: { ...process.env, PUDU_HOME: packageHome },
+  });
+  if (refusal.status === 0 || !refusal.stderr.toString().includes("helper is named by its repository")) {
+    failures.push("a release with a Git dependency was not refused by name");
+  }
+  if (execFileSync("git", ["ls-remote", "--tags", remote]).toString() !== "") failures.push("a refused release pushed a tag");
+  writeFileSync(manifestPath, manifest);
+  libraryRun("library install without the dependency", ["install"]);
+  execFileSync("git", ["commit", "-qam", "drop helper"], { cwd: library });
   const released = libraryRun("library release", ["release", "0.1.0"]);
   if (!released.includes("released @alice/package 0.1.0")) failures.push("generated library was not accepted by the release command");
   const tagged = execFileSync("git", ["show-ref", "--tags"], { cwd: remote }).toString();

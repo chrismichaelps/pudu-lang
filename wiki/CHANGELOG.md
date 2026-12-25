@@ -19,12 +19,66 @@ tags: [changelog]
 
 - A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
 
+## Unreleased — Template match arms name the type they match (#1290)
+
+- An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.
+- A type no arm takes is `E1079`, and a lowercase arm name is `E1011`. See [[Expand Template]], [[Parser Declaration Template]] and [[Template Pattern Spec]]. The rules are in [[Pudu Grammar]] under template conditions.
+
+## Unreleased — Rest patterns match in templates (#1267)
+
+- A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave, and a repeated `infer` name requires equal types. See [[Expand Template]] and [[Expand Template Rest]].
+- A reference pattern `&(P)` matches a reference with the same `mut`, an `infer` name hides a parameter of the same name in its branch, and `FieldOf` reads fields whose type is a record, so lookups nest.
+- The grammar notes the rest pattern in template conditions. Coverage is in [[Template Pattern Spec]].
+## Unreleased — Threads of a native program run at the same time (#1292)
+
+- A native executable that starts threads and uses no foreign block, callback, window or audio device runs its threads at the same time. Reference counts become atomic in that program only, and the run gate becomes a lock held only during host calls that share state. Every other program is emitted as before. See [[Native Share Counts]] and [[Native Host State]].
 ## Unreleased — Prompt completion of program text uses the language server (#1253)
 
 - Tab after a program entry at `puduci` is answered by the language server's completion engine, over the session's assembled buffer with the unfinished entry placed where the grammar would put it. After a dot only the part after the last dot is replaced, and only members are offered; a receiver of unknown type offers nothing. The argument of `:type` and `:time` completes as an expression, and the name after `import` and `:browse` completes from the full module catalog. See [[Repl Suggest]] and [[Repl Complete]].
 - [[Repl Complete]] keeps only what the text alone decides: colon commands, `:show` topics, `:set` flags, filenames and the name pool. The hand-written module list is removed, since it named 40 of several hundred modules.
 - [[Repl Session]] exports `entryBuffer`, which returns the assembled buffer for an unfinished entry and the offset where it starts. Completion compiles that buffer and evaluates nothing. refs #1253
 - Quoted text and comments offer nothing in the editor or at the prompt. An interpolation's hole completes as the expression in it, found by [[Lsp Quotation]], and a receiver in an unfinished `if`, `match`, `for` or parenthesis is typed from a text with that expression alone on its line ([[Lsp Repair]], `aloneOnLine`). [[Repl Suggest]] offers nothing inside quoted text, and a word that matches nothing yields an empty list with the typed word as the replaced word. refs #1253
+
+
+## Unreleased — Long engine runs stop on request (#1325)
+
+- A loop of arithmetic no longer stops other threads while it runs. Ctrl-C, timeouts and cancelled scopes stop it, and the asking thread waits until the engine has stopped. See [[Eval Vm Engine]]. refs #1325
+## Unreleased — Members are checked once their receiver's type is known (#1255, #1256)
+
+- A member, index, iteration or join read on a value whose type is still open waits for that type and is then checked as an immediate lookup would check it. A member whose type never settles is the warning `W3008` at the end of the module; it is not reported when the module already has an error. Reading a receiver-changing method without calling it, on a receiver whose type settles late, is `E3122`.
+- A function literal passed to a call takes its unwritten parameter types from the callee's declared input types when its body reads them, so `ws.map(fn(w) => w.length())` knows `w` is `Str`. The other arguments supply these types only to reads; the call still checks every argument once.
+- `join` requires `Str` elements or `dynamic` elements. A `dynamic` element is accepted because it may hold text; if it does not hold text at run time, `join` stops with `E7001`. Any other element type, an empty array of a non-text type included, is `E3121`, whose help is to write `.map(fn(each) => each.toText())` first. A program that joined an empty array of a non-text type is now refused.
+- A constant used before its declaration is now checked against the constant's value type.
+## Unreleased — Package installs that scale and hold the lock (#1307)
+
+- A lock that satisfies the manifest installs the locked commits directly: a cached commit starts no git process, and an uncached one is fetched as a single commit without history. See [[architecture/PACKAGES]].
+- Releases are listed only when the lock does not decide the version.
+- `git ls-remote` runs before a fetch, and a repository whose tags are unchanged is not fetched.
+- A deleted tag still installs from a lock while the locked commit exists.
+- Processes sharing the cache take turns per repository.
+- Checkouts under `cache/trees/` hold the commit's exact bytes.
+- A lock checksum that no longer matches stops the install, with or without `--locked`; an update records it anew.
+- `pudu release` refuses dependencies named by repository or path, naming each one.
+- A failed choice returns to the latest package that took part in the conflict.
+- Path dependencies that share a third dependency are one package, and a cycle of path dependencies is reported with its members.
+- A requirement that a locked release does not meet makes the install look for newer releases.
+- A dependency's requirement no longer admits a release younger than the minimum release age, exact or not; only the project's own requirement does, and the message names the exact install.
+- A package named by a repository or directory is settled before any release is chosen, so a registry requirement on it is checked against that source whichever is written first.
+- A lock written on a machine whose git converts line endings may now report a checksum that does not match; `pudu update <package>` records it anew.
+- Measured against local repositories: 100 packages install into an empty cache in 5.0 s (12.6 s before), an unchanged project in 0.08 s (2.7 s before), and a conflict beside five unrelated packages of twenty releases is reported in 0.4 s (45 s before).
+## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
+
+- A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
+## Unreleased — Std.Math answers every result that fits (#1274, 2026-12-22)
+
+- Std.Math answers every result that fits its type. No step on the way leaves the type: `pow`, `choose`, `powMod`, `isqrt`, `gcd`, `binaryGcd`, `digitCount` and the branchless functions each avoid an intermediate overflow. A result that does not fit still stops with E7005, except `branchlessAbs`, which wraps for the most negative value as documented. See [[Std Math]].
+- `isPrime` now asks for `Integer`. Below 3317044064679887385961981 it answers exactly with a strong probable prime test over the first thirteen primes, which covers every fixed-width integer up to 64 bits. Above the bound a strong Lucas test is also required, and the answer is not a proof. Trial division is no longer used. See [[Std Math]].
+## Unreleased — A new push stops the runs it replaces (#1321)
+
+- For `ci`, `desktop-webview` and `desktop-presentation`, a newer push to a pull request replaces only that pull request's run; push runs are never cancelled. `musl-runtime` and `website-linux` replace the run of the same branch.
+## Unreleased — Reference to a prefixed operand (#1280)
+
+- `&-x` is a reference to `-x` and `&*x` a reference to `*x` where an expression starts. Between two operands `&-` and `&*` remain the wrapping operators. The parser reads the pair, see [[Parser Expression]] and [[Parser Expression Recovery]]. The formatter attaches them to what follows when no operand precedes them, and keeps the space of a line opening with `&-` or `&*` that continues an operand above it, see [[Format Spacing]] and [[Format]]. The language rules are in [[grammar/pudu]].
 ## Unreleased — Commands answer `--help` (#1275)
 
 - `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. Arguments that no command takes name the nearest command, or list the forms of a known command, instead of printing the whole help screen. A `.pudu` file named alone opens the prompt only when it exists; otherwise the command prints "pudu: cannot find <file>" and exits with status 1. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].

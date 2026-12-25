@@ -21,6 +21,8 @@ result before it are known. It returns `present`'s results in item order. If an 
 earlier items were presented. Later items are not waited for by this call, so their threads may still
 be running when it raises.
 
+`Asking` answers questions named by a key, each asked once. `newAsking work` holds the work that answers a key; `begin` starts a question in the background; `await` returns its answer, starting the question first if it was not begun; `stop` ends the questions still running. A question whose work threw raises that exception at `await`. Questions share the bound `concurrentLimit`. An `await` on a question that `stop` ended does not return.
+
 See [[architecture/PACKAGES]].
 
 ## Grill Log

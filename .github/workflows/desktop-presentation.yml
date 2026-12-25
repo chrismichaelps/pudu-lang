@@ -15,6 +15,12 @@ on:
       - '.github/workflows/desktop-presentation.yml'
 permissions:
   contents: read
+# A new push to a pull request replaces the run of the commit before it; any
+# other run keeps its own group and is not stopped.
+concurrency:
+  group: desktop-presentation-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   native-pixels:
     runs-on: macos-latest

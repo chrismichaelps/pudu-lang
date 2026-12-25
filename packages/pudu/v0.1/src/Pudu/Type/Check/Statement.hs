@@ -180,7 +180,7 @@ checkStatement needs declared rigid beforeNegation (Located spanValue statement)
       divergence is what pays for it. -}
   LetElseStatement pattern' subject fallback -> do
     borrowed <- statementExpression needs declared rigid subject
-    subjectType <- throughBorrow borrowed
+    subjectType <- throughBorrow (locatedSpan subject) borrowed
     fallbackType <-
       statementExpression needs declared rigid
         (Located (locatedSpan fallback) (BlockExpression fallback))
@@ -208,7 +208,7 @@ checkStatement needs declared rigid beforeNegation (Located spanValue statement)
     unified <- expect (locatedSpan subject) expected borrowed
     resolved <- zonk unified
     requireConcreteSetLiteral (locatedSpan subject) (locatedValue subject) resolved
-    subjectType <- throughBorrow resolved
+    subjectType <- throughBorrow (locatedSpan subject) resolved
     bindPattern declared rigid pattern' subjectType
   InvalidStatement -> pure ()
 
@@ -281,7 +281,7 @@ checkAgainst needs declared rigid expected located@(Located spanValue expression
         pure resolved
       IfLetExpression pattern' subject thenBlock (Just elseBranch) -> do
         borrowed <- statementExpression needs declared rigid subject
-        subjectType <- throughBorrow borrowed
+        subjectType <- throughBorrow (locatedSpan subject) borrowed
         inTypeScope $ do
           bindPattern declared rigid pattern' subjectType
           _ <- checkBlockAgainst needs declared rigid resolved thenBlock

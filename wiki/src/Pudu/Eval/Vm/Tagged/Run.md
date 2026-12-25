@@ -37,7 +37,7 @@ identifies the checked instruction, and the region maps that record to the diagn
 
 | Fault | Source | Meaning |
 |---|---|---|
-| 7 | step limit | the constant step limit was exceeded |
+| 7 | step limit | the allowance ran out: a `Steps` run answers the constant step limit; an `UntilStopped` run never answers 7 |
 | 10 | allocating instruction | the arena has no room; the arena doubles and the region runs again |
 | 8 | CALL | the callee window passes the run's registers; a function run adds frames |
 | 13 RANGE | CHECK_RANGE | a value left the bounds of its width |
@@ -47,7 +47,8 @@ identifies the checked instruction, and the region maps that record to the diagn
 ## Shared runner and function runs (#1212)
 
 `runCode` is the one place that calls the engine. It packs the inputs and the constants, runs the code, and
-classifies the run as one of four outcomes:
+classifies the run as one of five outcomes. The engine is reached through [[Eval Vm Engine]], which picks the
+allowance for the run:
 
 | Outcome | Meaning |
 |---|---|
@@ -55,6 +56,11 @@ classifies the run as one of four outcomes:
 | `Faulted pc fault` | the program reported a fault at a checked instruction |
 | `NeedsArena` | the arena ran out (fault 10): the caller doubles it |
 | `NeedsFrames` | a CALL found no room for its window (fault 8): the caller adds frames |
+| `NeedsTime` | the allowance ran out (`Steps`, fault 7): the region runs again with `UntilStopped` |
+
+A `NeedsTime` run is not a fault. The region is packed again from its inputs and runs without a count, on a
+helper thread the scheduler does not wait for. A folding function run whose allowance ends answers `Nothing`,
+so the evaluator decides how to run the call.
 
 `executeTaggedRegion` runs a loop region and reads its writeback. `executeTaggedFunction` runs a function
 region on its arguments, and reads the answer from register 0 with the kind the plan gave.
@@ -87,10 +93,18 @@ Resolved 2026-12-15, refs #1212.
 
 ## Dependencies and consumers
 
-Requires [[Eval Vm Tagged Pack]], [[Eval Vm Tagged State]], and `pudu_vm_exec_tagged` in
+Requires [[Eval Vm Tagged Pack]], [[Eval Vm Tagged State]], [[Eval Vm Engine]], and `pudu_vm_exec_tagged` in
 [[pudu-vm-core]]. Consumed by [[Eval Vm Tagged]].
 
 ## Resolved Grill Log
+
+Resolved 2026-12-24, refs #1325.
+
+- **Q:** Why does a folding function run answer `Nothing` when its allowance ends? **A:** Folding has a constant
+  step limit and its own diagnostic. The evaluator runs the call the ordinary way and reports the limit itself.
+- **Q:** Why rerun a region with `UntilStopped` instead of reporting fault 7? **A:** A region that is not folding
+  has no step-limit diagnostic to give. It runs to its end, and an interruption stops it through
+  [[Eval Vm Engine]].
 
 Resolved 2026-12-14, refs #1212.
 

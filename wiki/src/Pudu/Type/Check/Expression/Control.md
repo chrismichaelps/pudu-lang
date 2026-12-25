@@ -81,3 +81,9 @@ literalIndex :: Located Expression -> Maybe Integer
 ## Referenced by
 
 [[Type Check Expression]] · [[src/Pudu/Type/_MOC]]
+
+## Lambda input types (#1255, #1256)
+
+`lambdaType` takes the input types its context gives and binds them to parameters written without a type. The body is checked after those bindings exist, so a parameter's type is known when its uses are read.
+
+Resolved Grill Log. A literal's unwritten parameter types come from the function it is passed to, because that is the only place the answer is written, and the literal is still not generalized.

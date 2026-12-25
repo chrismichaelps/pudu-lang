@@ -38,13 +38,14 @@ import Pudu.Backend.Runtime.Text (textRuntimeParts)
 import Pudu.Backend.Runtime.Text.Case (textCaseRuntimeParts)
 import Pudu.Backend.Runtime.Text.Number (textNumberRuntimeParts)
 import Pudu.Backend.Runtime.Text.Methods (textMethodRuntimeParts)
+import Pudu.Backend.Runtime.Share (shareLines)
 import Pudu.Comptime.Limits (callDepthLimit)
 import Pudu.Diagnostic.Host (memoryFailureMessage)
 
 {-| The runtime contract revision baked into every generated program's header
     comment. It changes only when the runtime's behaviour or interface does. -}
 runtimeRevision :: Text
-runtimeRevision = "25"
+runtimeRevision = "26"
 
 {-| @Backend.Runtime.Part — one named, self-contained piece of the runtime.
 
@@ -62,6 +63,7 @@ data RuntimePart = RuntimePart
 runtimeParts :: [RuntimePart]
 runtimeParts =
   [ RuntimePart "prelude" preludeLines
+  , RuntimePart "share" shareLines
   , RuntimePart "process_io" processIoLines
   , RuntimePart "wait_writable" waitWritableLines
   , RuntimePart "error_io" errorIoLines

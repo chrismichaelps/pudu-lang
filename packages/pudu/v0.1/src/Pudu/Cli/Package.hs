@@ -97,33 +97,27 @@ runPackageCommand command arguments = do
           , optionGit = Just session
           }
       run = Run command display verbosity session
-      connect = connectRemote session offline project (const False)
+  registry <- connectRemote session project
   case command of
-    "install" -> do
-      let asked = [package | spec <- rest, Right (SpecRegistry package _) <- [parseInstallSpec (Text.pack spec)]]
-      registry <- connectRemote session offline project (`elem` asked)
-      install run registry options project (map Text.pack rest)
+    "install" -> install run registry options project (map Text.pack rest)
     "uninstall" -> do
-      registry <- connect
       when (null rest) (failWith command "name the dependencies to remove, such as pudu uninstall @alice/json")
       uninstall run registry options project (map Text.pack rest)
     "update" -> do
       named <- traverse (either (failWith command) pure . parsePackageId . Text.pack) rest
       let refresh package = null named || package `elem` named
-      registry <- connectRemote session offline project refresh
       apply run registry options{optionRefresh = refresh} project (projectManifestText project)
     "upgrade" -> do
       named <- traverse (either (failWith command) pure . parsePackageId . Text.pack) rest
-      registry <- connectRemote session offline project (\package -> null named || package `elem` named)
       upgrade run registry options project named
     "deps" -> showDependencies project
     "tree" -> showTree project
     _ -> failWith command "unknown package command"
 
 {-| Registry packages answered by their GitHub repositories, through the
-    machine's git cache. A package `refresh` selects is always fetched. -}
-connectRemote :: GitSession -> Bool -> Project -> (PackageId -> Bool) -> IO Registry
-connectRemote session offline project refresh = do
+    machine's git cache. -}
+connectRemote :: GitSession -> Project -> IO Registry
+connectRemote session project = do
   let manifest = projectManifest project
       Lock entries = projectLock project
   base <- githubBase
@@ -132,10 +126,8 @@ connectRemote session offline project refresh = do
     Index
       { indexBase = base
       , indexSession = session
-      , indexOffline = offline
       , indexMinimumAgeHours = age
       , indexLocked = Map.fromList [(entryName e, (entryVersion e, commit)) | e <- entries, Just commit <- [lockedCommit (entrySource e)]]
-      , indexRefresh = refresh
       }
 
 {-| Raise each registry requirement, or those named, to `^` of the newest

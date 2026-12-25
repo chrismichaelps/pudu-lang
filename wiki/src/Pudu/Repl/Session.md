@@ -119,8 +119,6 @@ sessionFunction :: Text
 ### Linkage
 
 - **Requires:** [[Compiler Pipeline]], [[Compiler Program]], [[Compiler Program Kept]], [[Evaluator]], [[Lexer Facade]], [[Token]], [[Syntax Tree]], [[Name Resolution]], [[Source]], [[Parser Expression Recovery]], [[Repl Evaluation]], [[Eval Context]].
-- **Consumed by:** [[Pudu REPL]].
-- **Requires:** [[Compiler Pipeline]], [[Compiler Program]], [[Evaluator]], [[Lexer Facade]], [[Token]], [[Syntax Tree]], [[Name Resolution]], [[Source]], [[Parser Expression Recovery]], [[Repl Evaluation]], [[Eval Context]].
 - **Consumed by:** [[Pudu REPL]], [[Repl Suggest]].
 
 ## Algorithm

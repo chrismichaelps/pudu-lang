@@ -7,12 +7,14 @@ module Pudu.Type.Check.Rule
   , elementType
   , rangeType
   , sliceType
+  , joinedElement
   , enclosingFunctionType
   , enclosingReturnType
   , instantiate
   , instantiateWith
   , literalType
   , memberType
+  , calledMemberType
   , nameType
   , namedVariantAsValue
   , qualifiedMemberType
@@ -35,12 +37,12 @@ import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.FloatLiteral
   ( ParsedFloat (..), floatWidthType, parseFloatLiteral )
 import Pudu.Source (Span)
-import Pudu.Frontend.Syntax.Located (locatedValue)
+import Pudu.Frontend.Syntax.Located (Located, locatedValue)
 import Pudu.Semantic.Prelude (preludeTypeNames, preludeValueNames)
 import Pudu.IntegerLiteral
   ( ParsedInteger (..), integerKindName, integerSuffixType, parseIntegerLiteral )
 import Pudu.NumericMethod (NumericMethod, NumericReceiver (..), Operand (..), numericMethod, numericMethodNames, numericMethodSignature)
-import Pudu.Frontend.Syntax.Tree (Capability (..))
+import Pudu.Frontend.Syntax.Tree (Capability (..), Expression)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
@@ -48,6 +50,7 @@ import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
 import Pudu.Type.Check.Receiver (bindReceiver)
 import Pudu.Type.Check.Bitwise (bitwiseOperators, bitwiseType)
+import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method (methodScheme)
 import Pudu.Type.Env
   ( Checker
@@ -63,6 +66,8 @@ import Pudu.Type.Env
   , insideUnsafe
   , useUnsafeRegion
   , addObligation
+  , WaitKind (..)
+  , addWait
   , constrainIntegerLiteral
   , freshVariable
   , ambiguousProviders
@@ -714,8 +719,13 @@ tshow :: Int -> Text
 tshow = Text.pack . show
 
 memberType :: Span -> Type -> Text -> Checker Type
-memberType spanValue targetType member = do
-  resolved <- zonk targetType
+memberType = calledMemberType Nothing
+
+{-| The type of a member of a value, with the expression of that value when the
+    member is called: a queued method needs it to say how it takes the value. -}
+calledMemberType :: Maybe (Located Expression) -> Span -> Type -> Text -> Checker Type
+calledMemberType receiver spanValue targetType member = do
+  resolved <- knownType spanValue targetType
   case resolved of
     ErrorType -> pure ErrorType
     {-| An integer literal is settled before its member is looked up, so the
@@ -725,7 +735,8 @@ memberType spanValue targetType member = do
       settled <- settleIntegerLiteral variable
       if settled
         then memberType spanValue integerType member
-        else if member == textMember then pure textMethodType else freshVariable
+        else if member == textMember then pure textMethodType else
+          addWait (MemberWait member receiver) spanValue resolved
     {-| Every value answers `toText`. The built-in collections and text have
         closed method tables with no such entry, so it is answered here, before
         them; `Char` and `Bytes` keep their own, and `Bytes` answers `Option`
@@ -764,7 +775,7 @@ memberType spanValue targetType member = do
         provides a member. -}
     AppliedType (RigidType name) _ -> do
       rigidMethod spanValue resolved name member
-    ReferenceTypeValue _ inner -> memberType spanValue inner member
+    ReferenceTypeValue _ inner -> calledMemberType receiver spanValue inner member
     _ | member == textMember -> pure textMethodType
     _ -> do
       report "E3005" spanValue ("a " <> renderType resolved <> " has no fields")
@@ -1053,7 +1064,9 @@ arrayMethodType spanValue member element = case member of
   "remove" -> pure (FunctionTypeValue False [integerType] arrayType)
   "slice" -> pure (FunctionTypeValue False [integerType, integerType] arrayType)
   "concat" -> pure (FunctionTypeValue False [arrayType] arrayType)
-  "join" -> pure (FunctionTypeValue False [stringType] stringType)
+  "join" -> do
+    joinedElement spanValue element
+    pure (FunctionTypeValue False [stringType] stringType)
   "reverse" -> pure (FunctionTypeValue False [] arrayType)
   "map" -> do
     result <- freshVariable
@@ -1071,6 +1084,27 @@ arrayMethodType spanValue member element = case member of
  where
   arrayType = NominalType "Array" [element]
   arrayOf t = NominalType "Array" [t]
+
+{-| `join` reads its elements as text. An open element type is judged once it
+    settles, and is `Str` when nothing settles it. A `dynamic` element may hold text, which only
+    the running program knows, so `join` itself decides there. -}
+joinedElement :: Span -> Type -> Checker ()
+joinedElement spanValue element = do
+  resolved <- zonk element
+  case resolved of
+    NominalType "Str" [] -> pure ()
+    NeverType -> pure ()
+    ErrorType -> pure ()
+    DynamicTypeValue _ -> pure ()
+    ReferenceTypeValue _ inner -> joinedElement spanValue inner
+    VariableType variable -> do
+      number <- settleIntegerLiteral variable
+      if number then refuse integerType else () <$ addWait JoinWait spanValue resolved
+    _ -> refuse resolved
+ where
+  refuse held = report "E3121" spanValue
+    ("join needs an array of Str, and this one holds " <> renderType held)
+    (Just "turn each element into text first, as in values.map(fn(each) => each.toText()).join(\", \")")
 
 {-| `null` lives behind the unsafe boundary: [[grammar/pudu]] permits it only in
     a foreign-interface expression, and it has no type until raw pointers exist.

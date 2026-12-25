@@ -210,3 +210,9 @@ Check a group argument as a nominal record and project the required handler type
 `CheckSurroundings` carries `aroundDiscardedBlock` beside `aroundBlock`. Loop bodies (`while`, `while let`, `loop`, `for`) and the `then` branch of an `if` / `if let` without `else` route through `aroundDiscardedBlock` so a trailing non-mutating collection call reports `W3002`. An `if` / `if let` with `else` continues to use `aroundBlock` because its branch value is read.
 
 Resolved Grill Log: keep discarded-block routing in `CheckSurroundings` rather than inspecting the AST after `aroundBlock`, so the warning fires inside the block's scope without duplicating scope handling.
+
+## Argument checking (#1255, #1256)
+
+Calls check their arguments through [[Type Check Argument]], so a function literal passed to a call can take its parameter types from the callee's declared input types.
+
+Resolved Grill Log. The argument order is decided per call from the callee's declared types and the call's other arguments, never from the caller's context.

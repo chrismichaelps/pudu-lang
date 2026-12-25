@@ -4,7 +4,7 @@ module Pudu.Frontend.Parser.Declaration.Template
   ) where
 
 import Data.Text (Text)
-import Pudu.Frontend.Parser.Name (expectUpperIdentifier, expectValueIdentifier)
+import Pudu.Frontend.Parser.Name (expectUpperIdentifier)
 import Pudu.Frontend.Parser.State
   ( Parser
   , advanceToken
@@ -174,15 +174,18 @@ parseTemplatePattern = do
     Identifier "Array" -> parseUnaryPat TemplateArrayPat
     Identifier "Fn" -> parseBinaryPat TemplateFnPat
     Identifier "AsyncFn" -> parseBinaryPat TemplateAsyncFnPat
+    Identifier "_" -> do
+      _ <- advanceToken
+      pure (Located (tokenSpan token) (TemplateWildPat (Located (tokenSpan token) "_")))
     _ -> do
-      binder <- expectValueIdentifier "for the template match pattern"
+      binder <- expectUpperIdentifier "for the template match pattern"
       pure (Located (locatedSpan binder) (TemplateWildPat binder))
 
 parseUnaryPat :: (Located Text -> TemplatePattern) -> Parser (Located TemplatePattern)
 parseUnaryPat constructor = do
   headTok <- advanceToken
   _ <- expectSymbol "(" "before the template pattern binding"
-  binder <- expectValueIdentifier "for the template pattern binding"
+  binder <- expectUpperIdentifier "for the template pattern binding"
   closeTok <- expectSymbol ")" "to close the template pattern"
   pure (Located (mergedOrLeft (tokenSpan headTok) (tokenSpan closeTok)) (constructor binder))
 
@@ -190,9 +193,9 @@ parseBinaryPat :: (Located Text -> Located Text -> TemplatePattern) -> Parser (L
 parseBinaryPat constructor = do
   headTok <- advanceToken
   _ <- expectSymbol "(" "before the template pattern bindings"
-  first <- expectValueIdentifier "for the first template pattern binding"
+  first <- expectUpperIdentifier "for the first template pattern binding"
   _ <- expectSymbol "," "between template pattern bindings"
-  second <- expectValueIdentifier "for the second template pattern binding"
+  second <- expectUpperIdentifier "for the second template pattern binding"
   closeTok <- expectSymbol ")" "to close the template pattern"
   pure (Located (mergedOrLeft (tokenSpan headTok) (tokenSpan closeTok)) (constructor first second))
 

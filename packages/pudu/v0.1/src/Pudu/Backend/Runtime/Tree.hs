@@ -29,7 +29,7 @@ treeRuntimeParts =
       , "  void (*release_value)(pudu_cell);"
       , "} pudu_tree_ops;"
       , "static void pudu_tree_release(pudu_tree_node *node, const pudu_tree_ops *ops) {"
-      , "  while (node != NULL && --node->count == 0) {"
+      , "  while (node != NULL && pudu_unshare(node->count)) {"
       , "    pudu_tree_node *right = node->right;"
       , "    ops->release_key(node->key);"
       , "    ops->release_value(node->value);"
@@ -42,7 +42,7 @@ treeRuntimeParts =
       ])
   , ("tree_retain",
       [ "static inline pudu_tree_node *pudu_tree_retain(pudu_tree_node *node) {"
-      , "  if (node != NULL) node->count += 1;"
+      , "  if (node != NULL) pudu_share(node->count);"
       , "  return node;"
       , "}" ])
   , ("tree_node",
@@ -70,12 +70,14 @@ treeRuntimeParts =
       , "  *key = node->key;"
       , "  *value = node->value;"
       , "  *right = node->right;"
-      , "  if (node->count == 1) return node;"
-      , "  node->count -= 1;"
+      , "  if (pudu_sole(node->count)) return node;"
       , "  pudu_tree_retain(*left);"
       , "  pudu_tree_retain(*right);"
       , "  *key = ops->retain_key(*key);"
       , "  *value = ops->retain_value(*value);"
+      , "  /* The parts are held before the node is let go: another thread may let"
+      , "     go of it at the same time and leave this the last reference. */"
+      , "  pudu_tree_release(node, ops);"
       , "  return NULL;"
       , "}"
       , "/* Subtrees may be three apart after one change; a single or"
