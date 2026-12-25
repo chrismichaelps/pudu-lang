@@ -50,7 +50,6 @@ runStep (Step action) = IO $ \state -> case action state of
   (# after, (# value | #) #) -> (# after, Right value #)
   (# after, (# | stopped #) #) -> (# after, Left stopped #)
 
-{-| Scratch clears on a structured refusal as well as on success. -}
 {-| Change what a step that stopped answers. -}
 {-# INLINE stoppedStep #-}
 stoppedStep :: (Eval Value -> Eval Value) -> Step a -> Step a
@@ -58,6 +57,7 @@ stoppedStep change (Step operation) = Step $ \state -> case operation state of
   (# after, (# | stopped #) #) -> (# after, (# | change stopped #) #)
   finished -> finished
 
+{-| Scratch clears on a structured refusal as well as on success. -}
 {-# INLINE finallyStep #-}
 finallyStep :: Step a -> IO () -> Step a
 finallyStep (Step action) (IO cleanup) = Step $ \state -> case action state of
