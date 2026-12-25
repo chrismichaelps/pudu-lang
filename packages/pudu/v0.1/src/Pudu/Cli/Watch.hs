@@ -78,8 +78,8 @@ ordinaryWatch checking also path carried = WatchPlan
     A change is compiled here before the program is stopped. A source saved
     with a mistake leaves the running program as it is, and its errors are
     printed and written where the program can read them, so a page it serves
-    can show them. A change to a source the program does not use starts
-    nothing.
+    can show them. While the program runs, a change to a source it does not
+    use starts nothing.
 
     Every `.pudu` file under the project is watched rather than only the ones
     the program imports: a module that is about to be imported is invisible to
@@ -87,7 +87,8 @@ ordinaryWatch checking also path carried = WatchPlan
     have been saved.
 
     A program that stops on its own is not restarted until something changes,
-    so the loop is usable while a program still crashes as it starts.
+    so the loop is usable while a program still crashes as it starts. Any
+    watched change will do then: there is no running program to keep.
 
     A program reads more than its source — a site its pages, its data, its
     styles. Each `--also` path is watched whole, every file in it whatever its
