@@ -24,6 +24,7 @@ informs completion and signature help.
 ```haskell
 data Repair = Repair { repairText :: Text, repairAgreesUntil :: Int }
 withoutRange     :: Text -> Int -> Int -> Repair
+aloneOnLine      :: [Token] -> Text -> (Int, Int) -> [Repair]
 closedPrefix     :: [Token] -> Text -> Int -> Repair
 closedPrefixWith :: Text -> [Token] -> Text -> Int -> Repair
 elsewhereBlanked :: Analysis -> Int -> Maybe Text
@@ -36,6 +37,11 @@ mostComplete     :: (Text -> IO Analysis) -> (Analysis -> Bool) -> Analysis -> I
 - Every candidate keeps the written text's offsets up to the point it agrees until, so a fact read
   from it before that point is at the reader's position.
 - `withoutRange` leaves one range out: the member being written, the word, the line.
+- `aloneOnLine` puts the expression at `(start, end)` alone on its line, at the same offsets, with
+  the rest of that line removed. It returns two candidates: the text with that line alone, and the
+  text ended after the expression with the brackets open before its line closed. Both agree with
+  the written text until the expression's end. It is what lets a receiver in an unfinished `if`,
+  `match`, `for` or parenthesis be typed, since the rest of the line is what stops the text parsing.
 - `closedPrefix` ends the text at the cursor and closes every bracket open there, read from the
   lexer's tokens. It is what makes an unclosed function or `match` parse; `closedPrefixWith` first
   writes filler at the cursor, such as a whole placeholder arm (`case _ => panic("")`) in place of
@@ -52,7 +58,7 @@ mostComplete     :: (Text -> IO Analysis) -> (Analysis -> Bool) -> Analysis -> I
 ### Linkage
 
 - **Requires:** [[Lsp Documents]], [[Token]], [[Syntax Tree]], [[Diagnostic Model]].
-- **Consumed by:** [[Lsp Completion]], [[Lsp Signature Help]].
+- **Consumed by:** [[Lsp Completion]], [[Lsp Signature Help]], [[Lsp Quotation]].
 
 ## Negative Logic (Prohibited Paths)
 

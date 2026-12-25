@@ -2,7 +2,6 @@
 module Pudu.Repl.Complete
   ( CompletionSource (..)
   , completionsFor
-  , memberContext
   , isNameCharacter
   , keywordNames
   , wantsFilename
@@ -35,7 +34,6 @@ completionsFor source before word
   | isCommandPosition before word = map (":" <>) (matching (Text.drop 1 word) commandNames)
   | wantsShowTopic before = matching word showTopics
   | wantsSettingFlag before = matching word settingFlags
-  | wantsBrowseModule before = matching word (stdModuleNames <> sourceSessionNames source)
   | otherwise = matching word (namePool source)
 
 isCommandPosition :: Text -> Text -> Bool
@@ -57,69 +55,6 @@ wantsSettingFlag before = case Text.words (Text.strip before) of
 
 settingFlags :: [Text]
 settingFlags = ["+t", "+s", "+trunc"]
-
-wantsBrowseModule :: Text -> Bool
-wantsBrowseModule before = case Text.words (Text.strip before) of
-  [cmd] -> cmd `elem` [":browse", ":b"] && Text.isSuffixOf " " before
-  _ -> False
-
-stdModuleNames :: [Text]
-stdModuleNames =
-  [ "Std.BitSet"
-  , "Std.BitVector"
-  , "Std.BloomFilter"
-  , "Std.Buffer"
-  , "Std.Bytes"
-  , "Std.Crypto"
-  , "Std.Crypto.Crc32"
-  , "Std.Db"
-  , "Std.Diff"
-  , "Std.Env"
-  , "Std.FlatMap"
-  , "Std.Hash"
-  , "Std.HashMap"
-  , "Std.Html"
-  , "Std.Http"
-  , "Std.Http.Client"
-  , "Std.Http.Safe"
-  , "Std.Http.Server"
-  , "Std.IntMap"
-  , "Std.IntSet"
-  , "Std.Io"
-  , "Std.Iter"
-  , "Std.Json"
-  , "Std.List"
-  , "Std.Log"
-  , "Std.Math"
-  , "Std.Math.Float"
-  , "Std.Mime"
-  , "Std.Net"
-  , "Std.Option"
-  , "Std.Path"
-  , "Std.Process"
-  , "Std.Random"
-  , "Std.Regex"
-  , "Std.Result"
-  , "Std.Set"
-  , "Std.Test"
-  , "Std.Text"
-  , "Std.Time"
-  , "Std.Uuid"
-  ]
-
-{-| Where the cursor is completing a member of something, and what that
-    something is.
-
-    Returns the text of the receiver and the part of the member name already
-    typed. `[1, 2].` gives `("[1, 2]", "")` and `"hello".le` gives
-    `("\"hello\"", "le")`, so the caller can ask what the receiver is and offer
-    the methods that type carries. -}
-memberContext :: Text -> Text -> Maybe (Text, Text)
-memberContext before word
-  | Text.isPrefixOf "." word = case Text.strip before of
-      receiver | not (Text.null receiver) -> Just (receiver, Text.drop 1 word)
-      _ -> Nothing
-  | otherwise = Nothing
 
 {-| A filename is wanted after a command that takes one, once its name is
     complete and a space has been typed. -}

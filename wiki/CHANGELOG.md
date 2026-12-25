@@ -11,6 +11,25 @@ tags: [changelog]
 - `pudu run`, `pudu test` and `pudu explain` print the trace on standard error after the diagnostic. Argument values are never printed. Native programs do not print the trace yet. See [[Pudu CLI]].
 - The trace is part of the diagnostic model, see [[Diagnostic Model]]. Its record and accessors are read-only, and [[Eval Call]] wraps every closure call.
 - `Std.Concurrent.attemptTraced` and its `Failure` record (`reason`, `place`) answer where a contained failure happened, since 0.1.6; `attempt` is unchanged. A failed `Std.Http.Server` handler writes that place after its log line. See [[Std Concurrent]], [[Std Http Server]] and [[Eval Call]].
+## Unreleased — Template match arms name the type they match (#1290)
+
+- An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.
+- A type no arm takes is `E1079`, and a lowercase arm name is `E1011`. See [[Expand Template]], [[Parser Declaration Template]] and [[Template Pattern Spec]]. The rules are in [[Pudu Grammar]] under template conditions.
+
+## Unreleased — Rest patterns match in templates (#1267)
+
+- A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave, and a repeated `infer` name requires equal types. See [[Expand Template]] and [[Expand Template Rest]].
+- A reference pattern `&(P)` matches a reference with the same `mut`, an `infer` name hides a parameter of the same name in its branch, and `FieldOf` reads fields whose type is a record, so lookups nest.
+- The grammar notes the rest pattern in template conditions. Coverage is in [[Template Pattern Spec]].
+## Unreleased — Threads of a native program run at the same time (#1292)
+
+- A native executable that starts threads and uses no foreign block, callback, window or audio device runs its threads at the same time. Reference counts become atomic in that program only, and the run gate becomes a lock held only during host calls that share state. Every other program is emitted as before. See [[Native Share Counts]] and [[Native Host State]].
+## Unreleased — Prompt completion of program text uses the language server (#1253)
+
+- Tab after a program entry at `puduci` is answered by the language server's completion engine, over the session's assembled buffer with the unfinished entry placed where the grammar would put it. After a dot only the part after the last dot is replaced, and only members are offered; a receiver of unknown type offers nothing. The argument of `:type` and `:time` completes as an expression, and the name after `import` and `:browse` completes from the full module catalog. See [[Repl Suggest]] and [[Repl Complete]].
+- [[Repl Complete]] keeps only what the text alone decides: colon commands, `:show` topics, `:set` flags, filenames and the name pool. The hand-written module list is removed, since it named 40 of several hundred modules.
+- [[Repl Session]] exports `entryBuffer`, which returns the assembled buffer for an unfinished entry and the offset where it starts. Completion compiles that buffer and evaluates nothing. refs #1253
+- Quoted text and comments offer nothing in the editor or at the prompt. An interpolation's hole completes as the expression in it, found by [[Lsp Quotation]], and a receiver in an unfinished `if`, `match`, `for` or parenthesis is typed from a text with that expression alone on its line ([[Lsp Repair]], `aloneOnLine`). [[Repl Suggest]] offers nothing inside quoted text, and a word that matches nothing yields an empty list with the typed word as the replaced word. refs #1253
 ## Unreleased — Long engine runs stop on request (#1325)
 
 - A loop of arithmetic no longer stops other threads while it runs. Ctrl-C, timeouts and cancelled scopes stop it, and the asking thread waits until the engine has stopped. See [[Eval Vm Engine]]. refs #1325

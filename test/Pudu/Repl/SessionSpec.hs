@@ -41,8 +41,10 @@ import Pudu.Repl.Session.EvaluationSpec
   , testTraits
   )
 
+import Pudu.Repl.Session.SuggestSpec (suggestProperties)
+
 replProperties :: [(String, IO Property)]
-replProperties =
+replProperties = suggestProperties <>
   [ ("commands parse with unambiguous abbreviations", testCommandParsing)
   , ("submissions are classified by their leading token", testClassification)
   , ("bindings and declarations persist across entries", testPersistence)

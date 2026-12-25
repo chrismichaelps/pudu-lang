@@ -56,7 +56,7 @@ runRepl :: ReplOptions -> IO ()
   compiling or evaluating synthetic unit expressions, preventing unintended `()` printing.
 - Diagnostics are reported against the line the reader typed, never against the generated preamble, using [[Diagnostic Render]]'s interactive configuration.
 - Colour is a caller decision passed in from the entry point; the session never inspects the terminal itself.
-- The line reader provides editing, history, and completion. History is kept in `.puduci_history` in the reader's home directory, and Tab completion is answered by [[Repl Complete]] from a snapshot of the session's names refreshed after each accepted entry.
+- The line reader provides editing, history, and completion. History is kept in `.puduci_history` in the reader's home directory. Tab completion of commands, topics, flags and filenames is answered by [[Repl Complete]] from a snapshot of the session's names refreshed after each accepted entry. Completion of program text is answered by [[Repl Suggest]], which places the unfinished entry in the session's buffer and asks the language server's completion engine what may be written at the cursor.
 - Ctrl-C abandons the line being typed and returns to the prompt with the session untouched, so an interrupt costs a line rather than a session. End of input leaves cleanly.
 - The session value stays pure and threaded through the loop; a reference to it exists only so completion can read what the session declared, and completion never writes to it.
 - A failed entry changes nothing. The session advances only on acceptance, so a mistake cannot leave a half-defined context behind.
@@ -73,7 +73,7 @@ runRepl :: ReplOptions -> IO ()
 
 ### Linkage
 
-- **Requires:** [[Repl Session]], [[Repl Answer]], [[Repl Command]], [[Repl Complete]], [[Repl Outline]], [[Diagnostic Render]], [[Eval Value]], [[Lexer Facade]], [[Parser Block]], [[Parser State]], [[Eval Context]], [[Pudu Version]].
+- **Requires:** [[Repl Session]], [[Repl Answer]], [[Repl Command]], [[Repl Complete]], [[Repl Suggest]], [[Repl Outline]], [[Diagnostic Render]], [[Eval Value]], [[Lexer Facade]], [[Parser Block]], [[Parser State]], [[Eval Context]], [[Pudu Version]].
 - **Consumed by:** the `pudu` executable.
 
 ## Algorithm

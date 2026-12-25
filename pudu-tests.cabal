@@ -196,6 +196,7 @@ test-suite pudu-test
     Pudu.Frontend.DeepTemplateSpec
     Pudu.Frontend.StdTypesGapsSpec
     Pudu.Frontend.MutFieldPatternSpec
+    Pudu.Frontend.TemplatePatternSpec
     Pudu.Frontend.TemplateScopeSpec
     Pudu.Frontend.TemplateSpec
     Pudu.Frontend.LexerSpec
@@ -244,6 +245,7 @@ test-suite pudu-test
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common
     Pudu.Repl.Session.CommandSpec
+    Pudu.Repl.Session.SuggestSpec
     Pudu.Repl.Session.ContextSpec
     Pudu.Repl.Session.EvaluationSpec
     Pudu.Semantic.QualifiedImportSpec

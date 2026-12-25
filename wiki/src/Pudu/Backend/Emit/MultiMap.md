@@ -42,6 +42,10 @@ paths through [[NATIVE-OWNERSHIP]]; this helper is the MultiMap consumer of that
 
 [[Backend Emit Keyed]] · [[Native Persistent Trees]] · [[Backend Runtime Array]]
 
+## Shared count checks
+
+Exclusivity of records, groups and counts is tested with `pudu_sole` on each count, in place of a comparison with 1 ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[NATIVE-OWNERSHIP]] · [[Native Aggregate Emission]] · [[Compiler Lower Multi Map]]

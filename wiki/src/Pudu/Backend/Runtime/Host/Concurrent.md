@@ -41,6 +41,13 @@ owner able to release the mutex normally.
 
 An open channel keeps its backing ring buffer allocated when `count` drops to zero (resetting `first = 0`), eliminating per-message `malloc`/`free` churn on steady-state producer/consumer channels, and keeps `room` a power of two (`1`, `4`, `8`, ...) so ring indexing uses single-cycle `& (room - 1)` bitmasking instead of integer division. Closing an empty channel or draining a closed channel frees `channel->items` immediately.
 
+## Parallel programs (#1292)
+
+In a program emitted with `PUDU_PARALLEL` a thread runs Pudu code at the same
+time as the others. Channel operations hold the gate lock only for the host call
+itself; a wait releases the lock and sleeps until the channel changes. Threads of
+any other program still take turns through the run gate. See [[Native Share Counts]].
+
 ## Referenced by
 
-[[Native Host Runtime]] · [[Native Host Services]]
+[[Native Host Runtime]] · [[Native Host Services]] · [[Native Share Counts]]
