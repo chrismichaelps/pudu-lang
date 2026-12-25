@@ -1,0 +1,28 @@
+module UsesTextCaseAll
+
+import Std.Text.Case as Case
+
+/// Every export of `Std.Text.Case`: where a name divides, and how its words are
+/// put back together.
+export fn main() -> Int {
+  let facts = [
+    Case.words("parseHTTPUrl2") == ["parse", "HTTP", "Url2"],
+    Case.words("user_id-now") == ["user", "id", "now"],
+    Case.words("  two  spaces ") == ["two", "spaces"],
+    Case.words("HTTP") == ["HTTP"],
+    Case.words("ABc") == ["A", "Bc"],
+    Case.words("v2Beta") == ["v2", "Beta"],
+    Case.words("__--") == [],
+    Case.words("") == [],
+    Case.words("überÄlter") == ["über", "Älter"],
+    Case.camel("parse HTTP url") == "parseHttpUrl",
+    Case.camel("") == "",
+    Case.pascal("user_id") == "UserId",
+    Case.snake("parseHTTPUrl2") == "parse_http_url2",
+    Case.kebab("UserId") == "user-id",
+    Case.constant("maxRetries") == "MAX_RETRIES",
+    Case.title("first-name") == "First Name",
+    Case.snake(Case.camel("one_two_three")) == "one_two_three"
+  ]
+  facts.filter(|held: Bool| held).length()
+}
