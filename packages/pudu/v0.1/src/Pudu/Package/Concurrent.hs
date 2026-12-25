@@ -7,18 +7,28 @@
 
     `inOrderConcurrently limit items work present` also hands each result to
     `present` in item order, as soon as it and all before it are known. An
-    exception is rethrown at its item, after the earlier ones were presented. -}
+    exception is rethrown at its item, after the earlier ones were presented.
+
+    An `Asking` answers questions named by a key, each asked once: `begin`
+    starts one in the background, `await` returns its answer, starting it if
+    need be, and `stop` ends those still running. -}
 module Pudu.Package.Concurrent
   ( forConcurrently
   , inOrderConcurrently
   , concurrentLimit
+  , Asking
+  , newAsking
+  , begin
+  , await
+  , stop
   ) where
 
-import Control.Concurrent (forkIO)
-import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, takeMVar)
-import Control.Concurrent.QSem (newQSem, signalQSem, waitQSem)
+import Control.Concurrent (ThreadId, forkIO, killThread)
+import Control.Concurrent.MVar (MVar, modifyMVar, newEmptyMVar, newMVar, putMVar, readMVar, takeMVar)
+import Control.Concurrent.QSem (QSem, newQSem, signalQSem, waitQSem)
 import Control.Exception (SomeException, bracket_, throwIO, try)
 import Control.Monad (forM)
+import qualified Data.Map.Strict as Map
 
 {-| Maximum number of fetches or copies in flight during one install. -}
 concurrentLimit :: Int
@@ -45,3 +55,30 @@ startAll limit items work = do
 
 settle :: Either SomeException b -> IO b
 settle = either throwIO pure
+
+data Asking key answer = Asking
+  { askingWork :: !(key -> IO answer)
+  , askingGate :: !QSem
+  , askingAnswers :: !(MVar (Map.Map key (ThreadId, MVar (Either SomeException answer))))
+  }
+
+newAsking :: (key -> IO answer) -> IO (Asking key answer)
+newAsking work = Asking work <$> newQSem concurrentLimit <*> newMVar Map.empty
+
+begin :: Ord key => Asking key answer -> key -> IO ()
+begin asking key = () <$ slotFor asking key
+
+await :: Ord key => Asking key answer -> key -> IO answer
+await asking key = slotFor asking key >>= readMVar >>= settle
+
+stop :: Asking key answer -> IO ()
+stop asking = readMVar (askingAnswers asking) >>= mapM_ (killThread . fst)
+
+slotFor :: Ord key => Asking key answer -> key -> IO (MVar (Either SomeException answer))
+slotFor asking key = modifyMVar (askingAnswers asking) $ \answers -> case Map.lookup key answers of
+  Just (_, slot) -> pure (answers, slot)
+  Nothing -> do
+    slot <- newEmptyMVar
+    let gate = askingGate asking
+    thread <- forkIO (try (bracket_ (waitQSem gate) (signalQSem gate) (askingWork asking key)) >>= putMVar slot)
+    pure (Map.insert key (thread, slot) answers, slot)
