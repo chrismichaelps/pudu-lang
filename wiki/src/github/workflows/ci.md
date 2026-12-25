@@ -35,6 +35,11 @@ their existing obligations. [[Refresh Installation Test]] also runs before compi
 
 [[Concurrent Release Gate]] runs after the residency gate.
 
+## Mobile handlers
+
+The step `Verify both mobile hosts serve or refuse every request` runs [[Mobile Handlers Gate]]
+before the generated-project step.
+
 ## Desktop framework (#833)
 
 The library job installs `rpm`, `nsis` and TypeScript and runs [[Desktop Webview Gate]], so every

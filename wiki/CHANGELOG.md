@@ -173,6 +173,15 @@ tags: [changelog]
 - A comprehension's field type is held under a name carrying its key, so a comprehension nested inside another over a different key keeps both field types. A diagnostic at one place is reported once. See [[Expand Template]].
 - In an implementation, `Self` in a template names the type the implementation is for, so a condition on it is answered rather than reported. In a trait `Self` stays open, and a target that holds the implementation's own type parameter keeps that parameter open. Signatures keep the `Self` they were written with. See [[Expand Template]] and [[Template Pattern Spec]].
 
+## Unreleased — Mobile requests that cannot be served say so (#1301)
+
+- A mobile request the host cannot serve reports `View.Unavailable(reported, code, text)` (event kind 111) instead of going unanswered. `Std.Mobile.Unavailable` decodes it into a `Refusal` whose reason is `Unsupported`, `NotAllowed` or `Declined`. See [[Std Mobile Unavailable]] and [[PuduRefusal]].
+- Geofence regions move to the Android receiver `PuduFence`. See [[PuduFence]] and [[Std Mobile Geofence]].
+- Background jobs move to the Android job service `PuduJob`. See [[PuduJob]] and [[Std Mobile BackgroundTask]].
+- Screenshot observation moves to `PuduCapture` and answers `Unsupported` before API level 34. See [[PuduCapture]] and [[Std Mobile ScreenCapture]].
+- Events that arrive while no activity exists are kept by `PuduLater` and sent when the program starts. See [[PuduLater]].
+- The three purchase requests answer `Unsupported` on Android, which links no store. See [[PuduCommerce]] and [[Std Mobile Purchases]].
+- The `test/mobile-handlers.mjs` gate checks that each mobile request has a handler on each host. See [[Mobile Handlers Gate]].
 ## Unreleased — Template match arms name the type they match (#1290)
 
 - An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.

@@ -13,10 +13,12 @@ aliases: [Android Hardware Bridge]
 ## Purpose and interface
 
 Native side of device hardware for a Pudu Android app: the camera torch with a brightness level,
-dynamic launcher shortcuts, live speech-to-text, geofence events, a Bluetooth Low Energy scanner,
+dynamic launcher shortcuts, live speech-to-text, a Bluetooth Low Energy scanner,
 and an NFC reader for NDEF records.
 
-Replies use these event codes: `QUICK_ACTION` (93), `SPEECH_RESULT` (94) and `GEOFENCE_EVENT` (95).
+Replies use these event codes: `QUICK_ACTION` (93) and `SPEECH_RESULT` (94). Geofence regions moved
+to [[PuduFence]] (#1301). A Bluetooth or torch request this device cannot serve answers
+`UNAVAILABLE` (111) through [[PuduRefusal]].
 Speech results and errors both arrive as `SPEECH_RESULT`; an error is sent with a status of 1 and
 an empty text. The recognizer and the BLE scan callback are held in static fields so that a later
 request can stop them.

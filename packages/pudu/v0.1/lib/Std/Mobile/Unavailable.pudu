@@ -1,0 +1,35 @@
+@since("0.1.6")
+@unstable("mobile")
+module Std.Mobile.Unavailable
+
+/// A request a host may be unable to serve.
+export type Request = Geofence | BackgroundTask | ScreenCapture | Purchases | Bluetooth | Torch
+
+/// Why a request was not served: the device, system version or build has no
+/// such service; a permission is missing; or the system refused this request.
+export type Reason = Unsupported | NotAllowed | Declined
+
+/// A request the host could not serve. `reported` is its tag, 0 for a request
+/// without one, and `subject` is what it named: a region, a task, a product.
+export type Refusal = { reported: UInt32, request: Request, subject: Str, reason: Reason }
+
+const REASONS: Map[UInt32, Reason] = mapOf([(1u32, Unsupported), (2u32, NotAllowed), (3u32, Declined)])
+
+const REQUESTS: Map[Str, Request] = mapOf([
+    ("geofence", Geofence),
+    ("background-task", BackgroundTask),
+    ("screen-capture", ScreenCapture),
+    ("purchases", Purchases),
+    ("bluetooth", Bluetooth),
+    ("torch", Torch)
+  ])
+
+/// Reads a `View.Unavailable` event, or `None` for a code or name this
+/// version does not know.
+export fn refusalOf(reported: UInt32, code: UInt32, text: Str) -> Option[Refusal] {
+  let parts = text.split("\t")
+  let Some(reason) = REASONS.get(code) else { return None }
+  let Some(request) = REQUESTS.get(parts[0]) else { return None }
+  let subject = if parts.length() > 1 { parts[1] } else { "" }
+  Some(Refusal{reported: reported, request: request, subject: subject, reason: reason})
+}

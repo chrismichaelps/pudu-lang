@@ -107,6 +107,11 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduLocation.java
                     android/org/pudu/PuduNotify.java
                     android/org/pudu/PuduAlarm.java
+                    android/org/pudu/PuduRefusal.java
+                    android/org/pudu/PuduLater.java
+                    android/org/pudu/PuduFence.java
+                    android/org/pudu/PuduJob.java
+                    android/org/pudu/PuduCapture.java
                     android/org/pudu/PuduAuth.java
                     android/org/pudu/PuduMedia.java
                     android/org/pudu/PuduWeb.java

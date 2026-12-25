@@ -369,6 +369,9 @@ jobs:
       # sitting beside the compiler's sources.
       - name: Verify pudu fmt keeps the files it cannot read
         run: node test/format-command.mjs "$PUDU"
+      # Neither host may accept a request and then do nothing with it.
+      - name: Verify both mobile hosts serve or refuse every request
+        run: node test/mobile-handlers.mjs
       - name: Verify a new project works from the moment it is made
         run: node test/scaffold.mjs "$PUDU"
       # A module gaining an export gains no test with it, so the untested part

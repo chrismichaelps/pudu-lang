@@ -35,6 +35,7 @@ Compiler, evaluator, and harness test modules.
 - [[Diagnostic Code Gate]]
 - [[Doc Site Parity Script]]
 - [[Format Command Gate]]
+- [[Mobile Handlers Gate]]
 - [[Docs Examples Script]]
 - [[Test Fetch Server]]
 - [[Foreign Third Party Script]]
