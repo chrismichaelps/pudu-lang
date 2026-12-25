@@ -6,6 +6,7 @@ module Pudu.Repl
   , runRepl
   ) where
 
+import Control.Exception (finally)
 import Control.Monad (forM_)
 import Control.Monad.IO.Class (liftIO)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -20,12 +21,14 @@ import Pudu.Repl.Answer (performLoad)
 import Pudu.Repl.Command (Command (..), Entry (..), commandNames, parseEntry)
 import Pudu.Repl.Complete (CompletionSource (..), wantsFilename)
 import Pudu.Repl.Context (ReplContext (..), adoptSession, refreshNames, say)
+import Pudu.Repl.Debug (endStopped, stoppedPrompt)
 import Pudu.Repl.Dispatch (continuationLine, runCommand, runMacro, runSource)
 import Pudu.Repl.Held (Held, heldSession, mentionsHeld)
 import Pudu.Repl.Input (isTriviaOnly, readContinuation)
 import Pudu.Repl.Options (ReplOptions (..), ReplSettings (..), defaultReplOptions, defaultReplSettings)
 import Pudu.Repl.Script (abandon, enqueue, nextLine)
 import Pudu.Repl.Session (EntryResult (..), Session (..), emptySession, submitEntryInContext)
+import Pudu.Repl.Stopped (noStops)
 import Pudu.Repl.Startup (startupScripts)
 import Pudu.Repl.Suggest (Suggestions (..), suggestionsFor)
 import Pudu.Version (versionText)
@@ -83,6 +86,7 @@ runRepl options = do
   held <- newIORef Nothing
   waiting <- newIORef []
   macros <- newIORef Map.empty
+  stops <- newIORef noStops
   repeated <- newIORef Nothing
   settings <- sessionSettings visible held current
   (scripts, notes) <- startupScripts
@@ -117,9 +121,10 @@ runRepl options = do
                 , contextPending = waiting
                 , contextMacros = macros
                 , contextRepeat = repeated
+                , contextStops = stops
                 , contextRuntime = runtime
                 }
-          runInputT settings (withInterrupt (loop context restored))
+          runInputT settings (withInterrupt (loop context restored)) `finally` endStopped context
         mapM_ (TextIO.putStrLn . ("cleanup: " <>) . diagnosticMessage) problems
         case next of
           Nothing -> pure ()
@@ -171,7 +176,8 @@ loop :: ReplContext -> Session -> InputT IO (Maybe Session)
 loop context session =
   handleInterrupt (interrupted context) $ do
     settings <- liftIO (readIORef (contextSettings context))
-    line <- nextLine (contextPending context) (settingPrompt settings)
+    place <- liftIO (stoppedPrompt context)
+    line <- nextLine (contextPending context) (place <> settingPrompt settings)
     case line of
       Nothing -> leave
       Just raw -> do

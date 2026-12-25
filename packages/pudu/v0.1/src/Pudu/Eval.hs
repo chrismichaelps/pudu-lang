@@ -75,6 +75,7 @@ import Pudu.Eval.Order (comparableValue)
 import Pudu.Eval.Place (placeOf, storeName, storePlace)
 import Pudu.Eval.Capture (callsItself, reachableNames)
 import Pudu.Eval.Render (renderValue, valueKind)
+import Pudu.Eval.Watch (beingWatched, reaching)
 import Pudu.Eval.Value
   ( Closure (..)
   , Value (..)
@@ -158,10 +159,13 @@ evaluateBlock located@(Located _ block)
     lexical blocks still enter through evaluateBlock and keep normal scoping. -}
 evaluateBlockInFrame :: Located Block -> Evaluator Value
 evaluateBlockInFrame (Located _ block) = do
-  mapM_ evaluateStatement (blockStatements block)
+  watched <- beingWatched
+  let step :: Span -> Evaluator a -> Evaluator a
+      step = if watched then reaching else const id
+  mapM_ (\statement -> step (locatedSpan statement) (evaluateStatement statement)) (blockStatements block)
   case blockResult block of
     Nothing -> pure UnitValue
-    Just expression -> evaluate expression
+    Just expression -> step (locatedSpan expression) (evaluate expression)
 
 evaluateStatement :: Located Statement -> Evaluator ()
 evaluateStatement (Located _ statement) = case statement of

@@ -31,6 +31,8 @@ data ReplSettings = ReplSettings
   { settingShowTypes :: !Bool
   , settingShowTiming :: !Bool
   , settingTruncate :: !Bool
+  {-| Whether a run stops where it fails. -}
+  , settingStopOnFailure :: !Bool
   , settingPrompt :: !Text
   , settingContinuation :: !Text
   {-| The editor `:edit` opens before it asks the environment. -}
@@ -46,6 +48,7 @@ defaultReplSettings =
     { settingShowTypes = False
     , settingShowTiming = False
     , settingTruncate = True
+    , settingStopOnFailure = False
     , settingPrompt = "puduci> "
     , settingContinuation = "puduci| "
     , settingEditor = Nothing

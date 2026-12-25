@@ -5,7 +5,9 @@ module Pudu.Repl.Session
   , LoadedModule (..)
   , Produced (..)
   , Session (..)
+  , Watcher
   , classifyEntry
+  , compileOver
   , contextSummary
   , emptySession
   , entryBuffer
@@ -25,11 +27,12 @@ module Pudu.Repl.Session
   , submitEntry
   , submitEntryInContext
   , submitProduced
+  , submitWatched
   , typeOfEntry
   ) where
 
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler (CompileContext (..), CompileResult (..), emptyCompileContext, runCompileWith)
@@ -44,8 +47,10 @@ import Pudu.Compiler.Program
   )
 import Pudu.Compiler.Program.Kept (KeptProgram)
 import Pudu.Repl.Lookup (SessionWorld (..))
+import Pudu.Repl.ModuleText (ModuleText, moduleTextsOf)
 import Pudu.Repl.Place (EntryRegion (..), placeReports)
 import System.Directory (getCurrentDirectory, makeAbsolute)
+import System.FilePath (normalise)
 import Pudu.Diagnostic
   ( Diagnostic
   , Severity (Error)
@@ -57,6 +62,7 @@ import Pudu.Diagnostic
 import Pudu.Doc (DocIndex)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Context (EvaluationContext)
+import Pudu.Eval.Env (Watch)
 import Pudu.Repl.Authored (authoredTemplateNames)
 import Pudu.Repl.Evaluation
   ( bindEntry
@@ -77,7 +83,7 @@ import qualified Pudu.Frontend.Token as Token
 import Pudu.Frontend.Token (Keyword (..), SymbolKind (..), Token (..), TokenKind (..), symbolText)
 import Pudu.Semantic (Resolution (..), Symbol (..), boundSymbolNames, moduleSymbolNames)
 import Pudu.Type (Type, TypeInfo, widestWithin)
-import Pudu.Source (Source, SourceName (SourceName), newSource, sourceText, spanEnd, unOffset)
+import Pudu.Source (Source, SourceName (..), newSource, sourceName, sourceText, spanEnd, unOffset)
 
 {-| @Repl.Session.Loaded — a file compiled as the session context -}
 data LoadedModule = LoadedModule
@@ -99,7 +105,7 @@ data Session = Session
   , sessionLoaded :: !(Maybe LoadedModule)
   , sessionContext :: !CompileContext
   , sessionDependencies :: ![(Text, Module)]
-  , sessionDependencyTexts :: ![(Text, Text)]
+  , sessionDependencyTexts :: ![ModuleText]
   {-| The imported modules of the last accepted compile, reused while their
       files are unchanged. -}
   , sessionKept :: !(Maybe KeptProgram)
@@ -297,13 +303,23 @@ entryBuffer session entry = do
     only when the entry is accepted, so a failed entry can never corrupt the
     context that already worked. -}
 submitEntry :: Session -> Text -> IO EntryResult
-submitEntry = submitEntryUsing Nothing Nothing (const (pure ()))
+submitEntry = submitEntryUsing Nothing Nothing Nothing (const (pure ()))
 
 {-| The publication callback must only store the supplied snapshot without
     throwing or blocking; the runtime invokes it inside its masked commit. -}
 submitEntryInContext
   :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
-submitEntryInContext context = submitEntryUsing Nothing (Just context)
+submitEntryInContext context = submitEntryUsing Nothing Nothing (Just context)
+
+{-| @Repl.Session.Watcher — makes the watch of one entry's run, given the
+    session it is compiled in, the text compiled, and the modules it links -}
+type Watcher = Session -> Source -> [ModuleText] -> IO Watch
+
+{-| The same with the run watched. Every declaration is loaded again from the
+    text compiled now, so that a place in it is a place in that text. -}
+submitWatched
+  :: Watcher -> EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
+submitWatched watcher context = submitEntryUsing (Just watcher) Nothing (Just context)
 
 {-| @Repl.Session.Produced — a value an earlier entry produced, the type it was
     produced at, and how many statements came before it -}
@@ -321,7 +337,7 @@ data Produced = Produced
 submitProduced
   :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> Produced -> Text -> IO EntryResult
 submitProduced context publish session name produced entry =
-  submitEntryUsing (Just (name, produced)) (Just context) publish session entry
+  submitEntryUsing Nothing (Just (name, produced)) (Just context) publish session entry
 
 {-| A session's statements up to a point with one added there, and the session
     with the statements after it as well. -}
@@ -332,8 +348,8 @@ insertStatement position entry session =
   (before, later) = splitAt position (sessionStatements session)
 
 submitEntryUsing
-  :: Maybe (Text, Produced) -> Maybe EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
-submitEntryUsing produced runtimeContext publish session entry = do
+  :: Maybe Watcher -> Maybe (Text, Produced) -> Maybe EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
+submitEntryUsing watcher produced runtimeContext publish session entry = do
   probe <- newSource interactiveName entry
   let LexResult{lexTokens} = lexSource probe
       kind = classifyEntry lexTokens
@@ -354,6 +370,7 @@ submitEntryUsing produced runtimeContext publish session entry = do
       buffer <- compileBuffer session candidate source
       let result = bufferResult buffer
           dependencies = bufferDependencies buffer
+          dependencyTexts = bufferTexts buffer
           compiled = placeReports source (EntryRegion entryStart entry (endsBuffer kind)) (compileDiagnostics result)
           staticallyValid = not (hasErrors compiled)
           acceptedSession = case runtimeContext of
@@ -372,7 +389,7 @@ submitEntryUsing produced runtimeContext publish session entry = do
             || kind == ImportEntry
             || (kind == DeclarationEntry && declarationUpdateAllowed entryStart (Text.length entry) result)
             || sessionDependencyTexts session == bufferTexts buffer
-          reuseDeclarations = kind /= ImportEntry && kind /= DeclarationEntry && not (null (sessionStatements session))
+          reuseDeclarations = maybe True (const False) watcher && kind /= ImportEntry && kind /= DeclarationEntry && not (null (sessionStatements session))
       evaluation <- if not staticallyValid then pure Nothing else case runtimeContext of
         Nothing -> evaluateFor dependencies result
         Just context | Just (name, known) <- produced ->
@@ -380,8 +397,10 @@ submitEntryUsing produced runtimeContext publish session entry = do
             Just found | specializes (producedType known) found ->
               bindEntry context result name (producedValue known) publishOutcome
             _ -> pure Nothing
-        Just context -> evaluateEntry context (sessionRetainedTypes session) contextCompatible
-          (kind == StatementEntry || kind == ExpressionEntry) reuseDeclarations entryStart (Text.length entry) dependencies result publishOutcome
+        Just context -> do
+          watch <- mapM (\make -> make placed source dependencyTexts) watcher
+          evaluateEntry watch context (sessionRetainedTypes session) contextCompatible
+            (kind == StatementEntry || kind == ExpressionEntry) reuseDeclarations entryStart (Text.length entry) dependencies result publishOutcome
       let runtime = maybe [] outcomeDiagnostics evaluation
           diagnostics = compiled <> runtime
           accepted = staticallyValid && not (hasErrors runtime) && case evaluation of
@@ -445,7 +464,7 @@ compileBuffer session candidate source
           pure CompiledBuffer
             { bufferResult = result{compileDiagnostics = programDiagnostics program}
             , bufferDependencies = programDependencies program
-            , bufferTexts = dependencyTexts program
+            , bufferTexts = moduleTextsOf program
             , bufferKept = kept
             , bufferDocs = programDocs program
             }
@@ -460,24 +479,32 @@ compileBuffer session candidate source
       , bufferDocs = fromMaybe mempty (compileDocs result)
       }
 
+{-| Compile the session with a text in place of its own, or in place of one
+    imported module's, and answer the source and result of that text. -}
+compileOver :: Session -> Maybe Text -> Source -> IO (Maybe (Source, CompileResult))
+compileOver session imported replacement = case imported of
+  Nothing -> (\compiled -> Just (replacement, bufferResult compiled)) <$> compileBuffer session session replacement
+  Just name -> do
+    root <- maybe getCurrentDirectory (pure . loadedRoot) (sessionLoaded session)
+    source <- newSource interactiveName (fst (renderBuffer session StatementEntry Text.empty))
+    let overlay = Map.singleton (normalise (Text.unpack (unSourceName (sourceName replacement)))) (sourceText replacement)
+    (program, _) <- compileProgramSourceKeeping (Just sessionFunction) (sessionKept session) overlay root source
+    pure $ listToMaybe
+      [ (found, result)
+      | (named, result) <- Map.toList (programModules program)
+      , moduleNameText named == name
+      , Just found <- [Map.lookup named (programNamedSources program)]
+      ]
+
 {-| A compiled buffer, with what it links against and what the next compile
     may reuse. -}
 data CompiledBuffer = CompiledBuffer
   { bufferResult :: !CompileResult
   , bufferDependencies :: ![(Text, Module)]
-  , bufferTexts :: ![(Text, Text)]
+  , bufferTexts :: ![ModuleText]
   , bufferKept :: !(Maybe KeptProgram)
   , bufferDocs :: DocIndex
   }
-
-{-| The text of every module a program imports, by name: two programs with the
-    same texts link the same dependencies. -}
-dependencyTexts :: ProgramResult -> [(Text, Text)]
-dependencyTexts program =
-  [ (moduleNameText name, sourceText source)
-  | (name, source) <- Map.toList (programNamedSources program)
-  , Just name /= programRoot program
-  ]
 
 {-| The session's own documentation index. -}
 inspectDocs :: Session -> IO (Maybe DocIndex)
@@ -493,14 +520,13 @@ inspectWorld session = do
   let (buffer, _) = renderBuffer session StatementEntry Text.empty
   source <- newSource interactiveName buffer
   compiled <- compileBuffer session session source
-  imported <- sequence [(,) name <$> newSource (SourceName name) text | (name, text) <- bufferTexts compiled]
   let result = bufferResult compiled
   pure SessionWorld
     { worldSession = compileModule result *> compileSyntax result
     , worldModules = bufferDependencies compiled
     , worldDocs = bufferDocs compiled
     , worldSource = source
-    , worldTexts = imported
+    , worldTexts = bufferTexts compiled
     }
 
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
@@ -649,7 +675,7 @@ loadModule path text = do
               { sessionLoaded = Just loaded
               , sessionContext = programContext program
               , sessionDependencies = programDependencies program
-              , sessionDependencyTexts = dependencyTexts program
+              , sessionDependencyTexts = moduleTextsOf program
               , sessionKept = Nothing
               }
         , diagnostics

@@ -3,6 +3,7 @@ module Pudu.Frontend.Syntax.Walk
   ( WalkNode (..)
   , declarationExpressions
   , declarationNodes
+  , declarationBlocks
   ) where
 
 import Data.Maybe (mapMaybe, maybeToList)
@@ -34,9 +35,11 @@ data Work
 data WalkNode
   = DeclarationNode !(Located Declaration)
   | FunctionNode !Function
+  | BlockNode !(Located Block)
   | ExpressionNode !(Located Expression)
 
-{-| Declarations, functions, and expressions of a declaration, outermost first. -}
+{-| Declarations, functions, blocks and expressions of a declaration,
+    outermost first. -}
 declarationNodes :: Located Declaration -> [WalkNode]
 declarationNodes declaration = walk [DeclarationWork declaration]
  where
@@ -46,12 +49,16 @@ declarationNodes declaration = walk [DeclarationWork declaration]
       DeclarationWork located@(Located _ value) -> DeclarationNode located : walk (declarationWork value <> remaining)
       FunctionWork function -> FunctionNode function : walk (functionWork function <> remaining)
       StatementWork (Located _ statement) -> walk (statementWork statement <> remaining)
-      BlockWork (Located _ block) -> walk (blockWork block <> remaining)
+      BlockWork located@(Located _ block) -> BlockNode located : walk (blockWork block <> remaining)
       ExpressionWork located@(Located _ expression) -> ExpressionNode located : walk (expressionWork expression <> remaining)
 
 {-| Expressions of a declaration, outermost first. -}
 declarationExpressions :: Located Declaration -> [Located Expression]
 declarationExpressions declaration = [expr | ExpressionNode expr <- declarationNodes declaration]
+
+{-| Blocks of a declaration, outermost first. -}
+declarationBlocks :: Located Declaration -> [Located Block]
+declarationBlocks declaration = [block | BlockNode block <- declarationNodes declaration]
 
 declarationWork :: Declaration -> [Work]
 declarationWork declaration = case declaration of

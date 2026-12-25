@@ -19,8 +19,9 @@ import Pudu.Frontend.Syntax.Tree
   , Trait (..)
   , TypeDeclarationValue (..)
   )
+import Pudu.Repl.ModuleText (ModuleText (..))
 import Pudu.Repl.Session (LoadedModule (..), Session (..))
-import Pudu.Source (SourceName (SourceName), newSource, spanEnd, spanStart, unOffset)
+import Pudu.Source (SourceName (SourceName), newSource, sourceText, spanEnd, spanStart, unOffset)
 
 {-| Answer `:list`: the loaded file, the lines around a line of it, or the
     declaration a name has in the session, the file or an imported module. -}
@@ -41,7 +42,8 @@ listSource session wanted = case (sessionLoaded session, TextRead.decimal wanted
           <> [(Written, wanted, loadedText loaded) | loaded <- foldMap pure (sessionLoaded session)]
     | otherwise =
         [ (Written, member, text)
-        | (name, text) <- sessionDependencyTexts session
+        | ModuleText name source <- sessionDependencyTexts session
+        , let text = sourceText source
         , let named = Text.dropEnd 1 qualifier
         , name == named || Text.takeWhileEnd (/= '.') name == named
         ]

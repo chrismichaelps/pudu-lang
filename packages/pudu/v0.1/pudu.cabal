@@ -536,6 +536,7 @@ library
     Pudu.Eval.Operator.Access
     Pudu.Eval.Runtime
     Pudu.Eval.Context
+    Pudu.Eval.Watch
     Pudu.Eval.Program
     Pudu.Eval.Socket
     Pudu.Eval.Compress
@@ -665,6 +666,10 @@ library
     Pudu.Repl.Dispatch
     Pudu.Repl.Held
     Pudu.Repl.Listing
+    Pudu.Repl.ModuleText
+    Pudu.Repl.Stop
+    Pudu.Repl.Stopped
+    Pudu.Repl.Debug
     Pudu.Repl.Lookup
     Pudu.Repl.Save
     Pudu.Repl.Script

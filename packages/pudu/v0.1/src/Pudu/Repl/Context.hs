@@ -7,7 +7,7 @@ module Pudu.Repl.Context
   ) where
 
 import Control.Monad.IO.Class (liftIO)
-import Data.IORef (IORef, writeIORef)
+import Data.IORef (IORef, modifyIORef', readIORef, writeIORef)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -16,6 +16,7 @@ import Pudu.Repl.Complete (CompletionSource (..))
 import Pudu.Repl.Held (Held)
 import Pudu.Repl.Options (ReplOptions, ReplSettings)
 import Pudu.Repl.Script (Pending)
+import Pudu.Repl.Stopped (Run (..), Stops (..))
 import Pudu.Repl.Session (Session, inspectSession, sessionVisibleNames)
 import System.Console.Haskeline (InputT, outputStrLn)
 
@@ -37,6 +38,7 @@ data ReplContext = ReplContext
   , contextMacros :: !(IORef (Map Text Text))
   {-| The last command as it was typed. -}
   , contextRepeat :: !(IORef (Maybe Text))
+  , contextStops :: !(IORef Stops)
   , contextRuntime :: !EvaluationContext
   }
 
@@ -49,6 +51,9 @@ say = outputStrLn . Text.unpack
 adoptSession :: ReplContext -> Session -> InputT IO ()
 adoptSession context session = liftIO $ do
   refreshNames (contextVisible context) session
+  stopped <- stopRun <$> readIORef (contextStops context)
+  modifyIORef' (contextVisible context) $ \source ->
+    source{sourceSessionNames = sourceSessionNames source <> foldMap runLocals stopped}
   writeIORef (contextCurrent context) session
 
 {-| The names completion offers: whatever the session context declares. -}

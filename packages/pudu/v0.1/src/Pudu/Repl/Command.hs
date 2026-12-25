@@ -48,6 +48,16 @@ data Command
   | TrustDirectory
   | UntrustDirectory
   | RepeatLast
+  | Break !Text
+  | ListBreaks
+  | Delete !Text
+  | Step !Text
+  | StepOver
+  | StepOut
+  | ContinueRun
+  | Abandon
+  | Where
+  | Locals
   | BeginBlock
   | EndBlock
   | Unknown !Text
@@ -128,6 +138,16 @@ build canonical argument = case canonical of
   "list" -> ListSource argument
   "trust" -> TrustDirectory
   "untrust" -> UntrustDirectory
+  "break" -> Break argument
+  "breaks" -> ListBreaks
+  "delete" -> Delete argument
+  "step" -> Step argument
+  "next" -> StepOver
+  "finish" -> StepOut
+  "continue" -> ContinueRun
+  "abandon" -> Abandon
+  "where" -> Where
+  "locals" -> Locals
   _ -> Unknown canonical
 
 {-| An abbreviation resolves to the first command that it prefixes, so the
@@ -152,6 +172,7 @@ commandNames =
   , "clear", "undo", "save", "time", "history"
   , "show", "set", "unset"
   , "list", "main", "script", "cd", "cmd", "def", "undef", "trust", "untrust"
+  , "break", "breaks", "step", "next", "finish", "continue", "where", "locals", "delete", "abandon"
   ]
 
 commandHelp :: [(Text, Text)]
@@ -175,6 +196,7 @@ commandHelp =
   , (":instances <type>", "list the traits implemented for a type")
   , (":set +t", "print the type after each result; :unset +t stops")
   , (":set +s", "print how long each entry took; :unset +s stops")
+  , (":set +stop", "stop where a run fails; :unset +stop goes back to only reporting it")
   , (":set +trunc", "truncate large collections; :unset +trunc shows full")
   , (":set prompt <text>", "change the prompt; continuation, editor and args are set the same way")
   , (":show <topic>", "bindings, declarations, imports, or settings")
@@ -190,6 +212,12 @@ commandHelp =
   , (":cd <directory>", "change the working directory")
   , (":! <command>", "run a shell command")
   , (":", "repeat the last command")
+  , (":break <fn|line>", "stop where a function starts, or at a line of the loaded file")
+  , (":breaks, :delete <n>", "list the places a run stops at, or forget one (or all)")
+  , (":step [expr]", "run to the next statement; with an expression, start it stopped")
+  , (":next, :finish", "run to the next statement of this function, or out of it")
+  , (":continue, :abandon", "go on until the next stop, or end the stopped run")
+  , (":where, :locals", "show the calls a stopped run is inside, or the names it has bound")
   , (":trust, :untrust", "allow this directory's .puducirc to run, or stop allowing it")
   , (":{ ... :}", "enter a multi-line block")
   ]

@@ -2,6 +2,7 @@
 module Pudu.Repl.Lookup
   ( SessionWorld (..)
   , documented
+  , functionsNamed
   , informed
   , instancesOf
   , writtenModule
@@ -15,8 +16,10 @@ import Pudu.Doc (DocEntry (..), DocIndex (..), entriesFor, renderEntryLinesWith)
 import Pudu.Eval.Operator (builtinMethodNamesFor)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (moduleNameText, moduleQualifier)
-import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
+import Pudu.Frontend.Syntax.Tree (Function (..), Import (..), Module (..))
+import Pudu.Frontend.Syntax.Walk (WalkNode (FunctionNode), declarationNodes)
 import Pudu.Repl.Authored (authoredTemplate)
+import Pudu.Repl.ModuleText (ModuleText (..))
 import Pudu.Repl.Describe (describeInstances, describeName, wiredInArity)
 import Pudu.Source (Source)
 import Pudu.Type (Scheme (..), Type (..), renderType)
@@ -33,7 +36,7 @@ data SessionWorld = SessionWorld
   , worldDocs :: !DocIndex
   {-| The text the session stands for, and each imported module's, by name. -}
   , worldSource :: !Source
-  , worldTexts :: ![(Text, Source)]
+  , worldTexts :: ![ModuleText]
   }
 
 {-| What a written name asks about: the module it names, when it names one, and
@@ -82,6 +85,24 @@ documented world written
   sessionNames = moduleNameText . locatedValue . moduleName <$> maybeToList (worldSession world)
   entries = filter ((`elem` modules) . docModule) (entriesFor name (worldDocs world))
 
+{-| Every function a written name may mean: the module it is in, or none for
+    the session's own, and its name there. -}
+functionsNamed :: SessionWorld -> Text -> [(Maybe Text, Text)]
+functionsNamed world written =
+  [ (found, name)
+  | (found, value) <-
+      [(Nothing, own) | Nothing <- [owner], own <- maybeToList (worldSession world)]
+        <> [(Just named, value) | (named, value) <- worldModules world, named `elem` reachable world target]
+  , declares value
+  ]
+ where
+  target@(Target owner name) = targetOf world written
+  declares value = or
+    [ locatedValue (functionName function) == name
+    | declaration <- moduleDeclarations value
+    , FunctionNode function <- declarationNodes declaration
+    ]
+
 {-| `:info`: a declaration and the implementations of it in every loaded
     module, or what the compiler provides under the name. -}
 informed :: SessionWorld -> Text -> [Text]
@@ -93,7 +114,7 @@ informed world written = case concatMap (`describeName` name) searched <> templa
   own = [value | Nothing <- [owner], value <- maybeToList (worldSession world)]
   templates = concatMap (`authoredTemplate` name)
     ([worldSource world | Nothing <- [owner]]
-      <> [source | (named, source) <- worldTexts world, named `elem` reachable world target])
+      <> [source | ModuleText named source <- worldTexts world, named `elem` reachable world target])
   searched = own <> [value | (named, value) <- worldModules world, named `elem` reachable world target]
 
 {-| `:instances`: every implementation in the loaded modules, and the markers

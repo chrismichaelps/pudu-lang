@@ -15,8 +15,9 @@ import Pudu.Compiler (CompileResult (..))
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Diagnostic (Severity (Error), diagnostic, mkDiagnosticCode)
 import Pudu.Eval.Context (EvaluationContext, evaluateInContextAndCommit)
-import Pudu.Eval.Env (Evaluator, abortAt, bind)
+import Pudu.Eval.Env (Evaluator, Watch, abortAt, bind)
 import Pudu.Eval.Program (evaluateInteractiveBlock)
+import Pudu.Eval.Watch (watchedBy)
 import Pudu.Eval.Value (Value (UnitValue))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
@@ -27,10 +28,10 @@ import Pudu.Type (Type (..), TypeInfo (..))
 {-| Exact prior types are required; a fresh inference must not reinterpret a
     value produced by an earlier evaluation under a different type. -}
 evaluateEntry
-  :: EvaluationContext -> Maybe TypeInfo -> Bool -> Bool -> Bool -> Int -> Int
+  :: Maybe Watch -> EvaluationContext -> Maybe TypeInfo -> Bool -> Bool -> Bool -> Int -> Int
   -> [(Text, Module)] -> CompileResult -> (EvalOutcome -> IO ())
   -> IO (Maybe EvalOutcome)
-evaluateEntry context previous contextCompatible executesLocals reuseDeclarations start width dependencies result publish =
+evaluateEntry watch context previous contextCompatible executesLocals reuseDeclarations start width dependencies result publish =
   case compileModule result of
     Nothing -> pure Nothing
     Just parsed -> do
@@ -64,7 +65,7 @@ evaluateEntry context previous contextCompatible executesLocals reuseDeclaration
                                 else compileIntegerKinds result
                            in evaluateInteractiveBlock reuseDeclarations kinds dependencies parsed
                                 (Located (fromMaybe location (listToMaybe (filter (within start width) regions))) selected)
-      Just <$> settled position context action publish
+      Just <$> settled position context (maybe id watchedBy watch action) publish
 
 {-| Bind a name to a value already produced, as a statement that produced it
     would have. Nothing is evaluated. -}

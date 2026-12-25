@@ -82,6 +82,7 @@ lintModule source types parsed =
   nodeFindings node = case node of
     DeclarationNode located -> maybe [] (: []) (declarationConcern located >>= findingOf)
     FunctionNode function -> maybe [] (: []) (functionConcern function >>= findingOf)
+    BlockNode _ -> []
     ExpressionNode located ->
       maybe [] (: []) (lintExpression source types located)
         <> maybe [] (: []) (expressionConcern located >>= findingOf)

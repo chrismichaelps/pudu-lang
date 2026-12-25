@@ -2,6 +2,8 @@
 module Pudu.Eval.Env
   ( Env (..)
   , Fixed (..)
+  , Passage (..)
+  , Watch (..)
   , changeFixed
   , envAudioStreamStore
   , envCallbackAncestry
@@ -296,6 +298,7 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
         , fixedVm = True
         , fixedVmRun = Nothing
         , fixedCompiledBodies = Nothing
+        , fixedWatch = Nothing
         , fixedPlace = const ""
         , fixedHandleStore = handles
         , fixedChildStore = children

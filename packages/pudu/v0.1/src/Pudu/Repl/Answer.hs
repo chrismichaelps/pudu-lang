@@ -15,6 +15,7 @@ module Pudu.Repl.Answer
   , showState
   , showTokens
   , showType
+  , showTypeBy
   , readSourceFile
   ) where
 
@@ -127,6 +128,7 @@ showState settingsRef session topic = case topic of
       [ "+t (show types)     " <> onOff (settingShowTypes settings)
       , "+s (show timing)    " <> onOff (settingShowTiming settings)
       , "+trunc (truncate)   " <> onOff (settingTruncate settings)
+      , "+stop (on failure)  " <> onOff (settingStopOnFailure settings)
       , "prompt              " <> quoted (settingPrompt settings)
       , "continuation        " <> quoted (settingContinuation settings)
       , "editor              " <> maybe "from the environment" quoted (settingEditor settings)
@@ -161,10 +163,14 @@ showTokens text
 
 {-| Ask the compiler for an entry's type without entering the evaluator. -}
 showType :: ReplOptions -> Session -> Text -> IO ()
-showType options session expression
+showType options session = showTypeBy options (inspectEntryType session)
+
+{-| Print the type an expression has where it is asked. -}
+showTypeBy :: ReplOptions -> (Text -> IO (Source, Int, [Diagnostic], Maybe Type)) -> Text -> IO ()
+showTypeBy options typed expression
   | Text.null (Text.strip expression) = TextIO.putStrLn "usage: :type <expression>"
   | otherwise = do
-      (source, firstLine, diagnostics, found) <- inspectEntryType session expression
+      (source, firstLine, diagnostics, found) <- typed expression
       let config =
             interactiveRenderConfig (replStyle options) "<interactive>" firstLine
       unless (null diagnostics) $

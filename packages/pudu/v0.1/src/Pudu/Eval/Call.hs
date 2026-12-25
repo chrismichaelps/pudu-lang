@@ -73,6 +73,7 @@ import Pudu.Eval.Call.Path
   )
 import Pudu.Eval.HashMap (callBucketsMethod, callBucketsOf)
 import Pudu.Eval.Loop.Tier (tryTaggedFunction)
+import Pudu.Eval.Watch (entering, reaching)
 import Pudu.Eval.Loop.Unboxed (tryEvalPureIntFn)
 import Pudu.Eval.Concurrent (threadRegister)
 import Pudu.Eval.Foreign (callForeign)
@@ -449,8 +450,9 @@ closureOutcome needs closure = catchUnwind $ case functionBody (closureFunction 
         prepared <- compiledBody compiled bodySpan (callCompile needs closure body)
         maybe id enterSlots (preparedLayout prepared) (preparedCode prepared)
       Nothing -> case body of
-        BlockBody block -> callBlock needs block
-        ExpressionBody expression -> callEvaluate needs expression
+        BlockBody block -> entering (closureName closure) False (callBlock needs block)
+        ExpressionBody expression ->
+          entering (closureName closure) True (reaching (locatedSpan expression) (callEvaluate needs expression))
 
 settled :: Maybe Span -> Either Unwind Value -> Evaluator Value
 settled callSpan outcome = case outcome of

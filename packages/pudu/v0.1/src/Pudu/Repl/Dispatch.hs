@@ -6,7 +6,7 @@ module Pudu.Repl.Dispatch
   , runSource
   ) where
 
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, SomeException, fromException, throwIO, try)
 import Control.Monad (unless)
 import Control.Monad.IO.Class (liftIO)
 import Data.IORef (modifyIORef', readIORef, writeIORef)
@@ -37,6 +37,20 @@ import Pudu.Repl.Answer
   )
 import Pudu.Repl.Command (Command (..), commandNamed)
 import Pudu.Repl.Context (ReplContext (..), say)
+import Pudu.Repl.Debug
+  ( abandonRun
+  , addBreakpoint
+  , deleteBreakpoint
+  , enterInStopped
+  , goOn
+  , listBreakpoints
+  , showLocals
+  , showWhere
+  , startWatched
+  , stopsWanted
+  , typeWhereStopped
+  , whenFree
+  )
 import Pudu.Repl.Describe (describeKindLines)
 import Pudu.Repl.Held (heldFrom, heldName, heldSession, mentionsHeld, nameHeld)
 import Pudu.Repl.Input (isTriviaOnly)
@@ -56,6 +70,7 @@ import Pudu.Repl.Session
   , submitEntryInContext
   , typeOfEntry
   )
+import Pudu.Repl.Stopped (Going (..))
 import Pudu.Repl.Setting (changeSetting)
 import Pudu.Repl.Shell (argumentWords, changeDirectory, quotedText, runShell)
 import Pudu.Repl.Startup (directoryScript, trustDirectory, untrustDirectory)
@@ -135,9 +150,24 @@ runCommand context session command = case command of
       then say "the session is empty"
       else mapM_ say entries
     pure (Just session)
+  Break wanted -> addBreakpoint context session wanted >> pure (Just session)
+  ListBreaks -> listBreakpoints context >> pure (Just session)
+  Delete wanted -> deleteBreakpoint context wanted >> pure (Just session)
+  Step entry
+    | Text.null entry -> Just <$> goOn context session (const ToNextStatement)
+    | otherwise -> Just <$> whenFree context session
+        (startWatched context session ToNextStatement id entry (reportEnded context session entry Nothing))
+  StepOver -> Just <$> goOn context session WithinCalls
+  StepOut -> Just <$> goOn context session (WithinCalls . subtract 1)
+  ContinueRun -> Just <$> goOn context session (const ToBreakpoint)
+  Abandon -> abandonRun context >> pure (Just session)
+  Where -> showWhere context >> pure (Just session)
+  Locals -> showLocals context session >> pure (Just session)
   ShowType expression -> do
-    asked <- liftIO (askedOf context session expression)
-    liftIO (showType options asked expression)
+    typed <- liftIO (typeWhereStopped context session expression)
+    unless typed $ liftIO $ do
+      asked <- askedOf context session expression
+      showType options asked expression
     pure (Just session)
   ShowTokens text -> liftIO (showTokens text) >> pure (Just session)
   ShowAst text -> liftIO (showAst options text) >> pure (Just session)
@@ -257,12 +287,14 @@ searchLimit :: Int
 searchLimit = 20
 
 runSource :: ReplContext -> Session -> Text -> InputT IO Session
-runSource = runEntry id False
+runSource context session text = do
+  stopped <- liftIO (enterInStopped context session text)
+  if stopped then pure session else runEntry id False context session text
 
 {-| Submit one entry and report it. `around` is what the submission runs in. -}
 runEntry
   :: (IO EntryResult -> IO EntryResult) -> Bool -> ReplContext -> Session -> Text -> InputT IO Session
-runEntry around forceTiming context before text = do
+runEntry around forceTiming context before text = whenFree context before $ do
   named <- withLastResult context before text
   maybe (pure before) (\session -> submitReported around forceTiming context session text) named
 
@@ -273,11 +305,21 @@ submitReported around forceTiming context session text = do
   started <- if forceTiming || settingShowTiming settings
     then liftIO (Conc.setAllocationCounter maxBound >> Just <$> getMonotonicTime)
     else pure Nothing
-  ended <- liftIO (try (around (submitEntryInContext (contextRuntime context)
-    (writeIORef (contextCurrent context)) session text)))
-  case ended of
-    Left code -> session <$ say (endedWith code)
-    Right result -> reportAccepted context session text started result
+  watched <- liftIO (stopsWanted context)
+  if watched
+    then startWatched context session ToBreakpoint around text (reportEnded context session text started)
+    else liftIO (try (around (submitEntryInContext (contextRuntime context)
+      (writeIORef (contextCurrent context)) session text))) >>= reportEnded context session text started
+
+{-| Report how a run ended. Only the end of the process is an ending; anything
+    else that escaped the evaluator goes on to whoever runs the prompt. -}
+reportEnded
+  :: ReplContext -> Session -> Text -> Maybe Double -> Either SomeException EntryResult -> InputT IO Session
+reportEnded context session text started ended = case ended of
+  Right result -> reportAccepted context session text started result
+  Left problem -> case fromException problem of
+    Just code -> session <$ say (endedWith code)
+    Nothing -> liftIO (throwIO problem)
 
 {-| An entry that ends the process ends only itself. -}
 endedWith :: ExitCode -> Text
@@ -349,7 +391,7 @@ readNext context texts = do
 
 {-| Evaluate a text and read its lines as entries. -}
 runProduced :: ReplContext -> Session -> Text -> InputT IO Session
-runProduced context before expression = do
+runProduced context before expression = whenFree context before $ do
   named <- withLastResult context before expression
   case named of
     Nothing -> pure before

@@ -5,8 +5,10 @@ module Pudu.Eval.State
   , Evaluator (..)
   , Fixed (..)
   , Held (..)
+  , Passage (..)
   , Prepared (..)
   , Unwind (..)
+  , Watch (..)
   , changeFixed
   , settingMethods
   , envAudioStreamStore
@@ -120,6 +122,9 @@ data Fixed = Fixed
       run compiles them. `Nothing` runs every body through the tree walker,
       which is what compile-time evaluation and every other run does. -}
   , fixedCompiledBodies :: !(Maybe (IORef (IntMap [(Span, Prepared)])))
+  {-| Who is told of every statement a function runs, while someone is
+      stopping the run. `Nothing` in every other run. -}
+  , fixedWatch :: !(Maybe Watch)
   {-| Where a failure happened, as text for the program to report. Empty in a
       run that was given no sources to resolve positions with. -}
   , fixedPlace :: !(Diagnostic -> Text)
@@ -137,6 +142,25 @@ data Fixed = Fixed
   {-| How a value that needs drop is dropped, once the program implements
       `Drop`. `Nothing` keeps every scope free of drop bookkeeping. -}
   , fixedDropValue :: !(Maybe (Value -> Evaluator ()))
+  }
+
+{-| @Eval.Watch.Value — who is told where a run is, and the calls it is inside,
+    innermost first. Reaching a statement answers the environment it goes on
+    in, so whoever is told may hold the run and change what it holds. -}
+data Watch = Watch
+  { watchReached :: !([Passage] -> Env -> IO Env)
+  , watchFailed :: !([Passage] -> Diagnostic -> Env -> IO ())
+  , watchPassages :: ![Passage]
+  }
+
+{-| One call a watched run is inside. -}
+data Passage = Passage
+  { passageFunction :: !Text
+  {-| The statement it is at, and the one it was at before. -}
+  , passageAt :: !(Maybe Span)
+  , passageBefore :: !(Maybe Span)
+  {-| Whether the body is one expression rather than a block. -}
+  , passageExpression :: !Bool
   }
 
 {-| A function body ready to run. -}

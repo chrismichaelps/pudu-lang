@@ -12,6 +12,7 @@ module Pudu.Eval.Program
   ( evaluateEntryPoint
   , evaluateModule
   , evaluateInteractiveBlock
+  , endedEarly
   , evaluateProgramEntry
   , evaluateProgramEntryFolded
   , evaluateProgramEntryPlaced

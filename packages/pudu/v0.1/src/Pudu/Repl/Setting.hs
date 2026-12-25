@@ -24,6 +24,7 @@ settings = Map.fromList
   [ ("t", Switch (\wanted held -> held{settingShowTypes = wanted}))
   , ("s", Switch (\wanted held -> held{settingShowTiming = wanted}))
   , ("trunc", Switch (\wanted held -> held{settingTruncate = wanted}))
+  , ("stop", Switch (\wanted held -> held{settingStopOnFailure = wanted}))
   , ("prompt", Valued (\given held ->
       held{settingPrompt = maybe (settingPrompt defaultReplSettings) Text.unwords given}))
   , ("continuation", Valued (\given held ->
@@ -38,7 +39,7 @@ changeSetting held argument wanted = case Map.lookup (Text.dropWhile (== '+') na
   Nothing ->
     pure
       [ "unknown setting '" <> name <> "'"
-      , "known settings: +t (show types), +s (show timing), +trunc (truncate collections), prompt, continuation, editor, args"
+      , "known settings: +t (show types), +s (show timing), +trunc (truncate collections), +stop (stop where a run fails), prompt, continuation, editor, args"
       ]
   Just (Switch change) -> [] <$ modifyIORef' held (change wanted)
   Just (Valued change)
