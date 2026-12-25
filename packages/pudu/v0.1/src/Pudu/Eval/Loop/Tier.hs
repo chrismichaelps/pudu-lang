@@ -79,10 +79,10 @@ tryTaggedAs
   :: Span -> [Span] -> [Text] -> [Value] -> Located Block
   -> (Map.Map Text (Int, Tagged.TaggedKind) -> Evaluator (Maybe Tagged.TaggedRegion))
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
-tryTaggedAs counted identity reads extra body plan = unlessRefused TaggedPlanner counted $ do
-  found <- mapM lookupName reads
+tryTaggedAs counted identity mentioned extra body plan = unlessRefused TaggedPlanner counted $ do
+  found <- mapM lookupName mentioned
   -- A capitalized name that holds nothing is the module or type a path starts with.
-  let (names, values) = unzip [(name, value) | (name, value) <- zip reads found, isJust value || not (namesOwner name)]
+  let (names, values) = unzip [(name, value) | (name, value) <- zip mentioned found, isJust value || not (namesOwner name)]
   classify <- Tagged.classifyValue <$> carriedSums
   case sequence values of
     Nothing -> pure Nothing

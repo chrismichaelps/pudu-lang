@@ -106,8 +106,9 @@ other = Text.unlines
   , "export const STEP: Int = 8"
   , "export fn divided(x: Int) -> Int = 10 / x"
   , "export type Held = { base: Int }"
-  , "impl Held {"
-  , "  fn raised(self: &Held) -> Int { helper(self.base) }"
+  , "export trait Raised { fn raised(self: &Self) -> Int }"
+  , "impl Raised for Held {"
+  , "  fn raised(self: &Self) -> Int { helper(self.base) }"
   , "}"
   ]
 
