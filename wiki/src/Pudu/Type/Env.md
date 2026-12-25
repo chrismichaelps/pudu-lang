@@ -363,3 +363,9 @@ keep these facts local to this module's analysis.
 The checker state gains `producedMoves` and `producedOwned`; `recordMoves` stores the ownership walk's two span sets with the other products. `recordMethodReceiver` stores whether a selected method takes its receiver by value, and `recordExpression` on a pattern binder gives the walk its type.
 
 Resolved Grill Log: facts belong to the same check that produced the types; no second lookup or runtime inference reconstructs them.
+
+## Member waits (#1255, #1256)
+
+`MemberWait` records a queued member: its span, receiver, name, and result type. `addMemberWait` queues one, and `takeMemberWaits` removes the queue so it can be settled and written back.
+
+Resolved Grill Log. Waits live in the checker state beside the other pending facts, so a settled member is typed by the same check that queued it.
