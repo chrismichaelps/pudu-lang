@@ -213,6 +213,7 @@ backendNativeProperties =
   , ("a compiler that rejects the C is E6005", testToolchainRejected)
   , ("an output that cannot be published is E6006", testToolchainPublish)
   , ("native regex program answers as the interpreter does", fixtureConformance "test-fixtures/stdlib/UsesRegex.pudu")
+  , ("native integer functions answer at the edges as the interpreter does", fixtureConformance "test-fixtures/stdlib/UsesMathRange.pudu")
   , ("native indexing through Std.Index answers as the interpreter does", fixtureConformance "test-fixtures/language/MultiIndex.pudu")
   ]
   -- One property per database fixture, so the parallel runner spreads them.

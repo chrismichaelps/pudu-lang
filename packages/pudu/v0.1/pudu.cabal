@@ -193,6 +193,7 @@ library
   exposed-modules:
     Pudu.Cli.Banner
     Pudu.Cli.Live
+    Pudu.Cli.Usage
     Pudu.Cli.Watch
     Pudu.Cli.Api
     Pudu.Cli.Init
@@ -434,6 +435,8 @@ library
     Pudu.Compiler.Lower.Types
     Pudu.Compiler.Manifest
     Pudu.Compiler.Program
+    Pudu.Compiler.Program.Kept
+    Pudu.Compiler.Program.Templates
     Pudu.Compiler.Product
     Pudu.Compiler.Verdict
     Pudu.Core

@@ -157,6 +157,7 @@ Compiler, evaluator, and harness test modules.
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
 - [[CLI Memory Tests]]
+- [[CLI Usage Tests]]
 - [[Cli Judge Spec]] — per-file answers keep file order, standing verdicts skip work, failures reach the caller.
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]

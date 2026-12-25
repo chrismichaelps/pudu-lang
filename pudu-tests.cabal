@@ -90,6 +90,7 @@ test-suite pudu-test
     Pudu.Backend.WideFrameSpec
     Pudu.Backend.BrokenPipeSpec
     Pudu.Cli.MemorySpec
+    Pudu.Cli.UsageSpec
     Pudu.Backend.NativeSpec
     Pudu.Backend.LedgerSpec
     Pudu.Backend.AssetsSpec
@@ -168,6 +169,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.Common
     Pudu.Compiler.Program.CacheSpec
     Pudu.Compiler.Program.GraphSpec
+    Pudu.Compiler.Program.KeptSpec
     Pudu.Compiler.Program.TypeBoundarySpec
     Pudu.Compiler.Program.ForeignSpec
     Pudu.Compiler.Program.LanguageSpec
