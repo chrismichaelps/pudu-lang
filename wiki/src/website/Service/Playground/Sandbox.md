@@ -9,7 +9,7 @@ aliases: [website Service Playground Sandbox]
 
 Places each program in its own directory, runs `sandbox.sh` with arguments only, reads both streams with an output bound, stops on overflow or deadline, and removes the directory. The library's resolved directory is removed from every place a diagnostic names.
 
-A `Native` submission is refused here before the sandbox starts unless the settings isolate with bubblewrap: a native binary performs real system calls, and only bubblewrap's namespaces confine machine code — the interpreter runtime's refusals do not travel with it. Under bwrap the sandbox asks for the action `run-native`, which builds and runs the binary inside one namespace.
+A `Native` submission is refused here before the sandbox starts unless `nativeOffered` is set (`Sandbox.NATIVE_OFF_REASON`), and again unless the settings isolate with bubblewrap: a native binary performs real system calls, and only bubblewrap's namespaces confine machine code — the interpreter runtime's refusals do not travel with it. Under bwrap the sandbox asks for the action `run-native`, which builds and runs the binary inside one namespace, on an in-memory copy of the source, and runs it under an address-space bound equal to the memory setting.
 
 The submission's arguments line is split into words by `Play.argumentsOf` and passed to the sandbox after its own options, following `--`, so the program receives them as its argv and the sandbox reads none of them. The sandbox's options are never taken from the reader's words.
 

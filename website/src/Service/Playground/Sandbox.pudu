@@ -24,8 +24,12 @@ export type Settings = {
   library: Str,
   workspace: Str,
   isolation: Str,
-  memoryMegabytes: Int
+  memoryMegabytes: Int,
+  nativeOffered: Bool
 }
+
+/// The reason a native run is refused where native runs are not offered.
+export const NATIVE_OFF_REASON: Str = "Native runs are not offered by this playground."
 
 /// How often a running process is looked at while it is waited for.
 ///
@@ -60,7 +64,9 @@ export fn run(settings: &Settings, submission: &Play.Submission, limits: &Play.L
     case Play.Run => Ok("run")
     case Play.Format => Ok("fmt")
     case Play.Native =>
-    if settings.isolation != "bwrap" {
+    if !settings.nativeOffered {
+      Err(NATIVE_OFF_REASON)
+    } else if settings.isolation != "bwrap" {
       Err(
         "Native runs need a playground that isolates programs with bubblewrap; this one cannot, so it will not run one unisolated."
       )
