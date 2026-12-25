@@ -59,3 +59,7 @@ Resolved 2026-12-24, refs #1325.
 ## Text opcodes (#1360)
 
 The dispatch loop handles STR_OF (72), STR_SCALARS (73), ARENA_MARK (74), and ARENA_RESET (75). The generated-code path does not take them. See [[pudu-vm-text]] and [[Eval Vm Tagged Reclaim]].
+
+## Variant part read (opcode 76)
+
+The tagged dispatch table sends GET_VARIANT_FIELD (76) to the extended handler. The handler checks that the source register holds a variant and copies the part at the index in s2. No index bound is checked here, so the plan must give an index within the parts the variant holds. See [[pudu-vm-isa]] and [[Eval Vm Tagged Variant]].

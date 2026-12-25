@@ -105,3 +105,8 @@ Resolved 2026-12-14, refs #1212.
 ## Bytes at an index (#1354)
 
 `at` joins the lowered method names, so a `bytes.at(i)` call is not a reason for fallback.
+
+## Variant parts
+
+- `value?` gives no reason of its own. Its reason is the reason of its operand.
+- A `let` with a pattern is walked like a `let`: its right-hand side is read first, and the names its pattern binds are bound for the rest of the block.

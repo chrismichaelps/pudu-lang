@@ -21,10 +21,12 @@ executes. Reading back runs after it halts, for the writeback. It imports [[Eval
 |---|---|
 | integer of a classified kind | kind word from the spec, 64-bit payload |
 | `Float64`, `Bool` | kind word, payload |
+| `Char` | integer kind word, payload the code point |
 | `Str`, `Bytes` | pointer to the UTF-8 bytes, which lie behind the slot in a packed item buffer |
 | array | element kind word, `len`, pointer to packed elements; a long array inside another value points at its kept items |
 | record | owner, declared field order, each field packed in order behind the slot, so a field may be text, an array or another record |
-| `Option` | `VARIANT` value, tag 0 for `None`, tag 1 for `Some`, payload the 64-bit bits of a scalar |
+| `Option` | `VARIANT` value, tag 0 for `None`, tag 1 for `Some`, payload the 64-bit bits of a flat part |
+| declared sum, `Result` | `VARIANT` value, tag the variant's position in declaration order; one flat part in the payload, otherwise the parts behind the slot as a record |
 | map | kind 10 (MAP), `len` the entry count, pointer to `pudu_map_t` |
 
 A map is packed unindexed: `cap` is zero and `slots` holds the entries in key order. The first map
@@ -36,7 +38,7 @@ kind; values are any scalar.
 The writeback rebuilds each outer name from its register:
 
 - a map is rebuilt in key order,
-- an `Option` becomes `Some` or `None`,
+- an `Option` becomes `Some` or `None`, and a sum becomes the variant its tag names, with its parts read at the kinds it was packed with,
 - a record keeps its owner and declared field order,
 - an array keeps the element kind the region produced, and any classified element kind is allowed.
 
@@ -63,13 +65,17 @@ Resolved 2026-12-25.
 
 - **Q:** Why remember the value behind a long text or a kept array rather than rebuild it on each read? **A:** A loop that carries a long value without changing it reads that value on every turn. Rebuilding it costs more than the turn itself, while the remembered address answers the same value in one lookup.
 
+Resolved 2026-12-25.
+
+- **Q:** Why pack the parts of a variant behind its slot rather than widen the slot? **A:** A slot is one fixed size, and a copied kind must not carry storage with it. Parts behind the slot are sized by `storageOf`, so the same packing and writeback code covers every variant.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Run]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
 
 ## Carried sums (#1351)
 
-- A carried sum packs into one slot: the variant's position is the tag and the payload word is the value. The slot holds no storage of its own, so a copied kind stays a plain word.
+- A variant with no parts, or with one flat part, packs into one slot: the variant's position is the tag and the payload word is the value. A variant with several parts, or with a part that is not flat, packs its parts behind the slot as a record, and the slot points at it. `standsBehind` tells the two apart. The slot's length word is the tag in both cases.
 
 ## Packed item buffers (#1363)
 
@@ -84,7 +90,7 @@ Resolved 2026-12-25, refs #1363.
 ## Storage behind a slot
 
 `storageOf` gives the bytes a value takes behind its slot when everything in it is copied: text and bytes at their length,
-and an aggregate at its items, each rounded to the slot size. `place` writes a value into its slot and the storage behind
+an aggregate at its items, and a variant whose parts stand behind its slot at its parts, each rounded to the slot size. `place` writes a value into its slot and the storage behind
 it, and answers where the next storage may go. `packItems` sizes one buffer with `storageOf` and places every item in it.
 
 `Known` maps the address of storage a run reads to the value it was packed from and to its length. Texts and bytes of at

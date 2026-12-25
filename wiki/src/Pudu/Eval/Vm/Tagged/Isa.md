@@ -141,4 +141,12 @@ after the copy does not write past the copy's storage.
 - ARENA_MARK (74) saves the arena's position at the head of a loop turn.
 - ARENA_RESET (75) gives back the arena memory taken since the matching mark.
 
-The opcode count is 76. The generated-code path does not take the four new opcodes, so a region that holds one runs in the VM's dispatch loop. See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Reclaim]].
+The opcode count is 77 once opcode 76 (below) is counted. The generated-code path does not take the four new opcodes, so a region that holds one runs in the VM's dispatch loop. See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Reclaim]].
+
+## Opcode 76
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 76 | GET_VARIANT_FIELD | dst, s1 variant, s2 part index | the part at an index of a variant whose parts stand behind its slot |
+
+The slot's length word is the tag, so this instruction checks no length. Its dst and s1 operands are checked as for GET_FIELD. It is not in `allocatingOps`. The generated-code path loads it as GET_FIELD does, without the length comparison.

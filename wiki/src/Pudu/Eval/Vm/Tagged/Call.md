@@ -123,3 +123,9 @@ Resolved 2026-12-25.
 
 - **Q:** Why not give back every lent register on leave? **A:** The answer may be a value that a caller name now
   holds. Returning its storage to the caller's writes would let a later write change the answer the caller reads.
+
+## Variant parts
+
+- The answers of a body are joined with `joinKind` as they are met. A body that answers a variant with a pending part on one path and a known part on another takes the known kind.
+- A self call checks each argument by `joinKind` against its parameter's kind. An argument may leave pending a part that its parameter was planned with, but not the other way round.
+- A declared sum's constructor takes any number of arguments through `emitVariant`.

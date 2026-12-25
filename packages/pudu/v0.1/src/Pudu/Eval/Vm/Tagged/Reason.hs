@@ -26,6 +26,7 @@ readsOf :: Located Expression -> Set Text
 readsOf (Located _ expression) = case expression of
   NameExpression (name :| []) -> Set.singleton name
   UnaryExpression _ operand -> readsOf operand
+  TryExpression value -> readsOf value
   BinaryExpression left _ right -> readsOf left <> readsOf right
   CallExpression callee arguments ->
     let receiver = case callee of
@@ -71,6 +72,8 @@ readsOfBlock (Located _ block) =
     ReturnStatement (Just expression) -> (acc <> Set.difference (readsOf expression) bound, bound)
     DeclarationStatement (Located _ (BindingDeclaration _ _ (Located _ name) _ rhs _)) ->
       (acc <> Set.difference (readsOf rhs) bound, Set.insert name bound)
+    LetPatternStatement _ pattern _ rhs ->
+      (acc <> Set.difference (readsOf rhs) bound, patternBinders pattern <> bound)
     _ -> (acc, bound)
 
 -- | Every name a pattern binds.
@@ -129,6 +132,7 @@ walkBlock visit (Located _ block) =
     ExpressionStatement expression -> walkExpression visit expression
     ReturnStatement (Just expression) -> walkExpression visit expression
     DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ rhs _)) -> onBinding visit rhs <> walkExpression visit rhs
+    LetPatternStatement _ _ _ rhs -> onBinding visit rhs <> walkExpression visit rhs
     _ -> mempty
 
 walkExpression :: Monoid m => Visit m -> Located Expression -> m
@@ -137,6 +141,7 @@ walkExpression visit (Located _ expression) = case expression of
     | operator `elem` assignmentOperators -> onAssign visit target operator right <> go right
   BinaryExpression left _ right -> go left <> go right
   UnaryExpression _ operand -> go operand
+  TryExpression value -> go value
   CallExpression callee arguments -> foldMap go (callee : arguments)
   MemberExpression target _ -> go target
   IndexExpression target index -> go target <> go index
@@ -204,7 +209,7 @@ expressionReason (Located _ expression) = case expression of
   CallExpression _ _ -> Just "call through a computed callee"
   MacroCall (Located _ name) _ -> Just ("macro " <> name <> "!")
   LambdaExpression _ -> Just "closure"
-  TryExpression _ -> Just "the ? operator"
+  TryExpression value -> expressionReason value
   AwaitExpression _ -> Just "await"
   RecordUpdateExpression {} -> Just "record update"
   SetExpression _ -> Just "set literal"
@@ -233,7 +238,7 @@ expressionReason (Located _ expression) = case expression of
   _ -> Nothing
  where
   firstOf = listToMaybe . mapMaybe expressionReason
-  loweredMethods = ["length", "isEmpty", "at", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set"] :: [Text]
+  loweredMethods = ["length", "isEmpty", "at", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt"] :: [Text]
 
 orElse :: Maybe a -> Maybe a -> Maybe a
 orElse first second = maybe second Just first

@@ -241,7 +241,9 @@ test-suite pudu-test
     Pudu.Eval.VmCoverageSpec
     Pudu.Eval.VmResidencySpec
     Pudu.Eval.WholeSlotSpec
+    Pudu.Eval.MapValuesSpec
     Pudu.Eval.NestedValuesSpec
+    Pudu.Eval.VariantValuesSpec
     Pudu.Eval.SharedStorageSpec
     Pudu.Eval.VmDifferentialSpec
     Pudu.Eval.SystemsApiSpec

@@ -21,7 +21,7 @@ import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMeth
 import Pudu.Eval.Place (exclusiveParameters)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sameScalar, sharesStorage)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, joinKind, sameScalar, sharesStorage)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (emitVariant)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -39,7 +39,7 @@ emitInlinedCall em layout sp fnName args st = guarded $ do
             Just (pairs, st1) ->
               recorded (ByName fnName) closure st1 <$> inline em sp closure pairs st1{tInlined = []}
             Nothing -> pure Nothing
-    Just (SumValue owner label []) | [payload] <- args -> emitVariant em layout owner label (Just payload) st
+    Just (SumValue owner label []) -> emitVariant em layout sp owner label args st
     _ -> pure Nothing
 
 -- | An inlined body's answer, its calls kept under the name that reached it.
@@ -56,7 +56,8 @@ emitSelfCall em layout sp self args st = do
   prepared <- emitArgs em layout args st
   pure $ do
     (pairs, st1) <- prepared
-    if map snd pairs /= selfParams self then Nothing else Just ()
+    -- An argument may leave pending what its parameter was planned with, not the reverse.
+    if zipWith joinKind (selfParams self) (map snd pairs) == map Just (selfParams self) then Just () else Nothing
     (rDst, st2) <- tAlloc st1
     let moves = length pairs + length (selfShared self)
         st3 = iterate (tEmit Nothing opMov 0 0 0) st2 !! moves
@@ -152,12 +153,10 @@ inline em sp closure pairs st
           res <- emBlockVal em inner blk (enter self (Just (rRet, Nothing)) st1)
           pure $ do
             (rFinal, kFinal, st2) <- res
-            case tReturnDst st2 of
-              Just (_, Just kPrev) | kPrev /= kFinal -> Nothing
-              _ -> do
-                let st3 = answered kFinal rFinal rRet (tEmit Nothing opMov rRet rFinal 0 st2)
-                    st4 = tPatchAll (tReturnJumps st3) (tPc st3) st3
-                pure (rRet, kFinal, leave st4)
+            kind <- maybe (Just kFinal) (joinKind kFinal) (tReturnDst st2 >>= snd)
+            let st3 = answered kind rFinal rRet (tEmit Nothing opMov rRet rFinal 0 st2)
+                st4 = tPatchAll (tReturnJumps st3) (tPc st3) st3
+            pure (rRet, kind, leave st4)
       Nothing -> pure Nothing
   -- An aggregate answer may be an argument, or part of the caller's by now.
   answered kind from to cur = if isCopiedKind kind then cur else borrow [from, to] cur

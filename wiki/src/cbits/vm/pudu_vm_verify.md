@@ -39,4 +39,8 @@ instruction set header.
 
 ## Text opcodes (#1360)
 
-The verifier admits the four text opcodes, 72 to 75, within the opcode count of 76. See [[pudu-vm-isa]] and [[pudu-vm-text]].
+The verifier admits the four text opcodes, 72 to 75, within the opcode count of 77. See [[pudu-vm-isa]] and [[pudu-vm-text]].
+
+## Variant part read (opcode 76)
+
+The verifier checks the destination and source registers of GET_VARIANT_FIELD with the same bound as GET_FIELD. It checks no part index, since the index is fixed by the plan and the slot holds no count of parts. See [[pudu-vm-isa]].

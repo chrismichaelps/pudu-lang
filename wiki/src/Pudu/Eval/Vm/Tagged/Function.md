@@ -100,3 +100,8 @@ Resolved 2026-12-25.
 - The rule applies only when the function has a declaring scope of its own. See [[Eval Vm Tagged Call]].
 
 Resolved 2026-12-25, refs #1356.
+
+## Variant parts
+
+- The answer kinds tried first are the answer guesses of the body. The kinds of the parameters are tried after them, with repeats removed.
+- The answer kind of a function is the join of its final value and its early returns, through `joinKind`.

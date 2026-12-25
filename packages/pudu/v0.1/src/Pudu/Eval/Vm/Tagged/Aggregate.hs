@@ -23,6 +23,7 @@ import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Word (Word16)
@@ -32,7 +33,8 @@ import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp)
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedMethod)
 import Pudu.Eval.Vm.Tagged.Isa
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isFlatKind, isNested, joinKind, platformInt)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind)
+import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
@@ -100,6 +102,7 @@ emitMethodCall em layout sp target method args st = do
           Just (rIndex, KindInt PlatformSigned, st2) ->
             alloc1 (KindOption (KindInt (UnsignedKind 8))) (\d -> tEmit Nothing opBytesAt d r rIndex) st2
           _ -> Nothing
+      (KindStr, "toInt", []) -> pure (alloc1 (KindOption platformInt) (\d -> tEmit Nothing opStrToInt d r 0) st1)
       (KindStr, "length", []) -> pure (measure opStrScalars r st1)
       (KindBytes, "length", []) -> pure (measure opStrLen r st1)
       (KindMap _ _, "size", []) -> pure (measure opMapSize r st1)
@@ -120,8 +123,8 @@ emitMethodCall em layout sp target method args st = do
   lookupKey keyKind key r cur opc answer = do
     emitted <- emExpr em layout key cur
     pure $ do
-      (rKey, kKey@(KindInt _), cur1) <- emitted
-      _ <- joinKind keyKind kKey
+      (rKey, kKey, cur1) <- emitted
+      _ <- if isKeyKind kKey then joinKind keyKind kKey else Nothing
       alloc1 answer (\d -> tEmit (Just sp) opc d r rKey) cur1
 
 {-| A tuple literal, evaluated left to right; each item is
@@ -174,8 +177,8 @@ emitRecord em layout sp path fields st
                     count = length declared
                 (base, st2) <- tAllocRun count st1
                 let st3 = foldl (\cur (i, nm) -> tEmit Nothing opMov (base + i) (fst (byName Map.! nm)) 0 cur) st2 (zip [0 ..] declared)
-                    kinds = Map.fromList [(nm, (fromIntegral i, snd (byName Map.! nm))) | (i, nm) <- zip [0 :: Int ..] declared]
-                alloc1 (KindRecord owner kinds) (\d -> tEmit (Just sp) opMakeRecord d base (fromIntegral count)) st3
+                kind <- recordKind owner [(nm, snd (byName Map.! nm)) | nm <- declared]
+                alloc1 kind (\d -> tEmit (Just sp) opMakeRecord d base (fromIntegral count)) st3
         _ -> pure Nothing
  where
   ModuleName segments = path
@@ -222,7 +225,7 @@ storedAs slotKind emitted = do
 
 emitArrayAssign :: Emitter -> Layout -> Span -> Text -> Word16 -> TaggedKind -> Located Expression -> TState -> Evaluator (Maybe TState)
 emitArrayAssign em layout sp nm pos element rhs st0
-  | isPinned pos st0 = pure Nothing
+  | isPinned pos st0 || not (settled [rhs]) = pure Nothing
   | Just (idx, val) <- removeInsert nm rhs = lowerSet idx val
   | Just [] <- selfCall nm "pop" rhs = pure (Just (markWrite pos (tEmit (Just sp) opArrayPop pos 0 0 st)))
   | Just [val] <- selfCall nm "push" rhs = do
@@ -265,7 +268,7 @@ emitIndexAssign
   :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Located Expression -> Text -> Located Expression -> TState
   -> Evaluator (Maybe TState)
 emitIndexAssign em layout sp pos element idx op val st0
-  | isPinned pos st0 = pure Nothing
+  | isPinned pos st0 || not (settled [idx, val]) = pure Nothing
   | otherwise = do
       let st = owning pos st0
       ix <- emExpr em layout idx st
@@ -285,19 +288,25 @@ emitIndexAssign em layout sp pos element idx op val st0
       let cur2 = tEmit (Just sp) opArrayGet rOld pos rIdx cur1
       if kind == element then emitBinOp sp base element rOld rVal cur2 else Nothing
 
+{-| Whether evaluating these assigns no name. A write in place reads its index
+    and whether its storage is shared before the written value is evaluated;
+    a value that assigns may change either, and is left to the evaluator. -}
+settled :: [Located Expression] -> Bool
+settled = all (Set.null . expressionAssigns)
+
 compoundBase :: Text -> Maybe Text
 compoundBase op = Map.lookup op (Map.fromList [("+=", "+"), ("-=", "-"), ("*=", "*"), ("/=", "/"), ("%=", "%")])
 
 emitFieldAssign
   :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Text -> Text -> Located Expression -> TState
   -> Evaluator (Maybe TState)
-emitFieldAssign em layout sp pos recordKind field op rhs st = case recordKind of
+emitFieldAssign em layout sp pos held field op rhs st = case held of
   KindRecord owner fields
-    | isOwned pos st, Just (idx, fieldKind) <- Map.lookup field fields -> do
+    | isOwned pos st, settled [rhs], Just (idx, fieldKind) <- Map.lookup field fields -> do
         emitted <- emExpr em layout rhs st
         pure $ do
           (rVal, kind, st1) <- emitted >>= combined idx fieldKind
-          if isNested kind
+          if isNested kind && not (mentions owner kind)
             then do
               let refined = KindRecord owner (Map.insert field (idx, kind) fields)
               pure (markWrite pos (refine pos refined (tEmit (Just sp) opSetField pos (fromIntegral idx) rVal st1)))
@@ -317,7 +326,7 @@ emitMapAssign
   :: Emitter -> Layout -> Span -> Text -> Word16 -> TaggedKind -> TaggedKind -> Located Expression -> TState
   -> Evaluator (Maybe TState)
 emitMapAssign em layout sp nm pos keyKind valueKind rhs st
-  | not (isOwned pos st) = pure Nothing
+  | not (isOwned pos st && settled [rhs]) = pure Nothing
   | Just [key, value] <- selfCall nm "insert" rhs = do
       k <- emExpr em layout key st
       case k >>= keyed of
@@ -325,9 +334,9 @@ emitMapAssign em layout sp nm pos keyKind valueKind rhs st
         Just (rKey, keyKind', st1) -> do
           v <- emExpr em layout value st1
           pure $ do
-            (rVal, kind, st2) <- v
+            (rVal, kind, st2) <- heldTwice <$> v
             valueKind' <- joinKind valueKind kind
-            if isFlatKind valueKind'
+            if isNested valueKind'
               then pure (written (KindMap keyKind' valueKind') (tEmit (Just sp) opMapInsert pos rKey rVal st2))
               else Nothing
   | Just [key] <- selfCall nm "remove" rhs = do
@@ -337,6 +346,7 @@ emitMapAssign em layout sp nm pos keyKind valueKind rhs st
         pure (written (KindMap keyKind' valueKind) (tEmit (Just sp) opMapRemove pos rKey 0 st1))
   | otherwise = pure Nothing
  where
-  keyed (rKey, kind@(KindInt _), cur) = (\joined -> (rKey, joined, cur)) <$> joinKind keyKind kind
-  keyed _ = Nothing
+  keyed (rKey, kind, cur)
+    | isKeyKind kind = (\joined -> (rKey, joined, cur)) <$> joinKind keyKind kind
+    | otherwise = Nothing
   written kind cur = markWrite pos (refine pos kind cur)

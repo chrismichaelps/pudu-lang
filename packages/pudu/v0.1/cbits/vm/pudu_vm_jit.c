@@ -1267,7 +1267,7 @@ static int32_t jit_generate_tagged(
       if (s2 < 64U) read_count[s2]++; use_weight[s2]++;
       continue;
     }
-    if (op == PUDU_OP_GET_FIELD) {
+    if (op == PUDU_OP_GET_FIELD || op == PUDU_OP_GET_VARIANT_FIELD) {
       if (d >= 2047U || s1 >= 1024U || s2 >= 2047U) return -1;
       if (s1 < 64U) agg_mask |= (1ULL << s1);
       if (d < 64U)  { written_mask |= (1ULL << d); used_mask |= (1ULL << d); }
@@ -1734,10 +1734,13 @@ static int32_t jit_generate_tagged(
         pc++;
         break;
       }
-      case PUDU_OP_GET_FIELD: {
-        emit32(&e, a64_ldr_w_len_x19_t(16, s1));
-        emit32(&e, a64_cmp_imm(16, s2));
-        JIT_SKIP_IF(0x8 /* HI */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
+      case PUDU_OP_GET_FIELD:
+      case PUDU_OP_GET_VARIANT_FIELD: {
+        if (op == PUDU_OP_GET_FIELD) {
+          emit32(&e, a64_ldr_w_len_x19_t(16, s1));
+          emit32(&e, a64_cmp_imm(16, s2));
+          JIT_SKIP_IF(0x8 /* HI */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
+        }
         emit32(&e, a64_ldr_x_x19_t(16, s1));
         if (dst < 64U && dmap[dst] != 0xFFU) {
           emit32(&e, a64_ldr_d_field(hw_dreg(dmap[dst]), 16, s2));

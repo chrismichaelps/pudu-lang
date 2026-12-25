@@ -147,7 +147,14 @@ typedef enum {
   PUDU_OP_ARENA_MARK   = 74,
   PUDU_OP_ARENA_RESET  = 75,
 
-  PUDU_OP_COUNT        = 76
+  /* A part of a variant whose parts stand in storage of their own: the slot's
+     length word is its tag, so no length is there to check. */
+  PUDU_OP_GET_VARIANT_FIELD = 76,
+
+  /* A whole number read from text, as an Option. */
+  PUDU_OP_STR_TO_INT   = 77,
+
+  PUDU_OP_COUNT        = 78
 } pudu_vm_opcode_t;
 
 /* What the word STR_OF writes stands for. */

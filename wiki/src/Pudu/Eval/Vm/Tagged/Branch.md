@@ -12,8 +12,7 @@ aliases: [Eval Vm Tagged Branch]
 
 ## Purpose and interface
 
-Layer 3 planning of `if`, `if let`, and `match`. It emits compare, branch, and payload-binding
-instructions. It imports [[Eval Vm Tagged State]] and [[Eval Vm Tagged Kind]].
+Layer 3 planning of `if`, `if let`, `match`, `let` patterns, and `?`. It emits compare, branch, and part-binding instructions. It imports [[Eval Vm Tagged State]], [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Variant]], and [[Eval Vm Tagged Reason]] for the names a pattern binds.
 
 ## Forms
 
@@ -22,8 +21,12 @@ instructions. It imports [[Eval Vm Tagged State]] and [[Eval Vm Tagged Kind]].
 | `if` / `else` | compare, conditional jump, both arms joined to one result register |
 | `if let Some(x) = e { } else { }` | GET_TAG, compare with 1, branch; GET_PAYLOAD binds `x` |
 | `match` | arms tried in order; each arm is a test, then a body |
+| `let PATTERN = e` | the value's parts read into registers, each tested against its pattern (`emitLetPattern`) |
+| `e?` | `Some` or `Ok` holds the value, which is read; any other value is answered from the body being lowered (`emitTry`) |
 
-Patterns in `match` are `Some(p)`, `None`, integer and Bool literals, a binding, or `_`. A guard adds an
+Patterns nest. A pattern is a variant with any number of parts (`Some(p)`, `Shape.Circle(0)`, `Row(xs, s)`), a tuple,
+a record, an alternative `a | b`, a literal of an integer, a character, text or Bool, a range, a binding, or `_`. Each part
+is read into its own register when it is tested, and the parts are tested in order. A guard adds an
 extra test after the pattern matches.
 
 ## Exhaustiveness
@@ -31,6 +34,9 @@ extra test after the pattern matches.
 A `match` is planned only when its arms are exhaustive by construction: a final binding or `_`; both
 `Some` and `None`; or both `true` and `false`. A `match` that is not exhaustive by construction is refused
 at plan time.
+
+A variant with a pending part is one no value here is. Its arm is planned as `Never`: it is not lowered, and it counts as
+covering that variant.
 
 The `match` works as a statement and as a value. As a value, its arms join through `joinKind`, and each arm may answer any nested kind.
 
@@ -66,6 +72,10 @@ A pattern binding that names the scrutinee's register reads that register direct
 Resolved 2026-12-15, refs #1216. The binding has no storage of its own, so the scrutinee's register must keep its
 storage while the arm can still read it.
 
+Resolved 2026-12-25.
+
+- **Q:** Why is an arm for a variant with a pending part not lowered rather than tested? **A:** No value of the region is that variant, so its test could never pass. Lowering it would read a part whose kind the region does not know, and the arm could not be typed.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
@@ -75,5 +85,12 @@ storage while the arm can still read it.
 - `match` and `if let` test the tag of a carried sum.
 - A `match` lowers only when its unguarded arms cover every variant or a catch-all arm is present. Otherwise the whole loop stays in the evaluator.
 - The tag is read once, before the first arm that tests it. Every later arm's test follows that read.
-- A payload may be matched by a literal, as in `Shape.Circle(0)`. Such an arm tests the payload only, so it does not count as covering the variant.
+- A part may be matched by a literal, as in `Shape.Circle(0)`. Such an arm tests that part only, so it does not count as covering the variant.
 - A `|` alternative lowers when its options bind nothing. Each option is tried in order, and the first that matches jumps past the rest.
+
+## Variant parts
+
+- A pattern may bind a part to a name in the arm. Parts that stand behind the slot are read with GET_VARIANT_FIELD, and inline parts with GET_PAYLOAD.
+- `let (a, b) = value` lowers through `emitLetPattern`. A pattern that every value of its kind matches is accepted. A pattern that can fail is not lowered, so the block stays on the evaluator.
+- `value?` lowers through `emitTry`. The tag is tested first, so the held part is read only for `Some` or `Ok`. For `Ok` of a `Result`, the rest of the `Result` is answered as the body's early return, and its kind is joined with the body's answer through `joinKind`.
+- A `match` lowers only over the kinds its patterns test: an integer, Bool, Char, text, Option, a sum, a tuple or a record.

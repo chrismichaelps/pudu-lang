@@ -73,3 +73,7 @@ Resolved 2026-12-25, refs #1363.
 
 - **Q:** Why look up the code before analysing the region? **A:** Analysis reads every instruction. A cached region already has its code, so the lookup answers first and the analysis runs only for a region that is new.
 - **Q:** Why remember refusals by hash and not by region? **A:** The instructions identify a region the same way the code cache does, so one key serves both tables. A refusal is kept per thread, so no lock is needed to read it.
+
+## Variant part read (opcode 76)
+
+The ARM64 generator emits GET_VARIANT_FIELD with the load GET_FIELD uses, and omits the length comparison. The region's read and write masks count it as a field read, so a register it reads is kept out of the live set. See [[pudu-vm-isa]].

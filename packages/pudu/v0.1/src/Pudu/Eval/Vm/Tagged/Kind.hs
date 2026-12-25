@@ -11,16 +11,23 @@ module Pudu.Eval.Vm.Tagged.Kind
   , intSpec
   , isCopiedKind
   , isFlatKind
+  , isInline
+  , isKeyKind
+  , mentions
   , isNested
   , joinKind
   , platformInt
   , recordKind
   , scalarKindNamed
+  , shapeOf
   , sharesStorage
+  , sumKind
   , sumShape
   , variantNumbered
   , variantTags
   , variantTagged
+  , flatKindOf
+  , without
   ) where
 
 import Data.Foldable (toList)
@@ -39,6 +46,7 @@ import Pudu.IntegerLiteral (IntegerKind (..), integerKindFits, integerKindOf)
     empty array, the payload of `None`, the key and value of an empty map. -}
 data TaggedKind
   = KindBool
+  | KindChar
   | KindInt !IntegerKind
   | KindFloat
   | KindStr
@@ -52,11 +60,13 @@ data TaggedKind
   | KindPending
   deriving stock (Eq, Ord, Show)
 
-{-| A declared sum's variants, each holding nothing or one scalar. A variant's
-    tag is its position in the declaration. -}
+{-| A sum's variants, each with the kinds of what it holds. A variant's tag is
+    its position in the declaration. A part whose kind the declaration does
+    not say is pending until a value shows it, so a variant with a pending
+    part is one that no value here is. -}
 data SumShape = SumShape
-  { shapeByName :: !(Map Text (Int, Maybe TaggedKind))
-  , shapeByTag :: !(IntMap (Text, Maybe TaggedKind))
+  { shapeTags :: !(Map Text Int)
+  , shapeVariants :: !(IntMap (Text, [TaggedKind]))
   }
   deriving stock (Eq, Ord, Show)
 
@@ -68,26 +78,58 @@ variantLimit :: Int
 variantLimit = 4096
 
 -- | The shape of variants in declaration order, when there are few enough to number.
-sumShape :: [(Text, Maybe TaggedKind)] -> Maybe SumShape
+sumShape :: [(Text, [TaggedKind])] -> Maybe SumShape
 sumShape variants
   | null variants || length variants > variantLimit = Nothing
   | otherwise = Just SumShape
-      { shapeByName = Map.fromList [(name, (tag, payload)) | (tag, (name, payload)) <- numbered]
-      , shapeByTag = IntMap.fromList numbered
+      { shapeTags = Map.fromList [(name, tag) | (tag, (name, _)) <- numbered]
+      , shapeVariants = IntMap.fromList numbered
       }
  where
   numbered = zip [0 ..] variants
 
--- | A variant's tag and payload, by its name.
-variantTagged :: SumShape -> Text -> Maybe (Int, Maybe TaggedKind)
-variantTagged shape name = Map.lookup name (shapeByName shape)
+-- | The shape of the sum an owner names: a declared one, or the built-in `Result`.
+shapeOf :: CarriedSums -> Text -> Maybe SumShape
+shapeOf sums owner = case Map.lookup owner sums of
+  Nothing | owner == "Result" -> sumShape [("Ok", [KindPending]), ("Err", [KindPending])]
+  found -> found
 
--- | A variant's name and payload, by its tag.
-variantNumbered :: SumShape -> Int -> Maybe (Text, Maybe TaggedKind)
-variantNumbered shape tag = IntMap.lookup tag (shapeByTag shape)
+-- | A variant's tag and what it holds, by its name.
+variantTagged :: SumShape -> Text -> Maybe (Int, [TaggedKind])
+variantTagged shape name = do
+  tag <- Map.lookup name (shapeTags shape)
+  (tag,) . snd <$> variantNumbered shape tag
+
+-- | A variant's name and what it holds, by its tag.
+variantNumbered :: SumShape -> Int -> Maybe (Text, [TaggedKind])
+variantNumbered shape tag = IntMap.lookup tag (shapeVariants shape)
+
+{-| The kind of a sum one of whose values is the variant `tag` holding parts of
+    these kinds; `Nothing` when the declaration says otherwise, or when a part
+    holds the same sum, whose kind would grow with its values. -}
+sumKind :: Text -> SumShape -> Int -> [TaggedKind] -> Maybe TaggedKind
+sumKind owner shape tag kinds = do
+  (name, known) <- variantNumbered shape tag
+  if length known /= length kinds || any (mentions owner) kinds then Nothing else Just ()
+  joined <- sequence (zipWith joinKind known kinds)
+  Just (KindSum owner shape{shapeVariants = IntMap.insert tag (name, joined) (shapeVariants shape)})
+
+{-| The same sum when it is known not to be the variant `tag`. -}
+without :: Int -> SumShape -> SumShape
+without tag shape = shape{shapeVariants = IntMap.adjust (fmap (map (const KindPending))) tag (shapeVariants shape)}
+
+-- | Whether a kind is of, or holds, a value the declared type `owner` names.
+mentions :: Text -> TaggedKind -> Bool
+mentions owner kind = case kind of
+  KindArray element -> mentions owner element
+  KindOption held -> mentions owner held
+  KindTuple items -> any (mentions owner) items
+  KindRecord name fields -> name == owner || any (mentions owner . snd) fields
+  KindSum name shape -> name == owner || any (any (mentions owner) . snd) (shapeVariants shape)
+  _ -> False
 
 variantTags :: SumShape -> [Int]
-variantTags = IntMap.keys . shapeByTag
+variantTags = IntMap.keys . shapeVariants
 
 {-| How the VM runs one integer kind: widths below 64 run on the 64-bit
     operations and a range check (`specRange`), 64-bit unsigned on its own. -}
@@ -125,7 +167,7 @@ scalarKindNamed name = case Map.lookup name otherScalars of
     KindInt kind <$ intSpec kind
 
 otherScalars :: Map Text TaggedKind
-otherScalars = Map.fromList [("Bool", KindBool), ("Float", KindFloat), ("Float64", KindFloat)]
+otherScalars = Map.fromList [("Bool", KindBool), ("Char", KindChar), ("Float", KindFloat), ("Float64", KindFloat)]
 
 platformInt :: TaggedKind
 platformInt = KindInt PlatformSigned
@@ -134,6 +176,7 @@ platformInt = KindInt PlatformSigned
 isFlatKind :: TaggedKind -> Bool
 isFlatKind kind = case kind of
   KindBool -> True
+  KindChar -> True
   KindInt _ -> True
   KindFloat -> True
   _ -> False
@@ -159,9 +202,17 @@ sharesStorage kind = case kind of
 -- | Kinds a register copy duplicates entirely, so two names never share storage.
 isCopiedKind :: TaggedKind -> Bool
 isCopiedKind kind = case kind of
-  KindOption payload -> payload == KindPending || isFlatKind payload
-  KindSum _ _ -> True
+  KindOption held -> isInline [held]
+  KindSum _ shape -> all (isInline . snd) (shapeVariants shape)
   _ -> isFlatKind kind
+
+{-| Whether what a variant holds fits its slot beside the tag: nothing, or one
+    flat part. Anything else stands in storage the slot points at. -}
+isInline :: [TaggedKind] -> Bool
+isInline kinds = case kinds of
+  [] -> True
+  [kind] -> kind == KindPending || isFlatKind kind
+  _ -> False
 
 {-| Whether two scalars are one constant. Floats compare by their bits, since
     two zeros are equal and still answer differently. -}
@@ -174,35 +225,19 @@ sameScalar left right = case (left, right) of
     A float is not: two zeros differ in bits and one not-a-number does not equal itself. -}
 comparesByBits :: TaggedKind -> Bool
 comparesByBits kind = case kind of
-  KindOption payload -> payload /= KindFloat
-  KindSum _ shape -> all ((/= Just KindFloat) . snd) (shapeByTag shape)
+  KindOption held -> bitwise [held]
+  KindSum _ shape -> all (bitwise . snd) (shapeVariants shape)
   _ -> False
+ where
+  bitwise kinds = isInline kinds && KindFloat `notElem` kinds
 
 flatKindOf :: Value -> Maybe TaggedKind
 flatKindOf value = case value of
   BoolValue _ -> Just KindBool
   IntValue kind n | Just _ <- intSpec kind, integerKindFits kind n -> Just (KindInt kind)
   FloatValue Float64Width _ -> Just KindFloat
+  CharValue _ -> Just KindChar
   _ -> Nothing
-
-copiedKindOf :: CarriedSums -> Value -> Maybe TaggedKind
-copiedKindOf sums value = case value of
-  SumValue "Option" "Some" [payload] -> KindOption <$> flatKindOf payload
-  SumValue "Option" "None" [] -> Just (KindOption KindPending)
-  SumValue owner _ _ -> do
-    shape <- Map.lookup owner sums
-    if holdsVariant owner shape value then Just (KindSum owner shape) else Nothing
-  _ -> flatKindOf value
-
-{-| Whether a value is a variant of `shape` holding what the shape says. A
-    constructor not yet given its payload is not. -}
-holdsVariant :: Text -> SumShape -> Value -> Bool
-holdsVariant owner shape value = case value of
-  SumValue held name payload | held == owner -> case (variantTagged shape name, payload) of
-    (Just (_, Nothing), []) -> True
-    (Just (_, Just kind), [item]) -> flatKindOf item == Just kind
-    _ -> False
-  _ -> False
 
 {-| Whether a value is one `kind` describes, a pending part describing nothing.
     `Option`, arrays and maps that are empty are of every kind of theirs. -}
@@ -211,10 +246,12 @@ holdsKind kind value = case (kind, value) of
   (KindInt wanted, IntValue found n) -> wanted == found && integerKindFits found n
   (KindFloat, FloatValue Float64Width _) -> True
   (KindBool, BoolValue _) -> True
+  (KindChar, CharValue _) -> True
   (KindStr, StrValue _) -> True
   (KindOption _, SumValue "Option" "None" []) -> True
-  (KindOption held, SumValue "Option" "Some" [payload]) -> flatKindOf payload == Just held
-  (KindSum owner shape, _) -> holdsVariant owner shape value
+  (KindOption held, SumValue "Option" "Some" [payload]) -> holdsKind held payload
+  (KindSum owner shape, SumValue held name payload) | owner == held, Just (_, kinds) <- variantTagged shape name ->
+    length kinds == length payload && and (zipWith holdsKind kinds payload)
   (KindBytes, BytesValue _) -> True
   (KindArray element, ArrayValue items) -> all (holdsKind element) items
   (KindTuple kinds, TupleValue items) -> length kinds == length items && and (zipWith holdsKind kinds items)
@@ -230,14 +267,20 @@ holdsKind kind value = case (kind, value) of
 classifyValue :: CarriedSums -> Value -> Maybe TaggedKind
 classifyValue sums value = case value of
   OrderedMapValue entries -> do
-    keyKind <- uniform keyKindOf (map unOrdValue (Map.keys entries))
-    valueKind <- uniform flatKindOf (Map.elems entries)
+    keyKind <- uniform (keyed . nestedKindOf sums) (map unOrdValue (Map.keys entries))
+    valueKind <- uniform (nestedKindOf sums) (Map.elems entries)
     Just (KindMap keyKind valueKind)
   _ -> nestedKindOf sums value
  where
-  keyKindOf key = case flatKindOf key of
-    Just kind@(KindInt _) -> Just kind
-    _ -> Nothing
+  keyed kind = kind >>= \held -> if isKeyKind held then Just held else Nothing
+
+-- | Whether a map may be keyed by this kind: a whole number, a character or text.
+isKeyKind :: TaggedKind -> Bool
+isKeyKind kind = case kind of
+  KindInt _ -> True
+  KindChar -> True
+  KindStr -> True
+  _ -> False
 
 -- | The kind of a value that may stand inside another; a map may not.
 nestedKindOf :: CarriedSums -> Value -> Maybe TaggedKind
@@ -247,12 +290,20 @@ nestedKindOf sums value = case value of
   ArrayValue items -> KindArray <$> uniform (nestedKindOf sums) (toList items)
   RecordValue owner fields -> traverse (\(name, field) -> (name,) <$> nestedKindOf sums field) fields >>= recordKind owner
   TupleValue items | not (null items) -> KindTuple <$> traverse (nestedKindOf sums) items
-  _ -> copiedKindOf sums value
+  SumValue "Option" "Some" [payload] -> KindOption <$> nestedKindOf sums payload
+  SumValue "Option" "None" [] -> Just (KindOption KindPending)
+  SumValue owner name payload -> do
+    shape <- shapeOf sums owner
+    (tag, _) <- variantTagged shape name
+    kinds <- traverse (nestedKindOf sums) payload
+    sumKind owner shape tag kinds
+  _ -> flatKindOf value
 
--- | The kind of a record from its fields' kinds, in the order it holds them.
+{-| The kind of a record from its fields' kinds, in the order it holds them. A
+    record inside itself has none: its kind would grow with its values. -}
 recordKind :: Text -> [(Text, TaggedKind)] -> Maybe TaggedKind
 recordKind owner fields
-  | null fields = Nothing
+  | null fields || any (mentions owner . snd) fields = Nothing
   | otherwise = Just (KindRecord owner (Map.fromList [(name, (index, kind)) | (index, (name, kind)) <- zip [0 ..] fields]))
 
 {-| The one kind every item has, `KindPending` for none, `Nothing` when they
@@ -281,8 +332,12 @@ joinKind left right = case (left, right) of
   (KindRecord owner fs, KindRecord owner' gs)
     | owner == owner', Map.keys fs == Map.keys gs ->
         KindRecord owner <$> sequence (Map.intersectionWith joinField fs gs)
+  (KindSum owner a, KindSum owner' b)
+    | owner == owner', shapeTags a == shapeTags b ->
+        (\joined -> KindSum owner a{shapeVariants = joined}) <$> sequence (IntMap.intersectionWith joinVariant (shapeVariants a) (shapeVariants b))
   _ -> Nothing
  where
   joinField (i, a) (j, b)
     | i == j = (i,) <$> joinKind a b
     | otherwise = Nothing
+  joinVariant (name, as) (_, bs) = (name,) <$> sequence (zipWith joinKind as bs)

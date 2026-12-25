@@ -9,11 +9,11 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq
   , opCall, opRet
   , opMakeRecord, opGetField, opSetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet, opArrayPush
-  , opMakeVariant, opGetTag, opGetPayload
+  , opMakeVariant, opGetTag, opGetPayload, opGetVariantField
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
   , opArrayCopy, opArrayPop, opBytesAt, opStrConcat, opVariantEq
-  , opStrOf, opStrScalars, opArenaMark, opArenaReset
+  , opStrOf, opStrScalars, opStrToInt, opArenaMark, opArenaReset
   , textSigned, textUnsigned, textBool
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
@@ -145,6 +145,14 @@ opStrOf = 72
 opStrScalars = 73
 opArenaMark = 74
 opArenaReset = 75
+
+-- | A part of a variant, from the storage its slot points at.
+opGetVariantField :: Word8
+opGetVariantField = 76
+
+-- | The whole number a string spells, as an Option.
+opStrToInt :: Word8
+opStrToInt = 77
 
 -- | What the word `opStrOf` writes stands for.
 textSigned, textUnsigned, textBool :: Word16

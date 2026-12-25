@@ -1,6 +1,6 @@
 {-| @Eval.Vm.Tagged.Variant — Layer 3: building and testing the variants of an
-    Option or a carried sum. A variant is one slot: its tag and at most one
-    scalar payload. -}
+    Option, a Result or a declared sum. A variant is one slot: its tag, and
+    beside it nothing, one scalar, or where its parts stand. -}
 module Pudu.Eval.Vm.Tagged.Variant
   ( emitNone
   , emitSome
@@ -14,58 +14,71 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Evaluator, carriedSums)
-import Pudu.Eval.Vm.Tagged.Isa (opCmpEq, opJnz, opJz, opMakeVariant)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isFlatKind, variantTagged, variantTags)
+import Pudu.Eval.Vm.Tagged.Isa (opCmpEq, opJnz, opJz, opMakeRecord, opMakeVariant, opMov)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isInline, isNested, shapeOf, sumKind, variantTagged, variantTags)
 import Pudu.Eval.Vm.Tagged.State
-import Pudu.Frontend.Syntax.Located (Located)
+import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Expression)
+import Pudu.Source (Span)
 
-make :: TaggedKind -> Int -> Word16 -> TState -> Maybe Emitted
-make kind tag payload st = do
-  (rDst, st1) <- tAlloc st
-  pure (rDst, kind, tEmit Nothing opMakeVariant rDst (fromIntegral tag) payload st1)
-
-bare :: TaggedKind -> Int -> TState -> Maybe Emitted
-bare kind tag st = do
-  (rZero, st1) <- tConst (CInt 0) st
-  make kind tag rZero st1
+{-| A variant of `kind` holding `parts`, whose registers are read now. Parts that
+    do not fit the slot are laid out as a record's fields are, and the slot
+    points at them. -}
+make :: Span -> TaggedKind -> Int -> [(Word16, TaggedKind)] -> TState -> Maybe Emitted
+make sp kind tag parts st = do
+  (rHeld, st1) <- case parts of
+    [] -> tConst (CInt 0) st
+    [(reg, _)] | isInline (map snd parts) -> Just (reg, st)
+    _ -> do
+      let count = length parts
+      (base, moved) <- tAllocRun count st
+      (rParts, cur) <- tAlloc (foldl (\acc (at, (reg, _)) -> tEmit Nothing opMov (base + at) reg 0 acc) moved (zip [0 ..] parts))
+      pure (rParts, tEmit (Just sp) opMakeRecord rParts base (fromIntegral count) cur)
+  (rDst, st2) <- tAlloc st1
+  pure (rDst, kind, tEmit Nothing opMakeVariant rDst (fromIntegral tag) rHeld st2)
 
 emitSome :: Emitter -> Layout -> Located Expression -> TState -> Evaluator (Maybe Emitted)
 emitSome em layout payload st = do
   emitted <- emExpr em layout payload st
   pure $ do
-    (rPayload, kind, st1) <- emitted
-    if isFlatKind kind then make (KindOption kind) someTag rPayload st1 else Nothing
+    (rPayload, kind, st1) <- heldTwice <$> emitted
+    if isNested kind then make (locatedSpan payload) (KindOption kind) someTag [(rPayload, kind)] st1 else Nothing
 
-emitNone :: TState -> Maybe Emitted
-emitNone = bare (KindOption KindPending) noneTag
+emitNone :: Span -> TState -> Maybe Emitted
+emitNone sp = make sp (KindOption KindPending) noneTag []
 
-{-| A variant of a declared sum, given its payload or none. One the VM does not
-    carry, or a payload of another kind than declared, keeps the region out. -}
-emitVariant :: Emitter -> Layout -> Text -> Text -> Maybe (Located Expression) -> TState -> Evaluator (Maybe Emitted)
-emitVariant em layout owner label payload st = do
+{-| A variant of a sum given its parts, evaluated left to right. One the VM
+    does not carry, or a part of another kind than declared, keeps the region
+    out. -}
+emitVariant :: Emitter -> Layout -> Span -> Text -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitVariant em layout sp owner label payload st = do
   sums <- carriedSums
-  case Map.lookup owner sums >>= \shape -> (shape,) <$> variantTagged shape label of
-    Just (shape, (tag, held)) -> case (held, payload) of
-      (Nothing, Nothing) -> pure (bare (KindSum owner shape) tag st)
-      (Just kind, Just value) -> do
-        emitted <- emExpr em layout value st
-        pure $ do
-          (rPayload, found, st1) <- emitted
-          if found == kind then make (KindSum owner shape) tag rPayload st1 else Nothing
+  case shapeOf sums owner >>= \shape -> (shape,) <$> variantTagged shape label of
+    Just (shape, (tag, declared)) | length declared == length payload -> do
+      emitted <- parts payload st
+      pure $ do
+        (held, st1) <- emitted
+        kind <- sumKind owner shape tag (map snd held)
+        make sp kind tag held st1
+    _ -> pure Nothing
+ where
+  parts [] cur = pure (Just ([], cur))
+  parts (e : es) cur = do
+    emitted <- (>>= holdAcross es) <$> emExpr em layout e cur
+    case heldTwice <$> emitted of
+      Just (r, kind, cur1) | isNested kind -> fmap (\(rest, cur2) -> ((r, kind) : rest, cur2)) <$> parts es cur1
       _ -> pure Nothing
-    Nothing -> pure Nothing
 
 -- | The tags an Option's variants have.
 noneTag, someTag :: Int
 noneTag = 0
 someTag = 1
 
-{-| The tag and payload of the variant a kind has under this name; the owner is
+{-| The tag and parts of the variant a kind has under this name; the owner is
     the name a dotted constructor symbol spells first. -}
-variantIn :: TaggedKind -> Maybe (Text, Text -> Maybe (Int, Maybe TaggedKind))
+variantIn :: TaggedKind -> Maybe (Text, Text -> Maybe (Int, [TaggedKind]))
 variantIn kind = case kind of
-  KindOption payload -> Just ("Option", (`Map.lookup` Map.fromList [("None", (noneTag, Nothing)), ("Some", (someTag, Just payload))]))
+  KindOption payload -> Just ("Option", (`Map.lookup` Map.fromList [("None", (noneTag, [])), ("Some", (someTag, [payload]))]))
   KindSum owner shape -> Just (owner, variantTagged shape)
   _ -> Nothing
 

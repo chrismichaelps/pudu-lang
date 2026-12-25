@@ -13,6 +13,12 @@ tags: [changelog]
 - A value is packed with everything behind it. A long text is read where it lies, and a long value that a loop only carries is answered as itself rather than rebuilt. A long array inside a record or tuple is packed once per run, and up to 32 arrays are kept per run, where 8 were kept before. See [[Eval Vm Tagged Pack]], [[Eval Vm Tagged Inputs]] and [[Eval Vm Tagged Run]]. refs #1379
 - The coverage spec's `agrees` fails for a program the checker rejects, and older test programs that never compiled were repaired. A new spec covers nested values. See [[Eval Vm Coverage Tests]] and [[Test Eval Nested Values]]. refs #1379
 
+- A variant may hold several parts, and parts that do not fit its slot are stored behind it, so a loop can carry a `Result`, a sum with a tuple, or a variant with several parts. A sum that holds itself stays on the evaluator. See [[Eval Vm Tagged Variant]] and [[Eval Vm Tagged Pack]]. refs #1379
+- `match`, `if let` and `let` take apart nested patterns: variants with any number of parts, tuples, records, alternatives, literals and ranges. An arm for a variant that no value here is, is not lowered. See [[Eval Vm Tagged Branch]]. refs #1379
+- `value?` on an `Option` or a `Result` is lowered: the held part is read only for `Some` or `Ok`, and any other value is answered from the body. See [[Eval Vm Tagged Branch]] and [[Eval Vm Tagged Call]]. refs #1379
+- A `Char` has a kind of its own and compares as its code point. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged Arith]]. refs #1379
+- A new opcode, GET_VARIANT_FIELD, reads a part of a variant from the storage behind its slot in the C interpreter and the generated code. The runtime revision is 27. See [[Eval Vm Tagged Isa]] and [[pudu-vm-isa]]. refs #1379
+
 Measured per item on the register engine, in nanoseconds, before and after:
 
 | Workload | Before | After |
@@ -21,6 +27,12 @@ Measured per item on the register engine, in nanoseconds, before and after:
 | Matrix product, inner step | 520 | 4 |
 | Collecting names | 404 | 60 |
 | Rebuilding records | 1101 | 130 |
+| Shape area | 466 | 3 |
+| Keyword match | 340 | 9 |
+| Result with `?` | 1510 | 115 |
+| Reading text by character | 1500 | 205 |
+| Characters of a text | 460 | 64 |
+| Carrying a tuple | 483 | 41 |
 
 Each row is one item of its workload. refs #1379
 

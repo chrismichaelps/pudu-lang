@@ -147,3 +147,9 @@ of any other kind is not lowered and falls back.
 ## Str.length() (#1360)
 
 `Str.length()` lowers to STR_SCALARS (73), which counts the characters of the text through the arena's count cache. A loop that tests an index against `text.length()` counts the text once. See [[pudu-vm-text]] and [[Eval Vm Tagged Text]].
+
+## Variant parts
+
+- A record kind is made by `recordKind`, which refuses a record whose field holds the same record type. Such a record stays on the evaluator.
+- A field assignment is accepted only when the assigned kind is nested and does not mention the record's own type.
+- `Result` is a built-in sum whose `Ok` and `Err` parts are pending until a value shows their kinds.

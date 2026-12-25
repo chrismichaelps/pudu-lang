@@ -56,7 +56,7 @@ import Pudu.Eval.Value
   , ForeignSlot (..)
   , Value (..)
   )
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind, scalarKindNamed, sumShape)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), scalarKindNamed, sumShape)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree
@@ -633,13 +633,17 @@ installVariants namespace typeText (Located _ definition) = case definition of
     let name = locatedValue (variantName variant)
      in (name, SumValue owner name [])
 
-{-| A variant as the register VM carries it: its name with nothing, or with the
-    one scalar it holds. -}
-carriedVariant :: Located Variant -> Maybe (Text, Maybe TaggedKind)
+{-| A variant as the register VM carries it: its name with the kinds of what it
+    holds, those the declaration does not write as a scalar left pending. -}
+carriedVariant :: Located Variant -> Maybe (Text, [TaggedKind])
 carriedVariant (Located _ variant) = (locatedValue (variantName variant),) <$> case variantPayload variant of
-  UnitPayload -> Just Nothing
-  TuplePayload [Located _ (NamedType (ModuleName (name :| [])) [])] -> Just <$> scalarKindNamed name
-  _ -> Nothing
+  UnitPayload -> Just []
+  TuplePayload parts -> Just (map partKind parts)
+  RecordPayload _ -> Nothing
+ where
+  partKind (Located _ syntax) = case syntax of
+    NamedType (ModuleName (name :| [])) [] | Just kind <- scalarKindNamed name -> kind
+    _ -> KindPending
 
 initializeDeclaration :: Evaluate -> Map Text Value -> Located Declaration -> Evaluator ()
 initializeDeclaration evaluateWith folded (Located _ declaration) = case declaration of

@@ -351,12 +351,19 @@ int32_t pudu_vm_exec_tagged_interp(
     const int32_t * running,
     int32_t * restrict fault_pc);
 
-static inline pudu_val_t pudu_val_option(const pudu_map_slot_t *found) {
-  pudu_val_t v;
-  v.kind = PUDU_VAL_VARIANT;
-  v.len  = found ? 1U : 0U;
-  v.as.i = found ? found->val.as.i : 0;
-  return v;
+/* A map's answer as an Option. A value that is not one word stands in storage
+   of its own, since the entry may be written or moved while the answer is held. */
+static inline pudu_vm_fault_t pudu_val_option(pudu_arena_t *arena, const pudu_map_slot_t *found, pudu_val_t *out) {
+  out->kind = PUDU_VAL_VARIANT;
+  out->len  = found ? 1U : 0U;
+  out->as.i = 0;
+  if (!found) return PUDU_VM_OK;
+  if (found->val.kind <= PUDU_VAL_FLOAT) { out->as.i = found->val.as.i; return PUDU_VM_OK; }
+  pudu_val_t *held = (pudu_val_t *)pudu_arena_alloc(arena, sizeof *held);
+  if (PUDU_UNLIKELY(!held)) return PUDU_VM_OOM;
+  *held = found->val;
+  out->as.items = held;
+  return PUDU_VM_OK;
 }
 
 static inline pudu_val_t pudu_val_bytes_at(const pudu_val_t *bytes, int64_t idx) {
@@ -427,9 +434,10 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
     case PUDU_OP_MAP_CONTAINS: {
       if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_MAP)) return PUDU_VM_BAD_OP;
       pudu_map_slot_t *found;
-      pudu_vm_fault_t st = pudu_map_lookup(arena, fr[s1].as.map, fr[s2].as.i, &found);
+      pudu_vm_fault_t st = pudu_map_lookup(arena, fr[s1].as.map, &fr[s2], &found);
       if (PUDU_UNLIKELY(st != PUDU_VM_OK)) return st;
-      fr[dst] = PUDU_DECODE_OP(insn) == PUDU_OP_MAP_GET ? pudu_val_option(found) : pudu_val_bool(found != NULL);
+      if (PUDU_DECODE_OP(insn) == PUDU_OP_MAP_GET) return pudu_val_option(arena, found, &fr[dst]);
+      fr[dst] = pudu_val_bool(found != NULL);
       return PUDU_VM_OK;
     }
     case PUDU_OP_MAP_INSERT:
@@ -437,8 +445,8 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
       pudu_val_t *m = &fr[dst];
       if (PUDU_UNLIKELY(m->kind != PUDU_VAL_MAP)) return PUDU_VM_BAD_OP;
       pudu_vm_fault_t st = PUDU_DECODE_OP(insn) == PUDU_OP_MAP_INSERT
-        ? pudu_map_insert(arena, m->as.map, fr[s1].as.i, fr[s2])
-        : pudu_map_remove(arena, m->as.map, fr[s1].as.i);
+        ? pudu_map_insert(arena, m->as.map, &fr[s1], fr[s2])
+        : pudu_map_remove(arena, m->as.map, &fr[s1]);
       if (PUDU_UNLIKELY(st != PUDU_VM_OK)) return st;
       m->len = m->as.map->count;
       return PUDU_VM_OK;
@@ -485,6 +493,14 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
     case PUDU_OP_STR_SCALARS:
       if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
       fr[dst] = pudu_val_int(pudu_text_scalars(arena, fr[s1].as.bytes, fr[s1].len));
+      return PUDU_VM_OK;
+    case PUDU_OP_STR_TO_INT:
+      if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
+      fr[dst] = pudu_val_whole(fr[s1].as.bytes, fr[s1].len);
+      return PUDU_VM_OK;
+    case PUDU_OP_GET_VARIANT_FIELD:
+      if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_VARIANT)) return PUDU_VM_BAD_OP;
+      fr[dst] = fr[s1].as.items[s2];
       return PUDU_VM_OK;
     case PUDU_OP_ARENA_MARK:
       fr[dst] = pudu_val_int((int64_t)pudu_arena_mark(arena));
@@ -593,7 +609,8 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 63..66 */
     &&t_extended, &&t_extended, &&t_extended,               /* 67..69 */
     &&t_bytes_at, &&t_variant_eq,                           /* 70..71 */
-    &&t_extended, &&t_extended, &&t_extended, &&t_extended  /* 72..75 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 72..75 */
+    &&t_extended, &&t_extended                              /* 76..77 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

@@ -29,10 +29,16 @@ spec table, value classification, and the join that merges two kinds. It imports
 | `isNested` | function | whether a kind may stand inside a record, tuple or array; a map may not |
 | `sharesStorage` | function | whether a kind's storage is written in place, so a second holder must be known |
 | `nestedKindOf` | function | the kind of a value that may stand inside another |
-| `recordKind` | function | the kind of a record from its fields' kinds, in the order they are held |
+| `recordKind` | function | the kind of a record from its fields' kinds, in the order they are held; refuses a record that holds its own type |
+| `shapeOf` | function | the shape of a declared sum by its owner, or of the built-in `Result` |
+| `sumKind` | function | the kind of a sum from one variant's parts; refuses a part that holds the same sum |
+| `without` | function | a sum's shape with one variant's parts forgotten, so they are pending |
+| `mentions` | function | whether a kind is of, or holds, the declared type a name gives |
+| `isInline` | function | whether a variant's parts fit its slot: none, one flat part, or one pending part |
+| `KindChar` | constructor | `Char`, compared as its code point |
 
 Existing kinds `KindFloat`, `KindBool`, `KindStr`, `KindBytes`, `KindArray`, `KindRecord`, and `KindTuple`
-are unchanged.
+are unchanged. `KindChar` is new.
 
 ## Integer specs
 
@@ -46,6 +52,10 @@ region that touches them is refused at plan time.
 `KindPending` marks a part whose kind is still open: the element of an empty array, the payload of
 `None`, and the key and value of an empty map. The first push, insert, or assignment that fixes the part
 replaces it through `joinKind`.
+
+A variant's parts follow the same rule. A part the declaration does not write as a scalar is pending until a value
+of that variant shows its kind. A variant with a pending part is not one a value here holds, so a `match` arm for it is
+never run (see [[Eval Vm Tagged Branch]]).
 
 ## Join
 
@@ -61,6 +71,8 @@ join that fails rejects the region.
 - `holdsKind` compares a value with a kind and does not build the value's own kind.
 - `isNested` and `sharesStorage` are the only tests of whether a kind may stand inside another or is written in place.
 - `classifyValue` gives a map its kind from its keys and values, and every other value the kind `nestedKindOf` gives it.
+- `sumKind` refuses a part that holds the same sum, since the kind of such a sum would grow with each value.
+- `isInline` decides the layout of a variant's parts. A variant whose parts do not fit the slot stores them behind it.
 
 ## Dependencies and consumers
 
@@ -104,6 +116,10 @@ Resolved 2026-12-25.
 
 - **Q:** Why may a map not stand inside another value? **A:** A lookup may index a map in place. A second holder of the same table would see that change without a write the plan could account for, so a map is refused wherever a value would nest it.
 
+Resolved 2026-12-25.
+
+- **Q:** Why may a variant hold more than one part when a slot has one payload word? **A:** The parts that fit the slot stay in it. Any other parts are laid out behind the slot as a record, and the slot points at them. A part whose kind the declaration does not give is pending until a value shows it, so a sum's kind comes from its values as well as its declaration.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
@@ -125,10 +141,10 @@ records therefore gets a kind and runs in the tagged VM. Text and bytes classify
 
 ## Carried sums (#1351)
 
-- A sum is carried when every variant holds nothing or exactly one positional scalar: `Bool`, an integer of 64 bits or fewer, or `Float`. Any other sum stays in the evaluator.
-- `KindSum owner variants` names the declaration's variants in order, each with its payload kind or none. The tag of a variant is its position in that order.
-- Classifying a value reads the carried-sum table and refuses a value whose payload does not match the kind the table gives it.
-- An array of a sum is checked element by element, because a sum's variants do not share one payload kind.
+- A sum is carried when the parts of each variant are kinds the VM carries. A part the declaration writes as a scalar, `Bool`, `Char`, an integer of 64 bits or fewer, or `Float`, has that kind. Any other part is pending until a value shows its kind. A variant with named fields, and a sum that holds itself, stay in the evaluator.
+- `KindSum owner variants` names the declaration's variants in order, each with the kinds of its parts. The tag of a variant is its position in that order.
+- Classifying a value reads the carried-sum table and refuses a value whose parts do not match the kinds the table gives them.
+- An array of a sum is checked element by element, because a sum's variants do not share one set of part kinds.
 
 ## Nested kinds
 

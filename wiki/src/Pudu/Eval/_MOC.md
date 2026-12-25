@@ -106,6 +106,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Test Eval Body Scope]] — a called body reads its names in the scope that declares it, with the VM on and off (#1353).
 - [[Test Eval Whole Slot]] — a loop that moves a value with a length or tag moves its header with its payload, against the evaluator and the interpreter.
 - [[Test Eval Nested Values]] — loops over arrays, records and tuples that hold one another, against the evaluator.
+- [[Test Eval Variant Values]] — variants with several parts, `Result` with `?`, nested patterns, and values that hold their own type, against the evaluator.
 - [[Test Eval Shared Storage]] — names that share one array or record inside a loop never see each other's writes, against the evaluator.
 - [[Eval Vm Residency Tests]] — every corpus loop runs inside a register VM; shapes that do not are listed in `knownGaps` (#1212).
 - [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.

@@ -115,3 +115,9 @@ Resolved 2026-12-25, refs #1358.
 ## display and show (#1360)
 
 A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.
+
+## Variant parts
+
+- `value?` lowers through `emitTry` in [[Eval Vm Tagged Branch]], and a `let` with a pattern lowers through `emitLetPattern`. If either does not lower, the block is refused.
+- A `Char` literal is an integer constant of kind `KindChar`.
+- `None`, `Some(e)`, and a declared sum's constructors, with or without parts, are built by [[Eval Vm Tagged Variant]].

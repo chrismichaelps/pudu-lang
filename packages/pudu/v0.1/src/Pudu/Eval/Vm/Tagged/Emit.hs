@@ -5,6 +5,7 @@
     run. -}
 module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 
+import Data.Char (ord)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -42,6 +43,7 @@ literalConst :: Located Expression -> Evaluator (Maybe (TaggedConst, TaggedKind)
 literalConst (Located sp expr) = case expr of
   LiteralExpression (Tree.BoolValue b) -> pure (scalarConst (BoolValue b))
   LiteralExpression (Tree.StringValue txt) -> pure (scalarConst (StrValue txt))
+  LiteralExpression (Tree.CharValue c) -> pure (scalarConst (CharValue c))
   LiteralExpression (Tree.FloatValue raw) -> pure $ case parseFloatLiteral raw of
     Just ParsedFloat{parsedFloatFits = True, parsedFloatWidth = Float64Width, parsedFloatValue = d} -> scalarConst (FloatValue Float64Width d)
     _ -> Nothing
@@ -56,6 +58,7 @@ scalarConst :: Value -> Maybe (TaggedConst, TaggedKind)
 scalarConst value = case value of
   BoolValue b -> Just (CBool b, KindBool)
   StrValue text -> Just (CStr text, KindStr)
+  CharValue c -> Just (CInt (fromIntegral (ord c)), KindChar)
   FloatValue Float64Width d -> Just (CFloat (castDoubleToWord64 d), KindFloat)
   IntValue kind n | Just _ <- intSpec kind, integerKindFits kind n -> Just (CInt (fromInteger n), KindInt kind)
   _ -> Nothing
@@ -74,11 +77,11 @@ emitExpr layout located@(Located sp expr) st = case expr of
   NameExpression (nm :| []) -> case Map.lookup nm layout of
     Just entry -> pure (Just (fromIntegral (fst entry), kindOf st entry, st))
     Nothing
-      | nm == "None" -> pure (emitNone st)
+      | nm == "None" -> pure (emitNone sp st)
       | otherwise -> do
           found <- lookupName nm
           case found of
-            Just (SumValue owner label []) -> emitVariant emitter layout owner label Nothing st
+            Just (SumValue owner label []) -> emitVariant emitter layout sp owner label [] st
             Just value | tScoped st -> pure $ do
               (c, kind) <- scalarConst value
               constant c kind st{tInlined = Held nm value : tInlined st}
@@ -96,10 +99,10 @@ emitExpr layout located@(Located sp expr) st = case expr of
     | not (Map.member "Some" layout) -> emitSome emitter layout payload st
   CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| ["Option", "Some"])) [])) [payload] ->
     emitSome emitter layout payload st
-  RecordExpression (ModuleName ("::constructor::" :| ["Option", "None"])) [] -> pure (emitNone st)
-  CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [])) [payload] ->
-    emitVariant emitter layout owner label (Just payload) st
-  RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [] -> emitVariant emitter layout owner label Nothing st
+  RecordExpression (ModuleName ("::constructor::" :| ["Option", "None"])) [] -> pure (emitNone sp st)
+  CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [])) payload ->
+    emitVariant emitter layout sp owner label payload st
+  RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [] -> emitVariant emitter layout sp owner label [] st
   CallExpression (Located _ (MemberExpression (Located _ (NameExpression (owner :| []))) (Located _ method))) args
     | tInlineDepth st > 0, namesOwner owner, not (Map.member owner layout) -> do
         found <- qualifiedName owner method
@@ -119,6 +122,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
   MatchExpression scrutinee arms -> emitMatchValue emitter layout sp scrutinee arms st
   IfLetExpression pattern scrutinee body (Just other) -> emitIfLetValue emitter layout sp pattern scrutinee body other st
   BlockExpression blk -> emitBlockVal layout blk st
+  TryExpression value -> emitTry emitter layout value st
   UnaryExpression "&" inner -> emitExpr layout inner st
   UnaryExpression "*" inner -> emitExpr layout inner st
   UnaryExpression op inner -> do
@@ -206,6 +210,9 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
               Just (rSlot, st2) ->
                 let st3 = borrow [rSlot, rVal] (tEmit Nothing opMov rSlot rVal 0 st2)
                  in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
+    LetPatternStatement _ pattern _ rhs -> do
+      bound <- emitLetPattern emitter lay pattern rhs cur
+      maybe (pure Nothing) (\(lay1, st1) -> go lay1 st1 rest) bound
     _ -> pure Nothing
   jumpOut record cur = record (tEmit Nothing opJmp 0 0 0 cur) (tPc cur)
 

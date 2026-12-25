@@ -361,3 +361,7 @@ Resolved Grill Log: the binding is made with the other builtins, so a callable r
 ## Carried sums (#1351)
 
 - Installing a type's variants works out its carried-sum table once and stores it in `Fixed` as `fixedCarriedSums`. Classification reads that table and never rebuilds it.
+
+## Variant parts
+
+- `carriedVariant` records every variant of a declared sum with positional parts. A part the declaration writes as a scalar has that kind, and any other part is pending. A variant with named fields is not carried.
