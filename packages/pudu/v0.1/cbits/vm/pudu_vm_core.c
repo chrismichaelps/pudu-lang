@@ -34,6 +34,7 @@ extern int32_t pudu_vm_jit_exec(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc);
 
 extern int32_t pudu_vm_jit_exec_call(
@@ -42,35 +43,41 @@ extern int32_t pudu_vm_jit_exec_call(
     uint32_t reg_cap,
     uint32_t max_depth,
     uint32_t arity,
+    int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc);
 
 extern int32_t pudu_vm_jit_exec_tagged(
     const uint64_t * restrict code,
     void * restrict vals,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc);
 
 int32_t pudu_vm_exec_interp(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc);
 
 int32_t pudu_vm_exec(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
-  int32_t jit_res = pudu_vm_jit_exec(code, regs, limit, fault_pc);
+  int32_t jit_res = pudu_vm_jit_exec(code, regs, limit, running, fault_pc);
   if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
-  return pudu_vm_exec_interp(code, regs, limit, fault_pc);
+  return pudu_vm_exec_interp(code, regs, limit, running, fault_pc);
 }
 
 int32_t pudu_vm_exec_interp(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
 
@@ -219,7 +226,7 @@ op_jmp:
   DISPATCH();
 
 op_loop_back:
-  if (PUDU_UNLIKELY(limit >= 0 && ++iters > limit)) {
+  if (PUDU_UNLIKELY(pudu_vm_spent(&iters, limit, running))) {
     *fault_pc = FAULT_PC();
     return PUDU_VM_STEP_LIMIT;
   }
@@ -318,7 +325,7 @@ op_shr: {
       case PUDU_OP_JNZ:    if (regs[PUDU_DECODE_SRC1(insn)] != 0) pc = PUDU_DECODE_SRC2(insn); break;
       case PUDU_OP_JMP:    pc = PUDU_DECODE_SRC2(insn); break;
       case PUDU_OP_LOOP_BACK:
-        if (limit >= 0 && ++iters > limit) { *fault_pc = (int32_t)(pc - 1); return PUDU_VM_STEP_LIMIT; }
+        if (pudu_vm_spent(&iters, limit, running)) { *fault_pc = (int32_t)(pc - 1); return PUDU_VM_STEP_LIMIT; }
         pc = PUDU_DECODE_SRC2(insn);
         break;
       case PUDU_OP_BIT_AND: regs[PUDU_DECODE_DST(insn)] = regs[PUDU_DECODE_SRC1(insn)] & regs[PUDU_DECODE_SRC2(insn)]; break;
@@ -340,6 +347,7 @@ int32_t pudu_vm_exec_tagged_interp(
     uint8_t * restrict arena_buf,
     size_t arena_cap,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc);
 
 static inline pudu_val_t pudu_val_option(const pudu_map_slot_t *found) {
@@ -471,11 +479,12 @@ int32_t pudu_vm_exec_tagged(
     uint8_t * restrict arena_buf,
     size_t arena_cap,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
-  int32_t jit_res = pudu_vm_jit_exec_tagged(code, (void *)vals, limit, fault_pc);
+  int32_t jit_res = pudu_vm_jit_exec_tagged(code, (void *)vals, limit, running, fault_pc);
   if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
-  return pudu_vm_exec_tagged_interp(code, vals, val_cap, arena_buf, arena_cap, limit, fault_pc);
+  return pudu_vm_exec_tagged_interp(code, vals, val_cap, arena_buf, arena_cap, limit, running, fault_pc);
 }
 
 int32_t pudu_vm_exec_tagged_interp(
@@ -485,6 +494,7 @@ int32_t pudu_vm_exec_tagged_interp(
     uint8_t * restrict arena_buf,
     size_t arena_cap,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
 
@@ -627,7 +637,7 @@ t_jz:     if (fr[PUDU_DECODE_SRC1(insn)].as.i == 0) p = code + PUDU_DECODE_SRC2(
 t_jnz:    if (fr[PUDU_DECODE_SRC1(insn)].as.i != 0) p = code + PUDU_DECODE_SRC2(insn); TDISPATCH();
 t_jmp:    p = code + PUDU_DECODE_SRC2(insn); TDISPATCH();
 t_loop_back:
-  if (PUDU_UNLIKELY(limit >= 0 && ++iters > limit)) { *fault_pc = TFAULT(); return PUDU_VM_STEP_LIMIT; }
+  if (PUDU_UNLIKELY(pudu_vm_spent(&iters, limit, running))) { *fault_pc = TFAULT(); return PUDU_VM_STEP_LIMIT; }
   p = code + PUDU_DECODE_SRC2(insn);
   TDISPATCH();
 t_bit_and: fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i & fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
@@ -648,6 +658,7 @@ t_call: {
   /* Every frame is `stride` registers wide, so the callee's window must fit whole. */
   uint32_t stride = (uint32_t)PUDU_DECODE_SRC1(insn);
   uint32_t new_base = base + stride;
+  if (PUDU_UNLIKELY(pudu_vm_spent(&iters, limit, running))) { *fault_pc = TFAULT(); return PUDU_VM_STEP_LIMIT; }
   if (PUDU_UNLIKELY(new_base + stride > val_cap)) { *fault_pc = TFAULT(); return PUDU_VM_STACK_OVERFLOW; }
   pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, PUDU_DECODE_DST(insn));
   if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return (int32_t)st; }
@@ -657,6 +668,7 @@ t_call: {
   TDISPATCH();
 }
 t_tailcall:
+  if (PUDU_UNLIKELY(pudu_vm_spent(&iters, limit, running))) { *fault_pc = TFAULT(); return PUDU_VM_STEP_LIMIT; }
   p = code + PUDU_DECODE_SRC2(insn);
   TDISPATCH();
 t_ret: {
@@ -802,11 +814,12 @@ t_extended: {
       case PUDU_OP_JNZ:    if (fr[s1].as.i != 0) p = code + s2; break;
       case PUDU_OP_JMP:    p = code + s2; break;
       case PUDU_OP_LOOP_BACK:
-        if (limit >= 0 && ++iters > limit) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STEP_LIMIT; }
+        if (pudu_vm_spent(&iters, limit, running)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STEP_LIMIT; }
         p = code + s2;
         break;
       case PUDU_OP_CALL: {
         uint32_t new_base = base + (uint32_t)s1;
+        if (pudu_vm_spent(&iters, limit, running)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STEP_LIMIT; }
         if (new_base + (uint32_t)s1 > val_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
         pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, dst);
         if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st; }
@@ -814,7 +827,10 @@ t_extended: {
         p = code + s2;
         break;
       }
-      case PUDU_OP_TAILCALL: p = code + s2; break;
+      case PUDU_OP_TAILCALL:
+        if (pudu_vm_spent(&iters, limit, running)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STEP_LIMIT; }
+        p = code + s2;
+        break;
       case PUDU_OP_RET: {
         pudu_val_t ret_val = fr[s1];
         pudu_vm_frame_t frame;
@@ -931,6 +947,8 @@ int32_t pudu_vm_exec_call_interp(
     uint32_t reg_cap,
     uint32_t max_depth,
     uint32_t arity,
+    int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc);
 
 int32_t pudu_vm_exec_call(
@@ -939,13 +957,15 @@ int32_t pudu_vm_exec_call(
     uint32_t reg_cap,
     uint32_t max_depth,
     uint32_t arity,
+    int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
   if (max_depth > PUDU_VM_MAX_FRAMES) max_depth = PUDU_VM_MAX_FRAMES;
 
-  int32_t jit_res = pudu_vm_jit_exec_call(code, regs, reg_cap, max_depth, arity, fault_pc);
+  int32_t jit_res = pudu_vm_jit_exec_call(code, regs, reg_cap, max_depth, arity, limit, running, fault_pc);
   if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
-  return pudu_vm_exec_call_interp(code, regs, reg_cap, max_depth, arity, fault_pc);
+  return pudu_vm_exec_call_interp(code, regs, reg_cap, max_depth, arity, limit, running, fault_pc);
 }
 
 int32_t pudu_vm_exec_call_interp(
@@ -954,6 +974,8 @@ int32_t pudu_vm_exec_call_interp(
     uint32_t reg_cap,
     uint32_t max_depth,
     uint32_t arity,
+    int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
   if (max_depth > PUDU_VM_MAX_FRAMES) max_depth = PUDU_VM_MAX_FRAMES;
@@ -973,6 +995,7 @@ int32_t pudu_vm_exec_call_interp(
   const uint64_t * restrict p = code;
   uint32_t base = 0;
   int64_t * restrict fr = regs;
+  int64_t calls = 0;
   uint64_t insn;
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -1084,6 +1107,10 @@ c_shr:     fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] >> ((uint64_t)
 c_call: {
   uint32_t stride = (uint32_t)PUDU_DECODE_SRC1(insn);
   uint32_t new_base = base + stride;
+  if (PUDU_UNLIKELY(pudu_vm_spent(&calls, limit, running))) {
+    *fault_pc = CFAULT();
+    return PUDU_VM_STEP_LIMIT;
+  }
   if (PUDU_UNLIKELY(stack.depth >= max_depth || new_base + stride > reg_cap)) {
     *fault_pc = CFAULT();
     return PUDU_VM_STACK_OVERFLOW;
@@ -1177,6 +1204,7 @@ c_bad:
       case PUDU_OP_CALL: {
         uint32_t stride = (uint32_t)s1;
         uint32_t new_base = base + stride;
+        if (pudu_vm_spent(&calls, limit, running)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STEP_LIMIT; }
         if (stack.depth >= max_depth || new_base + stride > reg_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
         pudu_vm_stack_push(&stack, p, base, dst);
         base = new_base;

@@ -210,3 +210,9 @@ method-local parameters remain real parameters and publish ordinary selections.
 When a selected method's receiver type is not a reference, the call records the receiver span as by-value through `recordMethodReceiver`; a reference receiver is recorded as a read. The ownership walk reads this map to decide whether a call moves its receiver.
 
 Resolved Grill Log: only the selected method's instantiated `self` type decides; the written callee spelling and the receiver's shape do not.
+
+## Callee receiver span (#1255, #1256)
+
+A callee member keeps its receiver's span, so a queued method records how it takes its receiver when the receiver's type settles later.
+
+Resolved Grill Log. The span is kept with the member rather than recomputed at settling, since the receiver's written place is the only evidence of how it is taken.

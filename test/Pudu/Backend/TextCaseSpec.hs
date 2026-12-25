@@ -44,7 +44,7 @@ testScalars = do
     Just cc -> withSystemTempDirectory "pudu-text-case" $ \root -> do
       let source = root </> "case.c"
           binary = root </> "case"
-      TextIO.writeFile source (Text.unlines (selected ["prelude", "text_literal", "text_to_upper", "text_to_lower", "text_trim"] <> driver))
+      TextIO.writeFile source (Text.unlines (selected ["prelude", "share", "text_literal", "text_to_upper", "text_to_lower", "text_trim"] <> driver))
       (built, output, errors) <- readProcessWithExitCode cc
         ["-std=c11", "-pedantic", "-O2", "-Wall", "-Wextra", "-Werror", source, "-o", binary] ""
       if built /= ExitSuccess || not (null output && null errors)
