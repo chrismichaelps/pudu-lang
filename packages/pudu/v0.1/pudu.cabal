@@ -205,6 +205,7 @@ library
     Pudu.Package.Concurrent
     Pudu.Package.Credentials
     Pudu.Package.Digest
+    Pudu.Package.Expand
     Pudu.Package.Git
     Pudu.Package.GitHubIndex
     Pudu.Package.Http
@@ -435,6 +436,8 @@ library
     Pudu.Compiler.Lower.Types
     Pudu.Compiler.Manifest
     Pudu.Compiler.Program
+    Pudu.Compiler.Program.Kept
+    Pudu.Compiler.Program.Templates
     Pudu.Compiler.Product
     Pudu.Compiler.Verdict
     Pudu.Core

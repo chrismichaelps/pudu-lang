@@ -596,6 +596,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[Uses Lru Cache Prefix Trie All]]
 - [[Uses Mail]]
 - [[Uses Map All]]
+- [[Uses Math Range]]
 - [[Uses Md Span]]
 - [[Uses Memory]]
 - [[Uses Metrics]]
