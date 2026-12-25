@@ -36,6 +36,7 @@ bundleOf :: ModuleName -> Map ModuleName Source -> Text -> [(Text, ByteString)] 
 writeBundled :: FilePath -> Bundle -> IO ()
 attachedBundle :: IO (Maybe Bundle)
 materialise :: FilePath -> Bundle -> IO FilePath
+showsWindow :: Bundle -> Bool
 ```
 
 - `bundleOf` constructs a deterministic bundle from discovered module sources, sorting modules by name.
@@ -54,11 +55,14 @@ materialise :: FilePath -> Bundle -> IO FilePath
   for a 22-module program); a runtime from other sources receives none and the build says so.
 - `materialise` unpacks bundled modules into a target directory, validating module names and structure,
   and returns the entry module's path.
+- `showsWindow` answers whether the bundle carries the `Std.Desktop.Webview` module, the module every
+  window goes through. `runBundled` in [[Pudu CLI]] asks [[Eval Collection]] for a small allocation area
+  before it does any other work when it does.
 
 ### Governance
 
 - The executable trailer uses a fixed marker (`\n--pudu-bundle--\n`) and fixed-width 16-digit byte count,
-  enabling O(1) trailer probing without reading the whole binary.
+  so a probe reads only the last bytes of the file and never scans the whole binary.
 - Materialisation validates all module names against valid identifier segment rules, rejects duplicates,
   and requires the declared entry module to be present, preventing arbitrary path traversal.
 - Module materialisation writes files only if not already present.
@@ -114,6 +118,11 @@ runtime unmodified and sign it, which an executable with data after its image ca
   bytes so a runtime for another platform can be asked. Dropping them made every cross-built
   serverless function re-check every module on every cold start. _Rejected:_ accepting products on
   the version alone; running the runtime to ask it.
+- **Q:** Why detect a window by the module rather than by its calls? **A:** A program can put a window
+  on the screen only through `Std.Desktop.Webview`, so the module's presence answers the question
+  without reading the program. _Consequence:_ a program that carries the module and never opens a
+  window pays the startup request once. _Rejected:_ scanning the modules for calls into the window
+  adapter.
 
 ## Referenced by
 

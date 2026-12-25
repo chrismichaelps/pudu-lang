@@ -35,11 +35,29 @@ and `devtools-toggle`, `devtools-state`, `print` and `clear-data` for views.
 - **Q:** Why a native message handler for dragging when everything else goes through the `pudu`
   scheme? **A:** The native channel avoids the additional program pump, but delivery may still be
   delayed; the handler validates the current native press and ignores messages outside it.
+- **Q:** Why key-value coding and not a public API? **A:** The two preferences are the ones WebKit reads
+  for hidden-page throttling and suppression, and no public interface sets them. A failure is reported,
+  not assumed.
+- **Q:** Why does a release take effect only at the next hide? **A:** WebKit reads the preferences when
+  a page becomes hidden, so a page already hidden keeps the setting it started with.
 
 ## Dependencies and consumers
 
 Uses [[Pudu Webview macOS Host]]; dispatched from [[Pudu Webview macOS Adapter]] and
 [[Pudu Webview macOS View]].
+
+## Keeping pages active (#1304)
+
+- `keep-active` is accepted by the flag set with the `0` or `1` shape. It sets `keepsActive` on the
+  window and then, for each view of the window that has a WebKit view, calls
+  `pudu_webview_keep_active`. A refusal sets the host's failure text and answers Unsupported.
+- `pudu_webview_keep_active` sets `hiddenPageDOMTimerThrottlingEnabled` and
+  `pageVisibilityBasedProcessSuppressionEnabled` to the negation of the flag. The keys are set through
+  key-value coding inside an exception handler, so a system without them returns NO.
+- A view created for a window that keeps its pages active sets the same keys when it is realized; see
+  [[pudu-webview-macos-view]].
+- A change to the flag takes effect the next time the window is hidden. A view already hidden keeps the
+  setting it started with.
 
 ## Referenced by
 

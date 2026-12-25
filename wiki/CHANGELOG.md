@@ -5,6 +5,19 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A window nobody can see idles (#1304)
+
+- A page in a hidden or minimised window idles. macOS and Linux do this in their engines; on Windows the adapter now tells each view whether it is seen and asks it for low memory use when it is not. A view the program hides stays hidden when its window is shown. See [[Desktop WebView Applications]], [[Pudu Webview Windows Control]] and [[Pudu Webview Windows View]].
+- `Window.setKeepActive(window, wanted)` (`@since("0.1.6")`), `WindowPlan.keepActive` and the bridge's `setKeepActive` keep a window's pages running while it is hidden or minimised. Linux answers Unsupported for `1`. On macOS a release takes effect the next time the window is hidden. See [[Std Desktop Window]], [[Std Desktop App]], [[Std Desktop Bridge]] and [[Pudu Webview macOS Window]].
+- Measured on macOS over 3 seconds: a shown page ran 253 timers and 182 frames, a hidden one 3 and 0, a minimised one 3 and 0, and a hidden one with keep-active 253 and 182. [[Webview Idle Harness]] checks this on macOS, Linux and Windows in [[Desktop Webview CI]].
+
+## Unreleased — An idle desktop application costs less (#1341)
+
+- The evaluator waits on the window adapter in slices of 250 milliseconds, not 16. An event ends a wait at once, so the slice only bounds how late an interrupt or a stop request is seen. See [[Eval Webview]].
+- A packaged program that carries `Std.Desktop.Webview` gives each core a 4 MB allocation area before it does any other work, instead of the linked 16 MB. Each send to the window adapter repeats the request, and an area chosen on the command line is kept. The areas are handed out in chunks, and the chunks shrink with them. See [[Eval Collection]], [[pudu-collect]], [[Pudu CLI]] and [[Pudu Bundle]].
+- An idle program collects at most once a minute, unless the command line set an idle interval, because each wake of a window program would otherwise earn an idle collection. See [[pudu-collect]].
+- Measured on macOS with 8 cores: processor time at rest over 10 seconds fell from 0.37 s to 0.04 s, and the peak footprint of a packaged application from 242 MB to 193 MB. Time to first page (0.55 s) and call time (1 ms) are unchanged. See [[Eval Collection]].
+
 ## Unreleased — Threads share the work of collecting memory (#1293)
 
 - A program that starts a thread asks the run-time system to collect memory on half its cores, at least two, so each collection stops the threads for less time. With one core nothing changes, repeated starts change nothing, and a choice made with the run-time system's own options is kept. See [[Eval Collection]] and [[pudu-collect]].

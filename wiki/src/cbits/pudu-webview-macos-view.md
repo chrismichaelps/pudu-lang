@@ -48,11 +48,19 @@ results.
 - **Q:** Why answer `-7` for `devtools-open` instead of pretending? **A:** Opening the inspector
   programmatically uses an interface the system does not promise; the inspector itself stays
   reachable from the context menu, and a silent success would hide the difference.
+- **Q:** Why set it before the view is created? **A:** The configuration is read when the view is made,
+  so a setting applied later would reach the next window and not this one.
 
 ## Dependencies and consumers
 
 Uses [[Pudu Webview Records]] and [[Pudu Webview macOS Host]]; driven by
 [[Pudu Webview macOS Adapter]].
+
+## Keeping pages active (#1304)
+
+- Realizing a view whose window has `keepsActive` set calls `pudu_webview_keep_active` with YES on the
+  view's configuration preferences before the WebKit view is created, so the first page loads with the
+  setting in place.
 
 ## Referenced by
 

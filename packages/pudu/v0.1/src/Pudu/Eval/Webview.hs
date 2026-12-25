@@ -29,6 +29,7 @@ import Foreign.C.Types (CInt (..), CSize (..))
 import Foreign.Marshal.Alloc (allocaBytes)
 import Foreign.Ptr (Ptr, castPtr, nullPtr)
 import GHC.Clock (getMonotonicTimeNSec)
+import Pudu.Eval.Collection (allocateSparingly)
 import Pudu.Eval.Io (trySynchronous)
 import Pudu.Eval.Signal (stopRequested)
 #endif
@@ -41,6 +42,7 @@ respondWebview :: Int -> Int -> Text -> Bytes.ByteString -> IO (IoOutcome ())
 
 #ifdef PUDU_NATIVE_WEBVIEW
 sendWebview records = guarded $ do
+  allocateSparingly
   status <- Bytes.useAsCStringLen (TextEncoding.encodeUtf8 records) $ \(bytes, count) ->
     cSend (castPtr bytes) (fromIntegral count)
   if status == 0
@@ -134,8 +136,10 @@ statusTag status = case status of
   -7 -> "unsupported: "
   _ -> "platform: "
 
+{-| How long one native wait may last. An event ends it at once, so this is
+    only how late an interrupt or a stop request is seen. -}
 sliceMilliseconds :: Word64
-sliceMilliseconds = 16
+sliceMilliseconds = 250
 
 foreign import ccall unsafe "pudu_webview_send"
   cSend :: Ptr Word8 -> CSize -> IO CInt

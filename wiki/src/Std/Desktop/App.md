@@ -77,6 +77,10 @@ answers every request, and returns when the last window closes.
 - **Q:** Can a common view label share data across applications? **A:** Distinct logical names
   must remain separate. Encode both names as a JSON pair to prevent delimiter collisions. Do not
   migrate an old label-only store: it may contain data from several unrelated applications.
+- **Q:** Why a plan field and not only the builder? **A:** The plan states the choice with the window
+  it belongs to, so an application that needs it cannot forget it when it opens the window.
+- **Q:** Why is a refusal ignored at open? **A:** An application that asks for a page to keep running
+  on a desktop that cannot do it should still open and run, as the idle page does.
 
 ## Dependencies and consumers
 
@@ -85,6 +89,15 @@ Uses [[Std Desktop Webview]], [[Std Desktop Protocol]], [[Std Desktop Ipc]], [[S
 [[Std Desktop Reload]], [[Std Env]], [[Std Process]], [[Std Hex]], [[Std Io]], [[Std Json]] and
 [[Std Path]].
 Consumed by applications and by [[Std Desktop Cli]] templates.
+
+## Idle pages (#1304)
+
+- `WindowPlan` has a `keepActive: Bool` field. `windowPlan` sets it to `false`. A program that wants
+  a window's pages to keep running while the window is hidden sets it to `true`.
+- When `opened` builds the windows, each plan with `keepActive` is recorded. After the batch that
+  creates and shows the windows is sent, each recorded window is sent `Window.setKeepActive(window,
+  true)`. The request is optional: a refusal, including Linux's Unsupported, does not stop the
+  application.
 
 ## Referenced by
 

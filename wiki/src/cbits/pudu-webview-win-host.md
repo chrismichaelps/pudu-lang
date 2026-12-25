@@ -27,6 +27,9 @@ unbounded. Geometry helpers are declared here and implemented by [[Pudu Webview 
   directly, then explicitly construct the declared COM signature; standard template deduction
   does not convert a lambda to std::function. The reference-counted handler is final so deletion
   through its concrete type cannot discard derived state.
+- **Q:** Why keep the program's `hide` apart from the window state? **A:** A view the program hides
+  must not be shown again when its window is restored, so the two requests combine rather than
+  override each other.
 
 ## Scoped callback creation
 
@@ -41,6 +44,13 @@ references for asynchronous use. Never use initial count zero or transfer owners
 [[Webview Windows Handler Harness]] observes captured-resource destruction on every lifecycle path.
 
 Resolved Grill Log: owners guard recursive layout; shared sizing/position helpers apply width-aware constraints.
+
+## Idle views (#1304)
+
+- `PuduWindow` has `keepsActive`, set by the program through the `keep-active` flag, default `false`.
+- `PuduView` has `shown`, the program's own `show` or `hide` for that view, default `true`. It is kept
+  apart from the window's state so a view hidden by the program stays hidden when its window is shown.
+- `pudu_rest_views(const PuduWindow *)` is declared here and defined in the control unit.
 
 ## Referenced by
 

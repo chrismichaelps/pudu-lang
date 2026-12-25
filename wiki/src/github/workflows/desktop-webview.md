@@ -20,6 +20,13 @@ display, run the records test, and link the harness with [[Pudu Webview GTK Adap
   exercises the six entry points directly and pinpoints native failures. The application job
   additionally checks evaluator linkage, library routing and run-loop behavior.
 
+## Idle windows (#1304)
+
+- Each of the three native jobs (macOS, Ubuntu 24.04 and Windows) has a step named "A page nobody can
+  see idles". It compiles [[Webview Idle Harness]] against the job's adapter with the same flags as the
+  drive harness step, and runs it. On Ubuntu the run is under `xvfb-run` with Openbox.
+- The step runs after the drive harness, so a failure in the basic window path is reported first.
+
 ## Referenced by
 
 github/workflows/ci · [[architecture/DESKTOP-WEBVIEW]]
@@ -92,3 +99,5 @@ geometry.
 ## Run concurrency (#1321)
 
 The workflow holds one concurrency group per pull request, so a new push cancels the run of the commit it replaces. Runs for `dev` and `main` keep their own group and are not cancelled.
+
+Resolved Grill Log: the idle harness is a separate binary rather than another check inside the drive harness, so a failure names the behaviour that broke and the drive harness keeps its runtime.
