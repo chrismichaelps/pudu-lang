@@ -282,9 +282,9 @@ dispatchCall needs spanValue lent target values =
     BuiltinValue BucketsOfBuiltin -> callBucketsOf spanValue values
     BuiltinValue SpawnThreadBuiltin -> callSpawnThread (applyFunction needs) spanValue values
     BuiltinValue AttemptActionBuiltin ->
-      callAttempt AttemptActionBuiltin (\message _ -> StrValue message) (applyFunction needs) spanValue values
+      callAttempt AttemptActionBuiltin (\message _ -> message `seq` StrValue message) (applyFunction needs) spanValue values
     BuiltinValue AttemptTracedBuiltin ->
-      callAttempt AttemptTracedBuiltin (\message place -> TupleValue [StrValue message, StrValue place])
+      callAttempt AttemptTracedBuiltin (\message place -> message `seq` place `seq` TupleValue [StrValue message, StrValue place])
         (applyFunction needs) spanValue values
     BuiltinValue hashing
       | isHashingBuiltin hashing -> callHashing spanValue hashing values
@@ -634,7 +634,10 @@ callAttempt builtin failed apply spanValue arguments = case arguments of
         let place = case outcome of
               Right (Aborted stop) -> envPlace env stop
               _ -> ""
-        pure $ Done (case threadReport outcome of
-          Just message -> VariantValue "Err" [failed message place]
-          Nothing -> VariantValue "Ok" [UnitValue]) env
+            {-| Read before it is answered, so the answer does not hold the run
+                that stopped. -}
+            answer = case failed <$> threadReport outcome <*> Just place of
+              Just problem -> problem `seq` VariantValue "Err" [problem]
+              Nothing -> VariantValue "Ok" [UnitValue]
+        answer `seq` pure (Done answer env)
   _ -> abortAt (Just spanValue) "E7012" (builtinName builtin <> " expects one function") Nothing
