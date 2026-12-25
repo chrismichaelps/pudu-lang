@@ -1,0 +1,418 @@
+@since("0.1.6")
+module Std.MessagePack
+
+import Std.Bytes as Bytes
+import Std.Math.Float as Float
+import Std.Option as Option
+
+/// A value as MessagePack holds it.
+///
+/// `Large` is a whole number past the end of `Int`. A map keeps its pairs in
+/// the order they were written, and a key may be any value.
+export type Value
+  = Nil
+  | Flag(Bool)
+  | Whole(Int)
+  | Large(UInt64)
+  | Real(Float64)
+  | Text(Str)
+  | Raw(Bytes)
+  | Items(Array[Value])
+  | Fields(Array[(Value, Value)])
+  | Extension(Int, Bytes)
+
+/// Why bytes are not one MessagePack value, with the place where reading
+/// stopped.
+export type Problem
+  = Truncated(Int)
+  | Trailing(Int)
+  | NotText(Int)
+  | Reserved(Int)
+  | TooDeep(Int)
+
+/// A moment as the timestamp extension holds it.
+export type Moment = { seconds: Int, nanoseconds: Int }
+
+/// The most arrays and maps one value may have inside one another.
+export const DEPTH_LIMIT: Int = 512
+
+/// The extension type set aside for moments.
+export const TIMESTAMP: Int = -1
+
+/// What the first byte of a value says about it.
+type Form
+  = SmallWhole(Int)
+  | NilForm
+  | FlagForm(Bool)
+  | Unsigned(Int)
+  | Signed(Int)
+  | HalfReal
+  | FullReal
+  | TextForm(Size)
+  | RawForm(Size)
+  | ItemsForm(Size)
+  | FieldsForm(Size)
+  | ExtensionForm(Size)
+  | Unused
+
+/// A count held by the first byte, or by this many bytes after it.
+type Size = Known(Int) | Written(Int)
+
+/// The leads from 0xC0 to 0xDF, which hold nothing themselves.
+const NAMED_FORMS: Array[Form] = [
+  NilForm, Unused, FlagForm(false), FlagForm(true),
+  RawForm(Written(1)), RawForm(Written(2)), RawForm(Written(4)),
+  ExtensionForm(Written(1)), ExtensionForm(Written(2)), ExtensionForm(Written(4)),
+  HalfReal, FullReal,
+  Unsigned(1), Unsigned(2), Unsigned(4), Unsigned(8),
+  Signed(1), Signed(2), Signed(4), Signed(8),
+  ExtensionForm(Known(1)), ExtensionForm(Known(2)), ExtensionForm(Known(4)), ExtensionForm(Known(8)), ExtensionForm(Known(16)),
+  TextForm(Written(1)), TextForm(Written(2)), TextForm(Written(4)),
+  ItemsForm(Written(2)), ItemsForm(Written(4)),
+  FieldsForm(Written(2)), FieldsForm(Written(4))
+]
+
+const FORMS: Array[Form] = everyForm()
+
+const NANOS_PER_SECOND: Int = 1000000000
+const TWO_32: Int = 4294967296
+const TWO_34: Int = 17179869184
+
+/// The bytes of a value, every number and count in its shortest form.
+///
+/// A count past 4,294,967,295 or an extension type outside -128 to 127 has no
+/// form and stops the program.
+///
+/// ## Examples
+///
+/// ```
+/// let value = MessagePack.Fields([(MessagePack.Text("ok"), MessagePack.Flag(true))])
+/// MessagePack.encode(&value)  // 0x81a26f6bc3
+/// ```
+export fn encode(value: &Value) -> Bytes { Bytes.join(&written([], value)) }
+
+/// The one value bytes hold.
+///
+/// Refuses input that ends early, bytes after the value, text that is not
+/// UTF-8, the byte the format sets aside, and nesting past `DEPTH_LIMIT`.
+export fn decode(source: &Bytes) -> Result[Value, Problem] {
+  let read = decodeFirst(source)?
+  if read[1] < source.length() { return Err(Trailing(read[1])) }
+  Ok(read[0])
+}
+
+/// The value at the front of bytes and how many bytes it took, for input that
+/// holds one value after another.
+export fn decodeFirst(source: &Bytes) -> Result[(Value, Int), Problem] { valueAt(source, 0, 0) }
+
+/// The value a map holds for a text key; the last one when it is repeated.
+export fn field(value: &Value, name: Str) -> Option[Value] {
+  let Fields(pairs) = *value else { return None }
+  var found: Option[Value] = None
+  for (key, held) in pairs {
+    if key == Text(name) { found = Some(held) }
+  }
+  found
+}
+
+/// A moment as an extension value, in the shortest of its three forms.
+/// Nanoseconds outside 0 to 999,999,999 answer `None`.
+export fn timestamp(moment: &Moment) -> Option[Value] {
+  let seconds = moment.seconds
+  let nanoseconds = moment.nanoseconds
+  if nanoseconds < 0 || nanoseconds >= NANOS_PER_SECOND { return None }
+  let body = if seconds < 0 || seconds >= TWO_34 {
+    Bytes.join(&[spelled(nanoseconds, 4), Bytes.putU64Be(bitsOf(seconds))])
+  } else if nanoseconds == 0 && seconds < TWO_32 {
+    spelled(seconds, 4)
+  } else {
+    Bytes.join(&[spelled(nanoseconds * 4 + seconds / TWO_32, 4), spelled(seconds % TWO_32, 4)])
+  }
+  Some(Extension(TIMESTAMP, body))
+}
+
+/// The moment a timestamp extension holds; `None` for any other value or a
+/// timestamp of a wrong length or with too many nanoseconds.
+export fn momentOf(value: &Value) -> Option[Moment] {
+  let Extension(kind, body) = *value else { return None }
+  if kind != TIMESTAMP { return None }
+  let read = match body.length() {
+    case 4 => Moment{seconds: numberAt(&body, 0, 4), nanoseconds: 0}
+    case 8 => {
+      let first = numberAt(&body, 0, 4)
+      Moment{seconds: first % 4 * TWO_32 + numberAt(&body, 4, 4), nanoseconds: first / 4}
+    }
+    case 12 => Moment{seconds: signedAt(&body, 4, 8), nanoseconds: numberAt(&body, 0, 4)}
+    case _ => { return None }
+  }
+  if read.nanoseconds < NANOS_PER_SECOND { Some(read) } else { None }
+}
+
+/// A sentence saying what is wrong with bytes.
+export fn explain(problem: &Problem) -> Str {
+  match problem {
+    case Truncated(place) => "the input ends inside the value that starts at byte " + show(place)
+    case Trailing(place) => "the value ends at byte " + show(place) + " and more bytes follow"
+    case NotText(place) => "the text at byte " + show(place) + " is not UTF-8"
+    case Reserved(place) => "byte " + show(place) + " begins no value"
+    case TooDeep(place) => "the value at byte " + show(place) + " is nested past the limit"
+  }
+}
+
+fn written(parts: Array[Bytes], value: &Value) -> Array[Bytes] {
+  match value {
+    case Nil => parts.push(octets([0xC0]))
+    case Flag(held) => parts.push(octets([if held { 0xC3 } else { 0xC2 }]))
+    case Whole(number) => parts.push(wholeBytes(number))
+    case Large(number) => parts.push(octets([0xCF])).push(Bytes.putU64Be(number))
+    case Real(number) => parts.push(octets([0xCB])).push(Bytes.putU64Be(Float.toBits(number)))
+    case Text(text) => {
+      let body = text.toBytes()
+      parts.push(header(body.length(), 0xA0, 32, [0xD9, 0xDA, 0xDB])).push(body)
+    }
+    case Raw(body) => parts.push(header(body.length(), 0, 0, [0xC4, 0xC5, 0xC6])).push(body)
+    case Items(items) => {
+      var grown = parts.push(header(items.length(), 0x90, 16, [0, 0xDC, 0xDD]))
+      for item in items { grown = written(grown, &item) }
+      grown
+    }
+    case Fields(pairs) => {
+      var grown = parts.push(header(pairs.length(), 0x80, 16, [0, 0xDE, 0xDF]))
+      for (key, held) in pairs { grown = written(written(grown, &key), &held) }
+      grown
+    }
+    case Extension(kind, body) => {
+      if kind < -128 || kind > 127 { panic("an extension type lies between -128 and 127") }
+      parts.push(extensionHeader(body.length())).push(octets([if kind < 0 { kind + 256 } else { kind }])).push(body)
+    }
+  }
+}
+
+fn wholeBytes(number: Int) -> Bytes {
+  if number >= 0 {
+    if number < 0x80 { return octets([number]) }
+    if number < 0x100 { return octets([0xCC, number]) }
+    if number < 0x10000 { return Bytes.join(&[octets([0xCD]), spelled(number, 2)]) }
+    if number < TWO_32 { return Bytes.join(&[octets([0xCE]), spelled(number, 4)]) }
+    return Bytes.join(&[octets([0xCF]), Bytes.putU64Be(bitsOf(number))])
+  }
+  if number >= -32 { return octets([number + 0x100]) }
+  if number >= -0x80 { return octets([0xD0, number + 0x100]) }
+  if number >= -0x8000 { return Bytes.join(&[octets([0xD1]), spelled(number + 0x10000, 2)]) }
+  if number >= -0x80000000 { return Bytes.join(&[octets([0xD2]), spelled(number + TWO_32, 4)]) }
+  Bytes.join(&[octets([0xD3]), Bytes.putU64Be(bitsOf(number))])
+}
+
+/// The first bytes of a counted value: the count inside `short` when it is
+/// under `limit`, else the lead for one, two or four count bytes. A lead of
+/// zero is a width the kind does not have.
+fn header(count: Int, short: Int, limit: Int, leads: Array[Int]) -> Bytes {
+  if count < limit { return octets([short + count]) }
+  if count < 0x100 && leads[0] != 0 { return octets([leads[0], count]) }
+  if count < 0x10000 { return Bytes.join(&[octets([leads[1]]), spelled(count, 2)]) }
+  if count >= TWO_32 { panic("a count past 4294967295 has no MessagePack form") }
+  Bytes.join(&[octets([leads[2]]), spelled(count, 4)])
+}
+
+const FIXED_EXTENSIONS: Map[Int, Int] = mapOf([(1, 0xD4), (2, 0xD5), (4, 0xD6), (8, 0xD7), (16, 0xD8)])
+
+fn extensionHeader(count: Int) -> Bytes {
+  match FIXED_EXTENSIONS.get(count) {
+    case Some(lead) => octets([lead])
+    case None => header(count, 0, 0, [0xC7, 0xC8, 0xC9])
+  }
+}
+
+fn valueAt(source: &Bytes, start: Int, depth: Int) -> Result[(Value, Int), Problem] {
+  let Some(lead) = source.at(start) else { return Err(Truncated(start)) }
+  let body = start + 1
+  match FORMS[Option.unwrapOr(convertInteger[Int](lead), 0)] {
+    case SmallWhole(number) => Ok((Whole(number), body))
+    case NilForm => Ok((Nil, body))
+    case FlagForm(held) => Ok((Flag(held), body))
+    case Unsigned(width) => {
+      let end = endOf(source, start, body, width)?
+      Ok((unsignedAt(source, body, width), end))
+    }
+    case Signed(width) => {
+      let end = endOf(source, start, body, width)?
+      Ok((Whole(signedAt(source, body, width)), end))
+    }
+    case HalfReal => {
+      let end = endOf(source, start, body, 4)?
+      Ok((Real(halfReal(numberAt(source, body, 4))), end))
+    }
+    case FullReal => {
+      let end = endOf(source, start, body, 8)?
+      Ok((Real(Float.fromBits(wordAt(source, body))), end))
+    }
+    case TextForm(size) => {
+      let (from, count) = counted(source, start, size)?
+      let end = endOf(source, start, from, count)?
+      match source.slice(from, end).toText() {
+        case Some(text) => Ok((Text(text), end))
+        case None => Err(NotText(start))
+      }
+    }
+    case RawForm(size) => {
+      let (from, count) = counted(source, start, size)?
+      let end = endOf(source, start, from, count)?
+      Ok((Raw(source.slice(from, end)), end))
+    }
+    case ExtensionForm(size) => {
+      let (from, count) = counted(source, start, size)?
+      let end = endOf(source, start, from + 1, count)?
+      Ok((Extension(signedAt(source, from, 1), source.slice(from + 1, end)), end))
+    }
+    case ItemsForm(size) => itemsAt(source, start, counted(source, start, size)?, depth)
+    case FieldsForm(size) => fieldsAt(source, start, counted(source, start, size)?, depth)
+    case Unused => Err(Reserved(start))
+  }
+}
+
+/// Every item takes at least one byte, so a count past what is left is refused
+/// before anything is read.
+fn itemsAt(source: &Bytes, start: Int, counts: (Int, Int), depth: Int) -> Result[(Value, Int), Problem] {
+  if depth >= DEPTH_LIMIT { return Err(TooDeep(start)) }
+  var place = counts[0]
+  if counts[1] > source.length() - place { return Err(Truncated(start)) }
+  var items: Array[Value] = []
+  while items.length() < counts[1] {
+    let (item, next) = valueAt(source, place, depth + 1)?
+    items = items.push(item)
+    place = next
+  }
+  Ok((Items(items), place))
+}
+
+fn fieldsAt(source: &Bytes, start: Int, counts: (Int, Int), depth: Int) -> Result[(Value, Int), Problem] {
+  if depth >= DEPTH_LIMIT { return Err(TooDeep(start)) }
+  var place = counts[0]
+  if counts[1] > (source.length() - place) / 2 { return Err(Truncated(start)) }
+  var pairs: Array[(Value, Value)] = []
+  while pairs.length() < counts[1] {
+    let (key, middle) = valueAt(source, place, depth + 1)?
+    let (held, next) = valueAt(source, middle, depth + 1)?
+    pairs = pairs.push((key, held))
+    place = next
+  }
+  Ok((Fields(pairs), place))
+}
+
+/// Where a counted value's contents begin, and their count.
+fn counted(source: &Bytes, start: Int, size: Size) -> Result[(Int, Int), Problem] {
+  match size {
+    case Known(count) => Ok((start + 1, count))
+    case Written(width) => {
+      let from = endOf(source, start, start + 1, width)?
+      Ok((from, numberAt(source, start + 1, width)))
+    }
+  }
+}
+
+/// The place `count` bytes past `from`, when the input reaches it.
+fn endOf(source: &Bytes, start: Int, from: Int, count: Int) -> Result[Int, Problem] {
+  if count > source.length() - from { Err(Truncated(start)) } else { Ok(from + count) }
+}
+
+fn everyForm() -> Array[Form] {
+  var forms: Array[Form] = []
+  var lead = 0
+  while lead < 0x100 {
+    forms = forms.push(formOf(lead))
+    lead = lead + 1
+  }
+  forms
+}
+
+fn formOf(lead: Int) -> Form {
+  if lead < 0x80 { return SmallWhole(lead) }
+  if lead < 0x90 { return FieldsForm(Known(lead - 0x80)) }
+  if lead < 0xA0 { return ItemsForm(Known(lead - 0x90)) }
+  if lead < 0xC0 { return TextForm(Known(lead - 0xA0)) }
+  if lead < 0xE0 { return NAMED_FORMS[lead - 0xC0] }
+  SmallWhole(lead - 0x100)
+}
+
+fn unsignedAt(source: &Bytes, from: Int, width: Int) -> Value {
+  if width < 8 { return Whole(numberAt(source, from, width)) }
+  let word = wordAt(source, from)
+  match convertInteger[Int](word) {
+    case Some(number) => Whole(number)
+    case None => Large(word)
+  }
+}
+
+/// A number of `width` bytes read with its top bit as the sign.
+fn signedAt(source: &Bytes, from: Int, width: Int) -> Int {
+  let first = numberAt(source, from, 1)
+  var number = if first >= 0x80 { first - 0x100 } else { first }
+  var index = 1
+  while index < width {
+    number = number * 0x100 + numberAt(source, from + index, 1)
+    index = index + 1
+  }
+  number
+}
+
+/// An unsigned number of at most four bytes, the most significant first.
+fn numberAt(source: &Bytes, from: Int, width: Int) -> Int {
+  var number = 0
+  var index = 0
+  while index < width {
+    let held = Option.unwrapOr(source.at(from + index), 0u8)
+    number = number * 0x100 + Option.unwrapOr(convertInteger[Int](held), 0)
+    index = index + 1
+  }
+  number
+}
+
+fn wordAt(source: &Bytes, from: Int) -> UInt64 {
+  match Bytes.getU64Be(&source.slice(from, from + 8)) {
+    case Ok((word, _)) => word
+    case Err(_) => 0u64
+  }
+}
+
+/// The Float64 a binary32 pattern stands for; every binary32 value has one.
+fn halfReal(bits: Int) -> Float64 {
+  let sign = if bits >= 0x80000000 { -1.0 } else { 1.0 }
+  let exponent = bits / 0x800000 % 0x100
+  let fraction = bits % 0x800000
+  if exponent == 0xFF {
+    if fraction == 0 { return sign * Float.fromBits(0x7FF0000000000000u64) }
+    return Float.fromBits(0x7FF8000000000000u64)
+  }
+  let scaled = if exponent == 0 { fraction } else { fraction + 0x800000 }
+  let power = if exponent == 0 { 1 } else { exponent }
+  sign * Float.fromInt(scaled) * powerOfTwo(power - 150)
+}
+
+/// Two to a power inside the range of Float64's normal numbers.
+fn powerOfTwo(power: Int) -> Float64 {
+  Float.fromBits(Option.unwrapOr(convertInteger[UInt64]((power + 1023) * 0x10000000000000), 0u64))
+}
+
+/// The word with a number's two's complement bits.
+fn bitsOf(number: Int) -> UInt64 {
+  let kept = if number < 0 { number + 0x7FFFFFFFFFFFFFFF + 1 } else { number }
+  let word = Option.unwrapOr(convertInteger[UInt64](kept), 0u64)
+  if number < 0 { word + 0x8000000000000000u64 } else { word }
+}
+
+/// The low `width` bytes of a number that is not negative.
+fn spelled(number: Int, width: Int) -> Bytes {
+  var digits: Array[Int] = []
+  var divisor = if width == 4 { 0x1000000 } else { 0x100 }
+  while divisor > 0 {
+    digits = digits.push(number / divisor % 0x100)
+    divisor = divisor / 0x100
+  }
+  octets(digits)
+}
+
+fn octets(numbers: Array[Int]) -> Bytes {
+  var held: Array[UInt8] = []
+  for number in numbers { held = held.push(Option.unwrapOr(convertInteger[UInt8](number), 0u8)) }
+  bytesOf(held)
+}
