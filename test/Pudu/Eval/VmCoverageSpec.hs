@@ -8,6 +8,7 @@ module Pudu.Eval.VmCoverageSpec (vmCoverageProperties, withVm) where
 
 import Control.Exception (bracket)
 import Data.Text (Text)
+import qualified Data.Text as Text
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import Test.QuickCheck (Property, conjoin, counterexample, (===))
 
