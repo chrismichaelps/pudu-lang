@@ -18,10 +18,12 @@ import Pudu.Eval.Vm.Tagged.Aggregate
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
+import Pudu.Eval.Vm.Tagged.Convert (emitConvert)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, isNested, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Path (emitPathAssign, emitPathGrow, isDeep)
+import Pudu.Eval.Vm.Tagged.Reason (convertName, convertedTo)
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Text (emitShown, shownNames)
@@ -85,7 +87,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
             Just (SumValue owner label []) -> emitVariant emitter layout sp owner label [] st
             Just value | tScoped st -> pure $ do
               (c, kind) <- scalarConst value
-              constant c kind st{tInlined = Held nm value : tInlined st}
+              constant c kind (relying (Held nm value) st)
             _ -> pure Nothing
   MemberExpression (Located _ (NameExpression (owner :| []))) (Located _ field)
     | namesOwner owner, not (Map.member owner layout) -> do
@@ -93,7 +95,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
         pure $ do
           (path, value) <- found
           (c, kind) <- scalarConst value
-          constant c kind st{tInlined = Held path value : tInlined st}
+          constant c kind (relying (Held path value) st)
   MemberExpression target (Located _ field) -> emitMember emitter layout sp target field st
   IndexExpression target index -> emitIndex emitter layout sp target index st
   CallExpression (Located _ (NameExpression ("Some" :| []))) [payload]
@@ -110,6 +112,9 @@ emitExpr layout located@(Located sp expr) st = case expr of
         maybe (pure Nothing) (\(path, _) -> emitInlinedCall emitter layout sp path args st) found
   CallExpression (Located _ (MemberExpression target (Located _ method))) args ->
     emitMethodCall emitter layout sp target method args st
+  CallExpression (Located _ callee) [argument]
+    | Just target <- convertedTo callee, not (Map.member convertName layout) ->
+        emitConvert emitter layout sp target argument st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
     | Just self <- tSelf st, selfName self == fnName, not (Map.member fnName layout) ->
         emitSelfCall emitter layout sp self args st
@@ -185,6 +190,9 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
       go lay (jumpOut (\st1 pc -> st1{tBreaks = pc : tBreaks st1}) cur) rest
     ContinueStatement Nothing | tAllowCtrl cur ->
       go lay (jumpOut (\st1 pc -> st1{tContinues = pc : tContinues st1}) cur) rest
+    -- Only the loop itself: a called body that answers nothing is not lowered.
+    ReturnStatement Nothing | null (tWithin cur), Nothing <- tSelf cur, Just (_, Nothing) <- tReturnDst cur ->
+      go lay (jumpOut (\st1 pc -> st1{tReturnJumps = pc : tReturnJumps st1}) cur) rest
     ReturnStatement (Just retExpr)
       | Just (rRet, mPrevKind) <- tReturnDst cur -> do
           res <- emitExpr lay retExpr cur

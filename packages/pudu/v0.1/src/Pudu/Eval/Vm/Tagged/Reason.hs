@@ -6,6 +6,8 @@ module Pudu.Eval.Vm.Tagged.Reason
   ( aliasedNames
   , assignedNames
   , expressionAssigns
+  , convertName
+  , convertedTo
   , fallbackReason
   , patternBinders
   , readsOf
@@ -14,14 +16,16 @@ module Pudu.Eval.Vm.Tagged.Reason
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (listToMaybe, mapMaybe)
+import Data.Maybe (isJust, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Declaration (..), Expression (..), FieldInit (..), FieldPattern (..), MatchArm (..)
-  , Pattern (..), Statement (..) )
+  , Pattern (..), Statement (..), TypeSyntax (..) )
+import Pudu.IntegerLiteral (IntegerKind, integerKindOf)
 
 readsOf :: Located Expression -> Set Text
 readsOf (Located _ expression) = case expression of
@@ -171,6 +175,17 @@ rootName (Located _ expression) = case expression of
   IndexExpression target _ -> rootName target
   _ -> Nothing
 
+-- | The kind a callee written `convertInteger[T]` converts to.
+convertedTo :: Expression -> Maybe IntegerKind
+convertedTo callee = case callee of
+  TypeApplication (Located _ (NameExpression name)) [Located _ (NamedType (ModuleName (target :| [])) [])]
+    | name == convertName :| [] -> integerKindOf target
+  _ -> Nothing
+
+-- | The name the built-in conversion is bound to.
+convertName :: Text
+convertName = "convertInteger"
+
 {-| Why a region stays off the VM: the first binding whose value it does not
     carry, else the first construct in the body it does not lower. -}
 fallbackReason :: [(Text, Bool)] -> Located Block -> Text
@@ -185,7 +200,7 @@ blockReason (Located _ block) =
   statementReason (Located _ statement) = case statement of
     ExpressionStatement expression -> expressionReason expression
     DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ rhs _)) -> expressionReason rhs
-    ReturnStatement _ -> Just "return from the enclosing function"
+    ReturnStatement answer -> answer >>= expressionReason
     BreakStatement (Just _) _ -> Just "labelled break"
     BreakStatement _ (Just _) -> Just "break with a value"
     ContinueStatement (Just _) -> Just "labelled continue"
@@ -205,7 +220,9 @@ expressionReason (Located _ expression) = case expression of
         | method `elem` loweredMethods -> Nothing
         | otherwise -> Just ("method " <> method)
   CallExpression (Located _ (RecordExpression _ [])) arguments -> firstOf arguments
-  CallExpression _ _ -> Just "call through a computed callee"
+  CallExpression (Located _ callee) arguments
+    | isJust (convertedTo callee) -> firstOf arguments
+    | otherwise -> Just "call through a computed callee"
   MacroCall (Located _ name) _ -> Just ("macro " <> name <> "!")
   LambdaExpression _ -> Just "closure"
   TryExpression value -> expressionReason value

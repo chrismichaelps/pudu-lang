@@ -5,6 +5,7 @@ module Pudu.Eval.Vm.Tagged.Variant
   ( emitNone
   , emitSome
   , emitVariant
+  , someOf
   , tagCount
   , tagTest
   , variantIn
@@ -42,7 +43,11 @@ emitSome em layout payload st = do
   emitted <- emExpr em layout payload st
   pure $ do
     (rPayload, kind, st1) <- heldTwice <$> emitted
-    if isNested kind then make (locatedSpan payload) (KindOption kind) someTag [(rPayload, kind)] st1 else Nothing
+    if isNested kind then someOf (locatedSpan payload) (rPayload, kind) st1 else Nothing
+
+-- | `Some` of a value already in a register.
+someOf :: Span -> (Word16, TaggedKind) -> TState -> Maybe Emitted
+someOf sp part@(_, kind) = make sp (KindOption kind) someTag [part]
 
 emitNone :: Span -> TState -> Maybe Emitted
 emitNone sp = make sp (KindOption KindPending) noneTag []

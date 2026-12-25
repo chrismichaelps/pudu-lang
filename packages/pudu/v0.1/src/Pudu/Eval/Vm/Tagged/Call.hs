@@ -45,7 +45,7 @@ emitInlinedCall em layout sp fnName args st = guarded $ do
 -- | An inlined body's answer, its calls kept under the name that reached it.
 recorded :: Reached -> Closure -> TState -> Maybe Emitted -> Maybe Emitted
 recorded reached closure before =
-  fmap (\(r, k, st) -> (r, k, st{tInlined = Inlined reached (bodySpan closure) (tInlined st) : tInlined before}))
+  fmap (\(r, k, st) -> (r, k, relying (Inlined reached (bodySpan closure) (tInlined st)) st{tInlined = tInlined before}))
 
 {-| A call of the function being planned: its arguments must have the kinds
     its frame was planned with. The argument moves and the CALL are left as

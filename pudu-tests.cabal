@@ -248,6 +248,8 @@ test-suite pudu-test
     Pudu.Eval.MapValuesSpec
     Pudu.Eval.NestedValuesSpec
     Pudu.Eval.CompoundAssignmentSpec
+    Pudu.Eval.IntegerConversionSpec
+    Pudu.Eval.LoopReturnSpec
     Pudu.Eval.NestedWritesSpec
     Pudu.Eval.VariantValuesSpec
     Pudu.Eval.SharedStorageSpec

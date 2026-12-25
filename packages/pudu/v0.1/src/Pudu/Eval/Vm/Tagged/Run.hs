@@ -29,8 +29,8 @@ import Pudu.Eval.Vm.Tagged.Isa
   , slotBytes )
 import Pudu.Eval.Vm.Tagged.Inputs (heldInputs, keptItems)
 import Pudu.Eval.Vm.Tagged.Pack (Known, Packing (..), constToValue, peekSlot, pokeConst, withKept, withPacked)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind)
-import Pudu.Eval.Vm.Tagged.State (TaggedConst (..), TaggedRegion (..))
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..))
+import Pudu.Eval.Vm.Tagged.State (Returned (..), TaggedConst (..), TaggedRegion (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
 
@@ -46,20 +46,28 @@ largerArena size
   | size >= arenaCeiling = Nothing
   | otherwise = Just (min arenaCeiling (size * 8))
 
-{-| Runs the region from `initial`. A region that runs out of arena runs again
+{-| Runs the region from `initial`: the names it wrote, and what it returned
+    from its function with, when it did. A region that runs out of arena runs again
     from the same inputs with a larger arena, since nothing it did is visible
     until it finishes; past the ceiling the answer is `Nothing` and the caller
     runs the loop the ordinary way. One that spends its allowance runs again
     until it ends, unless it is folding, where the allowance is the limit. -}
 executeTaggedRegion
-  :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) [(Text, Value)]))
+  :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) ([(Text, Value)], Maybe Value)))
 executeTaggedRegion region env initial limited = do
   given <- givenTo region env initial
   attempt given (startingAllowance limited (map snd (givenPacked given))) (firstArena region initial)
  where
   regCount = max 1 (max (length initial) (trRegCount region))
+  written known valPtr = mapM (\(pos, nm, k) -> (nm,) <$> peekSlot known valPtr pos k) (trWritten region)
+  -- What the loop returned from its function with, when a `return` ended it.
+  returned known valPtr = case trReturned region of
+    Nothing -> pure Nothing
+    Just (Returned did held kind) -> do
+      reached <- peekSlot known valPtr did KindBool
+      if reached == BoolValue True then Just <$> maybe (pure UnitValue) (peekSlot known valPtr held) kind else pure Nothing
   attempt given allowance arenaSize = do
-    outcome <- runCode env region regCount arenaSize given allowance (\known valPtr -> mapM (\(pos, nm, k) -> (nm,) <$> peekSlot known valPtr pos k) (trWritten region))
+    outcome <- runCode env region regCount arenaSize given allowance (\known valPtr -> (,) <$> written known valPtr <*> returned known valPtr)
     case outcome of
       Finished finals -> pure (Just (Right finals))
       Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
