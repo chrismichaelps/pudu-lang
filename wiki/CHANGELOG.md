@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Shaping keeps its laws at the least Int (#1402)
+
+- Signed and radix rendering take the digits of a negative number from its text or from the non-positive side, so the least `Int` no longer overflows when negated. See [[Std Fmt]]. refs #1402
+- The laws of placement, numerals and the least `Int` are checked by [[UsesFmtLaws]] over every body, every width from 0 to 14, and the edge values of `Int`. The protocol spec expects zero broken laws. refs #1402
+
 ## Unreleased — A kept connection says it continues when its version closes by default (#1374)
 
 - A kept connection of a version that closes by default is answered `Connection: keep-alive`, because the client otherwise waits for the close. An answer on a version whose default already keeps the connection states nothing. See [[Std Http Server]] and [[UsesHttpServerOpen]]. refs #1374

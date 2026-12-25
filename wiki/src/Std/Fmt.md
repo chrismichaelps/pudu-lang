@@ -79,6 +79,33 @@ since a caller cannot know a width until every row is in hand.
 - `fixed` asked for more places than the value carries pads with zeros, so a column lines up on its
   point.
 
+## Laws
+
+Shaping keeps the laws below. Length counts characters. Placement takes a body `b`, a least width `w`,
+a fill `f`, and an alignment `a`. The fixture [[UsesFmtLaws]] checks each law over every body, every
+width from 0 to 14, and the edge values of `Int`.
+
+### Placement
+
+| Law | Statement |
+|---|---|
+| Identity | A width of 0 leaves `b` unchanged. |
+| Width | The length of the result is the larger of `w` and the length of `b`. |
+| Preservation | Only fills stand around `b`. Removing the fill gives `b` back. |
+| Idempotence | Placing twice in `w` is placing once in `w`. |
+| Composition | Left or right only: placing in `w` and then in `v` is placing in the larger of the two. Centring does not compose. `a` centred in 4 and then in 5 has one fill before it, while `a` centred in 5 has two. |
+
+### Numerals
+
+| Law | Statement |
+|---|---|
+| Totality | Every `Int`, the least included, has a body. |
+| Grouping | Removing the separator gives the numeral back. |
+| Zeros | Zeros between the sign and the digits do not change the number. |
+
+The limit of the numeral laws is that a digit used as fill makes `4` and `40` read alike. Filled
+with `0` on the right to a width of three, both are `400`. Use `zeroPadded` for zeros.
+
 ## Depth
 
 DEPTH 0.40 (MEDIUM). One placement rule, and renderings that all feed it.
@@ -112,3 +139,13 @@ DEPTH 0.40 (MEDIUM). One placement rule, and renderings that all feed it.
 ## Resolved Grill Log: one-pass `sprintf` (#1061)
 
 - **Q:** How does `sprintf` pick the behaviour for a verb? **A:** From a const table keyed by the verb character, holding the prebuilt formatter for each kind; the format string is walked once and the output built in that single pass, with the same output as the earlier verb-by-verb rewrite. Kinds dispatch through the table, never through a chain of comparisons.
+
+## Resolved Grill Log: digits of the least `Int` (2026-12-25)
+
+- **Q:** Why are the digits taken without negating the number? **A:** Because the least `Int` has no
+  positive counterpart, so negating it overflows. Signed and radix output take the digits from the
+  text, or from the non-positive side of the number, so every `Int` has digits. _Rationale:_ the
+  output for every other value is the same, and the least value no longer breaks the grouping or
+  radix laws. _Rejected:_ a wider intermediate type, which moves the overflow to a larger value
+  rather than removing it, and refusing the least number, which would make a total function
+  partial for one input.
