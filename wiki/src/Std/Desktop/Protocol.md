@@ -32,6 +32,11 @@ pending request with the asset, its media type and the policy's headers; `walk`,
 - `pack` sorts paths and writes entries with a fixed modification time, so the same frontend packs
   to the same bytes; source maps are left out unless `keepMaps` is set.
 - `unpack` refuses an archive whose entry path would escape the root.
+- `pack` answers `Unreadable(root, reason)` when compression fails, rather than stopping the program.
+- `unpack` answers `NotArchive(reason)` when the archive does not decompress, and the reason is the
+  codec's clause: the data is not gzip, the compressed data ends early, the decompressed data is
+  larger than allowed, or the compressed data is damaged. The text is shown to a person as it stands,
+  so it is a sentence, not a constructor's name.
 
 ## Grill Log
 

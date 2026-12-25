@@ -98,7 +98,7 @@ export fn compressChecked(data: &Bytes, cfg: &GzipConfig) -> Result[Bytes, GzipE
     case Default => Codec.BALANCED
     case Best => 9
   }
-  Result.mapErr(Codec.compressAt(data, level, cfg.chunkSize),
+  Result.mapErr(gzipCompress(*data, level, cfg.chunkSize),
     fn(problem: Str) -> GzipError { CodecFailure(problem) })
 }
 
@@ -128,7 +128,7 @@ export fn decompressWithin(stream: &Bytes, maxBytes: Int) -> Result[Bytes, GzipE
   if id1 != 31 || id2 != 139 { return Err(InvalidMagic(id1, id2)) }
   let method = Option.unwrapOr(convertInteger[Int](Option.unwrapOr(stream.at(2), 0u8)), 0)
   if method != 8 { return Err(UnsupportedCompressionMethod(method)) }
-  Result.mapErr(Codec.decompressWithin(stream, maxBytes), fn(problem: Str) -> GzipError {
+  Result.mapErr(gzipDecompress(*stream, maxBytes), fn(problem: Str) -> GzipError {
       if problem == "decompressed output limit exceeded" { OutputLimitExceeded(maxBytes) }
       else if problem == "truncated gzip stream" || problem == "TruncatedInput" || problem.contains("premature end") || problem.contains("truncated") { TruncatedStream }
       else { CodecFailure(problem) }
