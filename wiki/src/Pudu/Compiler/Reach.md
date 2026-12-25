@@ -50,6 +50,10 @@ a reached set, a module whose expansion or folding reads another module's text (
 contributes that module's source key. Every other reached module contributes
 its interface key, as before.
 
+Reach is unchanged by hosts. A module given an implementation another module asked for (see
+[[Derive Graph]]) depends on the program's requests, so the program compiler does not cache it
+under these keys ([[Compiler Program]]).
+
 Invariant: a module's observed key changes only when a module it reaches changes its interface key
 or its source key, or when the settings change.
 

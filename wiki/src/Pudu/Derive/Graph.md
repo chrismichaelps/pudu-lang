@@ -13,8 +13,10 @@ aliases: [Derive Graph]
 ## Purpose and interface
 
 `elaborateGraph` accepts one loaded map of parsed modules and returns elaborated
-ordinary modules plus per-module diagnostics. No-derive graphs pass through
-unchanged. The compiler consumes this boundary before final interface publication
+ordinary modules, per-module diagnostics, and the hosts: the modules given an
+implementation that another module asked for. A host's contents depend on the
+program, so [[Compiler Program]] neither reads nor writes its product cache.
+No-derive graphs pass through unchanged, with no hosts. The compiler consumes this boundary before final interface publication
 and before any ordinary body checking or folding. This is the graph orchestration
 boundary; the currently available Record kernel is extended separately for Sum
 and builders before full Derive delivery can be claimed.

@@ -369,8 +369,8 @@ finish kept products cache settings rootName Discovery{discoveredFrontends, disc
           (expandImported (Map.restrictKeys discoveredFrontends (Set.singleton rootName)))
         Nothing -> expandImported discoveredFrontends
       originalModules = Map.mapMaybe frontendModule expandedFrontends
-      (validModules, deriveErrors) = case (reused, Map.lookup rootName originalModules) of
-        (Just whole, Just root) | not (implements root) -> (Map.insert rootName root (keptModules whole), Map.empty)
+      (validModules, deriveErrors, hosts) = case (reused, Map.lookup rootName originalModules) of
+        (Just whole, Just root) | not (implements root) -> (Map.insert rootName root (keptModules whole), Map.empty, Set.empty)
         _ -> elaborateGraph originalModules
       elaboratedRoot = Map.lookup rootName validModules
       standing = fromMaybe Map.empty (keptResult <$> elaboratedRoot <*> pure validModules <*> reused)
@@ -403,7 +403,9 @@ finish kept products cache settings rootName Discovery{discoveredFrontends, disc
             compile = compileFrontendWithDependencies folded kinds modules context frontend
         result <- case Map.lookup name discoveredSources of
           Nothing -> publishProduct products <$> compile
-          Just source -> checkedFor products cache (Map.findWithDefault "" name keys) source frontend compile
+          {-| A module given another's implementation is not what its text
+              says, so neither it nor the stored one stands for the other. -}
+          Just source -> checkedFor products (if Set.member name hosts then disabledCache else cache) (Map.findWithDefault "" name keys) source frontend compile
         let documented = case (products, Map.lookup name originalModules, compileDocs result) of
               (AnalysisProducts, Just authored, Just _) -> result
                 { compileDocs = Just (buildIndexFrom (frontendTokens frontend)

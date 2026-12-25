@@ -46,21 +46,32 @@ data Generated = Generated
   , generatedBounds :: !Bounds
   }
 
-elaborateGraph :: Map ModuleName Module -> (Map ModuleName Module, Findings)
+{-| The modules with every requested implementation added, the findings, and
+    which modules were given one that another module asked for. An
+    implementation belongs to the module of its strategy, so what such a module
+    holds depends on the program and not on its text alone. -}
+elaborateGraph :: Map ModuleName Module -> (Map ModuleName Module, Findings, Set.Set ModuleName)
 elaborateGraph modules
-  | not (any containsDerive (Map.elems modules)) = (modules, Map.empty)
-  | failed expansionErrors = (expanded, expansionErrors)
-  | failed definitionErrors = (expanded, combine expansionErrors definitionErrors)
-  | hasErrors catalogueErrors = (expanded, combine expansionErrors (partitionFindings expanded catalogueErrors))
-  | failed ownershipErrors = (expanded, combine expansionErrors ownershipErrors)
+  | not (any containsDerive (Map.elems modules)) = unchanged modules Map.empty
+  | failed expansionErrors = unchanged expanded expansionErrors
+  | failed definitionErrors = unchanged expanded (combine expansionErrors definitionErrors)
+  | hasErrors catalogueErrors = unchanged expanded (combine expansionErrors (partitionFindings expanded catalogueErrors))
+  | failed ownershipErrors = unchanged expanded (combine expansionErrors ownershipErrors)
   | otherwise = case buildAll Map.empty of
-      Left errors -> (expanded, combine expansionErrors errors)
+      Left errors -> unchanged expanded (combine expansionErrors errors)
       Right initial
-        | failed (coherence initial) -> (expanded, combine expansionErrors (coherence initial))
+        | failed (coherence initial) -> unchanged expanded (combine expansionErrors (coherence initial))
         | otherwise -> case settle 0 iterationLimit Map.empty initial of
-            Left errors -> (expanded, combine expansionErrors errors)
-            Right settled -> (publish settled, combine expansionErrors definitionErrors)
+            Left errors -> unchanged expanded (combine expansionErrors errors)
+            Right settled -> (publish settled, combine expansionErrors definitionErrors, hosts settled)
  where
+  unchanged held findings = (held, findings, Set.empty)
+  hosts generated = Set.fromList
+    [ generatedOwner value
+    | value <- generated
+    , let request = generatedRequest value
+    , any (/= generatedOwner value) [requestModule request, requestDeclarationModule request]
+    ]
   products = Map.map expandModule modules
   expanded = Map.map fst products
   expansionErrors = Map.map snd products

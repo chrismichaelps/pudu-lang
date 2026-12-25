@@ -30,6 +30,7 @@ deriveCacheProperties =
   [ ("derive cache keys include observable compile-time code", contentKeys)
   , ("derive cache inputs follow compile-time roots through cyclic diamonds", dependencyClosure)
   , ("warm cached constants observe transitive ordinary helper body edits", warmConstants)
+  , ("a stored strategy module serves programs that derive with it", sharedStrategy)
   ]
 
 contentKeys :: IO Property
@@ -127,6 +128,34 @@ warmConstants = withSystemTempDirectory "pudu-derive-cache" $ \root -> do
     , changed === ([], Just "42", ["VALUE"])
     , changed === fresh
     ]
+
+{-| Two programs share one cache. The first only imports the strategy; the
+    second asks it for an implementation, which the strategy's module then
+    holds in that program alone. -}
+sharedStrategy :: IO Property
+sharedStrategy = withSystemTempDirectory "pudu-derive-shared" $ \root -> do
+  let entry = root </> "Main.pudu"
+      cacheRoot = root </> "cache"
+      plain = "module Main\nimport Lib\nfn main() -> Str = Lib.seven()\n"
+      deriving' = "module Main\nimport Lib {Label, named}\ntype Sample = {value: Int} derives Label\nfn main() -> Str = named[Sample]()\n"
+      observe text = do
+        TextIO.writeFile entry text
+        result <- openProductCacheAt cacheRoot >>= (`compileProgramCached` entry)
+        output <- case rootCompileResult result >>= compileModule of
+          Nothing -> pure Nothing
+          Just unit -> do
+            outcome <- evaluateProgramEntryFolded (programFolded result)
+              (programIntegerKinds result) (programDependencies result) "main" unit
+            pure (renderValue <$> outcomeValue outcome)
+        pure (programDiagnostics result, output)
+  TextIO.writeFile (root </> "Lib.pudu") $
+    "module Lib\nexport trait Label {fn label() -> Str}\n"
+      <> "impl Label for Int {fn label() -> Str = \"seven\"}\n"
+      <> "export derive Label for T: Record {fn label() -> Str = \"record\"}\n"
+      <> "export fn seven() -> Str = Int.label()\n"
+      <> "export fn named[A: Label]() -> Str = A.label()\n"
+  answers <- mapM observe [plain, deriving', plain, deriving']
+  pure (answers === concat (replicate 2 [([], Just "\"seven\""), ([], Just "\"record\"")]))
 
 parsed :: Source -> IO Module
 parsed source = case runFrontend source of

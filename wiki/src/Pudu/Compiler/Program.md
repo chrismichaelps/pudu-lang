@@ -216,6 +216,18 @@ Resolved Grill Log: rewrite at export rather than resolving template bodies in t
 
 Resolved Grill Log: elaborate a root that generates code with the whole graph, and reuse the other modules' compile results. _Rationale:_ only whole-graph elaboration sees a generated implementation that conflicts with an `impl` an imported module or the root writes. _Rejected:_ reusing an elaboration computed without the root's generated code, and skipping the conflict check for kept roots.
 
+## Strategy hosts (#1334)
+
+`elaborateGraph` also returns the hosts: the modules given an implementation that another module
+asked for. `finish` checks a host without the product cache, both reading and writing it, for that
+program only. A host's contents depend on the program that asked, so its stored product would not
+describe the text of the module.
+
+Resolved Grill Log: a host is neither looked up in nor written to the cache. _Rationale:_ without
+this, a program importing a strategy's module stored it bare, and a later program deriving with
+that strategy then lost its implementation, because the bare product was reused. _Rejected:_ keying
+the host by the requesting program, which would make every such program a miss for every other.
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Template Hygiene]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]] · [[Compiler Program Kept]] · [[Compiler Program Templates]] · [[Compiler Program Kept Spec]]
