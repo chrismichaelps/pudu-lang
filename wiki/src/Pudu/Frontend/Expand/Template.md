@@ -97,4 +97,31 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 
 When a `ConditionalTypeExpr` checks a type parameter bound to a generic nominal application (such as `Channel.Channel[T]`), `matchTypePat` falls back to `envArgSyntax` when the evaluated value expanded into a record and compares nominal heads by declaration identity (`locatedSpan (typeName td)`), so import aliases and hygiene-qualified references resolve to the same generic head.
 
-[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]]
+## Rest and reference patterns (#1267)
+
+- A tuple pattern in a template condition may hold one `..infer R`. It binds the elements that the patterns before and after it leave, and it may bind none. The split is described in [[Expand Template Rest]]. A rest of one element is compared as that element, except by a tuple pattern or `infer`. A repeated `infer` name in a tuple pattern compares its two bound types for equality, so `(infer A, ..infer A)` matches `(Int, Int)`. See [[Expand Template Rest]].
+- A pattern `&(P)` matches a reference whose `mut` agrees with the reference's own `mut`, and then matches the referenced type against `P`.
+- An `infer` name hides a template parameter of the same name everywhere in the chosen branch, so the branch sees the inferred type.
+- `FieldOf` accepts a field whose type is a record, so lookups nest.
+
+Grill Log, #1267:
+
+- **Q:** Why does an `infer` name hide a parameter instead of conflicting with it? **A:** The branch is written against the inferred type, so the parameter it shadows is not the one the branch means. _Rejected:_ reporting a duplicate name, which rejects a condition that is well formed.
+
+## Match arm names (#1290)
+
+`openExpanded` opens a template's `match` through `matchArms`, which tries each arm in order with `matchTemplateArm`. An arm's type name is bound to what that arm matched:
+
+- `Record(R)` and `Sum(S)` bind the declared record or sum itself, so `R` keeps the declared type and its fields are not spread into the arm.
+- `Option(U)` and `Array(U)` bind the element type.
+- `Fn(P, R)` and `AsyncFn(P, R)` bind the parameters as a tuple and the result.
+- A plain name binds any type. `case _` takes any type and binds nothing.
+
+A name an arm binds hides a template parameter of the same name in that arm only. A type no arm takes is `E1079`, reported at the `match`. The names are parsed by [[Parser Declaration Template]].
+
+Grill Log, #1290:
+
+- **Q:** Should a type no arm takes be left as an invalid type in silence? **A:** No, it is `E1079`. A silent invalid type would surface later as an unrelated mismatch at a use site.
+- **Q:** Should an arm bind the record's fields rather than its name? **A:** No, the name keeps the declared type. Binding fields would make the arm's type a fresh shape that no declaration names, so it could not be passed where the record is expected.
+
+[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]] · [[Expand Template Rest]] · [[Template Pattern Spec]]

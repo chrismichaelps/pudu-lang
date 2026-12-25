@@ -539,6 +539,7 @@ library
     Pudu.Frontend.Expand.Hygiene
     Pudu.Frontend.Expand.ShapeKey
     Pudu.Frontend.Expand.Template
+    Pudu.Frontend.Expand.Template.Rest
     Pudu.Frontend.Lexer
     Pudu.Frontend.Lexer.Cursor
     Pudu.Frontend.Lexer.Identifier
