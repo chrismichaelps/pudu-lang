@@ -13,7 +13,7 @@ grammar: "[[grammar/pudu]]"
 
 ## Purpose and interface
 
-Verification fixture for every exported template across `Std.Types` and its submodules: Record, Function, Tuple, Union, Logic, Ui, and Web. The file header describes it as production verification covering every exported template. It declares domain types, instantiates each template as a type alias, builds sample values, and in `main` checks them in eight groups through `assertEq`, which panics on a mismatch. The final `print` reports the number of checks that held.
+Verification fixture for every exported template across `Std.Types` and its submodules: Record, Function, Tuple, Union, Logic, Ui, and Web. The file header describes it as production verification covering every exported template. It declares domain types, instantiates each template as a type alias, builds sample values, and in `main` checks them in eight groups through `assertEq`, which panics on a mismatch. The final `print` reports the number of checks that held. The `ServerLimits[Server.Server]` value it builds now states `connections`.
 
 ## Grill Log
 

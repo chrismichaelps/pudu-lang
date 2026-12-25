@@ -543,7 +543,7 @@ testStdTypesUiAndWeb = do
           , "  let card = HtmlCard{ title: \"C\", children: [v], attributes: [(\"class\", \"card\")] }"
           , "  let lnk = HtmlLink{ label: \"Home\", href: dest }"
           , "  let sn: SelectedName = \"Ada\""
-          , "  let lim = SrvLimits{ headLimit: 65536, bodyLimit: 1048576, readMillis: 5000, writeMillis: 5000, drainMillis: 3000, workers: 4, queueCapacity: 128 }"
+          , "  let lim = SrvLimits{ headLimit: 65536, bodyLimit: 1048576, readMillis: 5000, writeMillis: 5000, drainMillis: 3000, workers: 4, connections: 64, queueCapacity: 128 }"
           , "  let rp = RunPort{ port: 8080 }"
           , "  cs + pl.size + cd.x + cd.y + lim.workers + rp.port"
           , "}"

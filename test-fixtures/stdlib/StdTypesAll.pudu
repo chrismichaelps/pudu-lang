@@ -300,7 +300,7 @@ export fn main() -> Int {
   let ln = LinkEl{text: "Docs", href: dest}
   let rlq = RawLogin{email: "ada@pudu.dev", active: "true"}
   let safe = SafeApiAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev"}
-  let srvLim = SrvLim{headLimit: 65536, bodyLimit: 1048576, readMillis: 5000, writeMillis: 5000, drainMillis: 3000, workers: 4, queueCapacity: 128}
+  let srvLim = SrvLim{headLimit: 65536, bodyLimit: 1048576, readMillis: 5000, writeMillis: 5000, drainMillis: 3000, workers: 4, connections: 64, queueCapacity: 128}
   let runStat = RunStat{port: 8080}
   let txtRes = TxtRes{status: Http.Status{code: 200, reason: "OK"}, headers: [], body: "ok"}
   let corsP = CorsP{origins: Some(["https://pudu.dev"]), methods: None, headers: None, credentials: Some(true)}
