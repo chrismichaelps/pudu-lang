@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Quiet connections no longer hold up the HTTP server (#1366, #1367, #1368)
+
+- A server starts `workers` threads and starts another whenever every started thread holds a connection, up to `connections` open at once (1024 by default). `Server.withConnections` sets that bound, and `withWorkers` sets it with the starting count. The `server.openConnections` setting (1..65536) configures it for applications. A kept connection's idle wait shrinks as the server fills. With 16 idle connections the next client's answer went from 29,987 ms to 2 ms; 900 open connections use 302 MiB. See [[Std Http Server]] and [[Std App]]. refs #1366
+- A refused accept lowers the open bound, waits 50 ms and retries, up to 200 refusals in a row. See [[Std Http Server]]. refs #1366
+- Bytes that arrive after a request begin the next one, so pipelined requests and requests split across writes are answered in order. `Std.Net.Read.untilAfter` reads a delimiter from bytes already received, and `Std.Http.Message.parseHeadVersion` reads a head and its protocol version in one pass. Each answer is built in one pass over its headers. See [[Std Net Bounded Read]], [[Std Http Message]] and [[UsesHttpServerOpen]]. refs #1367
+- A `HEAD` request with no `HEAD` route is answered by the `GET` route without its body. A 405 names the methods the path answers in `Allow`. See [[Std Http Server Route]]. refs #1368
+
 ## Unreleased — A WebSocket frame is unmasked in one pass (#1365)
 
 - `bytesJoin(parts: Array[Bytes]) -> Bytes` copies every part once into one run. `bytesXor(value: Bytes, key: Bytes) -> Bytes` combines each byte with the key's byte at the same place, the key repeating; an empty key answers the bytes themselves. Both are native kernels. See [[Eval Buffer]] and [[Native Builtin Kernels]]. refs #1365

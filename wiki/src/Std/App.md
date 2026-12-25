@@ -113,6 +113,11 @@ either a gap or a decision, and these are decisions:
   health report publishes an environment dump beside it. _Rejected:_ fixed paths.
 - **Q:** Stop at the first failure when stopping? **A:** No. _Rationale:_ one resource failing to
   close is not a reason to leak the next. _Rejected:_ short-circuiting stop.
+- 2026-12-25 **Q:** Fix the open-connection bound at the server default? **A:** No; the
+  `server.openConnections` setting sets it, 1..65536, default 1024. _Rationale:_ the number of idle
+  clients a deployment tolerates depends on its memory and descriptor limits, so it is set beside the
+  worker count (#1366). _Rejected:_ a constant inside the server module.
+
 ## Referenced by
 [[src/Std/_MOC]] · [[ADR-0016 An Application Is a Value]] · [[Std App Config]] · [[Std App Health]] · [[Std Http Server]]
 
@@ -138,15 +143,16 @@ App.run validates port (0..65535), total connection limit (nonnegative), header 
 (positive) and body byte limit (nonnegative) before starting stages. Absent settings use defaults;
 malformed settings fail as Configuration naming the key without reflecting its value. New keys
 server.headBytes and server.bodyBytes feed Server.withLimits. server.connections remains a total
-accept limit, not a concurrency bound. Resolved Grill Log: a typo must not silently disable a
+accept limit, not a concurrency bound. server.openConnections (default 1024, 1..65536) bounds the
+connections open at once and is validated with the other server limits. Resolved Grill Log: a typo must not silently disable a
 limit, and invalid configuration must not open database resources.
 
 ## Request read deadlines
 
 Server.readMillis defaults to 30000 and is set through Server.withReadDeadline. Application
 configuration server.readMillis must be in 1..86400000 and is validated before startup. One
-absolute clock deadline covers both header and body through Std.Net.Read, including idle
-keep-alive reads. Header limits count delimiter bytes. This does not interrupt handler work,
+absolute clock deadline covers the header and body once the first byte arrives, through Std.Net.Read.
+The wait before that byte is the idle share described under bounded connection workers. Header limits count delimiter bytes. This does not interrupt handler work,
 bound response writes or impose a complete shutdown deadline.
 Resolved Grill Log: retain an absolute deadline across partial reads; timeout per packet lets
 a slow sender hold a worker indefinitely.
@@ -163,11 +169,14 @@ copy helpers. No tests, builds, reviews or measurements run.
 
 ## Bounded connection workers
 
-Server uses workers=16 persistent consumers and queueCapacity=64 waiting connections by default.
-withWorkers configures both. App validates server.workers in 1..1024 and server.queueCapacity
-in 1..65536 before startup. A bounded channel applies backpressure to accept; at most one extra
+Server starts 16 workers by default and starts more as connections arrive, up to
+server.openConnections (1024 by default) open at once. withWorkers sets the starting count and the
+bound together; withConnections sets the bound alone. App validates server.workers in 1..1024,
+server.openConnections in 1..65536 and server.queueCapacity (64 by default) in 1..65536 before startup.
+A kept connection's idle wait shrinks from the read deadline toward one second as open connections
+approach the bound. A bounded channel applies backpressure to accept; at most one extra
 accepted connection can wait in the producer. The operating-system listen backlog is separate.
-Worker handles are bounded by worker count, rather than total lifetime connections.
+Worker handles are bounded by the connections open at once, rather than total lifetime connections.
 
 After acceptance ends the channel closes, queued work drains, and all workers are joined. A
 failed worker start closes the queue and joins started workers before returning an error. A

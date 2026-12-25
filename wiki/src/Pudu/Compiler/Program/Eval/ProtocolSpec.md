@@ -49,6 +49,11 @@ and exact typed failures at physical line numbers.
 [[Uses Yaml Block]] compares complete scalar/list/mapping trees and checks literal/folded
 paragraphs, indentation, physical final newlines, chomping modes and malformed indentation.
 
+[[UsesHttpServerOpen]] returns exactly 12 assertions, and the protocol spec expects that exact count. It
+keeps 40 quiet connections open beyond the server's 16 starting workers while another client is answered
+within five seconds, then sends requests together and split across writes, and checks the framing of
+bodiless, HEAD, 405 and refused-header answers over a loopback socket.
+
 [[Uses Regex]] returns exactly 36 assertions, and the protocol spec expects that exact count. Cases 34 through 36 exercise `Regex.findAll` and `Regex.count`, so a change in how many matches either reports fails the count.
 
 ## Grill Log
@@ -61,12 +66,16 @@ paragraphs, indentation, physical final newlines, chomping modes and malformed i
 - **Q:** Why does the Bloom filter fixture expect 12?
   **A:** Two checks were added, for distinct counting and distinct probes.
 
+- 2026-12-25 **Q:** Assert the open-connection server with its exact count? **A:** Yes, 12. _Rationale:_
+  a server that serves only its starting workers, or that frames an answer differently, changes the
+  count (#1366, #1367, #1368). _Rejected:_ a positive lower bound.
+
 Resolved Grill Log: exact counts make every protocol assertion visible; the persistent-connection
 case proves the production Lambda failure cannot regress silently.
 
 ## Referenced by
 
-[[UsesHttpClient]] · [[Std Http Client]] · [[Std Http Server Lambda]]
+[[UsesHttpClient]] · [[Std Http Client]] · [[Std Http Server Lambda]] · [[UsesHttpServerOpen]]
 
 ## Bounded pool admission (#468)
 

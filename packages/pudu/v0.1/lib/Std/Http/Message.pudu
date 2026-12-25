@@ -3,6 +3,7 @@ module Std.Http.Message
 
 import Std.Bytes as ByteSeq
 import Std.Http as Http
+import Std.Result as Result
 
 /// What stopped a message from being read.
 export type MessageError
@@ -48,29 +49,28 @@ export fn parseRequest(source: Str) -> Result[Http.Request, MessageError] {
 
 /// A request read from text where the head has already been separated from the body.
 export fn parseHead(head: Str) -> Result[Http.Request, MessageError] {
+  Result.map(parseHeadVersion(head), fn(read: (Http.Request, Http.Version)) -> Http.Request { read[0] })
+}
+
+/// A request read from its head, with the protocol version its first line names.
+@since("0.1.6")
+export fn parseHeadVersion(head: Str) -> Result[(Http.Request, Http.Version), MessageError] {
   let fast = httpHeaderPairs(head)
-  if fast.length() > 0 {
-    let parts = parseRequestLine(firstLine(head))?
-    return Ok(Http.Request {
-        method: Http.methodFrom(parts[0]),
-        target: parts[1],
-        headers: fast,
-        body: "",
-        binaryBody: None
-      })
-  }
+  if fast.length() > 0 { return Ok(requestOf(parseRequestLine(firstLine(head))?, fast)) }
   let lines = headLines(head)
-  if lines.length() == 0 { Err(NoRequestLine) } else {
-    let parts = parseRequestLine(lines[0])?
-    let headers = parseHeaders(&lines)?
-    Ok(Http.Request {
-        method: Http.methodFrom(parts[0]),
-        target: parts[1],
-        headers: headers,
-        body: "",
-        binaryBody: None
-      })
+  if lines.length() == 0 { return Err(NoRequestLine) }
+  Ok(requestOf(parseRequestLine(lines[0])?, parseHeaders(&lines)?))
+}
+
+fn requestOf(line: (Str, Str, Str), headers: Array[(Str, Str)]) -> (Http.Request, Http.Version) {
+  let request = Http.Request {
+    method: Http.methodFrom(line[0]),
+    target: line[1],
+    headers: headers,
+    body: "",
+    binaryBody: None
   }
+  (request, Http.versionFrom(line[2]))
 }
 
 /// The protocol version a request's head names on its request line. A head

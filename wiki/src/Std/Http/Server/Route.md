@@ -31,6 +31,11 @@ pieces that may follow it, the branch after a `:name`, the routes that end there
 path can be in, so a literal piece and a capture at the same place are both followed. Among the routes
 found, the one written first with the request's method answers; a path found only under another method
 is a wrong method.
+A `HEAD` request with no route written for `HEAD` is answered by the route for `GET` on the same path, and
+the server leaves the body out of what it sends. A path that matches only other methods answers 405
+with an `Allow` header listing the methods the path does answer, with `HEAD` after `GET` when a `GET`
+route is among them.
+
 ## Grill Log
 - **Q:** Let the most specific pattern win? **A:** No. _Rationale:_ source order is visible on the
   page and needs no comparison between patterns. _Rejected:_ scoring specificity.
@@ -44,5 +49,11 @@ is a wrong method.
   written still decides; the tree only finds which routes match.
 - **Q:** Why keep `dispatch`? **A:** A program checks its routes by calling it once. A server uses
   `dispatching` so the tree is built once.
+- 2026-12-25 **Q:** Answer `HEAD` with 405 when only `GET` is written? **A:** No; the `GET` route answers
+  it. _Rationale:_ a client asking for the head of a resource it may get should learn its length without
+  a second route to write (#1368). _Rejected:_ a `HEAD` route registered beside every `GET`.
+- 2026-12-25 **Q:** Name no methods in a 405? **A:** No; the 405 carries `Allow` (#1368). _Rationale:_ a
+  refusal that names nothing leaves the client to guess which request would work.
+
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http Server]] · [[Std Http Server Reply]] · [[Std Http]]
