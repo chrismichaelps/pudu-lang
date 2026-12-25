@@ -48,7 +48,7 @@ typedef struct {
 typedef struct {
   uint64_t hash;
   uint32_t bc_len;
-  uint32_t mode;   /* loops: (limit >= 0 ? 1 : 0); calls: 0x100 | arity */
+  uint32_t mode;   /* loops: the bound; tagged: 0x200 | bound; calls: 0x100 | arity | bound << 12 */
   uint32_t max_stride;
   uint64_t bc_copy[JIT_MAX_BC];
 } jit_cache_meta_t;
@@ -357,12 +357,13 @@ static inline void commit_vreg(jit_emit_t *e, uint16_t vreg, uint8_t hw) {
   if (vreg >= 16U) emit32(e, a64_str_x19(hw, vreg));
 }
 
-typedef int32_t (*pudu_jit_loop_fn)(int64_t *regs, int64_t limit, int32_t *fault_pc);
+typedef int32_t (*pudu_jit_loop_fn)(int64_t *regs, int64_t bound, int32_t *fault_pc);
 
 int32_t pudu_vm_jit_exec(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
   uint8_t is_target[JIT_MAX_BC];
@@ -415,7 +416,8 @@ int32_t pudu_vm_jit_exec(
   uint32_t *arena = jit_acquire_arena();
   if (!arena) return -1;
 
-  uint32_t mode = (limit >= 0) ? 1U : 0U;
+  uint32_t bound_mode = pudu_vm_bound_mode(limit, running);
+  uint32_t mode = bound_mode;
   uint64_t hash = jit_hash_bc(code, bc_len, mode);
   uint32_t slot_idx = (uint32_t)(hash & JIT_CACHE_MASK);
   jit_cache_meta_t *meta = &tls_jit_cache.meta[slot_idx];
@@ -424,7 +426,7 @@ int32_t pudu_vm_jit_exec(
   if (PUDU_LIKELY(meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode
       && memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0)) {
     pudu_jit_loop_fn fn = (pudu_jit_loop_fn)(void *)buf;
-    return fn(regs, limit, fault_pc);
+    return fn(regs, pudu_vm_bound_word(limit, running), fault_pc);
   }
 
   uint32_t bc_to_a64[JIT_MAX_BC];
@@ -434,7 +436,7 @@ int32_t pudu_vm_jit_exec(
   jit_emit_t e = { buf, 0, 0 };
   jit_begin_write();
 
-  /* Prologue: save x29,x30,x19..x22,x27,x28; x19=regs, x20=limit, x21=fault_pc, x22=0 */
+  /* Prologue: save x29,x30,x19..x22,x27,x28; x19=regs, x20=bound, x21=fault_pc, x22=0 */
   emit32(&e, 0xA9BF7BFDU); /* STP x29, x30, [sp, #-16]! */
   emit32(&e, 0xA9BF53F3U); /* STP x19, x20, [sp, #-16]! */
   emit32(&e, 0xA9BF5BF5U); /* STP x21, x22, [sp, #-16]! */
@@ -616,10 +618,13 @@ int32_t pudu_vm_jit_exec(
         pc++;
         break;
       case PUDU_OP_LOOP_BACK:
-        if (limit >= 0) {
+        if (bound_mode == PUDU_VM_COUNTED) {
           emit32(&e, a64_add_imm(22, 22, 1));
           emit32(&e, a64_cmp(22, 20));
           JIT_SKIP_IF(0xD /* LE */, { emit_loop_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT); });
+        } else if (bound_mode == PUDU_VM_WATCHED) {
+          emit32(&e, 0xB9400296U); /* LDR w22, [x20] */
+          JIT_SKIP_CBNZ(22, { emit_loop_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT); });
         }
         patches[patch_count++] = (jit_patch_t){ e.len, s2, 0, 0 };
         emit32(&e, 0);
@@ -676,7 +681,7 @@ int32_t pudu_vm_jit_exec(
   memcpy(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t));
 
   pudu_jit_loop_fn fn = (pudu_jit_loop_fn)(void *)buf;
-  return fn(regs, limit, fault_pc);
+  return fn(regs, pudu_vm_bound_word(limit, running), fault_pc);
 }
 
 /* Recursive call JIT (`pudu_vm_jit_exec_call`) with generation-stamped L1 memoization. */
@@ -715,7 +720,7 @@ static void emit_memo_slot_addr(jit_emit_t *e, uint32_t arity) {
 
 typedef int32_t (*pudu_jit_call_fn)(
     int64_t *regs, uint32_t reg_cap, uint32_t max_depth, int32_t *fault_pc,
-    jit_memo_slot_t *memo, uint64_t gen);
+    jit_memo_slot_t *memo, uint64_t gen, int64_t bound);
 
 int32_t pudu_vm_jit_exec_call(
     const uint64_t * restrict code,
@@ -723,6 +728,8 @@ int32_t pudu_vm_jit_exec_call(
     uint32_t reg_cap,
     uint32_t max_depth,
     uint32_t arity,
+    int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
   uint8_t is_target[JIT_MAX_BC];
@@ -787,7 +794,8 @@ int32_t pudu_vm_jit_exec_call(
     }
   }
 
-  uint32_t mode = 0x100U | (arity & 0xFFU);
+  uint32_t bound_mode = pudu_vm_bound_mode(limit, running);
+  uint32_t mode = 0x100U | (arity & 0xFFU) | (bound_mode << 12);
   uint64_t hash = jit_hash_bc(code, bc_len, mode);
   uint32_t slot_idx = (uint32_t)(hash & JIT_CACHE_MASK);
   jit_cache_meta_t *meta = &tls_jit_cache.meta[slot_idx];
@@ -796,7 +804,7 @@ int32_t pudu_vm_jit_exec_call(
   if (PUDU_LIKELY(meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode
       && memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0)) {
     pudu_jit_call_fn fn = (pudu_jit_call_fn)(void *)buf;
-    return fn(regs, reg_cap, max_depth, fault_pc, tls_jit_memo, gen);
+    return fn(regs, reg_cap, max_depth, fault_pc, tls_jit_memo, gen, pudu_vm_bound_word(limit, running));
   }
 
   uint32_t bc_to_a64[JIT_MAX_BC];
@@ -808,7 +816,7 @@ int32_t pudu_vm_jit_exec_call(
 
   /* Top-level prologue:
    * x19=fr, x20=rem_depth, x21=fault_pc, x22=regs_end, x23=regs_root,
-   * x24=entry_sp, x25=max_depth, x26=memo, x27=gen, x28=hash_mul. */
+   * x24=entry_sp, x25=max_depth, x26=memo, x27=gen, x28=hash_mul, x6=bound. */
   emit32(&e, 0xA9BF7BFDU); /* STP x29, x30, [sp, #-16]! */
   emit32(&e, 0xA9BF53F3U); /* STP x19, x20, [sp, #-16]! */
   emit32(&e, 0xA9BF5BF5U); /* STP x21, x22, [sp, #-16]! */
@@ -1027,6 +1035,13 @@ int32_t pudu_vm_jit_exec_call(
         emit32(&e, a64_asrv(11, 9, 10)); emit32(&e, a64_str_x19(11, dst)); pc++; break;
       case PUDU_OP_CALL: {
         uint16_t stride_bytes = (uint16_t)(s1 * 8U);
+        if (bound_mode == PUDU_VM_COUNTED) {
+          JIT_SKIP_CBNZ(6, { emit_call_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT); });
+          emit32(&e, a64_sub_imm(6, 6, 1));
+        } else if (bound_mode == PUDU_VM_WATCHED) {
+          emit32(&e, 0xB94000C7U); /* LDR w7, [x6] */
+          JIT_SKIP_CBNZ(7, { emit_call_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT); });
+        }
         JIT_SKIP_CBNZ(20, { emit_call_fault_ret(&e, pc, PUDU_VM_STACK_OVERFLOW); });
         emit32(&e, a64_sub_imm(20, 20, 1));
         emit32(&e, a64_add_imm(19, 19, stride_bytes));
@@ -1087,7 +1102,7 @@ int32_t pudu_vm_jit_exec_call(
   memcpy(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t));
 
   pudu_jit_call_fn fn = (pudu_jit_call_fn)(void *)buf;
-  return fn(regs, reg_cap, max_depth, fault_pc, tls_jit_memo, gen);
+  return fn(regs, reg_cap, max_depth, fault_pc, tls_jit_memo, gen, pudu_vm_bound_word(limit, running));
 }
 
 /* Tagged Float64/Int/Bool/Aggregate loop JIT (`pudu_vm_jit_exec_tagged`) with
@@ -1140,12 +1155,13 @@ static void assign_hot_hw(uint64_t candidates, const uint16_t *weight, uint8_t *
   }
 }
 
-typedef int32_t (*pudu_jit_tagged_fn)(void *vals, int64_t limit, int32_t *fault_pc);
+typedef int32_t (*pudu_jit_tagged_fn)(void *vals, int64_t bound, int32_t *fault_pc);
 
 int32_t pudu_vm_jit_exec_tagged(
     const uint64_t * restrict code,
     void * restrict vals,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
   uint8_t is_target[JIT_MAX_BC];
@@ -1348,7 +1364,8 @@ int32_t pudu_vm_jit_exec_tagged(
   uint32_t *arena = jit_acquire_arena();
   if (!arena) return -1;
 
-  uint32_t mode = 0x200U | ((limit >= 0) ? 1U : 0U);
+  uint32_t bound_mode = pudu_vm_bound_mode(limit, running);
+  uint32_t mode = 0x200U | bound_mode;
   uint64_t hash = jit_hash_bc(code, bc_len, mode);
   uint32_t slot_idx = (uint32_t)(hash & JIT_CACHE_MASK);
   jit_cache_meta_t *meta = &tls_jit_cache.meta[slot_idx];
@@ -1357,7 +1374,7 @@ int32_t pudu_vm_jit_exec_tagged(
   if (PUDU_LIKELY(meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode
       && memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0)) {
     pudu_jit_tagged_fn fn = (pudu_jit_tagged_fn)(void *)buf;
-    return fn(vals, limit, fault_pc);
+    return fn(vals, pudu_vm_bound_word(limit, running), fault_pc);
   }
 
   uint32_t bc_to_a64[JIT_MAX_BC];
@@ -1372,7 +1389,7 @@ int32_t pudu_vm_jit_exec_tagged(
   emit32(&e, 0xA9BF5BF5U); /* STP x21, x22, [sp, #-16]! */
   emit32(&e, 0xA9BF73FBU); /* STP x27, x28, [sp, #-16]! */
   emit32(&e, 0xAA0003F3U); /* MOV x19, x0 (vals) */
-  emit32(&e, 0xAA0103F4U); /* MOV x20, x1 (limit) */
+  emit32(&e, 0xAA0103F4U); /* MOV x20, x1 (bound) */
   emit32(&e, 0xAA0203F5U); /* MOV x21, x2 (fault_pc) */
   emit32(&e, 0xD2800016U); /* MOV x22, #0 (iters) */
 
@@ -1600,10 +1617,13 @@ int32_t pudu_vm_jit_exec_tagged(
         pc++;
         break;
       case PUDU_OP_LOOP_BACK:
-        if (limit >= 0) {
+        if (bound_mode == PUDU_VM_COUNTED) {
           emit32(&e, a64_add_imm(22, 22, 1));
           emit32(&e, a64_cmp(22, 20));
           JIT_SKIP_IF(0xD /* LE */, { emit_loop_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT); });
+        } else if (bound_mode == PUDU_VM_WATCHED) {
+          emit32(&e, 0xB9400296U); /* LDR w22, [x20] */
+          JIT_SKIP_CBNZ(22, { emit_loop_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT); });
         }
         patches[patch_count++] = (jit_patch_t){ e.len, s2, 0, 0 };
         emit32(&e, 0);
@@ -1860,7 +1880,7 @@ int32_t pudu_vm_jit_exec_tagged(
   memcpy(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t));
 
   pudu_jit_tagged_fn fn = (pudu_jit_tagged_fn)(void *)buf;
-  return fn(vals, limit, fault_pc);
+  return fn(vals, pudu_vm_bound_word(limit, running), fault_pc);
 }
 
 #else
@@ -1871,12 +1891,13 @@ int32_t pudu_vm_jit_exec_tagged(
     const uint64_t * restrict code,
     void * restrict vals,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
 #if defined(__x86_64__) && (defined(__APPLE__) || defined(__linux__))
-  return pudu_vm_jit_exec_tagged_x64(code, vals, limit, fault_pc);
+  return pudu_vm_jit_exec_tagged_x64(code, vals, limit, running, fault_pc);
 #else
-  (void)code; (void)vals; (void)limit; (void)fault_pc;
+  (void)code; (void)vals; (void)limit; (void)running; (void)fault_pc;
   return -1;
 #endif
 }
@@ -1885,12 +1906,13 @@ int32_t pudu_vm_jit_exec(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
 #if defined(__x86_64__) && (defined(__APPLE__) || defined(__linux__))
-  return pudu_vm_jit_exec_x64(code, regs, limit, fault_pc);
+  return pudu_vm_jit_exec_x64(code, regs, limit, running, fault_pc);
 #else
-  (void)code; (void)regs; (void)limit; (void)fault_pc;
+  (void)code; (void)regs; (void)limit; (void)running; (void)fault_pc;
   return -1;
 #endif
 }
@@ -1901,9 +1923,11 @@ int32_t pudu_vm_jit_exec_call(
     uint32_t reg_cap,
     uint32_t max_depth,
     uint32_t arity,
+    int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
-  (void)code; (void)regs; (void)reg_cap; (void)max_depth; (void)arity; (void)fault_pc;
+  (void)code; (void)regs; (void)reg_cap; (void)max_depth; (void)arity; (void)limit; (void)running; (void)fault_pc;
   return -1;
 }
 
