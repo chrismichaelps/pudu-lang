@@ -451,6 +451,7 @@ library
     Pudu.Diagnostic.Arithmetic
     Pudu.Diagnostic.Evaluation
     Pudu.Diagnostic.Native
+    Pudu.Diagnostic.Calls
     Pudu.Diagnostic.Render
     Pudu.Eval
     Pudu.Eval.Array

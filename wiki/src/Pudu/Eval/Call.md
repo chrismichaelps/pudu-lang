@@ -326,6 +326,12 @@ Resolved Grill Log: do not transfer before operand evaluation or runtime callabi
 
 A call on a numeric method value goes to `callNumericMethod` in [[Eval Builtin Numeric Method]], on both the direct call path and the dynamic call path, so the two cannot answer differently.
 
+## Call trace on failure (#1336)
+
+`callClosure` wraps the body of every closure call in `passing`, naming the function and the call site, so an aborting run reports the calls it passed through. A function that runs whole on a register machine reports itself once, since its own recursive calls stay inside that machine and are not wrapped one by one. Nothing is recorded while calls succeed. The record and its bounds are in [[Diagnostic Calls]] and [[Eval Env]].
+
+Resolved 2026-12-24, refs #1336: argument values are never recorded, so a trace cannot carry a secret into logs.
+
 ## Function tiers (#1212)
 
 `runClosure` tries three engines in order. First `tryEvalPureIntFn`, the machine-word call engine for a pure self-recursive platform-Int function. Then `tryTaggedFunction` in [[Eval Loop Tier]], which runs a closed module function that calls itself whole on the tagged VM, planned by [[Eval Vm Tagged Function]]. A call neither takes goes to the evaluator as before, through the depth check and the body's own evaluation.

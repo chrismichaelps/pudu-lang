@@ -33,6 +33,7 @@ module Pudu.Eval.Env
   , currentSocketStore
   , currentTlsStore
   , withCaptured
+  , within
   , descend
   , effectsAdmitted
   , emptyEnv
@@ -73,6 +74,7 @@ module Pudu.Eval.Env
   , writeSlot
   , lookupLocal
   , lookupModule
+  , passing
   , popFrame
   , pushFrame
   , replaceFrame
@@ -94,10 +96,12 @@ import Pudu.Eval.Desktop (DesktopStore)
 import Pudu.Eval.Child (ChildStore)
 import Pudu.Eval.Handle (HandleStore)
 import Pudu.Diagnostic
-  ( Diagnostic
+  ( Call (..)
+  , Diagnostic
   , Severity (Error)
   , diagnostic
   , mkDiagnosticCode
+  , withCall
   , withHelp
   )
 import Pudu.Diagnostic.Evaluation (callDepthCode, callDepthHelp, callDepthMessage)
@@ -1084,6 +1088,25 @@ descend callSpan = do
 
 ascend :: Int -> Evaluator ()
 ascend = setDepth
+
+{-| Run a function's body, naming the call in a failure that leaves it. A body
+    that finishes records nothing. -}
+{-# INLINE passing #-}
+passing :: Text -> Maybe Span -> Evaluator a -> Evaluator a
+passing name callSpan (Evaluator body) = Evaluator $ \env -> do
+  outcome <- body env
+  case outcome of
+    Aborted stop -> pure (Aborted (withCall (Call name callSpan) stop))
+    _ -> pure outcome
+
+{-| Run what stands inside several calls, innermost first, that were not made
+    one by one: a body lowered into the one that calls it. -}
+within :: [Call] -> Evaluator a -> Evaluator a
+within calls (Evaluator body) = Evaluator $ \env -> do
+  outcome <- body env
+  pure $ case outcome of
+    Aborted stop -> Aborted (foldl' (flip withCall) stop calls)
+    _ -> outcome
 
 currentDepth :: Evaluator Int
 currentDepth = Evaluator $ \env -> pure (Done (envDepth env) env)

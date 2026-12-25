@@ -72,3 +72,7 @@ through [[Eval Vm Tagged State]] while the body is lowered, and releases the pin
 a pinned argument declines, because the caller's name reads the same storage.
 
 Resolved 2026-12-15, refs #1216: the pins end on leave, so the caller's later writes are planned as before.
+
+## Lowered call trace (#1336)
+
+When a call is lowered in place, `tWithin` gains the callee's name and call site for the instructions of its body, and the list is restored on return. A faulting instruction in that body therefore reports the calls around it.

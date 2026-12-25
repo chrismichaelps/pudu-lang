@@ -125,6 +125,7 @@ import Pudu.Doc.Json (encodeIndex)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan, hasErrors)
+import Pudu.Diagnostic.Calls (renderCalls)
 import Pudu.Diagnostic.Render
   ( RenderStyle (..)
   , defaultRenderConfig
@@ -132,7 +133,7 @@ import Pudu.Diagnostic.Render
   , renderSummary
   )
 import Pudu.Repl (ReplOptions (..), runRepl)
-import Pudu.Source (SourceName (..), Span, newSource, sourceName, spanSource)
+import Pudu.Source (Source, SourceName (..), Span, newSource, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
 import System.Environment (getArgs, getEnvironment, lookupEnv, withArgs)
 import System.Process
@@ -1515,7 +1516,8 @@ reportResult value = case value of
   _ -> TextIO.putStrLn (renderValue value) >> exitSuccess
 
 renderRuntime :: RenderStyle -> ProgramResult -> Diagnostic -> Text
-renderRuntime style program value = renderProgramDiagnostics style program [value]
+renderRuntime style program value =
+  renderProgramDiagnostics style program [value] <> maybe "" ("\n" <>) (renderCalls (sourcesByName program) value)
 
 {-| @Program.Cli.FormatMode — what `pudu fmt` does with what it produced. -}
 data FormatMode = InPlace | CheckOnly | ToStdout
@@ -1830,7 +1832,7 @@ renderProgramDiagnostics :: RenderStyle -> ProgramResult -> [Diagnostic] -> Text
 renderProgramDiagnostics style program =
   Text.intercalate "\n" . map renderOne
  where
-  sources = Map.fromList [(sourceName source, source) | source <- programSources program]
+  sources = sourcesByName program
   renderOne value = case Map.lookup (spanSource (diagnosticSpan value)) sources of
     Nothing ->
       -- A diagnostic about the project rather than a module — its manifest or
@@ -1839,6 +1841,9 @@ renderProgramDiagnostics style program =
       "error[" <> diagnosticCodeText (diagnosticCode value) <> "]: " <> diagnosticMessage value
         <> "\n  --> " <> unSourceName (spanSource (diagnosticSpan value))
     Just source -> renderDiagnosticsWithSources (defaultRenderConfig style) sources source [value]
+
+sourcesByName :: ProgramResult -> Map.Map SourceName Source
+sourcesByName program = Map.fromList [(sourceName source, source) | source <- programSources program]
 
 {-| Colour is used only for an interactive terminal, and never when NO_COLOR is
     set, so piped and redirected output stays plain. -}

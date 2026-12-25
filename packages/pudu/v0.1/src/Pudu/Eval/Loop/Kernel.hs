@@ -13,8 +13,9 @@ import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, descend, expectBool, integerKindAt
   , inDeclaredRecord, lookupLocal, lookupModule, lookupName, tally, updateExisting )
+import Pudu.Diagnostic (Call (..), withCall)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
-import Pudu.Eval.Loop.Step (Step, finallyStep, liftStep, runStep, stopStep)
+import Pudu.Eval.Loop.Step (Step, finallyStep, liftStep, runStep, stopStep, stoppedStep)
 import Pudu.Eval.Loop.PlanCache (Planner (..), unlessRefused)
 import Pudu.Eval.Loop.Tier (LoopTier (..), ranOn, tryTagged, tryUnboxed, whenVm, writable)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
@@ -363,7 +364,7 @@ closedCallee offset (Located _ (NameExpression (name :| []))) arity = do
                       then descend (Just spanValue) >> pure UnitValue
                       else pure UnitValue)) $ \_ -> do
                         liftStep (install slots offset values)
-                        finallyStep (code slots env)
+                        finallyStep (stoppedStep (called name spanValue) (code slots env))
                           (mapM_ (\position -> unsafeWriteIOArray slots position UnitValue) positions)
             pure (name, invoke, arity)
      where
@@ -378,6 +379,12 @@ closedCallee offset (Located _ (NameExpression (name :| []))) arity = do
     unsafeWriteIOArray slots position value
     install slots (position + 1) rest
 closedCallee _ _ _ = pure Nothing
+
+{-| A stop that leaves a function planned into its caller, as a call of it. -}
+called :: Text -> Span -> Eval Value -> Eval Value
+called name spanValue stopped = case stopped of
+  Aborted diagnostic -> Aborted (withCall (Call name (Just spanValue)) diagnostic)
+  _ -> stopped
 
 {-# INLINE boolean #-}
 boolean :: Env -> Span -> Value -> Step Bool

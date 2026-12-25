@@ -163,6 +163,14 @@ to the active callback frame and follows that frame when it calls unregister.
 A new worker begins with an empty ancestry. The run's native context cache
 belongs to the same lifetime as the logical callback store.
 
+## Passing calls (#1336)
+
+`passing :: Text -> Maybe Span -> Evaluator a -> Evaluator a` runs an action and, only when the action aborts, adds the named call to the diagnostic through `withCall`. A call that succeeds records nothing, so a run without failure pays no cost beyond the wrapper. [[Eval Call]] wraps the body of every closure call in `passing`, so a failure lists each closure it passed through, innermost first. The trace is described in [[Diagnostic Model]] and printed by [[Diagnostic Calls]].
+
+`within :: [Call] -> Evaluator a -> Evaluator a` adds several calls at once, innermost first, to an aborting action. It serves bodies lowered into the code that calls them, which were never separate calls at run time, so their calls are recorded together when the action stops.
+
+Resolved 2026-12-24, refs #1336: the trace is built while unwinding because the success path must stay unchanged. See [[Diagnostic Calls]] for the bounds and the reasons values are left out.
+
 ## Register VM flag
 
 `envVm` is set by `runCounted` in [[Evaluator]] from the `PUDU_VM` variable. Setting `PUDU_VM=off` makes it

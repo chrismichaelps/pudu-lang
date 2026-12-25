@@ -39,6 +39,7 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Data.Word (Word16, Word64, Word8)
+import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov)
@@ -77,7 +78,9 @@ data TState = TState
   { tRevCode :: ![Word64]
   , tPc :: !Int
   , tNextReg :: !Int
-  , tSpans :: !(Map Int Span)
+  , tSpans :: !(Map Int (Span, [Call]))
+  , tWithin :: ![Call]
+  -- ^ The calls whose bodies are being lowered in place, innermost first.
   , tOuter :: !(Set Word16)
   , tWrites :: !(Set Word16)
   , tConsts :: !(Map TaggedConst Word16)
@@ -120,7 +123,9 @@ data Emitter = Emitter
 data TaggedRegion = TaggedRegion
   { trCode :: ![Word64]
   , trRegCount :: !Int
-  , trSpans :: !(Map Int Span)
+  , trSpans :: !(Map Int (Span, [Call]))
+  -- ^ What an instruction that can fault stands for, and the calls lowered in
+  -- place around it, innermost first.
   , trSpan :: !Span
   , trWritten :: ![(Int, Text, TaggedKind)]
   , trWrittenNames :: !(Set Text)
@@ -141,6 +146,7 @@ initTState outer baseRegs =
     , tPc = 0
     , tNextReg = baseRegs
     , tSpans = Map.empty
+    , tWithin = []
     , tOuter = Set.fromList (map fromIntegral [0 .. outer - 1])
     , tWrites = Set.empty
     , tConsts = Map.empty
@@ -190,7 +196,7 @@ tConst c st = case Map.lookup c (tConsts st) of
 tEmit :: Maybe Span -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState
 tEmit mSp op dst s1 s2 st =
   let pc = tPc st
-      spans = maybe (tSpans st) (\s -> Map.insert pc s (tSpans st)) mSp
+      spans = maybe (tSpans st) (\s -> Map.insert pc (s, tWithin st) (tSpans st)) mSp
    in st{tRevCode = encodeInsn op dst s1 s2 : tRevCode st, tPc = pc + 1, tSpans = spans}
 
 -- | An instruction whose fault reports `kind` and `operation`.

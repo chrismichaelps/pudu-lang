@@ -283,3 +283,7 @@ Compiler, evaluator, and harness test modules.
 ## Numeric method programs (#1218)
 
 - [[Backend Numeric Method Programs]] — success and refusal programs for the built-in Int and Float64 methods.
+
+## Failure call trace (#1336)
+
+- [[Call Trace Properties]] — innermost-first call lists with positions, named method and closure calls, bounded runaway recursion, and no trace on success.

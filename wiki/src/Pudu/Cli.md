@@ -490,3 +490,9 @@ Resolved Grill Log: `check` asks for a verdict before compiling and prints the s
 that was clean before, so an unchanged file is answered without parsing or checking it. _Rationale:_
 the answer is the one the last clean run recorded, and a changed input is a miss. _Rejected:_ a
 separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdict are compiled concurrently through [[Cli Judge]], and their results appear in the order of the files.
+
+## Failure call trace (#1336)
+
+`pudu run`, `pudu test` and `pudu explain` print the calls a run-time failure passed through on standard error, after the diagnostic. The text comes from [[Diagnostic Calls]]; a failure with fewer than two calls prints nothing extra. Argument values are not printed. Native programs do not print the trace yet.
+
+Resolved 2026-12-24, refs #1336: the trace is printed by the command line rather than by the renderer, so the diagnostic text itself is unchanged for every other caller.

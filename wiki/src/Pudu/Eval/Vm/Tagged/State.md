@@ -109,3 +109,7 @@ rather than copying. Array constants are pinned. A `match` binding that names th
 
 Resolved 2026-12-15, refs #1216. Pinning is a separate set rather than a kind flag, because a register can be borrowed
 and still be safe to copy when no other name reads it directly.
+
+## Lowered call trace (#1336)
+
+`tWithin` is the list of calls the planner is inside, and `tSpans` and `trSpans` store each span with that list, so a faulting instruction of a body lowered in place reports the calls around it. Both fields keep the same bounds as the trace in [[Diagnostic Calls]].

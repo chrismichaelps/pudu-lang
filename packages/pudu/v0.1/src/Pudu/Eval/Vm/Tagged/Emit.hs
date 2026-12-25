@@ -80,7 +80,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
     | Just self <- tSelf st, selfName self == fnName, not (Map.member fnName layout) ->
         emitSelfCall emitter layout sp self args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
-    | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout fnName args st
+    | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout sp fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st
   TupleExpression items | not (null items) -> emitTuple emitter layout sp items st
   IfExpression cond thenBlk (Just elseExpr) -> emitIfValue emitter layout cond thenBlk elseExpr st

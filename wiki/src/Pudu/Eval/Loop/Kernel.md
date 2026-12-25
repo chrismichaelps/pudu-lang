@@ -313,3 +313,7 @@ Resolved 2026-12-14, refs #1212.
 `pureWhileLet` runs a `while let` as the `loop` it means. It builds the desugared block with `whileLetBody`
 from [[Eval Vm Tagged Loops]] and passes it to `pureInfiniteLoop`, so the unboxed and tagged tiers apply in
 the same order as for `loop`. [[Eval Loop]] calls it only for an unlabelled `while let` when no drop is active.
+
+## Lowered call trace (#1336)
+
+`called name span stopped` turns a stop that leaves a function planned into its caller into a call record, so a body lowered in place still names the function it came from in the trace. The loop step that runs the planned body passes its stop through `called`.

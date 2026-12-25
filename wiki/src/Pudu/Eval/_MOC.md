@@ -124,3 +124,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 ## Numeric method modules (#1218)
 
 - [[Eval Builtin Numeric Method]] — applies the built-in Int and Float64 methods to values, and refuses overflow through checked arithmetic.
+
+## Failure call trace (#1336)
+
+- [[Eval Env]] — `passing` records a call only when its action aborts; [[Eval Call]] wraps every closure call in it.

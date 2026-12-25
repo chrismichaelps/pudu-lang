@@ -16,7 +16,7 @@ import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Diagnostic.Arithmetic
   ( CheckedOperation (..), divideByZeroCode, divideByZeroMessage, overflowCode, overflowHelp, overflowMessage
   , negativeShiftHelp, negativeShiftMessage, shiftCode, wideShiftHelp, wideShiftMessage )
-import Pudu.Eval.Env (Env, Eval, Evaluator (..), abortAt)
+import Pudu.Eval.Env (Env, Eval, Evaluator (..), abortAt, within)
 import Pudu.Eval.Value (Value)
 import Pudu.Eval.Vm.Tagged.Isa
   ( faultDivideByZero, faultIndex, faultOutOfMemory, faultOverflowAdd, faultOverflowDivide, faultOverflowMultiply
@@ -118,14 +118,14 @@ roomFaults = Map.fromList [(faultOutOfMemory, NeedsArena), (faultStackOverflow, 
 
 faultToEval :: Env -> TaggedRegion -> Int -> Int32 -> IO (Eval Value)
 faultToEval env region pc code =
-  let Evaluator run = case Map.lookup code faultReports of
+  let Evaluator run = within calls $ case Map.lookup code faultReports of
         Just report -> report (Map.lookup pc (trChecks region)) sp
         Nothing ->
           abortAt (Just sp) "E7002" "loop exceeded the evaluation step limit"
             (Just "a constant is folded while the compiler runs; restructure the loop")
    in run env
  where
-  sp = Map.findWithDefault (trSpan region) pc (trSpans region)
+  (sp, calls) = Map.findWithDefault (trSpan region, []) pc (trSpans region)
 
 type FaultReport = Maybe (IntegerKind, CheckedOperation) -> Span -> Evaluator Value
 

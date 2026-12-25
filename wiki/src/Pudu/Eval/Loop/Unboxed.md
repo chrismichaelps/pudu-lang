@@ -103,3 +103,7 @@ boundary, and `cbits/pudu_vm.c`. Consumed only by [[Eval Loop Kernel]].
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Step]] ·
 [[Performance Constitution]] · [[Backend Performance Delivery]]
+
+## Lowered call trace (#1336)
+
+`vmWithin` holds the calls the unboxed machine is currently inside. A function inlined into its caller pushes a call record for its name and site, and `vmSpans` stores each recorded span together with that list, so a faulting instruction of a body lowered in place reports the calls around it.

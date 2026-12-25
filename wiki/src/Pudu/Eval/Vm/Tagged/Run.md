@@ -103,3 +103,7 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Pack]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-core]]
+
+## Lowered call trace (#1336)
+
+`faultToEval` reads each fault site from `trSpans` together with its calls, and runs the report inside `within`, so the calls of a body lowered in place appear in the diagnostic.

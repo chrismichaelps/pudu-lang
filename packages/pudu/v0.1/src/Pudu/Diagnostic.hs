@@ -1,10 +1,12 @@
 {-| @Diagnostic.Compiler.Module — stabilizes actionable compiler failures -}
 module Pudu.Diagnostic
-  ( Diagnostic
+  ( Call (..)
+  , Diagnostic
   , DiagnosticCode
   , Related (..)
   , Severity (..)
   , diagnostic
+  , diagnosticCalls
   , diagnosticCode
   , diagnosticCodeText
   , diagnosticHelp
@@ -15,6 +17,7 @@ module Pudu.Diagnostic
   , hasErrors
   , mkDiagnosticCode
   , sortDiagnostics
+  , withCall
   , withHelp
   , withRelated
   ) where
@@ -42,6 +45,23 @@ data Related = Related
   }
   deriving stock (Eq, Show)
 
+{-| A call a run-time failure passed through: the function called, and where
+    from. -}
+data Call = Call
+  { callName :: !Text
+  , callSite :: !(Maybe Span)
+  }
+  deriving stock (Eq, Show)
+
+{-| The calls a failure passed through, innermost first. A recursion that never
+    ends is a failure like any other, so only its two ends are kept. -}
+data Calls = Calls
+  { innermostCalls :: !(Seq Call)
+  , omittedCalls :: !Int
+  , outermostCalls :: !(Seq Call)
+  }
+  deriving stock (Eq, Show)
+
 {-| @Diagnostic.Compiler.Value — carries structured actionable feedback -}
 data Diagnostic = Diagnostic
   { codeValue :: !DiagnosticCode
@@ -50,6 +70,7 @@ data Diagnostic = Diagnostic
   , messageValue :: !Text
   , helpValue :: !(Maybe Text)
   , relatedValues :: !(Seq Related)
+  , callValues :: !Calls
   }
   deriving stock (Eq, Show)
 
@@ -81,6 +102,7 @@ diagnostic code severity spanValue message =
               Nothing -> Seq.empty
               Just (definition, request, _) -> Seq.fromList
                 [Related definition "derive definition", Related request "derive requested here"]
+          , callValues = Calls Seq.empty 0 Seq.empty
           }
     else Nothing
 
@@ -108,6 +130,26 @@ withHelp helpText value = value{helpValue = Just helpText}
 withRelated :: Related -> Diagnostic -> Diagnostic
 withRelated related value =
   value{relatedValues = relatedValues value |> related}
+
+{-| Add the call the failure has just passed out of. -}
+withCall :: Call -> Diagnostic -> Diagnostic
+withCall call value = value{callValues = added (callValues value)}
+ where
+  added held
+    | Seq.length (innermostCalls held) < innermostKept = held{innermostCalls = innermostCalls held |> call}
+    | Seq.length (outermostCalls held) < outermostKept = held{outermostCalls = outermostCalls held |> call}
+    | otherwise = held{omittedCalls = omittedCalls held + 1, outermostCalls = Seq.drop 1 (outermostCalls held) |> call}
+
+{-| The innermost calls, how many are left out after them, and the outermost
+    ones, all innermost first. -}
+diagnosticCalls :: Diagnostic -> ([Call], Int, [Call])
+diagnosticCalls value = (toList (innermostCalls held), omittedCalls held, toList (outermostCalls held))
+ where
+  held = callValues value
+
+innermostKept, outermostKept :: Int
+innermostKept = 24
+outermostKept = 8
 
 sortDiagnostics :: [Diagnostic] -> [Diagnostic]
 sortDiagnostics =

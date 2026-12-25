@@ -98,6 +98,7 @@ import Pudu.Eval.Env
   , catchUnwind
   , descend
   , lookupMethod
+  , passing
   , unwind
   , Unwind (..)
   , withFrame
@@ -412,7 +413,7 @@ evaluateScope needs spanValue body = do
 {-| Start a prepared closure body. Async calls retain these bindings in a cold
     task; ordinary calls enter here immediately. -}
 runClosure :: CallNeeds -> Closure -> [(Text, Value)] -> Maybe Span -> Evaluator Value
-runClosure needs closure bindings callSpan = do
+runClosure needs closure bindings callSpan = passing (closureName closure) callSpan $ do
   fast <- tryEvalPureIntFn closure bindings
   tagged <- maybe (tryTaggedFunction closure bindings) (pure . Just) fast
   case tagged of
@@ -430,7 +431,7 @@ runClosure needs closure bindings callSpan = do
     way the body finishes answers them. -}
 runClosureKeeping
   :: CallNeeds -> Closure -> [(Text, Value)] -> [Text] -> Maybe Span -> Evaluator (Value, [Value])
-runClosureKeeping needs closure bindings kept callSpan = do
+runClosureKeeping needs closure bindings kept callSpan = passing (closureName closure) callSpan $ do
   deeper <- descend callSpan
   transferTemporaryDrops
   (outcome, finals) <-

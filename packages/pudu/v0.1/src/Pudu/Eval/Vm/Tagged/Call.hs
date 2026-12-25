@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Data.Word (Word16)
+import Pudu.Diagnostic (Call (..))
 import Pudu.Eval.DeclaredOwner (declaredOwner)
 import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMethod, lookupName)
 import Pudu.Eval.Value (Closure (..), Value (..))
@@ -24,15 +25,15 @@ import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Expression, Function (..), FunctionBody (..), Parameter (..))
 import Pudu.Source (Span)
 
-emitInlinedCall :: Emitter -> Layout -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
-emitInlinedCall em layout fnName args st = guarded $ do
+emitInlinedCall :: Emitter -> Layout -> Span -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitInlinedCall em layout sp fnName args st = guarded $ do
   found <- lookupName fnName
   case found of
     Just (FunctionValue closure)
       | closureSelf closure == Nothing -> do
           prepared <- emitArgs em layout args st
           case prepared of
-            Just (pairs, st1) -> inline em closure pairs st1{tInlined = (fnName, bodySpan closure) : tInlined st1}
+            Just (pairs, st1) -> inline em sp closure pairs st1{tInlined = (fnName, bodySpan closure) : tInlined st1}
             Nothing -> pure Nothing
     _ -> pure Nothing
 
@@ -68,15 +69,15 @@ inlinedStill inlined = and <$> mapM holds inlined
       Just (FunctionValue closure) -> closureSelf closure == Nothing && bodySpan closure == expected
       _ -> False
 
-emitInlinedMethod :: Emitter -> Layout -> Emitted -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
-emitInlinedMethod em layout (rRecv, kRecv, _) methodName args st = case kRecv of
+emitInlinedMethod :: Emitter -> Layout -> Span -> Emitted -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitInlinedMethod em layout sp (rRecv, kRecv, _) methodName args st = case kRecv of
   KindRecord owner _ -> guarded $ do
     found <- lookupMethod (declaredOwner owner <> "." <> methodName)
     case found of
       Just (FunctionValue closure) -> do
         prepared <- emitArgs em layout args st
         case prepared of
-          Just (pairs, st1) -> inline em closure ((rRecv, kRecv) : pairs) st1
+          Just (pairs, st1) -> inline em sp closure ((rRecv, kRecv) : pairs) st1
           Nothing -> pure Nothing
       _ -> pure Nothing
   _ -> pure Nothing
@@ -103,8 +104,8 @@ emitArgs em layout (e : es) st = do
 {-| Lowers the closure's body with its parameters bound to `pairs`. A block
     body's `return`s jump to one exit that moves the answer into a fresh
     register; every return must agree on the kind. -}
-inline :: Emitter -> Closure -> [(Word16, TaggedKind)] -> TState -> Evaluator (Maybe Emitted)
-inline em closure pairs st
+inline :: Emitter -> Span -> Closure -> [(Word16, TaggedKind)] -> TState -> Evaluator (Maybe Emitted)
+inline em sp closure pairs st
   | functionAsync fn
       || not (null (closureWitnesses closure))
       || length params /= length pairs
@@ -135,10 +136,12 @@ inline em closure pairs st
   shared = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
   pinned = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
   enter returnDst cur =
-    (pin pinned (borrow shared cur)){tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []}
+    (pin pinned (borrow shared cur)){tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []
+      , tWithin = Call (closureName closure) (Just sp) : tWithin st}
   leave cur =
     cur
       { tInlineDepth = tInlineDepth st
+      , tWithin = tWithin st
       , tAllowCtrl = tAllowCtrl st
       , tReturnDst = tReturnDst st
       , tReturnJumps = tReturnJumps st

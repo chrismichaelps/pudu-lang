@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A failure names the calls it passed through (#1336)
+
+- A run-time failure in the interpreter lists the calls it passed through, innermost first, ending with the program's entry. The list keeps 24 innermost and 8 outermost calls and a count of the rest, so a runaway recursion reports in constant space. Nothing is recorded while calls succeed. See [[Diagnostic Calls]] and [[Eval Env]].
+- `pudu run`, `pudu test` and `pudu explain` print the trace on standard error after the diagnostic. Argument values are never printed. Native programs do not print the trace yet. See [[Pudu CLI]].
+- The trace is part of the diagnostic model, see [[Diagnostic Model]]. Its record and accessors are read-only, and [[Eval Call]] wraps every closure call.
 ## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
 
 - A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.

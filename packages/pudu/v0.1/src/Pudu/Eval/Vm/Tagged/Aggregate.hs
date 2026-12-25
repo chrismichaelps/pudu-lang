@@ -100,7 +100,7 @@ emitMethodCall em layout sp target method args st = do
       (KindMap _ _, "isEmpty", []) -> pure (empty opMapSize r st1)
       (KindMap keyKind valueKind, "get", [key]) -> lookupKey keyKind key r st1 opMapGet (KindOption valueKind)
       (KindMap keyKind _, "containsKey", [key]) -> lookupKey keyKind key r st1 opMapContains KindBool
-      (KindRecord _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout received method args st1
+      (KindRecord _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       _ -> pure Nothing
  where
   measure opc r = alloc1 platformInt (\d -> tEmit (Just sp) opc d r 0)
