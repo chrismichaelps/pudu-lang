@@ -28,6 +28,8 @@ fixed set of inputs against exact outputs. The spec checks that:
 - a tree digest follows content and ignores version-control directories
 - the solver prefers a locked version that still fits, the newest otherwise, and backtracks past an
   incompatible release; a conflict names each requirement that cannot be met
+- a release naming a dependency by repository or path carries a `releaseProblem` and is not chosen, and
+  a git checkout is read from `cache/trees/`
 - a git package installs, is locked with its commit and digest, is restored when edited, and reinstalls
   unchanged; an installed package joins resolution but never supplies the standard library
 - two packages may not own one module root, and a package shipping standard modules is refused
