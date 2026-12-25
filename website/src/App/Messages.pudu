@@ -23,7 +23,7 @@ export type Shown = { page: Html.Html, freshness: Freshness }
 export type Suggested = { body: Json.Json, freshness: Freshness }
 
 /// A page with nothing for the reader to fill in.
-export type Screen = Home | Modules | DocsIndex | Download | Releases | About | Donate
+export type Screen = Home | Modules | DocsIndex | Download | Releases | Multiplatform | About | Community | Donate
 
 /// A search of the public declarations.
 export type SearchQuery = { query: Str }
@@ -37,6 +37,9 @@ export type SymbolQuery = { moduleName: Str, kind: Str, name: Str }
 /// A documentation page, or a document the repository keeps, by its slug.
 export type SlugQuery = { slug: Str }
 
+/// The posts of one category by its slug, or every post when it is empty.
+export type CategoryQuery = { slug: Str }
+
 /// One page of the package listing.
 export type ListingQuery = { page: Int }
 
@@ -46,8 +49,8 @@ export type PackageQuery = { query: Str, filter: Str, page: Int }
 /// The suggestion box's question.
 export type SuggestQuery = { query: Str, filter: Str }
 
-/// A program a reader asked to run or format.
-export type RunProgram = { source: Str, action: Play.Action, reader: Str }
+/// A program a reader asked to run or format, and the arguments to run it with.
+export type RunProgram = { source: Str, action: Play.Action, arguments: Str, reader: Str }
 
 /// What a run answered, and how long the reader must wait before another.
 export type Ran = { outcome: Play.Outcome, wait: Int }
@@ -66,6 +69,8 @@ export type Kinds = {
   symbol: Request.Kind[SymbolQuery, Html.Html, Problem],
   doc: Request.Kind[SlugQuery, Html.Html, Problem],
   document: Request.Kind[SlugQuery, Html.Html, Problem],
+  category: Request.Kind[CategoryQuery, Html.Html, Problem],
+  post: Request.Kind[SlugQuery, Html.Html, Problem],
   listing: Request.Kind[ListingQuery, Shown, Problem],
   packages: Request.Kind[PackageQuery, Shown, Problem],
   suggest: Request.Kind[SuggestQuery, Suggested, Problem],
@@ -91,6 +96,8 @@ export fn kinds() -> Kinds {
     symbol: Request.tagged(&Request.kind("pages.symbol"), [PAGE]),
     doc: Request.tagged(&Request.kind("pages.doc"), [PAGE]),
     document: Request.tagged(&Request.kind("pages.document"), [PAGE]),
+    category: Request.tagged(&Request.kind("pages.category"), [PAGE]),
+    post: Request.tagged(&Request.kind("pages.post"), [PAGE]),
     listing: Request.tagged(&Request.kind("packages.listing"), [PAGE]),
     packages: Request.tagged(&Request.kind("packages.search"), [PAGE]),
     suggest: Request.tagged(&Request.kind("packages.suggest"), [API]),

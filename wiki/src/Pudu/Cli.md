@@ -272,6 +272,16 @@ packaging logic of its own: the tool is a Pudu program using the standard librar
   initialized project's source or build workflow.
 - **Q:** Put the expansion logic in the executable? **A:** No; [[Derive Expansion Output]] owns it and the executable dispatches.
 
+## Command help routing (#1275)
+
+`--help` or `-h` directly after a command prints that command's help on standard output with status 0.
+After a program path the option belongs to the program. A known command given no argument says so,
+prints its help on standard error and exits with status 1. A single argument ending in `.pudu` opens
+the prompt on that file when the file exists, as `pudu [repl] [file]` states. Otherwise the command
+prints "pudu: cannot find <file>" and exits with status 1. `pudu repl <file>` applies the same check and the same message. A lone `--` or `-` is passed through as an
+argument. Arguments that no command takes print one message from `refusedCommand`: a known command
+name lists its forms, and any other name names the nearest command, not the whole help screen. Every rule above is read from the table in [[CLI Usage]].
+
 ## Referenced by
 
 [[src/Pudu/_MOC]] · [[Pudu REPL]] · [[Diagnostic Render]] · [[Compiler Pipeline]] · [[Tooling]] · [[Pudu CLI Watch]] · [[Pudu CLI Live]]

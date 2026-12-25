@@ -10,7 +10,9 @@ import App.Static as StaticApp
 import Config as Config
 import Error as SiteError
 import Seo as Seo
+import Service.Feed as Feed
 import Site as Site
+import Web.Assets as WebAssets
 import Web.Routes as Web
 
 /// Every page the site has, written to disk.
@@ -51,15 +53,15 @@ fn main() -> Int {
     case Ok(assembled) => assembled
     case Err(problem) => { return failed(&problem) }
   }
-  // The pages, and the two files that are not pages: a crawler asks for both
-  // before it asks for anything else, and neither belongs in the sitemap that
-  // one of them points at.
+  // The pages, and the files that are not pages, which the sitemap leaves out:
+  // the two a crawler asks for first, and the blog's feed.
   // Package pages stay in the sitemap but are not written: the function
   // answers every one of them from the snapshot with GitHub laid over it, so
   // a file here would only be a stale copy nobody is sent to.
-  var routes = Seo.paths(&site.catalog, &site.docs, &site.playground.examples, &site.packages).filter(|path: Str| !answeredLive(path))
+  var routes = Seo.paths(&site.catalog, &site.docs, &site.blog, &site.playground.examples, &site.packages).filter(|path: Str| !answeredLive(path))
   routes = routes.push("/robots.txt")
   routes = routes.push("/sitemap.xml")
+  routes = routes.push(Feed.PATH)
 
   // Rendered on every core through the one build step any Pudu site uses.
   // Files whose bytes are already there are left alone, so a rebuild writes,
@@ -67,7 +69,6 @@ fn main() -> Int {
   // The routes a request takes before a page is looked for. Everything else
   // — the pages, the directories they live in, and the function that answers
   // what no page does — is derived by the build from what it wrote.
-  let revalidated = "public, max-age=0, must-revalidate"
   let layout = Build.Options {
     output: into,
     publicDirectory: "",
@@ -76,11 +77,8 @@ fn main() -> Int {
     fallback: Some("dynamic"),
     routes: [
       Build.Redirect{pattern: "/guide", location: "/docs", permanent: true},
-      Build.Header{pattern: "/assets/playground/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/assets/docs/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/assets/download/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/assets/pudu/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/packages/avatars/*", name: "cache-control", value: "public, max-age=86400, stale-while-revalidate=604800"},
+      Build.Header{pattern: "/assets/" + settings.assetVersion + "/*", name: "cache-control", value: WebAssets.FOREVER},
+      Build.Header{pattern: "/packages/avatars/*", name: "cache-control", value: WebAssets.DAILY},
       Build.ToFunction{pattern: "/playground", methods: ["POST"]},
       Build.ToFunction{pattern: "/api/playground/run", methods: []},
       Build.ToFunction{pattern: "/api/playground/assist", methods: []},
