@@ -1,7 +1,6 @@
 {-| @Program.Repl.Input — decides when an entry at the prompt is finished -}
 module Pudu.Repl.Input
-  ( continuationPrompt
-  , isComplete
+  ( isComplete
   , isTriviaOnly
   , readContinuation
   , readEntry
@@ -29,26 +28,21 @@ import System.Console.Haskeline
   , getInputLine
   )
 
-{-| The prompt a continued entry shows, distinct from the first so a reader can
-    see at a glance that the session is still waiting. -}
-continuationPrompt :: Text
-continuationPrompt = "puduci| "
-
-{-| A construct that is still open keeps reading at the continuation prompt.
+{-| A construct that is still open keeps reading, one line from `more` at a time.
 
     Once continuation has begun, reading ends at a closing `}` that balances the
     entry or at a blank line. The blank line is what lets a form whose next line
     starts with `|`, `.`, or `?` — a sum type or a fluent chain — be entered
     without a lookahead the prompt cannot perform. -}
-readContinuation :: Text -> InputT IO Text
-readContinuation first = do
+readContinuation :: InputT IO (Maybe Text) -> Text -> InputT IO Text
+readContinuation more first = do
   complete <- liftIO (isComplete first)
-  if complete then pure first else continueEntry first
+  if complete then pure first else continueEntry more first
 
-continueEntry :: Text -> InputT IO Text
-continueEntry accumulated = do
-  more <- readEntry continuationPrompt
-  case more of
+continueEntry :: InputT IO (Maybe Text) -> Text -> InputT IO Text
+continueEntry more accumulated = do
+  line <- more
+  case line of
     Nothing -> pure accumulated
     Just next
       | Text.null (Text.strip next) -> pure accumulated
@@ -57,7 +51,7 @@ continueEntry accumulated = do
           complete <- liftIO (isComplete extended)
           closed <- liftIO (closesBlock next)
           broken <- liftIO (hasTerminalError extended)
-          if broken || (complete && closed) then pure extended else continueEntry extended
+          if broken || (complete && closed) then pure extended else continueEntry more extended
 
 {-| A line whose last token is `}` finishes a braced construct, so the reader
     does not have to add a blank line after every function or match. -}

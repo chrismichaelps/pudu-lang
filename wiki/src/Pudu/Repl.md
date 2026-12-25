@@ -73,7 +73,7 @@ runRepl :: ReplOptions -> IO ()
 
 ### Linkage
 
-- **Requires:** [[Repl Session]], [[Repl Answer]], [[Repl Command]], [[Repl Complete]], [[Repl Suggest]], [[Repl Outline]], [[Diagnostic Render]], [[Eval Value]], [[Lexer Facade]], [[Parser Block]], [[Parser State]], [[Eval Context]], [[Pudu Version]].
+- **Requires:** [[Repl Session]], [[Repl Answer]], [[Repl Command]], [[Repl Complete]], [[Repl Suggest]], [[Repl Outline]], [[Diagnostic Render]], [[Eval Value]], [[Lexer Facade]], [[Parser Block]], [[Parser State]], [[Eval Context]], [[Pudu Version]], [[Repl Context]], [[Repl Held]], [[Repl Script]], [[Repl Shell]], [[Repl Startup]], [[Repl Listing]], [[Repl Dispatch]].
 - **Consumed by:** the `pudu` executable.
 
 ## Algorithm

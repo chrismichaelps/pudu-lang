@@ -100,6 +100,26 @@ static bool pudu_channel(const std::string &text, int64_t *value) {
   return pudu_field_int(field, value) == 0 && *value >= 0 && *value <= 255;
 }
 
+/* A page idles only when its host says it is not visible: the native window's
+   own state is not followed. The memory target is a request an older runtime
+   does not take, and is left out there. */
+void pudu_rest_views(const PuduWindow *owner) {
+  bool seen = owner->keepsActive || (IsWindowVisible(owner->hwnd) && !IsIconic(owner->hwnd));
+  for (auto &entry : pudu_host().views) {
+    PuduView *view = entry.second.get();
+    if (view->window != owner->id || view->controller == nullptr) continue;
+    BOOL wanted = seen && view->shown ? TRUE : FALSE, current = FALSE;
+    if (SUCCEEDED(view->controller->get_IsVisible(&current)) && (current != FALSE) == (wanted != FALSE)) continue;
+    view->controller->put_IsVisible(wanted);
+    ICoreWebView2_19 *memory = nullptr;
+    if (view->web != nullptr && SUCCEEDED(view->web->QueryInterface(pudu_uuid<ICoreWebView2_19>(), reinterpret_cast<void **>(&memory))) &&
+        memory != nullptr) {
+      memory->put_MemoryUsageTargetLevel(wanted ? COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL : COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+      memory->Release();
+    }
+  }
+}
+
 static int32_t pudu_flagged(PuduWindow *owner, const std::string &verb, bool value) {
   HWND hwnd = owner->hwnd;
   if (verb == "always-on-top") {
@@ -109,6 +129,9 @@ static int32_t pudu_flagged(PuduWindow *owner, const std::string &verb, bool val
     if (!pudu_affinity(hwnd, value ? PUDU_AFFINITY_EXCLUDE : PUDU_AFFINITY_NONE) &&
         !(value && pudu_affinity(hwnd, PUDU_AFFINITY_MONITOR)))
       return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "capture protection is not provided by this system");
+  } else if (verb == "keep-active") {
+    owner->keepsActive = value;
+    pudu_rest_views(owner);
   } else if (verb == "closable") {
     EnableMenuItem(GetSystemMenu(hwnd, FALSE), SC_CLOSE, MF_BYCOMMAND | (value ? MF_ENABLED : MF_GRAYED));
   } else {
@@ -133,7 +156,7 @@ int32_t pudu_window_extra(PuduWindow *owner, const std::vector<std::string> &fie
     else if (verb == "unmaximize" || (verb == "toggle-maximize" && zoomed)) { if (zoomed) ShowWindow(hwnd, SW_RESTORE); }
     else ShowWindow(hwnd, SW_MAXIMIZE);
   } else if (verb == "always-on-top" || verb == "decorations" || verb == "closable" || verb == "minimizable" ||
-             verb == "maximizable" || verb == "resizable" || verb == "content-protected") {
+             verb == "maximizable" || verb == "resizable" || verb == "content-protected" || verb == "keep-active") {
     if (count != 4 || !(fields[3] == "0" || fields[3] == "1")) return pudu_refuse(PUDU_WEBVIEW_MALFORMED, "window flag needs 0 or 1");
     int32_t status = pudu_flagged(owner, verb, fields[3] == "1");
     if (status != PUDU_WEBVIEW_DONE) return status;

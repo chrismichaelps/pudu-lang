@@ -316,6 +316,16 @@ cache compatibility cannot be established from its version string.
 - **Q:** Why debounce with a 100ms settling loop in `pudu watch`? **A:** Editors and build tools frequently write temporary files, touch files, or perform multi-stage saves. Checking that timestamps and file sizes remain unchanged across 100ms prevents spurious mid-save recompilation.
 - **Q:** Why track symlink ancestors during watch directory walks? **A:** Recursive directory symlinks can induce infinite loops and stack exhaustion in tree walkers. Canonicalizing paths and maintaining an ancestor `Set` stops circular traversals immediately.
 
+## Window programs (#1341)
+
+`runBundled` asks [[Eval Collection]] for a small allocation area before it does any other work when
+[[Pudu Bundle]]'s `showsWindow` finds the window module in the bundle. The request runs a minor
+collection, so the smaller area is in force before the modules are materialised or compiled. A bundle
+without the module keeps the linked area.
+
+Resolved Grill Log: **Q:** Why before materialising the modules? **A:** Memory a large area has touched
+stays with the process, so the request must come before any work that would touch it.
+
 ## Products onto named runtimes (#352)
 
 `pudu build --runtime` asks [[Pudu Bundle]] `sharesSources` and carries the checked products when
@@ -506,3 +516,8 @@ separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdic
 `pudu run`, `pudu test` and `pudu explain` print the calls a run-time failure passed through on standard error, after the diagnostic. The text comes from [[Diagnostic Calls]]; a failure with fewer than two calls prints nothing extra. Argument values are not printed. Native programs do not print the trace yet. The run and the test runner also pass the program the place text through `evaluateProgramEntryPlaced`, so a contained failure reports where it happened.
 
 Resolved 2026-12-24, refs #1336: the trace is printed by the command line rather than by the renderer, so the diagnostic text itself is unchanged for every other caller.
+
+## Image start (#1349)
+
+- `pudu` runs start through [[Compiler Image]]: `startProgram` for a program path and `startBundled` for a bundle, instead of compiling directly. `buildProgram` calls `recordBundled` after the compile so a bundle built from the program keeps its image.
+- `compileBundledProgram` is no longer imported here; it is called from [[Compiler Image]].

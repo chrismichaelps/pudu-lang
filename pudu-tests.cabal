@@ -56,6 +56,7 @@ test-suite pudu-test
     Pudu.VersionSpec
     Pudu.DiagnosticSpec
     Pudu.GeneratedIdentitySpec
+    Pudu.ProgramImageSpec
     Pudu.Derive.RecordSpec
     Pudu.Derive.CatalogueSpec
     Pudu.Derive.RequirementsSpec
@@ -73,6 +74,7 @@ test-suite pudu-test
     Pudu.Lsp.ImplMembersSpec
     Pudu.Lsp.MethodDefinitionSpec
     Pudu.Diagnostic.RenderSpec
+    Pudu.Cache.PackSpec
     Pudu.Cache.PersistSpec
     Pudu.Diagnostic.NativeSpec
     Pudu.CoreSpec
@@ -178,6 +180,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.StdlibSpec
     Pudu.Compiler.Program.ViewSpec
     Pudu.Compiler.Program.ReflectionSpec
+    Pudu.Compiler.Program.ReuseSpec
     Pudu.Compiler.Program.EvalSpec
     Pudu.Compiler.Program.Eval.DataSpec
     Pudu.Compiler.Program.Eval.CompiledSpec
@@ -255,8 +258,10 @@ test-suite pudu-test
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common
     Pudu.Repl.Session.CommandSpec
+    Pudu.Repl.Session.PromptSpec
     Pudu.Repl.Session.SuggestSpec
     Pudu.Repl.Session.ContextSpec
+    Pudu.Repl.Session.LookupSpec
     Pudu.Repl.Session.EvaluationSpec
     Pudu.Semantic.QualifiedImportSpec
     Pudu.Semantic.QualifiedShadowSpec
@@ -290,6 +295,7 @@ test-suite pudu-test
     containers >=0.7 && <0.8,
     directory >=1.3 && <1.4,
     filepath >=1.4 && <1.6,
+    haskeline >=0.8 && <0.9,
     pudu ==0.1.5,
     QuickCheck >=2.15 && <2.17,
     temporary >=1.3 && <1.4,

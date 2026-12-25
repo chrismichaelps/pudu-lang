@@ -24,9 +24,11 @@ tags: [moc, module]
 - [[Eval Bytes]] — compact byte values and their built-in operations.
 - [[Eval Handle]] — runtime-owned streaming file handles.
 - [[Eval Socket]] — runtime-owned TCP sockets and typed host outcomes.
+- [[Eval Listener]] — listening sockets a watcher keeps open between the starts of a program.
 - [[Eval Compress]] — bounded gzip compression and decompression through zlib.
 - [[Eval Tls]] — secured connections held for one evaluation.
 - [[Eval Concurrent]] — thread, channel, mutex, and atomic-cell tables.
+- [[Eval Collection]] — asks the run-time system to collect on several cores once a program starts a thread.
 - [[Eval Desktop]] — evaluation-owned desktop windows and serialized present/pump/close lifetimes.
 - [[Eval Audio Device]] — validated bounded PCM playback through a private target adapter.
 - [[Eval Audio Stream]] — evaluation-owned persistent playback, controls, telemetry, and media clock.

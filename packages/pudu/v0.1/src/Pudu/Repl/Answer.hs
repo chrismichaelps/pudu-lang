@@ -4,10 +4,10 @@
     changes anything, which is what lets them be a module rather than part of
     the loop: inspecting a session cannot alter it. -}
 module Pudu.Repl.Answer
-  ( browseModule
+  ( answerNamed
+  , browseModule
   , emptyAs
   , performLoad
-  , prompt
   , renderReplValue
   , reportEntry
   , showAst
@@ -15,6 +15,7 @@ module Pudu.Repl.Answer
   , showState
   , showTokens
   , showType
+  , readSourceFile
   ) where
 
 import Control.Monad (unless)
@@ -25,7 +26,8 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
-import Pudu.Compiler.Program (compileProgramSource, programDiagnostics, programDocs)
+import Pudu.Compiler.Program
+  (ProgramResult, compileProgramSource, programDependencies, programDiagnostics, programDocs)
 import Pudu.Diagnostic (Diagnostic, hasErrors)
 import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..), renderEntry)
 import Pudu.Repl.Options (ReplOptions (..), ReplSettings (..))
@@ -46,6 +48,7 @@ import Pudu.Repl.Describe
   ( declarationSummary
   , importSummary
   )
+import Pudu.Repl.Lookup (SessionWorld (..), writtenModule)
 import Pudu.Repl.Outline (outlineBlock)
 import Pudu.Repl.Session
   ( EntryResult (..)
@@ -54,13 +57,38 @@ import Pudu.Repl.Session
   , emptySession
   , inspectEntryType
   , inspectSession
+  , inspectWorld
   , loadModule
   , sessionDeclaredNames
   , sessionExports
   )
-import Pudu.Source (SourceName (SourceName), newSource)
+import Pudu.Source (Source, SourceName (SourceName), newSource)
 import Pudu.Type (renderType)
 import System.Directory (doesFileExist, getCurrentDirectory)
+
+{-| Answer a question about a name from what the session has loaded. A module
+    path the session has not imported is compiled for the answer alone. -}
+answerNamed :: (SessionWorld -> Text -> [Text]) -> Text -> Session -> Text -> IO [Text]
+answerNamed answer missing session name = do
+  world <- inspectWorld session
+  asked <- case writtenModule world name of
+    Just wanted | wanted `notElem` map fst (worldModules world) ->
+      maybe world (loadedBeside world) . fst <$> compileModuleAlone wanted
+    _ -> pure world
+  pure (emptyAs missing (answer asked name))
+ where
+  loadedBeside world program =
+    world{worldModules = programDependencies program, worldDocs = programDocs program}
+
+{-| Compile one module as an import of nothing else: the program when it
+    compiled, with what was reported and the source it was asked for in. -}
+compileModuleAlone :: Text -> IO (Maybe ProgramResult, (Source, [Diagnostic]))
+compileModuleAlone name = do
+  root <- getCurrentDirectory
+  probe <- newSource (SourceName "<browse>") ("module BrowseProbe\nimport " <> name <> "\n")
+  program <- compileProgramSource root probe
+  let diagnostics = programDiagnostics program
+  pure (if hasErrors diagnostics then Nothing else Just program, (probe, diagnostics))
 
 showAst :: ReplOptions -> Text -> IO ()
 showAst options text
@@ -97,6 +125,10 @@ showState settingsRef session topic = case topic of
       [ "+t (show types)     " <> onOff (settingShowTypes settings)
       , "+s (show timing)    " <> onOff (settingShowTiming settings)
       , "+trunc (truncate)   " <> onOff (settingTruncate settings)
+      , "prompt              " <> quoted (settingPrompt settings)
+      , "continuation        " <> quoted (settingContinuation settings)
+      , "editor              " <> maybe "from the environment" quoted (settingEditor settings)
+      , "args                " <> Text.unwords (map quoted (settingArguments settings))
       ]
   "bindings" ->
     pure (emptyAs "no bindings" (map (("bind    " <>) . summarizeLine) (sessionStatements session)))
@@ -108,6 +140,7 @@ showState settingsRef session topic = case topic of
     pure (emptyAs "no imports" (foldMap importSummary parsed))
   _ -> pure ["usage: :show bindings|declarations|imports|settings"]
  where
+  quoted value = "\"" <> value <> "\""
   onOff wanted = if wanted then "on" else "off"
   summarizeLine value = case Text.lines value of
     [single] -> single
@@ -207,17 +240,13 @@ browseSessionContext options session = do
 
 browseExternalModule :: ReplOptions -> Session -> Text -> IO ()
 browseExternalModule options _ modName = do
-  root <- getCurrentDirectory
-  let probeSource = "module BrowseProbe\nimport " <> modName <> "\n"
-  probe <- newSource (SourceName "<browse>") probeSource
-  program <- compileProgramSource root probe
-  let diagnostics = programDiagnostics program
-  if hasErrors diagnostics
-    then do
+  (compiled, (probe, diagnostics)) <- compileModuleAlone modName
+  case compiled of
+    Nothing -> do
       TextIO.putStrLn ("cannot browse module '" <> modName <> "'")
       let config = defaultRenderConfig (replStyle options)
       TextIO.putStrLn (renderDiagnosticsWith config probe diagnostics)
-    else do
+    Just program -> do
       let docIdx = programDocs program
           entries = filter (\e -> docModule e == modName) (indexEntries docIdx)
           allEntries = if null entries
@@ -316,12 +345,3 @@ readSourceFile :: FilePath -> IO (Maybe Text)
 readSourceFile path = do
   present <- doesFileExist path
   if present then Just <$> TextIO.readFile path else pure Nothing
-
-prompt :: Text
-prompt = "puduci> "
-
-{-| Run the session until the reader quits or input ends.
-
-    The session value itself stays pure and is threaded through the loop. A
-    reference to it is kept only so completion can see what the session has
-    declared; completion never writes to it. -}

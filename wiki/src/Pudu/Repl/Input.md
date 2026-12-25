@@ -21,12 +21,13 @@ Decide when an entry typed at the prompt is finished, and read the rest of one t
 
 ## Interface
 
+### Signatures
+
 ```haskell
-continuationPrompt :: Text
-isComplete         :: Text -> IO Bool
-isTriviaOnly       :: Text -> IO Bool
-readEntry          :: Text -> InputT IO (Maybe Text)
-readContinuation   :: Text -> InputT IO Text
+isComplete :: Text -> IO Bool
+isTriviaOnly :: Text -> IO Bool
+readEntry :: Text -> InputT IO (Maybe Text)
+readContinuation :: InputT IO (Maybe Text) -> Text -> InputT IO Text
 ```
 
 ### Governance

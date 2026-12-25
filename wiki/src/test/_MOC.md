@@ -35,6 +35,7 @@ Compiler, evaluator, and harness test modules.
 - [[Diagnostic Code Gate]]
 - [[Doc Site Parity Script]]
 - [[Format Command Gate]]
+- [[Mobile Handlers Gate]]
 - [[Docs Examples Script]]
 - [[Test Fetch Server]]
 - [[Foreign Third Party Script]]
@@ -71,6 +72,8 @@ Compiler, evaluator, and harness test modules.
 - [[Trait Provider Gate]]
 - [[UIKit Coverage Tests]]
 - [[Watch Script]]
+- [[Watch Service Script]]
+- [[Prepared Library Script]]
 
 ### Pudu
 
@@ -158,6 +161,7 @@ Compiler, evaluator, and harness test modules.
 - [[Native Word128 Tests]]
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
+- [[Pack Spec]]
 - [[CLI Memory Tests]]
 - [[Cli Options Spec]]
 - [[Cli Replace Spec]]
@@ -167,6 +171,7 @@ Compiler, evaluator, and harness test modules.
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]
 - [[Program Lifecycle Spec]]
+- [[Program Reuse Spec]] — which stored checks a different program reuses, and whether each reused result matches a fresh compile.
 - [[Type Boundary Spec]]
 - [[Program View Spec]]
 - [[Native Core Contract Tests]]
@@ -241,6 +246,8 @@ Compiler, evaluator, and harness test modules.
 - [[Repl Session Command Spec]]
 - [[Repl Session Common]]
 - [[Repl Session Context Spec]]
+- [[Repl Session Lookup Spec]]
+- [[Repl Session Prompt Spec]]
 - [[Repl Session Evaluation Spec]]
 - [[Repl Session Spec]]
 - [[Repl Suggest Spec]]
@@ -281,6 +288,7 @@ Compiler, evaluator, and harness test modules.
 - [[Webview Policy JSON Harness]]
 - [[Webview Windows Profile Harness]]
 - [[Webview Records Test]]
+- [[Webview Idle Harness]]
 - [[Webview Windows SDK Harness]]
 - [[Webview Storage Harness]]
 - [[Webview Windows Storage Probe]]

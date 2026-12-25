@@ -93,6 +93,43 @@ static int evaluate_title(pudu_buffer *commands, const char *view, const char *s
   return 0;
 }
 
+
+/* Whether view 2's inspector is reported as `wanted` and stays so. */
+static int inspector_settles(pudu_buffer *commands, const char *wanted) {
+  int matches = 0;
+  int64_t deadline = monotonic_us() + 3000000;
+  while (monotonic_us() < deadline) {
+    if (pudu_webview_pump(50) < 0) return 0;
+    int64_t size = pudu_webview_events(NULL, 0);
+    if (size <= 0) continue;
+    uint8_t *events = malloc((size_t)size);
+    size_t at = 0;
+    pudu_field fields[PUDU_RECORD_FIELDS];
+    int count = 0;
+    if (pudu_webview_events(events, (size_t)size) == size) {
+      while ((count = pudu_record_next(events, (size_t)size, &at, fields, PUDU_RECORD_FIELDS)) > 0) {
+        if (count == 3 && pudu_field_is(fields[0], "devtools")) matches = pudu_field_is(fields[2], wanted);
+      }
+    }
+    free(events);
+  }
+  const char *state[] = {"view", "2", "devtools-state"};
+  record(commands, state, 3);
+  if (send_all(commands) != PUDU_WEBVIEW_DONE) return 0;
+  int64_t size = pudu_webview_events(NULL, 0);
+  if (size <= 0) return 0;
+  uint8_t *events = malloc((size_t)size);
+  size_t at = 0;
+  pudu_field fields[PUDU_RECORD_FIELDS];
+  int count = 0, asked = 0;
+  if (pudu_webview_events(events, (size_t)size) == size) {
+    while ((count = pudu_record_next(events, (size_t)size, &at, fields, PUDU_RECORD_FIELDS)) > 0) {
+      if (count == 3 && pudu_field_is(fields[0], "devtools")) asked = pudu_field_is(fields[2], wanted);
+    }
+  }
+  free(events);
+  return matches && asked;
+}
 #endif
 
 #ifdef __linux__
@@ -429,19 +466,21 @@ int main(void) {
     commands.length = 0;
     if (status != (i == 3 ? PUDU_WEBVIEW_UNSUPPORTED : PUDU_WEBVIEW_MALFORMED)) return 1;
   }
+  printf("window-controls=1\n");
+#endif
   const char *toggle[] = {"view", "2", "devtools-toggle"};
   record(&commands, toggle, 3);
   int32_t inspector_status = pudu_webview_send(commands.data, commands.length);
   commands.length = 0;
   if (inspector_status == PUDU_WEBVIEW_DONE) {
+    int opened = inspector_settles(&commands, "open");
     record(&commands, toggle, 3);
     if (send_all(&commands) != PUDU_WEBVIEW_DONE) return 1;
+    if (!opened || !inspector_settles(&commands, "closed")) return 1;
     printf("inspector-toggle=1\n");
   } else if (inspector_status == PUDU_WEBVIEW_UNSUPPORTED) {
     printf("inspector-toggle=unsupported\n");
   } else return 1;
-  printf("window-controls=1\n");
-#endif
 #if defined(__APPLE__) || defined(_WIN32)
   int isolated = evaluate_title(&commands, "1", "localStorage.setItem('pudu-harness-private','private');document.title='private-written';void 0", "private-written") &&
     evaluate_title(&commands, "2", "document.title='private-isolated:'+(localStorage.getItem('pudu-harness-private')===null);void 0", "private-isolated:true");

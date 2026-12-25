@@ -10,6 +10,9 @@
 module Pudu.Cache.Persist
   ( Decode
   , Persist (..)
+  , Sources (..)
+  , decodeAmong
+  , encodeAmong
   , decodeWith
   , encodeFor
   , failDecode
@@ -34,7 +37,7 @@ import Data.Kind (Type)
 import Data.Word (Word64, Word8)
 import GHC.Generics
 import GHC.TypeLits (KnownNat, Nat, natVal, type (+))
-import Pudu.Source (Source, Span, emptySpan, mkSpan, offsetFromInt, sameSpanSource, spanEnd, spanOrigin, spanStart, unOffset)
+import Pudu.Source (Source, Span, emptySpan, mkSpan, offsetFromInt, sameSpanSource, spanEnd, spanOrigin, spanStart, unOffset, withOrigin)
 
 {-| A value's bytes, and how to read them back.
 
@@ -45,8 +48,8 @@ import Pudu.Source (Source, Span, emptySpan, mkSpan, offsetFromInt, sameSpanSour
     parsed from; and reading never throws — a truncated or foreign file is a
     decoding failure, which a cache treats as a miss. -}
 class Persist a where
-  persist :: Source -> a -> Builder
-  default persist :: (Generic a, GPersist (Rep a)) => Source -> a -> Builder
+  persist :: Sources -> a -> Builder
+  default persist :: (Generic a, GPersist (Rep a)) => Sources -> a -> Builder
   persist source = gpersist source . from
 
   restore :: Decode a
@@ -55,7 +58,7 @@ class Persist a where
 
 {-| Reading over one strict buffer: the source spans are rebound to, the bytes,
     and the position reached. A step answers with the next position or fails. -}
-newtype Decode a = Decode (Source -> ByteString -> Int -> Step a)
+newtype Decode a = Decode (Sources -> ByteString -> Int -> Step a)
 
 {-| The value is lazy on purpose: a deferred block's value must stay unread
     until something asks for it, and a strict field would read it here. -}
@@ -90,12 +93,25 @@ instance Monad Decode where
 failDecode :: Decode a
 failDecode = Decode $ \_ _ _ -> Failed
 
+{-| The sources a stored value's spans may point into: the module it is stored
+    for, and any other whose text the entry's name also stands for. -}
+data Sources = Sources
+  { ownSource :: !Source
+  , guestSources :: ![Source]
+  }
+
 encodeFor :: Persist a => Source -> a -> ByteString
-encodeFor source value = Lazy.toStrict (Builder.toLazyByteString (persist source value))
+encodeFor source = encodeAmong (Sources source [])
+
+encodeAmong :: Persist a => Sources -> a -> ByteString
+encodeAmong source value = Lazy.toStrict (Builder.toLazyByteString (persist source value))
 
 {-| Read a whole buffer, which must be consumed exactly. -}
 decodeWith :: Persist a => Source -> ByteString -> Maybe a
-decodeWith source bytes = case restore of
+decodeWith source = decodeAmong (Sources source [])
+
+decodeAmong :: Persist a => Sources -> ByteString -> Maybe a
+decodeAmong source bytes = case restore of
   Decode action -> case action source bytes 0 of
     Step end value | end == ByteString.length bytes -> Just value
     _ -> Nothing
@@ -232,9 +248,9 @@ instance (Persist a, Persist b) => Persist (a, b) where
     whole and read on demand, a run pays for the bodies it reaches. The entry
     the block sits in was checked whole before any of it was read, so a block
     that will not read is a fault in this compiler, not in the file. -}
-persistDeferred :: Persist a => Source -> a -> Builder
+persistDeferred :: Persist a => Sources -> a -> Builder
 persistDeferred source value =
-  let encoded = encodeFor source value
+  let encoded = encodeAmong source value
    in putUnsigned (ByteString.length encoded) <> Builder.byteString encoded
 
 restoreDeferred :: Persist a => Decode a
@@ -244,35 +260,77 @@ restoreDeferred = do
     if size >= 0 && position + size <= ByteString.length bytes
       then
         let block = Unsafe.unsafeTake size (Unsafe.unsafeDrop position bytes)
-            value = case decodeWith source block of
+            value = case decodeAmong source block of
               Just decoded -> decoded
               Nothing -> error "pudu: a stored function body could not be read; run with PUDU_CACHE=off"
          in Step (position + size) value
       else Failed
 
-{-| A span is its two offsets in the source being written.
+{-| A span is its two offsets in the module's own source, which most are.
 
-    Only the module's own spans are stored. A span into another source would
-    have nothing to be rebound to when read, so meeting one is written as a
-    marker that fails the read, and the entry is a miss rather than a tree
-    pointing into the wrong text. -}
+    One into a guest, or one the compiler generated, is written after a marker
+    no offset reaches, with the source it points into and where it came from.
+    A span into any other source would have nothing to be rebound to, so it
+    names a source that does not exist, and the entry is a miss rather than a
+    tree pointing into the wrong text. -}
 instance Persist Span where
   persist source value
-    | sameSpanSource value (emptySpan source), spanOrigin value == Nothing =
-        putUnsigned (unOffset (spanStart value)) <> putUnsigned (unOffset (spanEnd value) - unOffset (spanStart value))
-    | otherwise = Builder.word8 0xff <> Builder.word8 0xff <> Builder.word8 0xff <> Builder.word8 0xff <> Builder.word8 0x7f
+    | sameSpanSource value (emptySpan (ownSource source)), spanOrigin value == Nothing = putExtent value
+    | otherwise = putUnsigned elsewhere <> putPlaced source value <> case spanOrigin value of
+        Just (definition, request, ordinal) | placed source value ->
+          putUnsigned 1 <> putPlaced source definition <> putPlaced source request <> persist source ordinal
+        _ -> putUnsigned 0
   restore = do
     start <- getUnsigned
-    width <- getUnsigned
-    Decode $ \source _ position ->
-      case (offsetFromInt start, offsetFromInt (start + width)) of
-        (Just first, Just past) -> case mkSpan source first past of
-          Just value -> Step position value
-          Nothing -> Failed
-        _ -> Failed
+    if start /= elsewhere then extentIn ownSource start else do
+      value <- getPlaced
+      generated <- getUnsigned
+      if generated == 0 then pure value else do
+        origin <- (,,) <$> getPlaced <*> getPlaced <*> restore
+        pure (withOrigin origin value)
+
+putExtent :: Span -> Builder
+putExtent value =
+  putUnsigned (unOffset (spanStart value)) <> putUnsigned (unOffset (spanEnd value) - unOffset (spanStart value))
+
+{-| Which source a span points into, by position with the module's own first,
+    then its offsets there. One into no source here is written without them:
+    it cannot be read back, and what is encoded only to be compared must not
+    say where it was written. -}
+putPlaced :: Sources -> Span -> Builder
+putPlaced source value = putUnsigned (length before) <> if placed source value then putExtent value else mempty
+ where
+  before = takeWhile (not . sameSpanSource value . emptySpan) (ownSource source : guestSources source)
+
+placed :: Sources -> Span -> Bool
+placed source value = any (sameSpanSource value . emptySpan) (ownSource source : guestSources source)
+
+getPlaced :: Decode Span
+getPlaced = do
+  position <- getUnsigned
+  Decode $ \source bytes offset ->
+    case drop position (ownSource source : guestSources source) of
+      found : _ | Decode action <- getUnsigned >>= extentIn (const found) -> action source bytes offset
+      [] -> Failed
+
+{-| The span from an offset already read, with the width that follows it. -}
+extentIn :: (Sources -> Source) -> Int -> Decode Span
+extentIn choose start = do
+  width <- getUnsigned
+  Decode $ \source _ position ->
+    case (offsetFromInt start, offsetFromInt (start + width)) of
+      (Just first, Just past) -> case mkSpan (choose source) first past of
+        Just value -> Step position value
+        Nothing -> Failed
+      _ -> Failed
+{-# INLINE extentIn #-}
+
+{-| Past the end of any source, so no span of the module's own starts there. -}
+elsewhere :: Int
+elsewhere = 0x7ffffffff
 
 class GPersist f where
-  gpersist :: Source -> f a -> Builder
+  gpersist :: Sources -> f a -> Builder
   grestore :: Decode (f a)
 
 instance GPersist V1 where
@@ -326,7 +384,7 @@ instance (GSum f, GSum g, KnownNat (SumSize f), KnownNat (SumSize (f :+: g))) =>
   {-# INLINE grestore #-}
 
 class GSum f where
-  gsumPersist :: Source -> Int -> f a -> Builder
+  gsumPersist :: Sources -> Int -> f a -> Builder
   gsumRestore :: Int -> Int -> Decode (f a)
 
 instance (GSum f, GSum g, KnownNat (SumSize f)) => GSum (f :+: g) where

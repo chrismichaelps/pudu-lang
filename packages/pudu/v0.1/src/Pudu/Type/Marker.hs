@@ -2,6 +2,7 @@
 module Pudu.Type.Marker
   ( isMarkerTrait
   , isUserImplementable
+  , markerNames
   , satisfiesMarker
   ) where
 

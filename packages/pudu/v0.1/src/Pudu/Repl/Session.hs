@@ -3,38 +3,47 @@ module Pudu.Repl.Session
   ( EntryKind (..)
   , EntryResult (..)
   , LoadedModule (..)
+  , Produced (..)
   , Session (..)
   , classifyEntry
   , contextSummary
   , emptySession
   , entryBuffer
+  , insertStatement
   , inspectContext
   , inspectDocs
+  , inspectWorld
   , inspectEntryType
   , inspectSession
   , invalidEntryStart
   , loadModule
   , sessionDeclaredNames
   , sessionExports
+  , sessionFunction
   , sessionVisibleNames
   , submitEntry
   , submitEntryInContext
+  , submitProduced
   , typeOfEntry
   ) where
 
 import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Compiler (CompileContext, CompileResult (..), emptyCompileContext, runCompileWith)
+import Pudu.Compiler (CompileContext (..), CompileResult (..), emptyCompileContext, runCompileWith)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
   , compileProgramSourceKeeping
+  , sourceRootFor
   , programDependencies
+  , programDocs
   , rootCompileResult
   )
 import Pudu.Compiler.Program.Kept (KeptProgram)
-import System.Directory (getCurrentDirectory)
+import Pudu.Repl.Lookup (SessionWorld (..))
+import System.Directory (getCurrentDirectory, makeAbsolute)
 import Pudu.Diagnostic
   ( Diagnostic
   , Severity (Error)
@@ -46,7 +55,14 @@ import Pudu.Diagnostic
 import Pudu.Doc (DocIndex)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Context (EvaluationContext)
-import Pudu.Repl.Evaluation (declarationUpdateAllowed, evaluateEntry, retainedTypes)
+import Pudu.Repl.Evaluation
+  ( bindEntry
+  , declarationUpdateAllowed
+  , evaluateEntry
+  , retainedTypes
+  , sessionFunction
+  , specializes
+  )
 import Pudu.Eval.Program (evaluateProgramEntry)
 import Pudu.Eval.Value (Value)
 import Pudu.Frontend.Lexer (LexResult (..), lexSource)
@@ -62,7 +78,12 @@ import Pudu.Source (Source, SourceName (SourceName), newSource, sourceText, span
 
 {-| @Repl.Session.Loaded — a file compiled as the session context -}
 data LoadedModule = LoadedModule
-  { loadedPath :: !FilePath, loadedText :: !Text, loadedPrefix :: !Text, loadedRest :: !Text
+  { loadedPath :: !FilePath
+  {-| Where the file's imports are found, whatever the working directory is. -}
+  , loadedRoot :: !FilePath
+  , loadedText :: !Text
+  , loadedPrefix :: !Text
+  , loadedRest :: !Text
   } deriving stock (Eq, Show)
 
 {-| @Repl.Session.State — everything the session remembers between entries.
@@ -266,26 +287,50 @@ entryBuffer session entry = do
   case invalidEntryStart lexTokens of
     Just _ -> pure Nothing
     Nothing -> do
-      candidate <- case kind of
-        StatementEntry -> pure session{sessionStatements = sessionStatements session <> [entry]}
-        _ -> extend session kind entry
+      candidate <- extend session kind entry
       pure (Just (fst (renderBuffer candidate kind entry), bufferOffsetOf candidate kind entry))
 
 {-| Compile one submission against the current session. The session advances
     only when the entry is accepted, so a failed entry can never corrupt the
     context that already worked. -}
 submitEntry :: Session -> Text -> IO EntryResult
-submitEntry = submitEntryUsing Nothing (const (pure ()))
+submitEntry = submitEntryUsing Nothing Nothing (const (pure ()))
 
 {-| The publication callback must only store the supplied snapshot without
     throwing or blocking; the runtime invokes it inside its masked commit. -}
 submitEntryInContext
   :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
-submitEntryInContext context = submitEntryUsing (Just context)
+submitEntryInContext context = submitEntryUsing Nothing (Just context)
+
+{-| @Repl.Session.Produced — a value an earlier entry produced, the type it was
+    produced at, and how many statements came before it -}
+data Produced = Produced
+  { producedType :: !Type
+  , producedValue :: !Value
+  , producedAfter :: !Int
+  }
+
+{-| Submit the statement binding `name` to an expression whose value is already
+    known. The statement stands where the expression was evaluated, so its names
+    mean what they meant then. It is checked as any other and the value is bound
+    without evaluating the expression again. It is refused when the expression
+    no longer has the type the value was produced at. -}
+submitProduced
+  :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> Produced -> Text -> IO EntryResult
+submitProduced context publish session name produced entry =
+  submitEntryUsing (Just (name, produced)) (Just context) publish session entry
+
+{-| A session's statements up to a point with one added there, and the session
+    with the statements after it as well. -}
+insertStatement :: Int -> Text -> Session -> (Session, Session)
+insertStatement position entry session =
+  (session{sessionStatements = before <> [entry]}, session{sessionStatements = before <> (entry : later)})
+ where
+  (before, later) = splitAt position (sessionStatements session)
 
 submitEntryUsing
-  :: Maybe EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
-submitEntryUsing runtimeContext publish session entry = do
+  :: Maybe (Text, Produced) -> Maybe EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
+submitEntryUsing produced runtimeContext publish session entry = do
   probe <- newSource interactiveName entry
   let LexResult{lexTokens} = lexSource probe
       kind = classifyEntry lexTokens
@@ -296,11 +341,12 @@ submitEntryUsing runtimeContext publish session entry = do
       , resultType = Nothing, resultAccepted = False
       }
     Nothing -> do
-      candidate <- case (runtimeContext, kind) of
-        (Just _, StatementEntry) -> pure session{sessionStatements = sessionStatements session <> [entry]}
-        _ -> extend session kind entry
-      let (text, firstLine) = renderBuffer candidate kind entry
-          entryStart = bufferOffsetOf candidate kind entry
+      (placed, candidate) <- case produced of
+        Just (_, known) -> pure (insertStatement (producedAfter known) entry session)
+        Nothing -> (\extended -> (extended, extended)) <$> extend session kind entry
+      let text = fst (renderBuffer candidate kind entry)
+          firstLine = snd (renderBuffer placed kind entry)
+          entryStart = bufferOffsetOf placed kind entry
       source <- newSource interactiveName text
       buffer <- compileBuffer session candidate source
       let result = bufferResult buffer
@@ -326,6 +372,11 @@ submitEntryUsing runtimeContext publish session entry = do
           reuseDeclarations = kind /= ImportEntry && kind /= DeclarationEntry && not (null (sessionStatements session))
       evaluation <- if not staticallyValid then pure Nothing else case runtimeContext of
         Nothing -> evaluateFor dependencies result
+        Just context | Just (name, known) <- produced ->
+          case compileTypes result >>= entryType entryStart (Text.length entry) of
+            Just found | specializes (producedType known) found ->
+              bindEntry context result name (producedValue known) publishOutcome
+            _ -> pure Nothing
         Just context -> evaluateEntry context (sessionRetainedTypes session) contextCompatible
           (kind == StatementEntry || kind == ExpressionEntry) reuseDeclarations entryStart (Text.length entry) dependencies result publishOutcome
       let runtime = maybe [] outcomeDiagnostics evaluation
@@ -383,8 +434,8 @@ compileBuffer :: Session -> Session -> Source -> IO CompiledBuffer
 compileBuffer session candidate source
   | null (sessionImports candidate) = alone
   | otherwise = do
-      root <- getCurrentDirectory
-      (program, kept) <- compileProgramSourceKeeping (sessionKept session) Map.empty root source
+      root <- maybe getCurrentDirectory (pure . loadedRoot) (sessionLoaded candidate)
+      (program, kept) <- compileProgramSourceKeeping (Just sessionFunction) (sessionKept session) Map.empty root source
       case rootCompileResult program of
         Nothing -> alone
         Just result ->
@@ -393,15 +444,17 @@ compileBuffer session candidate source
             , bufferDependencies = programDependencies program
             , bufferTexts = dependencyTexts program
             , bufferKept = kept
+            , bufferDocs = programDocs program
             }
  where
   alone = do
-    result <- runCompileWith (sessionContext session) source
+    result <- runCompileWith (sessionContext session){contextRebinds = Just sessionFunction} source
     pure CompiledBuffer
       { bufferResult = result
       , bufferDependencies = sessionDependencies session
       , bufferTexts = sessionDependencyTexts session
       , bufferKept = sessionKept session
+      , bufferDocs = fromMaybe mempty (compileDocs result)
       }
 
 {-| A compiled buffer, with what it links against and what the next compile
@@ -411,6 +464,7 @@ data CompiledBuffer = CompiledBuffer
   , bufferDependencies :: ![(Text, Module)]
   , bufferTexts :: ![(Text, Text)]
   , bufferKept :: !(Maybe KeptProgram)
+  , bufferDocs :: DocIndex
   }
 
 {-| The text of every module a program imports, by name: two programs with the
@@ -428,6 +482,20 @@ inspectDocs session = do
   let (buffer, _) = renderBuffer session StatementEntry Text.empty
   source <- newSource interactiveName buffer
   compileDocs . bufferResult <$> compileBuffer session session source
+
+{-| Everything the session has loaded: its own module, what it imports, and the
+    documentation of both. -}
+inspectWorld :: Session -> IO SessionWorld
+inspectWorld session = do
+  let (buffer, _) = renderBuffer session StatementEntry Text.empty
+  source <- newSource interactiveName buffer
+  compiled <- compileBuffer session session source
+  let result = bufferResult compiled
+  pure SessionWorld
+    { worldSession = compileModule result *> compileSyntax result
+    , worldModules = bufferDependencies compiled
+    , worldDocs = bufferDocs compiled
+    }
 
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
 inspectSession session = do
@@ -456,35 +524,35 @@ extend :: Session -> EntryKind -> Text -> IO Session
 extend session kind entry = case kind of
   ImportEntry -> pure session{sessionImports = sessionImports session <> [entry]}
   DeclarationEntry -> do
-    entries <- replaceOrAppend kind entry (sessionDeclarations session)
+    entries <- replaceOrAppend entry (sessionDeclarations session)
     pure session{sessionDeclarations = entries}
-  StatementEntry -> do
-    entries <- replaceOrAppend kind entry (sessionStatements session)
-    pure session{sessionStatements = entries}
+  StatementEntry -> pure session{sessionStatements = sessionStatements session <> [entry]}
   ExpressionEntry -> pure session
 
-{-| Select replacement using real tokens; comments and identifier spelling are
+{-| A declaration entered again takes the place of the earlier one. A statement
+    never does: it runs after the statements before it and may read what they
+    bound.
+
+    Select replacement using real tokens; comments and identifier spelling are
     owned by the lexer rather than a second textual approximation. -}
-replaceOrAppend :: EntryKind -> Text -> [Text] -> IO [Text]
-replaceOrAppend kind newEntry existing = do
-  wanted <- extractEntryName kind newEntry
+replaceOrAppend :: Text -> [Text] -> IO [Text]
+replaceOrAppend newEntry existing = do
+  wanted <- extractEntryName newEntry
   case wanted of
     Nothing -> pure (existing <> [newEntry])
     Just name -> do
-      names <- mapM (extractEntryName kind) existing
+      names <- mapM extractEntryName existing
       pure $ if Just name `elem` names
         then zipWith (\old found -> if found == Just name then newEntry else old) existing names
         else existing <> [newEntry]
 
-extractEntryName :: EntryKind -> Text -> IO (Maybe Text)
-extractEntryName kind text = do
+extractEntryName :: Text -> IO (Maybe Text)
+extractEntryName text = do
   source <- newSource interactiveName text
   let LexResult{lexTokens, lexDiagnostics} = lexSource source
       tokens = filter ((/= EndOfFile) . tokenKind) lexTokens
-  pure $ if hasErrors lexDiagnostics then Nothing else case kind of
-    DeclarationEntry -> if declarationCount tokens == 1 then declaration tokens else Nothing
-    StatementEntry -> if length (Text.lines text) == 1 then binding tokens else Nothing
-    _ -> Nothing
+  pure $ if hasErrors lexDiagnostics then Nothing
+    else if declarationCount tokens == 1 then declaration tokens else Nothing
  where
   declarationCount = countAt (0 :: Int) (0 :: Int)
   countAt _ total [] = total
@@ -504,12 +572,6 @@ extractEntryName kind text = do
     Identifier "template" -> named rest
     _ -> Nothing
   declaration [] = Nothing
-  binding (token : rest) = case tokenKind token of
-    Keyword keyword | keyword `elem` [KwLet, KwVar] -> case rest of
-      nameToken : marker : _ | isSymbolKind "=" (tokenKind marker) || isSymbolKind ":" (tokenKind marker) -> named [nameToken]
-      _ -> Nothing
-    _ -> Nothing
-  binding [] = Nothing
   named (token : _) = case tokenKind token of
     Identifier name -> Just name
     _ -> Nothing
@@ -553,9 +615,6 @@ countLines = sum . map ((+ 1) . Text.count "\n")
 defaultHeader :: Text
 defaultHeader = "module Repl.Session"
 
-sessionFunction :: Text
-sessionFunction = "__session"
-
 {-| Split a loaded file after its last import so session imports can be inserted
     where the grammar requires them, ahead of every declaration. -}
 loadModule :: FilePath -> Text -> IO (Session -> Session, [Diagnostic], Maybe Resolution)
@@ -567,8 +626,9 @@ loadModule path text = do
   case result >>= compileModule of
     Nothing -> pure (id, diagnostics, resolution)
     Just parsed -> do
+      root <- makeAbsolute (fst (sourceRootFor path (locatedValue (moduleName parsed))))
       let cut = importCut parsed
-          loaded = LoadedModule path text (Text.take cut text) (Text.drop cut text)
+          loaded = LoadedModule path root text (Text.take cut text) (Text.drop cut text)
       pure
         ( \session ->
             session

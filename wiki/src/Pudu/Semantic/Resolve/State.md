@@ -49,3 +49,9 @@ Add an empty invocation-local imported-candidate map keyed by SymbolId and suffi
 Resolved Grill Log: preserve complete declaring-owner ambiguity at uses across imports, lexical shadows and generated syntax. See [[Imported Variant Delivery]].
 
 Resolved type-head control: imported candidates retain an export-index TypeSpace flag; PathUse preserves C.First.Chosen qualification without admitting ambiguous value fields. Syntactically named member paths preserve head spans. See [[Imported Variant Delivery]].
+
+## Prompt rebinding (#1260)
+
+The state records the names the prompt function has bound so far, so a later statement in that function may bind the same name. Symbol identities stay monotonic: a rebinding allocates a new symbol and the earlier one keeps its identity.
+
+Resolved Grill Log: a rebinding creates a new symbol rather than reusing the old one. _Rationale:_ an identity names one symbol for the whole resolution, and the earlier binding is still read by the initializer that used it. _Rejected:_ mutating the earlier symbol in place.

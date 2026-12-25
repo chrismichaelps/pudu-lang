@@ -12,6 +12,7 @@ import Data.Either (isRight)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
+import Pudu.Eval.Collection (allocateSparinglyFromNow)
 import Pudu.Eval.Confinement (confine)
 import qualified Pudu.Cli.RuntimePack as Pack
 import Pudu.Version (identityText, versionText)
@@ -21,7 +22,7 @@ import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
 import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
 import Pudu.Cli.Usage (commandHelp, refusedCommand, unknownOption)
-import Pudu.Cli.Watch (ordinaryWatch, watchOptions, watchProgram)
+import Pudu.Cli.Watch (Looked (..), ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
 import Data.Text (Text)
 import qualified Data.Map.Strict as Map
@@ -58,6 +59,7 @@ import Pudu.Bundle
   , writeBundled
   , writeBundledOnto
   , sharesSources
+  , showsWindow
   )
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Frame (lowerFrames)
@@ -65,12 +67,14 @@ import Pudu.Compiler.Entry (entryName, entryRefusals)
 import Pudu.Compiler.Library (libraryRoots)
 import Pudu.Core.Frame (FrameFault (..))
 import Pudu.Cli.Memory (withMemoryFailure)
+import Pudu.Compiler.Image (recordBundled, startBundled, startProgram)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
 import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target.Desktop (DesktopPlatform (..), DesktopTarget (..), desktopTargetNamed, desktopTargetNames)
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
+import Pudu.Cli.Prepare (prepareLibrary)
 import Pudu.Cli.Progress
   ( BuildPipeline
   , failPipelineStep
@@ -109,7 +113,6 @@ import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
   , compileProgramCached
-  , compileBundledProgram
   , programDependencies
   , programFolded
   , programIntegerKinds
@@ -136,7 +139,7 @@ import Pudu.Diagnostic.Render
   , renderSummary
   )
 import Pudu.Repl (ReplOptions (..), runRepl)
-import Pudu.Source (Source, SourceName (..), Span, newSource, sourceName, spanSource)
+import Pudu.Source (Source, SourceName (..), Span, newSource, sourceDigest, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
 import System.Environment (getArgs, getEnvironment, lookupEnv, withArgs)
 import System.Process
@@ -215,10 +218,11 @@ useEveryCore = do
     them away from it. -}
 runBundled :: Bundle -> IO ()
 runBundled bundle = withSystemTempDirectory "pudu-bundle" $ \root -> do
+  when (showsWindow bundle) allocateSparinglyFromNow
   style <- detectStyle
   entry <- materialise root bundle
   cache <- bundledCache bundle
-  program <- compileBundledProgram cache entry
+  program <- startBundled cache entry
   runCompiledProgram style program
 
 {-| The products a bundle carries, when the compiler that made them is this
@@ -257,12 +261,13 @@ runCommand = do
     ("repl" : path : _) -> openInRepl style path
     ("check" : rest) -> withOptions (readOptions "pudu check" noOptions rest) (needsPaths "check" (checkPaths style) . snd)
     ("doctor" : rest) -> runDoctor rest
+    ("prepare" : programs) -> refuseOptions "prepare" programs >> prepareLibrary programs
     ["expand", path] -> takesPaths "expand" [path] (mapM_ (expandProgram style))
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
-      Right (also, path, carried) -> watchProgram (ordinaryWatch also path carried)
+      Right (also, path, carried) -> watchProgram (ordinaryWatch (checkWatched style) also path carried)
       Left problem -> hPutStrLn stderr ("pudu run: " <> problem) >> exitFailure
-    ("run" : path : "--watch" : carried) -> watchProgram (ordinaryWatch [] path carried)
+    ("run" : path : "--watch" : carried) -> watchProgram (ordinaryWatch (checkWatched style) [] path carried)
     {-| What follows the program's path belongs to the program.
 
         A bundle is the program, so its arguments are its own and nothing
@@ -552,7 +557,7 @@ runIosAction style launch rest = case liveOption launch rest >>= \(live, given) 
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu ios run: failed to launch " <> bundleId)
         exitFailure
-      mapM_ (`followLive` entryPath) address
+      mapM_ (\screen -> followLive (checkWatched style) screen entryPath) address
  where
   parseIosArgs file out emitC udid rel js arguments = case arguments of
     [] -> Right (file, out, emitC, udid, rel, js)
@@ -684,7 +689,7 @@ runAndroidAction style launch rest = case liveOption launch rest >>= \(live, giv
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu android run: failed to launch " <> bundleId)
         exitFailure
-      mapM_ (`followLive` entryPath) address
+      mapM_ (\screen -> followLive (checkWatched style) screen entryPath) address
  where
   parseAndroidArgs file out emitC serial x86 js arguments = case arguments of
     [] -> Right (file, out, emitC, serial, x86, js)
@@ -760,6 +765,18 @@ compileReusing :: FilePath -> IO ProgramResult
 compileReusing path = do
   cache <- openProductCache
   compileProgramCached cache path
+
+{-| What a watcher asks before it starts a program again: what the program is
+    made of, and the errors that keep it from running. -}
+checkWatched :: RenderStyle -> FilePath -> IO Looked
+checkWatched style path = do
+  program <- compileReusing path
+  let diagnostics = programDiagnostics program
+      shown chosen = renderProgramDiagnostics chosen program diagnostics
+  pure Looked
+    { lookedReads = Map.fromList [(unSourceName (sourceName source), sourceDigest source) | source <- programSources program]
+    , lookedProblem = if hasErrors diagnostics then Just (shown style, shown PlainStyle) else Nothing
+    }
 
 checkPaths :: RenderStyle -> [FilePath] -> IO ()
 checkPaths style paths = do
@@ -873,7 +890,7 @@ runProgram style path = do
 {-| Run a program compiled through a given product cache. -}
 runProgramWith :: ProductCache -> RenderStyle -> FilePath -> IO ()
 runProgramWith cache style path = do
-  program <- compileProgramCached cache path
+  program <- startProgram cache path
   runCompiledProgram style program
 
 runCompiledProgram :: RenderStyle -> ProgramResult -> IO ()
@@ -1320,6 +1337,7 @@ buildProgram style path target runtime pipeline = do
   startStep "Parse & typecheck"
   collecting <- openCollectingCache Map.empty
   program <- compileProgramCached collecting path
+  recordBundled collecting program
   products <- collectedEntries collecting
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $

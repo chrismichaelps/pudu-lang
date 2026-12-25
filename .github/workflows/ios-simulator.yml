@@ -14,7 +14,7 @@ on:
       - 'wiki/architecture/NATIVE-IOS-UI.md'
       - '.github/workflows/ios-simulator.yml'
   push:
-    branches: [dev, 'feature/**']
+    branches: [dev]
     paths:
       - 'packages/pudu/**'
       - 'cabal.project*'

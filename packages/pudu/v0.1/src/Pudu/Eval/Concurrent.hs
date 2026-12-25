@@ -63,6 +63,7 @@ import qualified Data.IntMap.Strict as IntMap
 import Data.Sequence (Seq, ViewL (..), (|>))
 import qualified Data.Sequence as Seq
 import Data.Text (Text)
+import Pudu.Eval.Collection (shareCollection)
 import Pudu.Eval.Io (IoOutcome (..), trySynchronous)
 import Pudu.Eval.Value (Value)
 
@@ -139,6 +140,7 @@ freshToken store =
     owns what a started thread is afterwards. -}
 threadRegister :: ConcurrentStore -> ThreadId -> MVar (Maybe Text) -> IO Int
 threadRegister store threadId outcome = do
+  shareCollection
   token <- freshToken store
   atomicModifyIORef' (threadTable store) $ \table ->
     (IntMap.insert token (Running{runningThread = threadId, runningOutcome = outcome}) table, ())

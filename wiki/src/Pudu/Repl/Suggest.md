@@ -73,6 +73,13 @@ DEPTH 0.40 (MEDIUM). It hides buffer assembly and the engine call behind one fun
 - **Q:** Why use the editor's completion engine instead of extending the prompt's own member completion? **A:** Two implementations had drifted apart, and the prompt's could not complete a named receiver. _Rationale:_ one engine answers both the editor and the prompt, so a name offered in one is offered in the other. _Rejected:_ scanning the line backwards for a receiver, which guesses at the expression the parser would read.
 - **Q:** Why compile when Tab is pressed rather than answer from a snapshot of names? **A:** The receiver's type is known only by checking the entry, and checking runs nothing. A snapshot of names holds no types, so it cannot say which members a receiver has. _Rationale:_ a member list is correct only when it is derived from the checked type. _Rejected:_ a snapshot of names, which would offer members that do not apply.
 
+## Change in this branch (#1296)
+
+Against `origin/dev`, this module is new (119 lines). [[Repl Complete]] lost the hand-written list of standard
+modules, the `:browse` module position and the member-context helper; those answers now come from this module,
+which asks the engine and the module catalog. The command classification in `wantedBy` reads the command's own
+parse, so `:type` and `:time` complete an expression and `:browse` completes a module.
+
 ## Referenced by
 
 [[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Complete]]
