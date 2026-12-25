@@ -1,23 +1,47 @@
 {-| @Program.Cli.Watch — run a program again whenever its sources change. -}
-module Pudu.Cli.Watch (WatchPlan (..), ordinaryWatch, watchOptions, watchProgram) where
+module Pudu.Cli.Watch
+  ( Looked (..)
+  , WatchPlan (..)
+  , ordinaryWatch
+  , watchOptions
+  , watchProgram
+  ) where
 
 import Control.Concurrent (threadDelay)
-import Control.Exception (IOException, bracket, try)
-import Control.Monad (filterM, unless)
-import Data.List (isSuffixOf, sort)
+import Control.Exception (IOException, bracket, evaluate, try)
+import Control.Monad (filterM, unless, when)
+import Data.ByteString (ByteString)
+import qualified Data.ByteString as ByteString
+import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.List (isPrefixOf)
+import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isJust)
-import qualified Data.Set as Set
+import Data.Maybe (isJust)
+import Data.Text (Text)
 import qualified Data.Text as Text
+import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
-import Data.Time.Clock (UTCTime)
+import Data.Word (Word64)
+import GHC.Clock (getMonotonicTimeNSec)
 import Pudu.Cli.Terminate (interruptOnTerminate)
+import Pudu.Cli.Watch.Stamps (Stamps, changedNames, watchedRoot, watchedStamps)
+import Pudu.Eval.Listener (Lender, lenderVariable, nextBorrower, releaseAll, releaseUnclaimed, withLender)
 import System.Directory
 import System.Environment (getEnvironment, getExecutablePath)
 import System.Exit (ExitCode, exitFailure)
-import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
+import System.FilePath (addTrailingPathSeparator, takeFileName, (</>))
 import System.IO
+import System.IO.Temp (withSystemTempDirectory)
+import System.Mem (performMajorGC)
 import System.Process
+
+{-| What the compiler says of the program as it is on disk. -}
+data Looked = Looked
+  { lookedReads :: !(Map Text ByteString)
+  -- ^ Every source the program is made of, with the digest of its text.
+  , lookedProblem :: !(Maybe (Text, Text))
+  -- ^ Why it cannot run, as a terminal shows it and as plain text.
+  }
 
 {-| What to run and watch, and how closely. -}
 data WatchPlan = WatchPlan
@@ -28,117 +52,224 @@ data WatchPlan = WatchPlan
   -- ^ The program's own arguments.
   , watchBindings :: ![(String, String)]
   -- ^ What the program's environment says besides the watcher's own names.
-  , watchLook :: !Int
-  -- ^ Microseconds between looks at the sources.
-  , watchSettle :: !Int
-  -- ^ Microseconds the sources must stay still before the program starts.
+  , watchCheck :: !(FilePath -> IO Looked)
   , watchAgain :: !(Maybe ExitCode)
   -- ^ The ending that starts the program again with no change.
   }
 
-{-| `pudu run --watch`: looks often enough that a save feels answered, and
-    seldom enough that the loop does not spin. -}
-ordinaryWatch :: [FilePath] -> FilePath -> [String] -> WatchPlan
-ordinaryWatch also path carried = WatchPlan
+{-| `pudu run --watch`. -}
+ordinaryWatch :: (FilePath -> IO Looked) -> [FilePath] -> FilePath -> [String] -> WatchPlan
+ordinaryWatch checking also path carried = WatchPlan
   { watchAlso = also
   , watchPath = path
   , watchCarried = carried
   , watchBindings = []
-  , watchLook = 250000
-  , watchSettle = 100000
+  , watchCheck = checking
   , watchAgain = Nothing
   }
 
-{-| Run a program, and run it again whenever a source under it changes.
-
-    The loop somebody writing a service actually wants: change a file, see the
-    change. Without it every edit costs a stop, a scroll back for the command,
-    and a start, which is small enough to tolerate and frequent enough to
-    dominate an afternoon.
+{-| Run a program, and run it again whenever a source it uses changes.
 
     The program runs as a separate process rather than on another thread of
-    this one. A service holds a socket, and the operating system is the only
-    thing that reliably lets go of one — a cancelled thread leaves the port
-    bound for long enough that the next start fails, and the failure looks like
-    a mistake in the program rather than in the reloading. Restarting a process
-    costs milliseconds and cannot leak a listener.
+    this one. A service holds connections and threads, and the operating
+    system is the only thing that reliably lets go of them; a process that
+    ended cannot leave anything behind.
 
-    Every `.pudu` file under the program's own directory is watched rather than
-    only the ones it imports. Watching the import graph would miss the file
-    that is about to be imported: a new module is invisible until something
-    imports it, and the edit that adds the import is the one a reader most
-    expects to see picked up.
+    A change is compiled here before the program is stopped. A source saved
+    with a mistake leaves the running program as it is, and its errors are
+    printed and written where the program can read them, so a page it serves
+    can show them. A change to a source the program does not use starts
+    nothing.
 
-    A program that stops on its own is not restarted, and the watch continues.
-    That is what makes the loop usable while a program is still crashing at
-    start-up: the failure is on screen, the fix is a save away, and nothing had
-    to be typed in between.
+    Every `.pudu` file under the project is watched rather than only the ones
+    the program imports: a module that is about to be imported is invisible to
+    the import graph until the edit that adds the import, and by then it may
+    have been saved.
+
+    A program that stops on its own is not restarted until something changes,
+    so the loop is usable while a program still crashes as it starts.
 
     A program reads more than its source — a site its pages, its data, its
-    styles — and a change to any of those is one its author expects to see as
-    well. Each `--also` path is watched whole, every file in it whatever its
-    kind, so the program starts again for those too.
+    styles. Each `--also` path is watched whole, every file in it whatever its
+    kind, and a change there always starts the program again.
 
-    The program is told it is being watched, and what the watch saw: `PUDU_WATCH`
-    counts its starts from 1, and `PUDU_WATCH_CHANGED` names the files that
-    changed before this start, one per line. A service can answer a browser
-    with that — reload when the count moves, or swap in only a stylesheet when
-    a stylesheet is all that changed — with nothing to configure. -}
+    The listening sockets the program asks for are opened and kept here, so a
+    request sent between two starts waits for the second.
+
+    The program is told it is being watched, and what the watch saw:
+    `PUDU_WATCH` counts its starts from 1, `PUDU_WATCH_CHANGED` names the files
+    that changed since the start before, one per line, and
+    `PUDU_WATCH_PROBLEM` names a file that holds the errors of a source that
+    does not compile, and is empty when there are none. -}
 watchProgram :: WatchPlan -> IO ()
 watchProgram plan = do
   also <- mapM makeAbsolute (watchAlso plan)
-  watchAbsolute plan {watchAlso = also}
-
-watchAbsolute :: WatchPlan -> IO ()
-watchAbsolute plan = do
   -- Stopped by a supervisor rather than by Ctrl-C, the program it started
-  -- must stop too, or it keeps the port the next start needs.
+  -- must stop too, or it keeps running unseen.
   interruptOnTerminate
-  present <- doesFileExist path
+  present <- doesFileExist (watchPath plan)
   unless present $ do
-    hPutStrLn stderr ("pudu run: cannot read " <> path)
+    hPutStrLn stderr ("pudu run: cannot read " <> watchPath plan)
     exitFailure
   missing <- filterM (fmap not . doesPathExist) also
   unless (null missing) $ do
     hPutStrLn stderr ("pudu run: cannot watch " <> unwords missing <> "; there is nothing there")
     exitFailure
   self <- getExecutablePath
-  root <- watchedRoot path
+  root <- watchedRoot (watchPath plan)
   -- What this loop says is worth nothing late. Its output is a handful of
   -- short lines between a save and a restart, and held in a buffer they
   -- arrive after the thing they were meant to announce.
   hSetBuffering stdout LineBuffering
   TextIO.putStrLn (Text.pack ("watching " <> unwords (root : also)))
-  stamps <- watchedStamps root also
-  follow self root (1 :: Int) [] stamps
+  withSystemTempDirectory "pudu-watch" $ \directory ->
+    withLender (directory </> "listeners") $ \lender -> do
+      stamps <- watchedStamps root also
+      follow Loop
+        { loopPlan = plan {watchAlso = also}
+        , loopSelf = self
+        , loopRoot = root
+        , loopLender = lender
+        , loopListeners = directory </> "listeners"
+        , loopProblem = directory </> "problem"
+        } stamps
+
+{-| What stays the same from one start to the next. -}
+data Loop = Loop
+  { loopPlan :: !WatchPlan
+  , loopSelf :: !FilePath
+  , loopRoot :: !FilePath
+  , loopLender :: !Lender
+  , loopListeners :: !FilePath
+  , loopProblem :: !FilePath
+  }
+
+{-| What a program is started from. -}
+data Next = Next
+  { nextStamps :: !Stamps
+  , nextReads :: !(Map Text ByteString)
+  , nextChanged :: ![FilePath]
+  -- ^ What changed since the start before.
+  }
+
+follow :: Loop -> Stamps -> IO ()
+follow loop = begin
  where
-  also = watchAlso plan
-  path = watchPath plan
-  follow self root generation changed stamps = do
-    settled <- bracket
-      (startWatched self plan generation changed)
+  plan = loopPlan loop
+  look = watchedStamps (loopRoot loop) (watchAlso plan)
+
+  {-| Until the program compiles there is nothing to start. -}
+  begin stamps = do
+    checked <- check loop
+    case lookedProblem checked of
+      Nothing -> run (1 :: Int) (Next stamps (lookedReads checked) [])
+      Just _ -> awaitChange look stamps (pure False) >>= maybe (begin stamps) begin
+
+  run generation next = do
+    nextBorrower (loopLender loop)
+    started <- getMonotonicTimeNSec
+    settled <- newIORef False
+    following <- bracket
+      (startWatched loop generation (nextChanged next))
       stopWatched
-      (awaitChange root stamps)
-    follow self root (generation + 1) (changedNames stamps settled) settled
+      (attend settled started next {nextChanged = []})
+    run (generation + 1) following
 
-  awaitChange root stamps running = do
-    threadDelay (watchLook plan)
-    ended <- getProcessExitCode running
-    fresh <- watchedStamps root also
-    if fresh == stamps
-      then if isJust ended && ended == watchAgain plan then pure stamps else awaitChange root stamps running
-      else do
-        settled <- settle root fresh
-        if settled == stamps
-          then awaitChange root stamps running
+  {-| Watch over one running program until another should take its place,
+      gathering the changes seen meanwhile for the program that does. -}
+  attend settled started next running = do
+    let ended = getProcessExitCode running
+        attention = do
+          tidy settled started
+          code <- ended
+          when (isJust code) (releaseAll (loopLender loop))
+          pure (isJust code && code == watchAgain plan)
+    seen <- awaitChange look (nextStamps next) attention
+    case seen of
+      Nothing -> pure next
+      Just stamps -> do
+        let names = changedNames (nextStamps next) stamps
+            changed = Map.keys (Map.fromList [(name, ()) | name <- nextChanged next <> names])
+        checked <- check loop
+        stopped <- isJust <$> ended
+        let needed = stopped || lookedReads checked /= nextReads next || any always changed
+            waiting = attend settled started next {nextStamps = stamps, nextChanged = changed} running
+        if isJust (lookedProblem checked) then waiting
+          else if needed then do
+            TextIO.putStrLn (Text.pack (changedLine changed "starting again"))
+            pure (Next stamps (lookedReads checked) changed)
           else do
-            TextIO.putStrLn (Text.pack (changedLine (changedNames stamps settled)))
-            pure settled
+            TextIO.putStrLn (Text.pack (changedLine names "nothing the program uses"))
+            waiting
 
-  settle root previous = do
-    threadDelay (watchSettle plan)
-    current <- watchedStamps root also
-    if current == previous then pure current else settle root current
+  {-| A manifest decides more than the text of the sources, and a file under
+      an `--also` path is one only the program knows how it uses. -}
+  always name =
+    takeFileName name == "pudu.toml"
+      || any (\path -> name == path || addTrailingPathSeparator path `isPrefixOf` name) (watchAlso plan)
+
+  tidy settled started = do
+    done <- readIORef settled
+    now <- getMonotonicTimeNSec
+    when (not done && now - started > claimNanoseconds) $ do
+      writeIORef settled True
+      releaseUnclaimed (loopLender loop)
+
+{-| Compile the program as it is now, printing why it cannot run and leaving
+    the same where the running program reads it. -}
+check :: Loop -> IO Looked
+check loop = do
+  checked <- watchCheck plan (watchPath plan) >>= evaluate
+  mapM_ (TextIO.hPutStrLn stderr . fst) (lookedProblem checked)
+  told <- try (writeProblem (maybe "" snd (lookedProblem checked))) :: IO (Either IOException ())
+  either (const (pure ())) pure told
+  -- The program compiled is not kept, and this process waits from here on.
+  performMajorGC
+  pure checked
+ where
+  plan = loopPlan loop
+  {-| Renamed into place, so a reader has the whole text or the one before. -}
+  writeProblem text = do
+    let written = loopProblem loop <> ".next"
+    ByteString.writeFile written (Encoding.encodeUtf8 text)
+    renameFile written (loopProblem loop)
+
+{-| Look until the files differ and have stayed still, or until the attention
+    given between looks answers that waiting is over. -}
+awaitChange :: IO Stamps -> Stamps -> IO Bool -> IO (Maybe Stamps)
+awaitChange look stamps attention = wait shortestLook
+ where
+  wait delay = do
+    threadDelay delay
+    over <- attention
+    if over then pure Nothing else do
+      before <- getMonotonicTimeNSec
+      fresh <- look
+      after <- getMonotonicTimeNSec
+      if fresh == stamps
+        then wait (pace (after - before))
+        else do
+          settled <- settle fresh
+          if settled == stamps then wait delay else pure (Just settled)
+  settle previous = do
+    threadDelay settleTime
+    current <- look
+    if current == previous then pure current else settle current
+
+{-| The time between looks: short enough that a save feels answered, and long
+    enough that looking takes a twentieth of it, however many files there are. -}
+pace :: Word64 -> Int
+pace cost = max shortestLook (fromIntegral (cost `div` 1000) * 20)
+
+{-| Microseconds. A save written in several steps is one change once the files
+    have stayed still for the second of these. -}
+shortestLook, settleTime :: Int
+shortestLook = 50000
+settleTime = 25000
+
+{-| How long a program has to ask for the addresses the one before it used. -}
+claimNanoseconds :: Word64
+claimNanoseconds = 10000000000
 
 {-| The `--also` paths before the program's path, the path, and what follows
     it, which is the program's. -}
@@ -148,13 +279,6 @@ watchOptions also arguments = case arguments of
   ["--also"] -> Left "--also needs a path to watch"
   path : carried -> Right (also, path, carried)
   [] -> Left "--watch needs the program to run"
-
-{-| The sources under `root` and every file under each `--also` path. -}
-watchedStamps :: FilePath -> [FilePath] -> IO [(FilePath, (UTCTime, Integer))]
-watchedStamps root also = do
-  sources <- sourceStamps root
-  others <- mapM (fileStamps (const True)) also
-  pure (Map.toAscList (Map.fromList (sources <> concat others)))
 
 stopWatched :: ProcessHandle -> IO ()
 stopWatched running = do
@@ -168,97 +292,28 @@ stopWatched running = do
 
 {-| Start the program, as this same executable running it without watching,
     told which start this is and what changed before it. -}
-startWatched :: FilePath -> WatchPlan -> Int -> [FilePath] -> IO ProcessHandle
-startWatched self plan generation changed = do
+startWatched :: Loop -> Int -> [FilePath] -> IO ProcessHandle
+startWatched loop generation changed = do
   inherited <- getEnvironment
-  let told = [("PUDU_WATCH", show generation), ("PUDU_WATCH_CHANGED", unlines changed)] <> watchBindings plan
+  let plan = loopPlan loop
+      told =
+        [ ("PUDU_WATCH", show generation)
+        , ("PUDU_WATCH_CHANGED", unlines changed)
+        , ("PUDU_WATCH_PROBLEM", loopProblem loop)
+        , (lenderVariable, loopListeners loop)
+        ] <> watchBindings plan
       environment = told <> [binding | binding@(name, _) <- inherited, name `notElem` map fst told]
-  (_, _, _, handle) <- createProcess (proc self (["run", watchPath plan] <> watchCarried plan)) {env = Just environment}
+  (_, _, _, handle) <- createProcess (proc (loopSelf loop) (["run", watchPath plan] <> watchCarried plan)) {env = Just environment}
   pure handle
 
-{-| What was changed, said by name.
+{-| What was changed, said by name, and what comes of it.
 
     Named rather than counted, because the useful thing after a restart is
     seeing that the file it noticed is the file that was saved — an editor that
     writes a backup beside the source will otherwise restart a service for
     reasons nobody can see. -}
-changedLine :: [FilePath] -> String
-changedLine [] = "a source changed, starting again"
-changedLine [one] = takeFileName one <> " changed, starting again"
-changedLine several =
-  show (length several) <> " files changed, starting again"
-
-changedNames :: [(FilePath, (UTCTime, Integer))] -> [(FilePath, (UTCTime, Integer))] -> [FilePath]
-changedNames before after =
-  Map.keys (Map.differenceWith unchanged (Map.fromList after) (Map.fromList before))
-    <> Map.keys (Map.difference (Map.fromList before) (Map.fromList after))
- where
-  unchanged current previous = if current == previous then Nothing else Just current
-
-{-| The directory whose sources are watched.
-
-    The project root when the program sits in one, so that a service in `src`
-    still notices a change to a module in `test` or to a sibling directory the
-    manifest names. The program's own directory otherwise. -}
-watchedRoot :: FilePath -> IO FilePath
-watchedRoot path = do
-  full <- canonicalizePath path
-  let here = takeDirectory full
-  found <- nearestManifest here
-  pure (fromMaybe here found)
-
-{-| The nearest directory at or above this one holding a manifest. -}
-nearestManifest :: FilePath -> IO (Maybe FilePath)
-nearestManifest directory = do
-  present <- doesFileExist (directory </> "pudu.toml")
-  if present
-    then pure (Just directory)
-    else do
-      let above = takeDirectory directory
-      if above == directory then pure Nothing else nearestManifest above
-
-{-| Every source under a directory, with when it was last written.
-
-    Sorted, so that two readings can be compared directly. Directories whose
-    contents are written by tools rather than by people are skipped: watching
-    `.pudu` files a build produced would restart the program in response to its
-    own output. -}
-sourceStamps :: FilePath -> IO [(FilePath, (UTCTime, Integer))]
-sourceStamps = fileStamps (\full -> takeExtension full == ".pudu" || takeFileName full == "pudu.toml")
-
-{-| Every file under a path that `wanted` admits, with when it was last written
-    and its size; a path that is a file is that file alone. -}
-fileStamps :: (FilePath -> Bool) -> FilePath -> IO [(FilePath, (UTCTime, Integer))]
-fileStamps wanted top = do
-  isFile <- doesFileExist top
-  if isFile then stampOf top else sort <$> walk Set.empty top
- where
-  walk ancestors directory = do
-    resolved <- try (canonicalizePath directory) :: IO (Either IOException FilePath)
-    case resolved of
-      Left _ -> pure []
-      Right canonical
-        | Set.member canonical ancestors -> pure []
-        | otherwise -> do
-            entries <- try (listDirectory directory) :: IO (Either IOException [FilePath])
-            case entries of
-              Left _ -> pure []
-              Right names -> concat <$> mapM (one (Set.insert canonical ancestors) directory) names
-  one ancestors directory name
-    | ignored name = pure []
-    | otherwise = do
-        let full = directory </> name
-        isDirectory <- doesDirectoryExist full
-        if isDirectory
-          then walk ancestors full
-          else if wanted full then stampOf full else pure []
-  stampOf full = do
-    stamp <- try ((,) <$> getModificationTime full <*> getFileSize full)
-      :: IO (Either IOException (UTCTime, Integer))
-    pure (either (const []) (\at -> [(full, at)]) stamp)
-  -- Directories whose contents tools write, and an editor's own files: a
-  -- restart in answer to the program's output, or to a swap file, is noise.
-  ignored name =
-    name `elem` [".git", ".pudu", "dist-newstyle", "node_modules", "target", ".vercel", ".DS_Store"]
-      || "~" `isSuffixOf` name
-      || ".swp" `isSuffixOf` name
+changedLine :: [FilePath] -> String -> String
+changedLine names outcome = case names of
+  [] -> "a source changed, " <> outcome
+  [one] -> takeFileName one <> " changed, " <> outcome
+  several -> show (length several) <> " files changed, " <> outcome

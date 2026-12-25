@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A watched service stays up while its sources change (#1335)
+
+- `pudu run --watch` compiles the program before it stops the running one. A source saved with a mistake leaves the service answering as before, its errors are printed and written to the file named by `PUDU_WATCH_PROBLEM`, and a page served through `Std.App.Reload` shows them over itself until the source compiles. A source the program does not use starts nothing, except a file under an `--also` path or a `pudu.toml`. See [[Pudu CLI Watch]] and [[Std App Reload]].
+- The listening sockets of a watched program are opened and kept by the watcher, so a request sent between two starts waits for the next start instead of being refused. A program asks for its socket through `PUDU_WATCH_LISTENERS`; where descriptors cannot be passed, it opens its own. See [[Eval Listener]] and [[Eval Socket]].
+- The watch loop has one set of times: a look at least every 50 ms, a settle of 25 ms, and a look paced to about a twentieth of its cost. The live mobile run uses the same loop and no longer carries its own times. See [[Pudu CLI Live]] and [[Pudu CLI Watch Stamps]].
+- A change is compared by the text of the sources the program was compiled from, so a touched file starts nothing. The check runs in the command, and `test/watch-service.mjs` covers a service through a change that does not compile. See [[Watch Service Script]].
+
 ## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
 
 - A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.

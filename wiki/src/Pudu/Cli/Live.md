@@ -16,7 +16,7 @@ aliases: [Pudu CLI Live, Live Mobile Run]
 Owns `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs on the developer machine under the evaluator of `pudu run`. The installed application, the live screen of [[pudu-live-screen]], only draws what the program sends across the connection of [[pudu-live]]. Saving the source starts the program again, and the open application shows the new screen. Nothing is emitted as C, linked, installed or launched on a save.
 
 ```text
-followLive :: LiveAddress -> FilePath -> IO ()
+followLive :: (FilePath -> IO Looked) -> LiveAddress -> FilePath -> IO ()
 liveBinding :: LiveAddress -> (String, String)
 liveSimulatorBinding :: LiveAddress -> (String, String)
 liveAndroidCommands :: LiveAddress -> [[String]]
@@ -24,14 +24,15 @@ liveApplicationPath :: FilePath -> IO FilePath
 openLiveAddress :: IO LiveAddress
 ```
 
-The module picks a free loopback port and a random token, renders the environment of the program, runs the launch command of the platform, and follows the sources with [[Pudu CLI Watch]].
+The module picks a free loopback port and a random token, renders the environment of the program, runs the launch command of the platform, and follows the sources with [[Pudu CLI Watch]]. The check it is given is the one the command uses for `run --watch`: it compiles the program as it is on disk, and returns the sources and any errors.
 
 ## Algorithm and invariants
 
 - The port is free at the moment it is chosen and is bound to the loopback address. The token is random for each run, so an address left by an earlier run does not pass the token check of a later one.
-- The environment of the program is `PUDU_LIVE` set to `port:token`. Nothing else is added.
+- The environment of the program is `PUDU_LIVE` set to `port:token`, together with the watch's own names. Nothing else is added.
 - The first run launches the application once. Each later save only starts the program again; the application is not relaunched and not reinstalled.
-- The watcher looks at the sources every 50 ms and settles for 25 ms. It restarts the program at once when the program exits with status 75, which is the status of a closed screen.
+- The watch uses the same times as `run --watch`: a look at least every 50 ms, and a change settled when two looks 25 ms apart agree. It restarts the program at once when the program exits with status 75, which is the status of a closed screen.
+- A save that does not compile prints its errors and leaves the running program, and the screen, as they are. The next save that compiles starts the program again.
 - A program that does not check its events leaves the last screen visible. The screen keeps what it last drew until a new connection sends a commit.
 
 Per platform, the launch is:
@@ -71,7 +72,7 @@ Depends on [[Pudu CLI Watch]] for the loop, on [[pudu-live]] for the connection,
 - **Q:** What does a live run bind into the program's environment? **A:** A loopback address under PUDU_LIVE for the host, and a simulator copy under the simulator's child prefix.
 
 - **Q:** Why run the program on the developer machine rather than send bytecode to the device? **A:** A device may not create executable memory, so it cannot run an evaluator unless one is packaged with the application. Packaging it would put the evaluator in every released application. Running here keeps the evaluator and its loop compiler where they already run, and the device only draws. _Rejected:_ packaging the evaluator with the application.
-- **Q:** Why watch at 50 ms and settle at 25 ms rather than the 250 ms and 100 ms of `--watch`? **A:** Starting the program takes about 110 ms. With the ordinary 350 ms of looking and settling, the look and settle would take more than three times the start, and they would dominate the save-to-screen time. The shorter times keep the start as the largest part of the wait.
+- **Q:** Why does the live run share the times of `--watch` rather than keep shorter ones of its own? **A:** The loop has one set of times, so the screen and the ordinary watch cannot drift apart. Starting the program takes about 110 ms, and the look and settle of about 50 ms and 25 ms are small beside it, so the start remains the largest part of the wait from save to screen.
 - **Q:** Why does each run take a new port and token? **A:** A live run is one session. The screen may still hold the address of an earlier run, and a new token makes that address fail the check, so a closed session cannot reach a new one by accident.
 - **Q:** Why does a program that does not check events leave the last screen? **A:** A program that never reads an event has nothing to answer, and the screen should not blank out while it runs. The last drawing stays until a commit replaces it.
 

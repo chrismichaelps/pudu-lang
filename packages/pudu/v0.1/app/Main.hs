@@ -20,7 +20,7 @@ import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
 import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
 import Pudu.Cli.Usage (commandHelp, refusedCommand, unknownOption)
-import Pudu.Cli.Watch (ordinaryWatch, watchOptions, watchProgram)
+import Pudu.Cli.Watch (Looked (..), ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
 import Data.Text (Text)
 import qualified Data.Map.Strict as Map
@@ -132,7 +132,7 @@ import Pudu.Diagnostic.Render
   , renderSummary
   )
 import Pudu.Repl (ReplOptions (..), runRepl)
-import Pudu.Source (SourceName (..), Span, newSource, sourceName, spanSource)
+import Pudu.Source (SourceName (..), Span, newSource, sourceDigest, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
 import System.Environment (getArgs, getEnvironment, lookupEnv, withArgs)
 import System.Process
@@ -256,9 +256,9 @@ runCommand = do
     ["expand", path] -> takesPaths "expand" [path] (mapM_ (expandProgram style))
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
-      Right (also, path, carried) -> watchProgram (ordinaryWatch also path carried)
+      Right (also, path, carried) -> watchProgram (ordinaryWatch (checkWatched style) also path carried)
       Left problem -> hPutStrLn stderr ("pudu run: " <> problem) >> exitFailure
-    ("run" : path : "--watch" : carried) -> watchProgram (ordinaryWatch [] path carried)
+    ("run" : path : "--watch" : carried) -> watchProgram (ordinaryWatch (checkWatched style) [] path carried)
     {-| What follows the program's path belongs to the program.
 
         A bundle is the program, so its arguments are its own and nothing
@@ -544,7 +544,7 @@ runIosAction style launch rest = case liveOption launch rest >>= \(live, given) 
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu ios run: failed to launch " <> bundleId)
         exitFailure
-      mapM_ (`followLive` entryPath) address
+      mapM_ (\screen -> followLive (checkWatched style) screen entryPath) address
  where
   parseIosArgs file out emitC udid rel js arguments = case arguments of
     [] -> Right (file, out, emitC, udid, rel, js)
@@ -676,7 +676,7 @@ runAndroidAction style launch rest = case liveOption launch rest >>= \(live, giv
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu android run: failed to launch " <> bundleId)
         exitFailure
-      mapM_ (`followLive` entryPath) address
+      mapM_ (\screen -> followLive (checkWatched style) screen entryPath) address
  where
   parseAndroidArgs file out emitC serial x86 js arguments = case arguments of
     [] -> Right (file, out, emitC, serial, x86, js)
@@ -752,6 +752,18 @@ compileReusing :: FilePath -> IO ProgramResult
 compileReusing path = do
   cache <- openProductCache
   compileProgramCached cache path
+
+{-| What a watcher asks before it starts a program again: what the program is
+    made of, and the errors that keep it from running. -}
+checkWatched :: RenderStyle -> FilePath -> IO Looked
+checkWatched style path = do
+  program <- compileReusing path
+  let diagnostics = programDiagnostics program
+      shown chosen = renderProgramDiagnostics chosen program diagnostics
+  pure Looked
+    { lookedReads = Map.fromList [(unSourceName (sourceName source), sourceDigest source) | source <- programSources program]
+    , lookedProblem = if hasErrors diagnostics then Just (shown style, shown PlainStyle) else Nothing
+    }
 
 checkPaths :: RenderStyle -> [FilePath] -> IO ()
 checkPaths style paths = do
