@@ -70,6 +70,7 @@ test-suite pudu-test
     Pudu.Lsp.ImplMembersSpec
     Pudu.Lsp.MethodDefinitionSpec
     Pudu.Diagnostic.RenderSpec
+    Pudu.Cache.PackSpec
     Pudu.Cache.PersistSpec
     Pudu.Diagnostic.NativeSpec
     Pudu.CoreSpec
@@ -174,6 +175,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.StdlibSpec
     Pudu.Compiler.Program.ViewSpec
     Pudu.Compiler.Program.ReflectionSpec
+    Pudu.Compiler.Program.ReuseSpec
     Pudu.Compiler.Program.EvalSpec
     Pudu.Compiler.Program.Eval.DataSpec
     Pudu.Compiler.Program.Eval.CompiledSpec

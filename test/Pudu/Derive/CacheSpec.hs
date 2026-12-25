@@ -2,13 +2,13 @@
 module Pudu.Derive.CacheSpec (deriveCacheProperties) where
 
 import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text.IO as TextIO
 import Pudu.Compiler (CompileResult (..), FrontendResult (..), runFrontend)
 import Pudu.Compiler.Cache
   ( disabledCache, interfaceKey, openCollectingCache, openProductCacheAt, storeFrontend )
-import Pudu.Compiler.ComptimeDependencies (compiletimeDependencies)
+import Pudu.Compiler.Reach (Unit (..), observedKeys)
+import Pudu.Compiler.Vocabulary (wordsOf)
 import Pudu.Compiler.Program
   ( compileProgramCached, programDiagnostics, programDependencies, programFolded
   , programIntegerKinds, rootCompileResult )
@@ -38,7 +38,7 @@ contentKeys = do
   let key contents = do
         source <- newSource (SourceName "Lib.pudu") contents
         unit <- parsed source
-        storeFrontend cache source unit
+        storeFrontend cache source (wordsOf []) unit
         interfaceKey cache source
       base held = "module Lib\nexport trait Label {fn label(self: &Self) -> Str}\nexport derive Label for T: Record {fn label(self: &T) -> Str = " <> held <> "}\n"
       variants =
@@ -74,7 +74,12 @@ dependencyClosure = do
         , branch "D" "import B\nimport Ghost" "fn answer() -> Int = 41"
         , branch "Unused" "" "fn ignored() -> Int = 0"
         ]
-      closure = map moduleNameText . Set.toAscList . compiletimeDependencies
+      {-| The modules whose text, and not only their interface, some key holds. -}
+      closure modules =
+        let keyed changed = observedKeys "" (Map.mapWithKey (unit changed) modules)
+            unit changed name value = Unit value value (Just (wordsOf [])) "interface"
+              (if Just name == changed then "edited" else "text")
+         in [moduleNameText name | name <- Map.keys modules, keyed (Just name) /= keyed Nothing]
   constant <- graph "const VALUE: Int = 0" "fn relay() -> Int = 0"
   ordinary <- graph "fn main() -> Int = 0" "comptime fn relay() -> Int = 0"
   definitions <- graph "fn main() -> Int = 0" "trait Label {}\nderive Label for T: Record {}"

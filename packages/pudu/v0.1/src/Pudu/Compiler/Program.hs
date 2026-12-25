@@ -25,6 +25,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
 import Pudu.Compiler
   ( CompileContext (..)
@@ -38,14 +39,14 @@ import Pudu.Compiler
 import Pudu.Compiler.Cache
   ( ProductCache
   , disabledCache
-  , graphFingerprint
   , interfaceKey
+  , sourceWords
   , pruneProducts
   , sourceFingerprint
   )
-import Pudu.Compiler.ComptimeDependencies (compiletimeDependencies)
 import Pudu.Compiler.Product (ProductUse (..), checkedFor, frontendFor, publishProduct)
 import Pudu.Compiler.Constants (foldingInputs)
+import Pudu.Compiler.Reach (Unit (..), observedKeys)
 import Pudu.Compiler.Library
   ( ResolutionContext
   , isStandardModule
@@ -361,18 +362,19 @@ finish products cache settings rootName Discovery{discoveredFrontends, discovere
   length preliminary `seq` pure ()
   {-| Modules compile in dependency order, one at a time, because compiling a
       module folds its constants and folding runs the evaluator. -}
-  let compiletimeInputs = compiletimeDependencies originalModules
-  keys <- mapM
-    (\(name, source) -> (,) (moduleNameText name) <$> if Set.member name compiletimeInputs
-      then pure (sourceFingerprint source) else interfaceKey cache source)
-    (Map.toList discoveredSources)
-  let graph = graphFingerprint keys
+  units <- sequence $ Map.intersectionWith
+    (\source (authored, expanded) -> do
+      held <- sourceWords cache source
+      interface <- interfaceKey cache source
+      pure (Unit authored expanded held interface (sourceFingerprint source)))
+    discoveredSources (Map.intersectionWith (,) originalModules validModules)
+  let keys = observedKeys (Encoding.encodeUtf8 (Text.pack (show settings))) units
       compileOne compiled (name, frontend) = do
         let (folded, kinds, modules) = foldingInputs validModules order name compiled
             compile = compileFrontendWithDependencies folded kinds modules context frontend
         result <- case Map.lookup name discoveredSources of
           Nothing -> publishProduct products <$> compile
-          Just source -> checkedFor products cache graph source frontend compile
+          Just source -> checkedFor products cache (Map.findWithDefault "" name keys) source frontend compile
         let documented = case (products, Map.lookup name originalModules, compileDocs result) of
               (AnalysisProducts, Just authored, Just _) -> result
                 { compileDocs = Just (buildIndexFrom (frontendTokens frontend)

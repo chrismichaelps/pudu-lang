@@ -12,7 +12,8 @@ import qualified Data.Set as Set
 import Pudu.Compiler (CompileResult (..), FrontendResult (..), runFrontend)
 import Pudu.Compiler.Cache
   ( CheckedProduct (..), ProductCache, lookupChecked, lookupFrontend
-  , storeChecked, storeFrontend )
+  , recordWords, storeChecked, storeFrontend )
+import Pudu.Compiler.Vocabulary (wordsOf)
 import Pudu.Source (Source)
 
 {-| Analysis keeps editor facts; execution publishes the same products whether
@@ -40,12 +41,14 @@ frontendFor ExecutionProducts cache source = do
     Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty Set.empty)
     Nothing -> do
       let frontend = runFrontend source
+          held = wordsOf (frontendTokens frontend)
+      recordWords cache source held
       case frontendModule frontend of
         Just parsed
           | null (frontendDiagnostics frontend)
               && Map.null (frontendTemplates frontend)
               && Set.null (frontendRefinements frontend) ->
-          storeFrontend cache source parsed
+          storeFrontend cache source held parsed
         _ -> pure ()
       pure frontend{frontendTokens = []}
 

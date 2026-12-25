@@ -77,8 +77,9 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 - `expandImportedTemplates` maps each import to the refinement type names it brings into scope (selective items, or `Qualifier.Name` for whole-module imports) and runs the import pass when that set is non-empty, so direct construction of an imported refinement type is rejected with `E1075`.
 - Diagnostics retain their original source identities and are stable-sorted once across the program.
 - `compileProgramCached` reuses stored products from the [[Compiler Cache]]: a module whose text
-  was parsed before is not lexed or parsed, and one checked before in a program presenting the
-  same interfaces is not expanded, resolved, or checked. The compile context is built only when a
+  was parsed before is not lexed or parsed, and one checked before in a program whose observed modules present the
+  same keys is not expanded, resolved, or checked. The observed modules are those [[Compiler Reach]]
+  names for it. The compile context is built only when a
   module has to be checked. Reused modules carry no tokens, resolution, types, or documentation,
   so tooling that reads those compiles with `compileProgram`.
 - [[Compiler Product Publication]] now applies that execution-only publication
@@ -182,10 +183,12 @@ DEPTH 0.78 (DEEP). One IO entry point hides source-root derivation, canonical pa
 
 ## Compile-time cache dependencies
 
-Before graph fingerprinting, [[Compile-Time Dependency Closure]] inventories
-constant and derive roots and their transitive loaded imports. Modules in this
-closure contribute full source fingerprints, including private/ordinary helper
-bodies; other modules contribute their existing position-free interface keys.
+Before graph fingerprinting, [[Compiler Reach]] computes, for each module, the modules its checked
+product can observe: its imports, and the introducers of each bare name it or a reached module
+mentions, with the words from [[Compiler Vocabulary]]. [[Compile-Time Dependency Closure]] reports which
+modules' expansion or folding reads their imports' text. Those modules contribute full source
+fingerprints, including private/ordinary helper bodies; other reached modules contribute their
+existing position-free interface keys.
 This deliberately permits additional safe misses after source relocation in a
 compile-time dependency. It changes neither discovery nor body-checking order.
 

@@ -22,8 +22,8 @@ the product use before compilation; this module never discovers dependencies.
 
 Restore a frontend only under its existing exact-source key; otherwise run the
 canonical frontend and store only a diagnostic-free admitted module. Restore
-checked syntax, integer kinds and frozen constants under the existing graph
-key. A miss runs the supplied canonical compile action and stores the same
+checked syntax, integer kinds and frozen constants under the observed key that
+[[Compiler Reach]] computes for the module. A miss runs the supplied canonical compile action and stores the same
 diagnostic-free executable product as before. A frontend with exported refinement
 types is never stored, as with exported templates, and a restored frontend carries
 an empty refinement set.

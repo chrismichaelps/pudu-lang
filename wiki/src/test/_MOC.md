@@ -69,6 +69,7 @@ Compiler, evaluator, and harness test modules.
 - [[Trait Provider Gate]]
 - [[UIKit Coverage Tests]]
 - [[Watch Script]]
+- [[Prepared Library Script]]
 
 ### Pudu
 
@@ -156,6 +157,7 @@ Compiler, evaluator, and harness test modules.
 - [[Native Word128 Tests]]
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
+- [[Pack Spec]]
 - [[CLI Memory Tests]]
 - [[CLI Usage Tests]]
 - [[Cli Judge Spec]] — per-file answers keep file order, standing verdicts skip work, failures reach the caller.
@@ -163,6 +165,7 @@ Compiler, evaluator, and harness test modules.
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]
 - [[Program Lifecycle Spec]]
+- [[Program Reuse Spec]] — which stored checks a different program reuses, and whether each reused result matches a fresh compile.
 - [[Type Boundary Spec]]
 - [[Program View Spec]]
 - [[Native Core Contract Tests]]

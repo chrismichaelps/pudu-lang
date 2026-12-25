@@ -70,6 +70,7 @@ import Pudu.Backend.Target.Desktop (DesktopPlatform (..), DesktopTarget (..), de
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
+import Pudu.Cli.Prepare (prepareLibrary)
 import Pudu.Cli.Progress
   ( BuildPipeline
   , failPipelineStep
@@ -253,6 +254,7 @@ runCommand = do
     ("repl" : path : _) -> openInRepl style path
     ("check" : paths) -> takesPaths "check" paths (checkPaths style)
     ("doctor" : rest) -> runDoctor rest
+    ("prepare" : programs) -> refuseOptions "prepare" programs >> prepareLibrary programs
     ["expand", path] -> takesPaths "expand" [path] (mapM_ (expandProgram style))
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of

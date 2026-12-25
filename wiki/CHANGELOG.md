@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A program reuses the library's checks (#1334)
+
+- A checked module's stored product is keyed by the modules its check can observe: the modules it imports, and the modules that introduce a bare name it or a reached module mentions. Bare names are installed for the whole program, so unimported modules are included where they are mentioned. The set is computed once per program by [[Compiler Reach]], from the words of each module held by [[Compiler Vocabulary]]. The key also holds the lifecycle settings. See [[Compiler Cache]].
+- A new or edited program reuses the library's checks, and an edit re-checks only the modules that can see it. `Std.Index` and any module holding an implementation that breaks the ownership rule are reached by every module, and a module whose words are unknown reaches the whole program. Implementations need no edge of their own.
+- [[Compile-Time Dependency Closure]] now answers only whether a module's expansion or folding reads its imports' text; the closure itself moved to [[Compiler Reach]]. Modules that read text keep source keys, as before.
+- `pudu prepare [<program>...]` compiles every module of the library and the named programs, and keeps their products in the library's `.products` file, which [[Compiler Cache]] reads before the user's cache directory. See [[Pudu CLI Prepare]] and [[Cache Pack]].
+- The site deployment runs `pudu prepare` over the library and the playground examples when the playground runner is local, so a reader's run checks only the reader's program. See [[Vercel output builder]].
+
 ## Unreleased — Reference to a prefixed operand (#1280)
 
 - `&-x` is a reference to `-x` and `&*x` a reference to `*x` where an expression starts. Between two operands `&-` and `&*` remain the wrapping operators. The parser reads the pair, see [[Parser Expression]] and [[Parser Expression Recovery]]. The formatter attaches them to what follows when no operand precedes them, and keeps the space of a line opening with `&-` or `&*` that continues an operand above it, see [[Format Spacing]] and [[Format]]. The language rules are in [[grammar/pudu]].

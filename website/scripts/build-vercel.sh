@@ -124,6 +124,9 @@ chmod 755 "$function_dir/bootstrap" "$function_dir/ld-musl-x86_64.so.1"
 if [[ "$playground_runner" == local ]]; then
   cp "$musl_runtime" "$function_dir/pudu"
   cp -R "$root/packages/pudu/v0.1/lib" "$function_dir/lib"
+  # A reader's program starts in an empty directory, so what it needs of the
+  # library is checked here once instead of in every run.
+  PUDU_LIB="$function_dir/lib" "$compiler" prepare "$root/website/playground/examples/"*.pudu
   cp "$root/website/playground/sandbox.sh" "$function_dir/website/playground/sandbox.sh"
   chmod 755 "$function_dir/pudu" "$function_dir/website/playground/sandbox.sh"
   chmod -R a+rX "$function_dir/lib"
