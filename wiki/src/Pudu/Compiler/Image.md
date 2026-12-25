@@ -21,8 +21,8 @@ Export `startProgram`, `recordBundled` and `startBundled`. `startProgram` return
 path, from its image when that still stands and otherwise compiled, leaving an image for the next
 start. `recordBundled` keeps the image of a program a bundle is made of among its products.
 `startBundled` returns the program a bundle carries, whose entry has been written at a path, and
-compiles it only when no image stands. Images are kept by [[Compiler Cache]] under their own kind,
-beside verdicts, frontends and checked products.
+compiles it only when no image stands. Images are kept by [[Compiler Cache]] under the kind verdicts use, keyed by
+the image name.
 
 ## Algorithm and invariants
 
@@ -32,7 +32,7 @@ root is listed last, because modules that import each other are ordered by name 
 and the root may be one of them.
 
 The image also holds a digest of the surroundings, which are the project files above the root and
-the roots that modules are searched in. It is keyed by the purpose `run` and the path as given.
+the roots that modules are searched in. It is keyed by the purpose `run`, the path as given and the working directory.
 
 An image stands only when all three hold. Every text found first in the search for each module has
 the digest recorded for it. The surroundings are the same. Every product named by the image is
@@ -44,7 +44,7 @@ compile and its end leaves no image, because the program may have been made from
 Otherwise the program is compiled as before and an image is stored for the next start.
 
 A bundle has no surroundings, because it looks nowhere outside itself. Its image is kept under a
-key of its own with an empty surroundings digest, and its modules are searched only in the roots of
+key of its own with empty surroundings text, not a digest, and its modules are searched only in the roots of
 the isolated resolution context of the bundle's entry.
 
 The products themselves are not held by the image. They are read from [[Compiler Cache]] by name
@@ -58,6 +58,9 @@ or a missing product is a miss, and the program is compiled as before. A missing
 is a miss. A program with a diagnostic is never restored from an image, so its diagnostics are
 always produced by the compiler that reports them. An image is never stored for a program whose
 root could not be read.
+
+- A program restored from its image carries no exports, interfaces or project settings. That is
+  enough to run it and nothing else; the editor and the prompt compile instead.
 
 ## Grill Log
 
