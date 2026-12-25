@@ -62,3 +62,7 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Run]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
+
+## Carried sums (#1351)
+
+- A carried sum packs into one slot: the variant's position is the tag and the payload word is the value. The slot holds no storage of its own, so a copied kind stays a plain word.

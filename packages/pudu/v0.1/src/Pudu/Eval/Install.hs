@@ -38,6 +38,7 @@ import Pudu.Eval.Builtin
 import Pudu.Eval.Env
   ( Evaluator (..)
   , bind
+  , recordCarriedSum
   , recordVariantOwner
   , recordFieldOrder
   , bindMethod
@@ -55,6 +56,7 @@ import Pudu.Eval.Value
   , ForeignSlot (..)
   , Value (..)
   )
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind, scalarKindNamed, sumShape)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree
@@ -612,6 +614,7 @@ installVariants namespace typeText (Located _ definition) = case definition of
     let entries = map variantEntry variants
     mapM_ (uncurry bind) entries
     mapM_ (\(name, _) -> recordVariantOwner name owner) entries
+    recordCarriedSum owner (traverse carriedVariant variants >>= sumShape)
     bind typeText (RecordValue owner entries)
     bind owner (RecordValue owner entries)
   -- A record's fields are stored in declaration order, whichever name the
@@ -626,6 +629,14 @@ installVariants namespace typeText (Located _ definition) = case definition of
   variantEntry (Located _ variant) =
     let name = locatedValue (variantName variant)
      in (name, SumValue owner name [])
+
+{-| A variant as the register VM carries it: its name with nothing, or with the
+    one scalar it holds. -}
+carriedVariant :: Located Variant -> Maybe (Text, Maybe TaggedKind)
+carriedVariant (Located _ variant) = (locatedValue (variantName variant),) <$> case variantPayload variant of
+  UnitPayload -> Just Nothing
+  TuplePayload [Located _ (NamedType (ModuleName (name :| [])) [])] -> Just <$> scalarKindNamed name
+  _ -> Nothing
 
 initializeDeclaration :: Evaluate -> Map Text Value -> Located Declaration -> Evaluator ()
 initializeDeclaration evaluateWith folded (Located _ declaration) = case declaration of

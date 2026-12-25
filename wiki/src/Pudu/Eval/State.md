@@ -33,3 +33,7 @@ The state is split into two records. `Env` holds only what a call or a block cha
 - **Consumed by:** [[Eval Env]], and through it by the evaluator.
 ## Referenced by
 [[src/Pudu/Eval/_MOC]] · [[Eval Env]]
+
+## Carried sums (#1351)
+
+- The `Fixed` record holds `fixedCarriedSums`, the table of carried sums built when variants are installed. See [[Eval Vm Tagged State]].

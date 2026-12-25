@@ -18,7 +18,7 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting, envEffects, envVm, envVmRun)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, carriedSums, envCarriedSums, lookupName, tally, updateExisting, envEffects, envVm, envVmRun)
 import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
@@ -70,15 +70,16 @@ tryTagged
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
 tryTagged names extra body plan = unlessRefused TaggedPlanner (locatedSpan body) $ do
   values <- mapM lookupName names
+  classify <- Tagged.classifyValue <$> carriedSums
   case sequence values of
     Nothing -> pure Nothing
-    Just initial -> case (traverse Tagged.classifyValue initial, traverse Tagged.classifyValue extra) of
+    Just initial -> case (traverse classify initial, traverse classify extra) of
       (Just kinds, Just extraKinds) -> do
         planned <- cachedPlan (locatedSpan body) (kinds ++ extraKinds) (plan (Map.fromList (zip names (zip [0 ..] kinds))))
         case planned of
           Nothing -> declined (map (,True) names)
           Just region -> writable (Tagged.taggedWrittenNames region) (runTagged region (initial ++ extra))
-      _ -> declined (zip names (map (isJust . Tagged.classifyValue) initial))
+      _ -> declined (zip names (map (isJust . classify) initial))
  where
   declined carried = do
     tally ("vm fallback: " <> Tagged.fallbackReason carried body)
@@ -97,7 +98,7 @@ tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalli
     | envDepth env < callLimit
     , isJust (envVmRun env)
     , Just args <- traverse (`lookup` bindings) names
-    , Just kinds <- traverse Tagged.classifyValue args ->
+    , Just kinds <- traverse (Tagged.classifyValue (envCarriedSums env)) args ->
         let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $ do
               planned <- cachedPlan bodySpan kinds (Tagged.planTaggedFunction name bodySpan (zip names kinds) body)
               case planned of

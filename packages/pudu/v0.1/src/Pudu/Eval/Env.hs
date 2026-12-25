@@ -23,6 +23,9 @@ module Pudu.Eval.Env
   , envTally
   , envTlsStore
   , envVariantOwners
+  , envCarriedSums
+  , carriedSums
+  , recordCarriedSum
   , envVm
   , envVmRun
   , Evaluator (..)
@@ -281,6 +284,7 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
     , envFixed = Fixed
         { fixedMethods = Map.empty
         , fixedVariantOwners = Map.empty
+        , fixedCarriedSums = Map.empty
         , fixedRecordFields = Map.empty
         , fixedIntegerKinds = Map.empty
         , fixedTally = Nothing
@@ -522,6 +526,17 @@ recordVariantOwner :: Text -> Text -> Evaluator ()
 recordVariantOwner variant owner =
   Evaluator $ \env ->
     pure (Done () (changeFixed (\fixed -> fixed{fixedVariantOwners = Map.insert variant owner (fixedVariantOwners fixed)}) env))
+
+{-| Record what the register VM needs to carry a declared sum's values, or that
+    it cannot, which a redeclaration may change. -}
+recordCarriedSum :: Text -> Maybe SumShape -> Evaluator ()
+recordCarriedSum owner shape =
+  Evaluator $ \env ->
+    pure (Done () (changeFixed (\fixed -> fixed{fixedCarriedSums = Map.alter (const shape) owner (fixedCarriedSums fixed)}) env))
+
+-- | The declared sums whose values the register VM carries.
+carriedSums :: Evaluator CarriedSums
+carriedSums = Evaluator $ \env -> pure (Done (envCarriedSums env) env)
 
 {-| What inference settled on for the literal written at this span.
 

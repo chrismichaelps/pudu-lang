@@ -50,6 +50,7 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Branch]] | 3 | `if`, `if let`, `match` |
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
+| [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |
 | [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |
 | [[Eval Vm Tagged Function]] | 5 | a whole function that calls itself, planned as one region with frames of one width (#1212) |
 | [[Eval Vm Tagged Reason]] | 5 | syntactic scan for the `vm fallback` reason |
@@ -149,3 +150,7 @@ region only through this module, as it reaches a loop region.
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]
 
+
+## Carried sums (#1351)
+
+- Loops over a declared sum run on the tagged register engine when the sum is carried. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged State]].

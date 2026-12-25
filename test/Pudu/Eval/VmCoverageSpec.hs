@@ -20,6 +20,7 @@ vmCoverageProperties :: [(String, IO Property)]
 vmCoverageProperties =
   [ ("vm coverage: fixed-width integers match the evaluator", agrees widths)
   , ("vm coverage: Option, if let and match match the evaluator", agrees options)
+  , ("vm coverage: declared sums match the evaluator", conjoin <$> mapM agrees sums)
   , ("vm coverage: integer-keyed maps match the evaluator", agrees maps)
   , ("vm coverage: records match the evaluator", agrees records)
   , ("vm coverage: arrays that start empty match the evaluator", agrees arrays)
@@ -52,6 +53,66 @@ agrees program = do
   reference <- withVm "off" (observe program)
   checked <- withVm "on" (observe program)
   pure (counterexample (show reference) (checked === reference))
+
+shapes :: [Text]
+shapes =
+  [ "type Shape = | Empty | Circle(Int) | Wide(Float) | Flag(Bool) | Byte(UInt8)"
+  , "type Light = | Red | Amber | Green"
+  , "fn area(s: &Shape) -> Int {"
+  , "  match s {"
+  , "    case Shape.Circle(0) => 7"
+  , "    case Shape.Circle(r) if r > 50 => 1"
+  , "    case Shape.Circle(r) => r * 3"
+  , "    case Shape.Flag(true) => 11"
+  , "    case Shape.Flag(false) | Shape.Empty => 13"
+  , "    case Shape.Wide(w) => if w > 1.0 { 17 } else { 19 }"
+  , "    case Shape.Byte(_) => 23"
+  , "  }"
+  , "}"
+  , "fn next(light: Light) -> Light {"
+  , "  match light {"
+  , "    case Light.Red => Light.Green"
+  , "    case Light.Green => Light.Amber"
+  , "    case Light.Amber => Light.Red"
+  , "  }"
+  , "}"
+  , "fn weight(light: Light, depth: Int) -> Light {"
+  , "  if depth <= 0 { light } else { weight(next(light), depth - 1) }"
+  , "}"
+  , "impl Shape {"
+  , "  fn known(self: &Self) -> Bool {"
+  , "    match self {"
+  , "      case Shape.Empty => false"
+  , "      case _ => true"
+  , "    }"
+  , "  }"
+  , "}"
+  ]
+
+sums :: [Program]
+sums =
+  [ (shapes, setup <> looping "acc = acc + area(&shapes[i % 8])", "acc")
+  , (shapes, setup <> looping "if shapes[i % 8].known() { acc = acc + 1 }", "acc")
+  , (shapes, setup <> looping "if let Shape.Circle(r) = shapes[i % 8] { acc = acc + r } else { acc = acc - 1 }", "acc")
+  , (shapes, setup <> looping "held = if i % 2 == 0 { Shape.Circle(i) } else { Shape.Byte(3) }", "held")
+  , (shapes, setup <> looping "made = made.push(if i % 3 == 0 { Shape.Empty } else { Shape.Wide(0.5) })", "made")
+  , (shapes, setup <> looping "light = next(light)", "light")
+  , (shapes, setup, "weight(Light.Red, 7)")
+  , ( "type Mixed = | Named(Str) | Plain(Int)" : shapes
+    , setup <> ["let mixed = [Mixed.Plain(4), Mixed.Named(\"x\")]"]
+        <> looping "match mixed[i % 2] { case Mixed.Plain(n) => { acc = acc + n } case Mixed.Named(_) => { acc = acc + 1 } }"
+    , "acc" )
+  ]
+ where
+  setup =
+    [ "let shapes = [Shape.Empty, Shape.Circle(0), Shape.Circle(4), Shape.Circle(90), Shape.Wide(2.5), Shape.Flag(true), Shape.Flag(false), Shape.Byte(9)]"
+    , "var held = Shape.Empty"
+    , "var made: Array[Shape] = []"
+    , "var light = Light.Red"
+    , "var acc = 0"
+    , "var i = 0"
+    ]
+  looping step = ["while i < 40 { " <> step <> "\n i = i + 1 }"]
 
 widths :: Program
 widths =

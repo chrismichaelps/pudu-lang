@@ -113,3 +113,8 @@ and still be safe to copy when no other name reads it directly.
 ## Lowered call trace (#1336)
 
 `tWithin` is the list of calls the planner is inside, and `tSpans` and `trSpans` store each span with that list, so a faulting instruction of a body lowered in place reports the calls around it. Both fields keep the same bounds as the trace in [[Diagnostic Calls]].
+
+## Carried sums (#1351)
+
+- `fixedCarriedSums` in `Fixed` holds the table of carried sums. It is worked out once, when a type's variants are installed, and is read by every classification.
+- A carried sum takes one slot. Named fields, several values, text and a type parameter are not carried.

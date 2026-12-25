@@ -231,7 +231,7 @@ evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue
   unless reuseDeclarations $ do
     locals <- currentFrame
     Evaluator $ \env -> pure (Done ()
-      (changeFixed (\fixed -> fixed{fixedMethods = Map.empty, fixedVariantOwners = Map.empty, fixedRecordFields = Map.empty})
+      (changeFixed (\fixed -> fixed{fixedMethods = Map.empty, fixedVariantOwners = Map.empty, fixedCarriedSums = Map.empty, fixedRecordFields = Map.empty})
         env{envFrames = [MapFrame Map.empty], envFrameCount = 1}))
     builtins <- linkDependencies dependencies
     pushFrame builtins

@@ -76,3 +76,8 @@ Resolved 2026-12-15, refs #1216: the pins end on leave, so the caller's later wr
 ## Lowered call trace (#1336)
 
 When a call is lowered in place, `tWithin` gains the callee's name and call site for the instructions of its body, and the list is restored on return. A faulting instruction in that body therefore reports the calls around it.
+
+## Carried sums (#1351)
+
+- A carried sum passed to or returned from a call uses its one slot, as the other scalar kinds do.
+- A method of a carried sum is lowered in place unless it takes a parameter exclusively. The sum is copied into its slot, so a method that changes it would change the copy, and such a method is not lowered.

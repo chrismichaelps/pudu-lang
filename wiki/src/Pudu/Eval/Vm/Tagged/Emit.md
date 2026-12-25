@@ -79,3 +79,8 @@ it enforces is recorded in [[Eval Vm Tagged Aggregate]].
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
+
+## Carried sums (#1351)
+
+- A constructor lowers to the variant instruction.
+- A bare variant name and a constructor call are resolved when the plan is made, to the constructor they name at that time. A kept plan does not resolve them again.

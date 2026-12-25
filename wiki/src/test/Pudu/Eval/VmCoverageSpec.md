@@ -98,3 +98,7 @@ diagnostics as well.
 Resolved 2026-12-15, refs #1212: the depth-limit case is in the property because a function region's frames are
 bounded by the evaluator's remaining depth. Past that bound the answer must come from the evaluator, not from a
 partial run, so the property checks both sides of the bound.
+
+## Carried sums (#1351)
+
+- The property "vm coverage: declared sums match the evaluator" runs a `Shape` sum with a guarded arm, a literal payload arm, an alternative of two bodies, an `if let`, a `known()` method, and a sum stored in an array, and compares each value with the evaluator under `PUDU_VM=off`.

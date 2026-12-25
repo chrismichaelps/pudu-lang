@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Loops over a declared sum run on the tagged engine (#1351)
+
+- A sum whose variants each hold nothing or one positional scalar (`Bool`, an integer of 64 bits or fewer, or `Float`) is carried by the tagged register engine in one slot: the variant's position is the tag and the payload is the value. Other sums stay in the evaluator. The carried table is built when a type's variants are installed and kept in `Fixed`. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged State]] and [[Eval Install]].
+- Constructors, `match` and `if let` lower to the tagged engine. A `match` lowers only when its unguarded arms cover every variant or a catch-all arm is present. See [[Eval Vm Tagged Emit]] and [[Eval Vm Tagged Branch]].
+- A value whose payload does not match its declared kind is refused, so the evaluator answers instead. `pudu explain` names each binding that is not carried. See [[Eval Vm Tagged Reason]] and [[Eval Loop Tier]].
+
 ## Unreleased — Calls copy only what a call changes (#1350)
 
 - The evaluation state is split into a per-call record and a per-run record. A call copies only the fields it changes, and a call no longer walks its body to learn whether it calls itself. See [[Eval State]] and [[Eval Env]].

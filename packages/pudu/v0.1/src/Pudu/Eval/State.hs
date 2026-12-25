@@ -10,6 +10,7 @@ module Pudu.Eval.State
   , envAudioStreamStore
   , envCallbackAncestry
   , envCallbackStore
+  , envCarriedSums
   , envChildStore
   , envCompiledBodies
   , envConcurrentStore
@@ -46,6 +47,7 @@ import Pudu.Eval.Handle (HandleStore)
 import Pudu.Eval.Socket (SocketStore)
 import Pudu.Eval.Tls (TlsStore)
 import Pudu.Eval.Value (Frame, Value)
+import Pudu.Eval.Vm.Tagged.Kind (CarriedSums)
 import Pudu.Foreign.Callback.Native (NativeCallbackCache)
 import Pudu.Foreign.CallbackStore (CallbackKey, CallbackStore)
 import Pudu.Foreign.Ownership (ForeignStore)
@@ -84,6 +86,8 @@ data Env = Env
 data Fixed = Fixed
   { fixedMethods :: !(Map Text Value)
   , fixedVariantOwners :: !(Map Text Text)
+  -- | The declared sums whose values the register VM carries in one slot.
+  , fixedCarriedSums :: !CarriedSums
   {-| Each record type's fields, and each record-payload variant's, in the
       order the declaration lists them. A record value holds its fields in
       this order whatever order the literal wrote them in, so equality,
@@ -135,6 +139,9 @@ envMethods = fixedMethods . envFixed
 
 envVariantOwners :: Env -> Map Text Text
 envVariantOwners = fixedVariantOwners . envFixed
+
+envCarriedSums :: Env -> CarriedSums
+envCarriedSums = fixedCarriedSums . envFixed
 
 envRecordFields :: Env -> Map Text [Text]
 envRecordFields = fixedRecordFields . envFixed

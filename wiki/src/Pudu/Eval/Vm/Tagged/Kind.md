@@ -70,6 +70,12 @@ Resolved 2026-12-14, refs #1212.
   and an empty map carry no element to classify. Refusing them would leave the common start of a
   build-up loop on the evaluator.
 
+Resolved 2026-12-25, refs #1351.
+
+- **Q:** Why only one scalar payload per variant? **A:** A slot has one payload word. A second value would need storage behind the slot, and a copied kind must not have storage behind it.
+- **Q:** Why does the declaration's order give the tags? **A:** Every value of the type then has one encoding, whichever region packs it.
+- **Q:** Why refuse a payload that does not match the declaration rather than trust it? **A:** A module can declare the same type name again. A refusal costs speed, never an answer.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
@@ -85,3 +91,10 @@ refs #1212: a settled first element is enough to type every item, so the common 
 An element is classified by `elementKindOf`. A non-empty tuple whose items are all copied kinds classifies as
 `KindTuple` of those kinds, so an array of tuples gets a kind and runs in the tagged VM. A tuple with a string
 or aggregate item does not classify as an element.
+
+## Carried sums (#1351)
+
+- A sum is carried when every variant holds nothing or exactly one positional scalar: `Bool`, an integer of 64 bits or fewer, or `Float`. Any other sum stays in the evaluator.
+- `KindSum owner variants` names the declaration's variants in order, each with its payload kind or none. The tag of a variant is its position in that order.
+- Classifying a value reads the carried-sum table and refuses a value whose payload does not match the kind the table gives it.
+- An array of a sum is checked element by element, because a sum's variants do not share one payload kind.

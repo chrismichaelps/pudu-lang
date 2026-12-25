@@ -17,10 +17,12 @@ import Data.Word (Word16)
 import Pudu.Diagnostic (Call (..))
 import Pudu.Eval.DeclaredOwner (declaredOwner)
 import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMethod, lookupName)
+import Pudu.Eval.Place (exclusiveParameters)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
 import Pudu.Eval.Vm.Tagged.State
+import Pudu.Eval.Vm.Tagged.Variant (emitVariant)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Expression, Function (..), FunctionBody (..), Parameter (..))
 import Pudu.Source (Span)
@@ -35,6 +37,7 @@ emitInlinedCall em layout sp fnName args st = guarded $ do
           case prepared of
             Just (pairs, st1) -> inline em sp closure pairs st1{tInlined = (fnName, bodySpan closure) : tInlined st1}
             Nothing -> pure Nothing
+    Just (SumValue owner label []) | [payload] <- args -> emitVariant em layout owner label (Just payload) st
     _ -> pure Nothing
 
 {-| A call of the function being planned: its arguments must have the kinds
@@ -71,16 +74,20 @@ inlinedStill inlined = and <$> mapM holds inlined
 
 emitInlinedMethod :: Emitter -> Layout -> Span -> Emitted -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
 emitInlinedMethod em layout sp (rRecv, kRecv, _) methodName args st = case kRecv of
-  KindRecord owner _ -> guarded $ do
+  KindRecord owner _ -> called owner (const True)
+  -- A sum is copied into its slot, so a method that changes it would change a copy.
+  KindSum owner _ -> called owner (null . exclusiveParameters . closureFunction)
+  _ -> pure Nothing
+ where
+  called owner admitted = guarded $ do
     found <- lookupMethod (declaredOwner owner <> "." <> methodName)
     case found of
-      Just (FunctionValue closure) -> do
+      Just (FunctionValue closure) | admitted closure -> do
         prepared <- emitArgs em layout args st
         case prepared of
           Just (pairs, st1) -> inline em sp closure ((rRecv, kRecv) : pairs) st1
           Nothing -> pure Nothing
       _ -> pure Nothing
-  _ -> pure Nothing
 
 guarded :: Evaluator (Maybe a) -> Evaluator (Maybe a)
 guarded body = do

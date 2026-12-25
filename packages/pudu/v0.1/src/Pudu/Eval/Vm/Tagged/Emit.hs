@@ -8,7 +8,7 @@ module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
-import Pudu.Eval.Env (Evaluator, integerKindAt)
+import Pudu.Eval.Env (Evaluator, integerKindAt, lookupName)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Tagged.Aggregate
@@ -19,6 +19,7 @@ import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), intSpec, isCopiedKind, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.State
+import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
@@ -62,11 +63,15 @@ emitExpr layout located@(Located sp expr) st = case expr of
     pure $ case sequence lits of
       Just ((c0, k0) : rest) | all ((== k0) . snd) rest -> constant (CArray (c0 : map fst rest)) (KindArray k0) st
       _ -> Nothing
-  NameExpression (nm :| []) -> pure $ case Map.lookup nm layout of
-    Just entry -> Just (fromIntegral (fst entry), kindOf st entry, st)
+  NameExpression (nm :| []) -> case Map.lookup nm layout of
+    Just entry -> pure (Just (fromIntegral (fst entry), kindOf st entry, st))
     Nothing
-      | nm == "None" -> emitNone st
-      | otherwise -> Nothing
+      | nm == "None" -> pure (emitNone st)
+      | otherwise -> do
+          found <- lookupName nm
+          case found of
+            Just (SumValue owner label []) -> emitVariant emitter layout owner label Nothing st
+            _ -> pure Nothing
   MemberExpression target (Located _ field) -> emitMember emitter layout sp target field st
   IndexExpression target index -> emitIndex emitter layout sp target index st
   CallExpression (Located _ (NameExpression ("Some" :| []))) [payload]
@@ -74,6 +79,9 @@ emitExpr layout located@(Located sp expr) st = case expr of
   CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| ["Option", "Some"])) [])) [payload] ->
     emitSome emitter layout payload st
   RecordExpression (ModuleName ("::constructor::" :| ["Option", "None"])) [] -> pure (emitNone st)
+  CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [])) [payload] ->
+    emitVariant emitter layout owner label (Just payload) st
+  RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [] -> emitVariant emitter layout owner label Nothing st
   CallExpression (Located _ (MemberExpression target (Located _ method))) args ->
     emitMethodCall emitter layout sp target method args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args

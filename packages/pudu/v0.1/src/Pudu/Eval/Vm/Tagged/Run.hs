@@ -14,7 +14,7 @@ import Foreign.Storable (peek)
 import Pudu.Diagnostic.Arithmetic
   ( CheckedOperation (..), divideByZeroCode, divideByZeroMessage, overflowCode, overflowHelp, overflowMessage
   , negativeShiftHelp, negativeShiftMessage, shiftCode, wideShiftHelp, wideShiftMessage )
-import Pudu.Eval.Env (Env, Eval, Evaluator (..), abortAt, within)
+import Pudu.Eval.Env (Env, Eval, Evaluator (..), abortAt, envCarriedSums, within)
 import Pudu.Eval.Value (Value)
 import Pudu.Eval.Vm.Engine (Allowance (..), runTagged, startingAllowance, stepLimitFault)
 import Pudu.Eval.Vm.Tagged.Isa
@@ -22,7 +22,7 @@ import Pudu.Eval.Vm.Tagged.Isa
   , faultOverflowNegate, faultOverflowSubtract, faultRange, faultShiftNegative, faultShiftWide, faultStackOverflow
   , slotBytes )
 import Pudu.Eval.Vm.Tagged.Pack (constToValue, peekSlot, pokeConst, withPacked)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind)
+import Pudu.Eval.Vm.Tagged.Kind (CarriedSums, TaggedKind)
 import Pudu.Eval.Vm.Tagged.State (TaggedConst (..), TaggedRegion (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
@@ -41,9 +41,10 @@ executeTaggedRegion
   :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) [(Text, Value)]))
 executeTaggedRegion region env initial limited = attempt (startingAllowance limited initial) (firstArena region)
  where
+  sums = envCarriedSums env
   regCount = max 1 (max (length initial) (trRegCount region))
   attempt allowance arenaSize = do
-    outcome <- runCode region regCount arenaSize initial allowance (\valPtr -> mapM (\(pos, nm, k) -> (nm,) <$> peekSlot valPtr pos k) (trWritten region))
+    outcome <- runCode sums region regCount arenaSize initial allowance (\valPtr -> mapM (\(pos, nm, k) -> (nm,) <$> peekSlot valPtr pos k) (trWritten region))
     case outcome of
       Finished finals -> pure (Just (Right finals))
       Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
@@ -67,9 +68,10 @@ executeTaggedFunction
 executeTaggedFunction region kind maxFrames env args limited =
   attempt (startingAllowance limited args) (firstArena region) (min firstFrames maxFrames)
  where
+  sums = envCarriedSums env
   stride = max 1 (trRegCount region)
   attempt allowance arenaSize frames = do
-    outcome <- runCode region (stride * (frames + 1)) arenaSize args allowance (\valPtr -> peekSlot valPtr 0 kind)
+    outcome <- runCode sums region (stride * (frames + 1)) arenaSize args allowance (\valPtr -> peekSlot valPtr 0 kind)
     case outcome of
       Finished answer -> pure (Just (Right answer))
       Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
@@ -96,13 +98,13 @@ data Outcome a = Finished a | Faulted Int Int32 | NeedsArena | NeedsFrames | Nee
 {-| One run over `regCount` registers and `arenaSize` bytes of arena, with
     `initial` packed from register 0. Nothing it did is visible until `answer`
     reads it, so a run short of room can simply run again with more. -}
-runCode :: TaggedRegion -> Int -> Int -> [Value] -> Allowance -> (Ptr Word8 -> IO a) -> IO (Outcome a)
-runCode region regCount arenaSize initial allowance answer =
+runCode :: CarriedSums -> TaggedRegion -> Int -> Int -> [Value] -> Allowance -> (Ptr Word8 -> IO a) -> IO (Outcome a)
+runCode sums region regCount arenaSize initial allowance answer =
   withArray (trCode region) $ \codePtr ->
     allocaBytes (regCount * slotBytes) $ \valPtr ->
       allocaBytes arenaSize $ \arenaPtr ->
         alloca $ \faultPcPtr ->
-          withPacked valPtr (zip [0 ..] initial ++ packedConsts) $ do
+          withPacked sums valPtr (zip [0 ..] initial ++ packedConsts) $ do
             mapM_ (\(i, c) -> pokeConst valPtr i c) (trConsts region)
             fault <- runTagged allowance codePtr valPtr (fromIntegral regCount) arenaPtr (fromIntegral arenaSize) faultPcPtr
             case Map.lookup fault roomFaults of

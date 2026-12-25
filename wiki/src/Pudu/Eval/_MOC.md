@@ -90,7 +90,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Vm Engine]] — the one module that calls the three register engines in C, with allowances and the stop word (#1325).
 - [[Eval Vm Tagged]] — facade of the tagged VM region planners and public surface (#1212).
 - [[Eval Vm Tagged Isa]] · [[Eval Vm Tagged Kind]] · [[Eval Vm Tagged State]] · [[Eval Vm Tagged Pack]] — VM opcodes, kinds, planner state, and slot packing (#1212).
-- [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, emission, and fallback reasons (#1212).
+- [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Variant]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, variants of Option and declared sums, emission, and fallback reasons (#1212, #1351).
 - [[Eval Vm Tagged Function]] — a whole function that calls itself, planned as one region with frames of one width (#1212).
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — strict unboxed region outcomes, structured refusal/transfer and scratch cleanup.
 - [[Eval Vm Coverage Tests]] — each program run with the register VMs on and with `PUDU_VM=off`, values and diagnostics compared.

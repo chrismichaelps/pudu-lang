@@ -72,3 +72,7 @@ Resolved 2026-12-15, refs #1212.
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Vm Coverage Tests]] · [[Eval Loop Tier]] · [[VM-COVERAGE]]
+
+## Carried sums (#1351)
+
+- The corpus shapes "array of a declared sum matched in a helper" and "a state stepped through a declared sum" keep a declared sum in the register VM, so each must run as a resident shape with no evaluator steps.

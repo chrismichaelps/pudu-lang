@@ -356,3 +356,7 @@ Resolved Grill Log: `htmlRender` is bound to [[Eval Html Render]].
 Installs `httpHeaderPairs` as `HttpHeadersBuiltin`, beside `urlEncodeComponent`, so the builtin is also a value that can be passed as a callable.
 
 Resolved Grill Log: the binding is made with the other builtins, so a callable reference and a direct call reach the same function.
+
+## Carried sums (#1351)
+
+- Installing a type's variants works out its carried-sum table once and stores it in `Fixed` as `fixedCarriedSums`. Classification reads that table and never rebuilds it.

@@ -12,7 +12,7 @@ import GHC.IOArray (IOArray, newIOArray, unsafeReadIOArray, unsafeWriteIOArray)
 import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, descend, expectBool, integerKindAt
-  , inDeclaredRecord, lookupLocal, lookupModule, lookupName, passing, tally, updateExisting, envRecordFields, envEffects
+  , carriedSums, inDeclaredRecord, lookupLocal, lookupModule, lookupName, passing, tally, updateExisting, envRecordFields, envEffects
   )
 import Pudu.Diagnostic (Call (..), withCall)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
@@ -98,7 +98,7 @@ pureForRange spanValue mVar low high inclusive body
 pureForArray
   :: Span -> Maybe Text -> Value -> Located Block
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
-pureForArray spanValue mVar arrVal body = whenVm $ case Tagged.classifyValue arrVal of
+pureForArray spanValue mVar arrVal body = whenVm $ carriedSums >>= \sums -> case Tagged.classifyValue sums arrVal of
   Just (Tagged.KindArray elemKind) ->
     tryTagged names [arrVal] body (\tLayout -> Tagged.planTaggedForArray spanValue tLayout mVar elemKind body)
   _ -> do

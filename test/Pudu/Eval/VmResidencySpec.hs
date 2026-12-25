@@ -263,4 +263,22 @@ corpus =
       , "while let Some(v) = cur {", "  t = t + v", "  cur = if v < {N} { Some(v + 1) } else { None }", "}"
       ]
       "t"
+  , Shape "array of a declared sum matched in a helper"
+      [ "type Figure = | Empty | Circle(Int) | Wide(Float)"
+      , "fn area(f: &Figure) -> Int {"
+      , "  match f { case Figure.Circle(r) => r * 3 case Figure.Wide(_) | Figure.Empty => 1 }"
+      , "}"
+      ]
+      [ "let figures = [Figure.Empty, Figure.Circle(2), Figure.Wide(0.5)]"
+      , "var t = 0", "for i in 0..{N} { t = t + area(&figures[i % 3]) }"
+      ]
+      "t"
+  , Shape "a state stepped through a declared sum"
+      ["type Light = | Red | Amber | Green"]
+      [ "var light = Light.Red", "var t = 0"
+      , "for i in 0..{N} {"
+      , "  light = match light { case Light.Red => Light.Green case Light.Green => Light.Amber case Light.Amber => Light.Red }"
+      , "  if let Light.Red = light { t = t + 1 }", "}"
+      ]
+      "t"
   ]

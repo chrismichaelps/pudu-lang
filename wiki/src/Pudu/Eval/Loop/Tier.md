@@ -109,3 +109,7 @@ Resolved 2026-12-15, refs #1212.
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Plan Cache]]
+
+## Carried sums (#1351)
+
+- A loop over a carried sum is attempted on the tagged engine. A sum that is not carried keeps the loop on the evaluator, and `pudu explain` reports the binding that is not carried.

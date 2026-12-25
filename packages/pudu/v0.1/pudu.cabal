@@ -769,6 +769,7 @@ library
     Pudu.Eval.Vm.Tagged.Reason
     Pudu.Eval.Vm.Tagged.Run
     Pudu.Eval.Vm.Tagged.State
+    Pudu.Eval.Vm.Tagged.Variant
     Pudu.Eval.WordMap
     Pudu.Runtime.Collection
     Pudu.Runtime.SeriesMap

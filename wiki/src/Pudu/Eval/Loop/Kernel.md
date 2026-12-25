@@ -317,3 +317,7 @@ the same order as for `loop`. [[Eval Loop]] calls it only for an unlabelled `whi
 ## Lowered call trace (#1336)
 
 `called name span stopped` turns a stop that leaves a function planned into its caller into a call record, so a body lowered in place still names the function it came from in the trace. The loop step that runs the planned body passes its stop through `called`.
+
+## Carried sums (#1351)
+
+- The kernel accepts a loop over a declared sum when every variant is carried, so the loop runs on the tagged register engine and its tag tests are branches on the slot.
