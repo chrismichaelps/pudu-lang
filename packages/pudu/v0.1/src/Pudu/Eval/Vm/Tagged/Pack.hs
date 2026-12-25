@@ -15,6 +15,7 @@ module Pudu.Eval.Vm.Tagged.Pack
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Unsafe as ByteString
+import Control.Monad.ST (stToIO)
 import Data.Foldable (foldlM, toList)
 import Data.Int (Int64)
 import Data.List (sortOn)
@@ -120,7 +121,7 @@ packItems sums items = do
   place base (at, free) item = case item of
     StrValue (Text array offset len) -> do
       let target = base `plusPtr` free
-      Array.copyToPointer array offset target len
+      stToIO (Array.copyToPointer array offset target len)
       pointTo (base `plusPtr` at) valueStr (fromIntegral len) (if len == 0 then nullPtr else target)
       pure (at + slotBytes, free + len)
     _ -> pokeCopied sums (base `plusPtr` at) item >> pure (at + slotBytes, free)
