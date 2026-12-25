@@ -8,6 +8,7 @@ module Pudu.Repl.Input
   ) where
 
 import Control.Monad.IO.Class (liftIO)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
@@ -17,6 +18,7 @@ import Pudu.Frontend.Token
   , Token (..)
   , TokenKind (..)
   , TriviaKind (DocComment)
+  , compoundOperators
   , symbolText
   , tokenLeadingTrivia
   , triviaKind
@@ -130,7 +132,7 @@ continuationSymbols =
   , "==", "!=", "<", "<=", ">", ">=", "..", "..=", ":", "."
   , "&+", "&-", "&*", "+|", "-|", "*|", "!"
   , "<<", ">>", "^"
-  ]
+  ] <> map symbolText (Map.keys compoundOperators)
 
 {-| Keep the expected closer on a strict stack. A mismatched closer is terminal
     input, leaving the parser to report the actual diagnostic. -}

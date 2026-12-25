@@ -7,6 +7,7 @@ module Pudu.Frontend.Token
   , TemplatePart (..)
   , Trivia (..)
   , TriviaKind (..)
+  , compoundOperators
   , keywordFromText
   , keywordText
   , symbolFromText
@@ -106,6 +107,22 @@ data SymbolKind
   | SymNotEqual
   | SymLogicalAnd
   | SymLogicalOr
+  | SymAssignAdd
+  | SymAssignSubtract
+  | SymAssignMultiply
+  | SymAssignDivide
+  | SymAssignRemainder
+  | SymAssignBitAnd
+  | SymAssignBitOr
+  | SymAssignBitXor
+  | SymAssignShiftLeft
+  | SymAssignShiftRight
+  | SymAssignWrapAdd
+  | SymAssignWrapSubtract
+  | SymAssignWrapMultiply
+  | SymAssignSaturatingAdd
+  | SymAssignSaturatingSubtract
+  | SymAssignSaturatingMultiply
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 {-| @Source.Token.Kind — classifies one lexical unit -}
@@ -255,6 +272,22 @@ symbolText symbol =
     SymNotEqual -> "!="
     SymLogicalAnd -> "&&"
     SymLogicalOr -> "||"
+    SymAssignAdd -> "+="
+    SymAssignSubtract -> "-="
+    SymAssignMultiply -> "*="
+    SymAssignDivide -> "/="
+    SymAssignRemainder -> "%="
+    SymAssignBitAnd -> "&="
+    SymAssignBitOr -> "|="
+    SymAssignBitXor -> "^="
+    SymAssignShiftLeft -> "<<="
+    SymAssignShiftRight -> ">>="
+    SymAssignWrapAdd -> "&+="
+    SymAssignWrapSubtract -> "&-="
+    SymAssignWrapMultiply -> "&*="
+    SymAssignSaturatingAdd -> "+|="
+    SymAssignSaturatingSubtract -> "-|="
+    SymAssignSaturatingMultiply -> "*|="
 
 {-| Every identifier the lexer reads and every symbol the parser expects is
     looked up here, so each spelling table is built once and searched by key. -}
@@ -263,3 +296,24 @@ keywordMappings = Map.fromList [(keywordText keyword, keyword) | keyword <- [min
 
 symbolMappings :: Map Text SymbolKind
 symbolMappings = Map.fromList [(symbolText symbol, symbol) | symbol <- [minBound .. maxBound]]
+
+{-| The operator each compound assignment applies before it assigns. -}
+compoundOperators :: Map SymbolKind SymbolKind
+compoundOperators = Map.fromList
+  [ (SymAssignAdd, SymPlus)
+  , (SymAssignSubtract, SymMinus)
+  , (SymAssignMultiply, SymStar)
+  , (SymAssignDivide, SymSlash)
+  , (SymAssignRemainder, SymPercent)
+  , (SymAssignBitAnd, SymAmpersand)
+  , (SymAssignBitOr, SymPipe)
+  , (SymAssignBitXor, SymCaret)
+  , (SymAssignShiftLeft, SymLeftShift)
+  , (SymAssignShiftRight, SymRightShift)
+  , (SymAssignWrapAdd, SymWrapAdd)
+  , (SymAssignWrapSubtract, SymWrapSubtract)
+  , (SymAssignWrapMultiply, SymWrapMultiply)
+  , (SymAssignSaturatingAdd, SymSaturatingAdd)
+  , (SymAssignSaturatingSubtract, SymSaturatingSubtract)
+  , (SymAssignSaturatingMultiply, SymSaturatingMultiply)
+  ]

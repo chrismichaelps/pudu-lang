@@ -24,6 +24,7 @@ module Pudu.Diagnostic
 
 import Data.Foldable (toList)
 import Data.List (sortOn)
+import qualified Data.List.NonEmpty as NonEmpty
 import Data.Sequence (Seq, (|>))
 import qualified Data.Sequence as Seq
 import Data.Text (Text)
@@ -151,9 +152,11 @@ innermostKept, outermostKept :: Int
 innermostKept = 24
 outermostKept = 8
 
+{-| Diagnostics in source order. One reported twice, as for a name that is both
+    read and written where it stands once, is given once. -}
 sortDiagnostics :: [Diagnostic] -> [Diagnostic]
 sortDiagnostics =
-  sortOn
+  map NonEmpty.head . NonEmpty.group . sortOn
     ( \value ->
         ( spanSource (diagnosticSpan value)
         , spanStart (diagnosticSpan value)

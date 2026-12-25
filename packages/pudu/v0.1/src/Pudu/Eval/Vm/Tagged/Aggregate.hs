@@ -33,7 +33,6 @@ import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Eval (..), Evaluator (..), integerKindAt, lookupName, envRecordFields)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
-import Pudu.Eval.Vm.Tagged.Arith (emitBinOp)
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedMethod)
 import Pudu.Eval.Vm.Tagged.Isa
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind, sharesStorage)
@@ -284,7 +283,7 @@ emitArrayAssign em layout sp nm pos element rhs st0
       _ -> pure Nothing
  where
   st = owning pos st0
-  lowerSet idx val = emitIndexAssign em layout sp pos element idx "=" val st
+  lowerSet idx val = emitIndexAssign em layout sp pos element idx val st
 
 {-| An array or record register about to be written in place. A borrowed one is first
     given storage of its own, so the write reaches no other name; it stays
@@ -295,11 +294,11 @@ owning pos st
   | isOwned pos st = st
   | otherwise = tEmit Nothing opArrayCopy pos 0 0 st
 
--- | `nm[idx] = val` and its compound forms; a borrowed array is copied first.
+-- | `nm[idx] = val`; a borrowed array is copied first.
 emitIndexAssign
-  :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Located Expression -> Text -> Located Expression -> TState
+  :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Located Expression -> Located Expression -> TState
   -> Evaluator (Maybe TState)
-emitIndexAssign em layout sp pos element idx op val st0
+emitIndexAssign em layout sp pos element idx val st0
   | isPinned pos st0 || not (settled [idx, val]) = pure Nothing
   | otherwise = do
       let st = owning pos st0
@@ -308,17 +307,9 @@ emitIndexAssign em layout sp pos element idx op val st0
         Just (rIdx, KindInt _, st1) -> do
           emitted <- emExpr em layout val st1
           pure $ do
-            (rVal, kind, st2) <- emitted >>= combined rIdx
+            (rVal, kind, st2) <- emitted >>= storedAs element
             pure (markWrite pos (refine pos (KindArray kind) (tEmit (Just sp) opArraySet pos rIdx rVal st2)))
         _ -> pure Nothing
- where
-  combined rIdx emitted = case compoundBase op of
-    Nothing -> storedAs element emitted
-    Just base -> do
-      let (rVal, kind, cur) = emitted
-      (rOld, cur1) <- tAlloc cur
-      let cur2 = tEmit (Just sp) opArrayGet rOld pos rIdx cur1
-      if kind == element then emitBinOp sp base element rOld rVal cur2 else Nothing
 
 {-| Whether evaluating these assigns no name. A write in place reads its index
     and whether its storage is shared before the written value is evaluated;
@@ -326,18 +317,15 @@ emitIndexAssign em layout sp pos element idx op val st0
 settled :: [Located Expression] -> Bool
 settled = all (Set.null . expressionAssigns)
 
-compoundBase :: Text -> Maybe Text
-compoundBase op = Map.lookup op (Map.fromList [("+=", "+"), ("-=", "-"), ("*=", "*"), ("/=", "/"), ("%=", "%")])
-
 emitFieldAssign
-  :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Text -> Text -> Located Expression -> TState
+  :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Text -> Located Expression -> TState
   -> Evaluator (Maybe TState)
-emitFieldAssign em layout sp pos held field op rhs st0 = case held of
+emitFieldAssign em layout sp pos held field rhs st0 = case held of
   KindRecord owner fields
     | not (isPinned pos st0), settled [rhs], Just (idx, fieldKind) <- Map.lookup field fields -> do
         emitted <- emExpr em layout rhs st
         pure $ do
-          (rVal, kind, st1) <- emitted >>= combined idx fieldKind
+          (rVal, kind, st1) <- emitted >>= storedAs fieldKind
           if isNested kind && not (mentions owner kind)
             then do
               let refined = KindRecord owner (Map.insert field (idx, kind) fields)
@@ -346,13 +334,6 @@ emitFieldAssign em layout sp pos held field op rhs st0 = case held of
   _ -> pure Nothing
  where
   st = owning pos st0
-  combined idx fieldKind emitted = case compoundBase op of
-    Nothing -> storedAs fieldKind emitted
-    Just base -> do
-      let (rVal, kind, cur) = emitted
-      (rOld, cur1) <- tAlloc cur
-      let cur2 = tEmit (Just sp) opGetField rOld pos (fromIntegral idx) cur1
-      if kind == fieldKind then emitBinOp sp base fieldKind rOld rVal cur2 else Nothing
 
 -- | `nm = nm.insert(key, value)` and `nm = nm.remove(key)` on an owned map register.
 emitMapAssign

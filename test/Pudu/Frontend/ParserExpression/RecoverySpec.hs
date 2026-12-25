@@ -100,17 +100,18 @@ testFamiliarSyntaxGuidance = do
   arrowLambda <- parse "(x) => x + 1"
   subNeg <- parse "a - -b"
   matchGuard <- parse "match v { case x if (x > 0) => x }"
+  shaped <- parse "\"{x:.2}\""
+  several <- parse "\"{1 2} {f(x, 3)} {y}\""
   pure $ conjoin
-    [ counterexample "compound assignment produces E1040" (codes plusEq === ["E1040"])
-    , counterexample "compound assignment help shows explicit update"
-        (helps plusEq === ["write the update explicitly, as in x = x + value"])
-    , counterexample "compound assignment consumes rhs without cascade" (resultKind plusEq === EndOfFile)
+    [ counterexample "compound assignment parses" (codes plusEq === [])
+    , counterexample "a shape after an interpolated value is refused" (codes shaped === ["E1080"])
+    , counterexample "a second value in an interpolation is refused" (codes several === ["E1080"])
     , counterexample "postfix ++ produces E1040" (codes inc === ["E1040"])
     , counterexample "postfix ++ help shows explicit increment"
-        (helps inc === ["write the update explicitly, as in x = x + 1"])
+        (helps inc === ["write the update explicitly, as in x += 1"])
     , counterexample "postfix -- produces E1040" (codes dec === ["E1040"])
     , counterexample "postfix -- help shows explicit decrement"
-        (helps dec === ["write the update explicitly, as in x = x - 1"])
+        (helps dec === ["write the update explicitly, as in x -= 1"])
     , counterexample "tuple dot-index produces E1040" (codes tupleDot === ["E1040"])
     , counterexample "tuple dot-index help points to brackets"
         (helps tupleDot === ["write [0] instead of .0"])

@@ -136,7 +136,7 @@ texts =
   , ([], start <> over "if i % 3 == 0 { continue }\n if i == 8 { break }\n t = t + \"{i * 1000}\".length()", "t")
   , ([], start <> over "var line = \"\"\n for j in 0..i { line = line + \"{j}\" }\n t = t * 7 + line.length()", "t")
   , (["fn display(n: Int) -> Str { \"own\" }"], start <> over "t = t + display(i).length()", "t")
-  , ([], start <> over "t = t + \"{i as Float}\".length()", "t")
+  , ([], start <> over "t = t + \"{i.toFloat()}\".length()", "t")
   ]
  where
   start = ["var t = 0"]

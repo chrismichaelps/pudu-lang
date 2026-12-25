@@ -138,8 +138,7 @@ walkBlock visit (Located _ block) =
 
 walkExpression :: Monoid m => Visit m -> Located Expression -> m
 walkExpression visit (Located _ expression) = case expression of
-  BinaryExpression target operator right
-    | operator `elem` assignmentOperators -> onAssign visit target operator right <> go right
+  BinaryExpression target operator@"=" right -> onAssign visit target operator right <> go right
   BinaryExpression left _ right -> go left <> go right
   UnaryExpression _ operand -> go operand
   TryExpression value -> go value
@@ -164,7 +163,6 @@ walkExpression visit (Located _ expression) = case expression of
  where
   go = walkExpression visit
   block = walkBlock visit
-  assignmentOperators = ["=", "+=", "-=", "*=", "/=", "%="] :: [Text]
 
 rootName :: Located Expression -> Maybe Text
 rootName (Located _ expression) = case expression of

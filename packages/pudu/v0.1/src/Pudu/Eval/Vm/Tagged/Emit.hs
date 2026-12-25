@@ -230,28 +230,20 @@ isLiteral (Located _ expr) = case expr of
   LiteralExpression _ -> True
   _ -> False
 
-assignmentOps :: [Text]
-assignmentOps = ["=", "+=", "-=", "*=", "/=", "%="]
-
-compoundOf :: Text -> Maybe Text
-compoundOf op = Map.lookup op (Map.fromList [("+=", "+"), ("-=", "-"), ("*=", "*"), ("/=", "/"), ("%=", "%")])
-
 emitStmt :: Layout -> Located Expression -> TState -> Evaluator (Maybe TState)
 emitStmt layout located@(Located sp expr) st = case expr of
-  BinaryExpression (Located _ (NameExpression (nm :| []))) op rhs
-    | Just entry@(pos, _) <- Map.lookup nm layout, op `elem` assignmentOps ->
-        assign (fromIntegral pos) (kindOf st entry) nm op rhs
+  BinaryExpression (Located _ (NameExpression (nm :| []))) "=" rhs
+    | Just entry@(pos, _) <- Map.lookup nm layout -> assign (fromIntegral pos) (kindOf st entry) nm rhs
   BinaryExpression target "=" rhs | isDeep target -> do
     grown <- emitPathGrow emitter layout target rhs st
     maybe (emitPathAssign emitter layout target rhs st) (pure . Just) grown
-  BinaryExpression target@(Located _ (MemberExpression (Located _ (NameExpression (nm :| []))) (Located _ field))) op rhs
-    | Just entry@(pos, _) <- Map.lookup nm layout, op `elem` assignmentOps ->
-        growingFirst target op rhs (emitFieldAssign emitter layout sp (fromIntegral pos) (kindOf st entry) field op rhs st)
-  BinaryExpression target@(Located _ (IndexExpression (Located _ (NameExpression (nm :| []))) idx)) op rhs
+  BinaryExpression target@(Located _ (MemberExpression (Located _ (NameExpression (nm :| []))) (Located _ field))) "=" rhs
+    | Just entry@(pos, _) <- Map.lookup nm layout ->
+        growingFirst target rhs (emitFieldAssign emitter layout sp (fromIntegral pos) (kindOf st entry) field rhs st)
+  BinaryExpression target@(Located _ (IndexExpression (Located _ (NameExpression (nm :| []))) idx)) "=" rhs
     | Just entry@(pos, _) <- Map.lookup nm layout
-    , KindArray element <- kindOf st entry
-    , op `elem` assignmentOps ->
-        growingFirst target op rhs (emitIndexAssign emitter layout sp (fromIntegral pos) element idx op rhs st)
+    , KindArray element <- kindOf st entry ->
+        growingFirst target rhs (emitIndexAssign emitter layout sp (fromIntegral pos) element idx rhs st)
   LoopExpression Nothing body -> emitLoop emitter layout sp body st
   WhileLetExpression Nothing pattern subject body -> emitLoop emitter layout sp (whileLetBody sp pattern subject body) st
   WhileExpression Nothing cond body -> emitWhile emitter layout sp cond body st
@@ -265,24 +257,11 @@ emitStmt layout located@(Located sp expr) st = case expr of
   BlockExpression blk -> fmap snd <$> emitBlock layout blk st
   _ -> fmap (\(_, _, s) -> s) <$> emitExpr layout located st
  where
-  growingFirst target op rhs otherwise'
-    | op == "=" = emitPathGrow emitter layout target rhs st >>= maybe otherwise' (pure . Just)
-    | otherwise = otherwise'
-  assign pos kDst nm op rhs = case (kDst, compoundOf op) of
-    (_, Just base)
-      | isCopiedKind kDst -> do
-          res <- emitExpr layout rhs st
-          pure $ do
-            (rVal, kVal, st1) <- res
-            if kVal /= kDst
-              then Nothing
-              else do
-                (rRes, _, st2) <- emitBinOp sp base kDst pos rVal st1
-                pure (markWrite pos (tEmit Nothing opMov pos rRes 0 st2))
-      | otherwise -> pure Nothing
-    (KindArray element, Nothing) -> orWhole (emitArrayAssign emitter layout sp nm pos element rhs st)
-    (KindMap keyKind valueKind, Nothing) -> orWhole (emitMapAssign emitter layout sp nm pos keyKind valueKind rhs st)
-    (_, Nothing) -> whole pos kDst rhs
+  growingFirst target rhs otherwise' = emitPathGrow emitter layout target rhs st >>= maybe otherwise' (pure . Just)
+  assign pos kDst nm rhs = case kDst of
+    KindArray element -> orWhole (emitArrayAssign emitter layout sp nm pos element rhs st)
+    KindMap keyKind valueKind -> orWhole (emitMapAssign emitter layout sp nm pos keyKind valueKind rhs st)
+    _ -> whole pos kDst rhs
    where
     orWhole special = special >>= maybe (whole pos kDst rhs) (pure . Just)
   whole pos kDst rhs = do

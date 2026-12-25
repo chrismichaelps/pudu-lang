@@ -594,6 +594,8 @@ library
     Pudu.Frontend.Syntax.Name
     Pudu.Frontend.Syntax.Pattern
     Pudu.Frontend.Syntax.Stored
+    Pudu.Frontend.Syntax.Compound
+    Pudu.Frontend.Syntax.Dropped
     Pudu.Frontend.Syntax.Inline
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance

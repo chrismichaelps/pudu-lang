@@ -9,6 +9,7 @@ import Pudu.DecimalLiteralSpec (decimalProperties)
 import Pudu.Eval.BodyScopeSpec (bodyScopeProperties)
 import Pudu.Eval.MapValuesSpec (mapValuesProperties)
 import Pudu.Eval.NestedValuesSpec (nestedValuesProperties)
+import Pudu.Eval.CompoundAssignmentSpec (compoundAssignmentProperties)
 import Pudu.Eval.NestedWritesSpec (nestedWritesProperties)
 import Pudu.Eval.VariantValuesSpec (variantValuesProperties)
 import Pudu.Eval.SharedStorageSpec (sharedStorageProperties)
@@ -131,6 +132,7 @@ import Pudu.Semantic.QualifiedImportSpec (qualifiedImportProperties)
 import Pudu.Semantic.QualifiedShadowSpec (qualifiedShadowProperties)
 import Pudu.Semantic.ResolveSpec (resolveProperties)
 import Pudu.Semantic.ReflectionSpec (reflectionProperties)
+import Pudu.Type.Check.DroppedBranchSpec (droppedBranchProperties)
 import Pudu.Type.CheckSpec (typeProperties)
 import Pudu.Type.Check.ImportSpec (importTypeProperties)
 import Pudu.Type.InterfaceSpec (interfaceProperties)
@@ -219,7 +221,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> nestedValuesProperties <> variantValuesProperties <> mapValuesProperties <> nestedWritesProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> nestedValuesProperties <> variantValuesProperties <> mapValuesProperties <> nestedWritesProperties <> compoundAssignmentProperties <> droppedBranchProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties

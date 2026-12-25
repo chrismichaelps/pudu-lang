@@ -243,6 +243,7 @@ test-suite pudu-test
     Pudu.Eval.WholeSlotSpec
     Pudu.Eval.MapValuesSpec
     Pudu.Eval.NestedValuesSpec
+    Pudu.Eval.CompoundAssignmentSpec
     Pudu.Eval.NestedWritesSpec
     Pudu.Eval.VariantValuesSpec
     Pudu.Eval.SharedStorageSpec
@@ -269,6 +270,7 @@ test-suite pudu-test
     Pudu.Type.Check.DataSpec
     Pudu.Type.Check.DeriveSpec
     Pudu.Type.Check.DiscardSpec
+    Pudu.Type.Check.DroppedBranchSpec
     Pudu.Type.Check.ControlFlowSpec
     Pudu.Type.Check.NeverSpec
     Pudu.Type.Check.PatternSpec
