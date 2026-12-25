@@ -149,13 +149,28 @@ Resolved 2026-12-25, refs #1363: the instructions are fixed once the plan is com
   argument lasts for the rest of the plan.
 - `lend` adds registers to `tBorrowed` only. [[Eval Vm Tagged Call]] lends the aggregate arguments of an inlined
   body, so they are shared only while that body is lowered. `pin` uses `lend` as well.
-- `lateShared start ended` lists the registers that `start` had as owned and `ended` leaves shared. Only registers
-  that existed when the loop began are listed. [[Eval Vm Tagged Loops]] uses the list to lower the loop again.
+- `nextTurn layout start ended` gives the state a loop's next turn begins in, or `Nothing` when one lowering is right
+  for every turn. Sharing: a register that `start` had as owned and `ended` leaves shared is borrowed from the start, so
+  the next turn copies before it writes. Kinds: a register that `ended` holds with a kind that `start` did not hold as
+  the same kind is refined from the start, so instructions before the fill read it with the filled kind. Only
+  registers that existed when the loop began are considered. [[Eval Vm Tagged Loops]] uses the result to lower the
+  loop again.
 
 Resolved 2026-12-25.
 
 - **Q:** Why keep lent sharing apart from `tShared` instead of one set? **A:** Lent sharing ends when the body is
   left, and sharing made inside the body may not. Keeping the two apart lets the leave of a call restore the first
   kind without touching the second.
-- **Q:** Why does `lateShared` list only registers that existed when the loop began? **A:** A register the body
-  creates is local to one turn. The next turn never reads it, so sharing it does not change how the next turn is planned.
+- **Q:** Why does `nextTurn` consider only registers that existed when the loop began? **A:** A register the body
+  creates is local to one turn. The next turn never reads it, so sharing it or filling its kind does not change how
+  the next turn is planned.
+
+Resolved 2026-12-25.
+
+- **Q:** Why compare kinds as well as sharing? **A:** A name that begins empty, such as an empty array or `None`, has
+  no element kind at the start. Instructions before its fill read it with the unfilled kind on every turn, so a copy
+  holds `()`. Comparing the kind a turn ends with against the kind it began with finds the fill, and the loop is
+  lowered again with the filled kind from the start.
+- **Q:** Why does the repetition end? **A:** Sharing only grows over the registers the loop began with, and a kind only
+  gains parts. Each lowering either adds a register or fills part of a kind, so a lowering that changes neither
+  is the last.

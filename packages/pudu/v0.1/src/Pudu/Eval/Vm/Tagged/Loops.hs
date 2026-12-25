@@ -50,9 +50,10 @@ guardAliases layout body =
     ]
 
 {-| A loop's own scope, with an instruction before its head kept for a mark.
-    A turn begins with whatever the one before it left shared, so a loop that
-    ends with a register shared that it began with owned is lowered again with
-    that register shared from the start. Each time adds a register, so it ends. -}
+    A turn begins with what the one before it left: the registers it shared and
+    the kinds it filled. A loop that ends with more of either than it began
+    with is lowered again from there. Each time adds a register or fills part
+    of a kind, so it ends. -}
 withTurns :: Layout -> Located Block -> TState -> (Turn -> TState -> Evaluator (Maybe (TState, Int, Int))) -> Evaluator (Maybe TState)
 withTurns layout block st body = case openTurn (guardAliases layout block st) of
   Nothing -> pure Nothing
@@ -60,9 +61,7 @@ withTurns layout block st body = case openTurn (guardAliases layout block st) of
  where
   steady turn start = do
     lowered <- withLoopScope start (body turn)
-    case lateShared start <$> lowered of
-      Just late@(_ : _) -> steady turn (borrow late start)
-      _ -> pure lowered
+    maybe (pure lowered) (steady turn) (lowered >>= nextTurn layout start)
 
 emitLoop :: Emitter -> Layout -> Span -> Located Block -> TState -> Evaluator (Maybe TState)
 emitLoop em layout sp body st = withTurns layout body st $ \turn st0 -> do

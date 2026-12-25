@@ -20,9 +20,9 @@ module Pudu.Eval.Vm.Tagged.State
   , isOwned
   , isPinned
   , kindOf
-  , lateShared
   , lend
   , markWrite
+  , nextTurn
   , pin
   , refine
   , tAlloc
@@ -284,12 +284,19 @@ borrow regs st = lend regs st{tShared = foldr Set.insert (tShared st) regs}
 lend :: [Word16] -> TState -> TState
 lend regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
 
-{-| Registers `start` had as owned and `ended` leaves shared. A loop that ends
-    so begins its next turn with them shared, which its first instructions
-    were not lowered for. -}
-lateShared :: TState -> TState -> [Word16]
-lateShared start ended =
-  [reg | reg <- Set.toList (Set.difference (tShared ended) (tBorrowed start)), fromIntegral reg < tNextReg start]
+{-| The state a loop's next turn begins in, when it is not the one its body was
+    lowered from: `ended` left a register shared that `start` had as owned, or
+    filled a pending part of a kind. `Nothing` when a turn leaves both as it
+    found them, so one lowering is right for every turn. -}
+nextTurn :: Layout -> TState -> TState -> Maybe TState
+nextTurn layout start ended
+  | null late && Map.null filled = Nothing
+  | otherwise = Just (borrow late start{tRefined = Map.union filled (tRefined start)})
+ where
+  outlives reg = fromIntegral reg < tNextReg start
+  late = filter outlives (Set.toList (Set.difference (tShared ended) (tBorrowed start)))
+  filled = Map.filterWithKey (\reg kind -> outlives reg && Map.lookup reg known /= Just kind) (tRefined ended)
+  known = Map.union (tRefined start) (Map.fromList [(fromIntegral pos, kind) | (pos, kind) <- Map.elems layout])
 
 -- | Whether the register's storage may be changed in place.
 isOwned :: Word16 -> TState -> Bool

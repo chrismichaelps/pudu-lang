@@ -14,7 +14,7 @@ aliases: [Test Eval Shared Storage]
 Property suite for names that share one array or record storage inside a loop of the register VM ([[Eval Vm Tagged]]).
 The planner keeps the registers that share storage borrowed, so it never writes them in place. The suite checks that
 two names a loop leaves on one aggregate never see each other's writes, however the sharing came about and in whichever
-turn it was made. The cases cover a called body whose answer is its argument, and sharing made late in a turn.
+turn it was made. The cases cover a called body whose answer is its argument, sharing made late in a turn, and a kind filled late in a turn.
 
 The module exports `sharedStorageProperties`, a list of named properties for the test runner. It uses `agrees`
 from [[Eval Vm Coverage Tests]].
@@ -27,6 +27,8 @@ from [[Eval Vm Coverage Tests]].
 - The second group makes a row and a source name share storage late in a turn, through a call that returns the source,
   a plain assignment, or a nested loop, and then writes the row in later turns. The loop must start each later turn
   with that sharing in place.
+- The third group starts a name empty (an empty array or `None`) and fills it late in the body. Earlier instructions in
+  the body read it, and a copy taken in a later turn must hold the filled value, not `()`.
 - Each program runs a fixed number of turns, so a result that depends on a stale copy shows as a difference.
 - Each program returns a tuple of the scalar sum and the final aggregates. Both must match the evaluator.
 
@@ -41,6 +43,9 @@ through, or a write that does not reach a name that should see it, shows as a di
   A single turn would pass even if the loop wrote through the shared storage.
 - **Q:** Why check the sum as well as the aggregates? **A:** The sum reads the values a later turn saw, so it catches a
   read of storage that another name had already changed.
+- **Q:** Why a third group when the second covers late sharing? **A:** A late fill of an empty name does not share
+  storage, so the sharing cases pass without it. Only a read of the unfilled kind, and a copy of the filled value, show
+  the fault.
 
 Resolved 2026-12-25.
 

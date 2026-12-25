@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A loop reads a value filled late in its turn (#1392)
+
+- A loop that fills a name which begins empty, such as an empty array or `None`, later in its body is lowered again with the filled kind from the start of the loop, so an earlier read in the body no longer copies `()`. The repetition also carries sharing made late in a turn, and stops when a lowering changes neither. See [[Eval Vm Tagged Loops]] and [[Test Eval Shared Storage]]. refs #1392
+
 ## Unreleased — A loop never writes through storage another name holds (#1390)
 
 - A loop no longer writes into an array or record that another name in the loop still holds. A called body that returns its argument, or a sharing made late in a turn, is seen before the loop is final, and the loop is planned again with that storage shared, so each turn copies before it writes. Results match the evaluator on every case in the shared storage suite. See [[Eval Vm Tagged Loops]] and [[Test Eval Shared Storage]]. refs #1390
