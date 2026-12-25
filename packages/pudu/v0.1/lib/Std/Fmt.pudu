@@ -67,6 +67,10 @@ impl Shaping for Spec {
   }
 
   /// The same spec filling with a different character.
+  ///
+  /// A digit after a number changes what a reader sees: `4` and `40` filled
+  /// with `0` on the right to a width of three are both `400`. `zeroPadded`
+  /// fills with zeros where they change nothing.
   fn filledWith(self: &Self, filler: Char) -> Self { Spec{..*self, fill: filler} }
 
   /// The same spec with content placed differently within its width.
@@ -147,9 +151,12 @@ fn inGroups(digits: Str, separator: Str) -> Str {
 /// The sign is worked out here rather than read from the rendering, because a
 /// grouped number has to be grouped without its sign — `-1,234` groups three
 /// digits, not the two that would be left after the minus was counted.
+///
+/// The digits are taken from the text and not from the negated number: the
+/// least `Int` has no positive counterpart.
 fn signedDigits(value: Int, shape: &Spec) -> Str {
   let negative = value < 0
-  let bare = if negative { show(0 - value) } else { show(value) }
+  let bare = if negative { show(value).drop(1) } else { show(value) }
   let body = inGroups(bare, shape.group)
   if negative { "-" + body } else {
     if shape.sign { "+" + body } else { body }
@@ -180,14 +187,17 @@ const DIGITS: Str = "0123456789abcdef"
 /// A base outside that range answers the number in ten, because there is no
 /// honest rendering for a base with no digits and refusing would make every
 /// caller handle a case they cannot reach.
+///
+/// The digits are taken from the number at or below zero, where every `Int` has
+/// a counterpart.
 fn inBase(held: Int, base: Int) -> Str {
   if base < 2 || base > 16 { show(held) } else {
     if held == 0 { "0" } else {
       let negative = held < 0
-      var rest = if negative { 0 - held } else { held }
+      var rest = if negative { held } else { 0 - held }
       var out = ""
-      while rest > 0 {
-        out = DIGITS.charAt(rest % base).toText() + out
+      while rest < 0 {
+        out = DIGITS.charAt(0 - rest % base).toText() + out
         rest = rest / base
       }
       if negative { "-" + out } else { out }
