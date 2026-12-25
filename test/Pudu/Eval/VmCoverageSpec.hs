@@ -4,7 +4,7 @@
     arrays that start empty, stacks that push and pop, `while let`, tuples and
     arrays of them, strings joined in loops, functions that call themselves, and every fault
     the VM reports. -}
-module Pudu.Eval.VmCoverageSpec (vmCoverageProperties, withVm) where
+module Pudu.Eval.VmCoverageSpec (agrees, vmCoverageProperties, withVm) where
 
 import Control.Exception (bracket)
 import Data.Text (Text)

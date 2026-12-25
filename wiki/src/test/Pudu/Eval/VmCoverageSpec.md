@@ -18,6 +18,9 @@ two outcomes.
 The module exports `withVm`, which sets `PUDU_VM` for one action and restores it afterwards. [[Eval Vm Residency Tests]]
 reuses it to run each corpus shape with the register VMs on and off.
 
+The module also exports `agrees`. It runs one program with the register VMs on and with `PUDU_VM=off`, and gives
+a property that both results are equal. [[Test Eval Whole Slot]] uses it.
+
 ## Algorithm and invariants
 
 - The comparison is between a run with the VMs on and a run with `PUDU_VM=off`, both through `runCounted` in

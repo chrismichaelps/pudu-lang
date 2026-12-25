@@ -240,6 +240,7 @@ test-suite pudu-test
     Pudu.Eval.BodyScopeSpec
     Pudu.Eval.VmCoverageSpec
     Pudu.Eval.VmResidencySpec
+    Pudu.Eval.WholeSlotSpec
     Pudu.Eval.VmDifferentialSpec
     Pudu.Eval.SystemsApiSpec
     Pudu.DocSpec

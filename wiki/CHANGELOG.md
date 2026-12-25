@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A loop moves the whole of a value with a length or tag (#1389)
+
+- A loop that moves a text, `Option`, sum, or an element or field of one copies the value's header with its payload, so a length or tag is no longer left at its old value. Only a register that an instruction shows to be an integer, `Bool`, or float is kept in hardware, and the other registers stay in their slots. See [[VM ARM64 JIT]] and [[Test Eval Whole Slot]]. refs #1389
+
 ## Unreleased — A kept connection says it continues when its version closes by default (#1374)
 
 - A kept connection of a version that closes by default is answered `Connection: keep-alive`, because the client otherwise waits for the close. An answer on a version whose default already keeps the connection states nothing. See [[Std Http Server]] and [[UsesHttpServerOpen]]. refs #1374
