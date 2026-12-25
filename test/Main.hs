@@ -7,6 +7,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.DecimalLiteralSpec (decimalProperties)
 import Pudu.Eval.VmCoverageSpec (vmCoverageProperties)
+import Pudu.Eval.EnginePauseSpec (enginePauseProperties)
 import Pudu.Eval.VmResidencySpec (vmResidencyProperties)
 import Pudu.Eval.EntryAritySpec (entryArityProperties)
 import Pudu.Eval.RecordOrderSpec (recordOrderProperties)
@@ -55,6 +56,7 @@ import Pudu.Type.Check.OwnershipSpec (moveProperties)
 import Pudu.Backend.TextCaseSpec (textCaseProperties)
 import Pudu.Backend.BrokenPipeSpec (brokenPipeProperties)
 import Pudu.Cli.MemorySpec (memoryProperties)
+import Pudu.Cli.UsageSpec (usageProperties)
 import Pudu.Backend.EmitSpec (backendEmitProperties)
 import Pudu.Backend.OutputSpec (outputProperties, runOutputOracle)
 import Pudu.Backend.NativeSpec (backendNativeProperties)
@@ -73,6 +75,7 @@ import Pudu.Compiler.LiteralsSpec (literalsProperties)
 import Pudu.Compiler.ProgramSpec (programProperties)
 import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
 import Pudu.Cli.InitSpec (initProperties)
+import Pudu.Package.ScaleSpec (packageScaleProperties)
 import Pudu.PackageSpec (packageProperties)
 import Pudu.Cli.JudgeSpec (judgeProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
@@ -178,11 +181,11 @@ runTests = do
   renderOutcomes <- traverse (uncurry check) renderProperties
   programOutcomes <- traverse (uncurry check) (programProperties <> authenticationProperties)
   persistOutcomes <- traverse (uncurry check) (persistProperties <> verdictProperties)
-  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
+  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> usageProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
   literalsOutcomes <- traverse (uncurry check) literalsProperties
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
-  packageOutcomes <- traverse (uncurry check) packageProperties
+  packageOutcomes <- traverse (uncurry check) (packageProperties <> packageScaleProperties)
   lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties
@@ -206,7 +209,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> vmResidencyProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties

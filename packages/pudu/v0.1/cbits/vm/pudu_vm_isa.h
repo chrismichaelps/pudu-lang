@@ -235,4 +235,29 @@ static inline int pudu_umul64_checked(uint64_t a, uint64_t b, uint64_t *out) {
 #endif
 }
 
+/* How a run is bounded. A run given a `limit` counts its back edges and calls;
+ * a run given `running` goes on while that word is not 0. Either bound ends the
+ * run with PUDU_VM_STEP_LIMIT. Compiled code follows one of them, the count when
+ * both are given. */
+enum {
+  PUDU_VM_UNBOUNDED = 0,
+  PUDU_VM_COUNTED   = 1,
+  PUDU_VM_WATCHED   = 4
+};
+
+static inline uint32_t pudu_vm_bound_mode(int64_t limit, const int32_t *running) {
+  if (limit >= 0) return PUDU_VM_COUNTED;
+  return running ? PUDU_VM_WATCHED : PUDU_VM_UNBOUNDED;
+}
+
+/* The one word compiled code takes for its bound: the count, or where to look. */
+static inline int64_t pudu_vm_bound_word(int64_t limit, const int32_t *running) {
+  return (limit < 0 && running) ? (int64_t)(intptr_t)running : limit;
+}
+
+static inline int pudu_vm_spent(int64_t *steps, int64_t limit, const int32_t *running) {
+  if (limit >= 0 && ++*steps > limit) return 1;
+  return running != NULL && __atomic_load_n(running, __ATOMIC_RELAXED) == 0;
+}
+
 #endif /* PUDU_VM_ISA_H */

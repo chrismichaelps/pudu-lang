@@ -2,6 +2,8 @@
     the part that defines it, and how the operand cells are passed. -}
 module Pudu.Backend.Emit.Kernel (frameKernel) where
 
+import Data.Set (Set)
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Backend.Emit.Cell (aggregateHelper, aggregateNeed)
@@ -40,9 +42,9 @@ frameKernel readSlot value name constants arguments = do
                 , [part, aggregateNeed "ops" fields, aggregateNeed "wrap" fields] )
     -- A held value's box is named by the function that releases it.
     KernelHost host | host `elem` releasesOperand, kind : _ <- reverse (map frameSlotType arguments) ->
-      Right (call (cells <> [aggregateHelper "drop" kind]), [part, aggregateNeed "drop" kind])
+      Right (hosted (call (cells <> [aggregateHelper "drop" kind])), [part, aggregateNeed "drop" kind])
     KernelHost host | host `elem` releasesAnswer ->
-      Right (call (cells <> [aggregateHelper "drop" (frameValueType value)]), [part, aggregateNeed "drop" (frameValueType value)])
+      Right (hosted (call (cells <> [aggregateHelper "drop" (frameValueType value)])), [part, aggregateNeed "drop" (frameValueType value)])
     -- The renderer keeps subtrees it has seen before and releases them with
     -- the page type's own drop.
     -- Each pair is made by the program's own pair constructor.
@@ -50,15 +52,30 @@ frameKernel readSlot value name constants arguments = do
       Right (call (cells <> [aggregateHelper "make" pair]), [part, aggregateNeed "make" pair])
     KernelHtmlRender | kind : _ <- map frameSlotType arguments ->
       Right (call (cells <> map (Text.pack . show) constants <> [aggregateHelper "drop" kind]), [part, aggregateNeed "drop" kind])
-    _ -> Right (call (passed cells <> map (Text.pack . show) constants <> fixed), [part])
+    _ -> Right (hosted (call (passed cells <> map (Text.pack . show) constants <> fixed)), [part])
  where
   releasesOperand = ["cell_open", "cell_swap", "channel_push", "thread_spawn", "scope_adopt", "scope_stash"]
   releasesAnswer = ["cell_get", "channel_pull", "channel_pull_within", "scope_stashed"]
   Entry function worded fixed = kernelEntry name
   part = Text.drop 5 function
   call operands = function <> "(" <> Text.intercalate ", " operands <> ")"
+  hosted text = case name of
+    KernelHost host | not (ungated host) -> "PUDU_HOSTED(" <> text <> ")"
+    _ -> text
   passed cells = [if position `elem` worded then cell <> ".bits" else cell | (position, cell) <- zip [0 ..] cells]
   refused reason = Left (FrameFault (Just (frameValueSpan value)) reason)
+
+{-| Whether a host call reaches only its operands and the calling thread, so
+    it is made without the run gate. -}
+ungated :: Text -> Bool
+ungated host = Set.member host ungatedHosts || any (`Text.isPrefixOf` host) ["math_", "int_", "float_", "lanes_", "raster_"]
+
+{-| An attempt runs the program's own code, which must not hold the gate; the
+    others read a clock or ask the file system about one path. -}
+ungatedHosts :: Set Text
+ungatedHosts = Set.fromList
+  [ "thread_attempt", "clock", "clock_nanos", "now", "deflate", "inflate"
+  , "read_file", "write_file", "file_exists", "file_size", "is_symbolic_link", "canonical_path", "list_directory" ]
 
 kernelEntry :: CoreKernelName -> Entry
 kernelEntry name = case name of

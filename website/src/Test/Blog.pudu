@@ -1,0 +1,98 @@
+module Test.Blog
+
+import Std.Html as Html
+import Std.Io as Io
+import Std.List as List
+import Std.Option as Option
+import Std.Result as Result
+import Std.Test as Test
+import Std.Xml as Xml
+import Domain.Article as Articles
+import Domain.Post as Posts
+import Error as SiteError
+import Service.Blog as Blog
+import Service.Feed as Feed
+import View.Blog as BlogView
+import View.Posts as PostsView
+
+const SITE: Str = "https://pudu.example"
+
+/// A post written with `header` between its fences.
+fn written(slug: Str, header: Str) -> Articles.Source {
+  Articles.Source{address: "blog/" + slug, file: slug + ".md", text: "---\n" + header + "\n---\n\n# " + slug + "\n\nWords.\n"}
+}
+
+/// The article a source would be published as.
+fn published(source: &Articles.Source) -> Articles.Article {
+  Articles.Article{address: source.address, file: source.file, title: "About <" + source.file + ">", summary: "Words & more.", body: "<p>Words.</p>", sections: []}
+}
+
+fn blogOf(sources: &Array[Articles.Source]) -> Result[Blog.Blog, SiteError.SiteError] {
+  Blog.among(sources, &sources.map(|source: Articles.Source| published(&source)))
+}
+
+/// Why one post is refused, or nothing when it is not.
+fn refusal(header: Str) -> Str {
+  match blogOf(&[written("a", header)]) {
+    case Ok(_) => ""
+    case Err(problem) => SiteError.explain(&problem)
+  }
+}
+
+fn rendered(page: Option[Html.Html]) -> Str {
+  match page {
+    case Some(found) => Html.render(&found)
+    case None => ""
+  }
+}
+
+fn slugs(posts: &Array[Posts.Post]) -> Array[Str] { posts.map(|post: Posts.Post| post.article.address) }
+
+fn main() -> Int {
+  let sources = [
+    written("first", "date: 2026-10-05\ncategory: releases\ncover: One"),
+    written("second", "date: 2026-12-05\ncategory: news\ncover: Two"),
+    written("third", "date: 2026-12-17\ncategory: releases\ncover: Three")
+  ]
+  let blog = match blogOf(&sources) {
+    case Ok(found) => found
+    case Err(problem) => {
+      let _said = Io.writeErrorLine(SiteError.explain(&problem))
+      return 1
+    }
+  }
+  let every = rendered(BlogView.index(SITE, &blog, ""))
+  let releases = rendered(BlogView.index(SITE, &blog, "releases"))
+  let empty = rendered(BlogView.index(SITE, &blog, "ecosystem"))
+  let post = rendered(BlogView.page(SITE, &blog, "third"))
+  let feed = Feed.document(SITE, &blog)
+  let kept = Result.unwrapOr(Blog.read("website/blog"), [])
+  let keptBlog = blogOf(&kept)
+  let dates = match &keptBlog {
+    case Ok(found) => found.posts.map(|held: Posts.Post| held.date)
+    case Err(_) => []
+  }
+  let suite = Test.suite("blog", &[
+      Test.that("posts come newest first", slugs(&blog.posts) == ["blog/third", "blog/second", "blog/first"]),
+      Test.that("a category holds only its own posts", slugs(&Blog.filed(&blog, Some(Posts.Releases))) == ["blog/third", "blog/first"]),
+      Test.that("the newest post of each category is offered once", slugs(&Blog.newest(&blog)) == ["blog/third", "blog/second"]),
+      Test.that("what to read next begins in the same category and leaves out the post", slugs(&Blog.after(&blog, &blog.posts[0], 3)) == ["blog/first", "blog/second"]),
+      Test.that("every category has a name, an address, and a sentence", List.all(&Posts.CATEGORIES, |kind: Posts.CategoryKind| !Posts.describe(kind).label.isEmpty() && !Posts.describe(kind).says.isEmpty() && Posts.categoryOf(Posts.describe(kind).slug) == Some(kind))),
+      Test.that("dates are written out", Posts.written("2026-12-05") == "December 5, 2026" && Posts.stamped("2026-12-05") == "05 Dec 2026 00:00:00 GMT"),
+      Test.not("a day that cannot be is not a date", List.any(&["2026-13-01", "2026-00-10", "2026-01-32", "17-12-2026", "soon", ""], Posts.isDate)),
+      Test.that("a post with no date is refused by name", refusal("category: news\ncover: A").contains("a.md") && refusal("category: news\ncover: A").contains("date")),
+      Test.that("a post with a misspelled category is refused", refusal("date: 2026-12-17\ncategory: newz\ncover: A").contains("newz")),
+      Test.that("a post with no cover is refused", refusal("date: 2026-12-17\ncategory: news").contains("cover")),
+      Test.that("the front of the blog lists every post and marks its tab", List.all(&["first", "second", "third"], |slug: Str| every.contains("href=\"/blog/" + slug + "\"")) && every.contains("<a href=\"/blog\" aria-current=\"page\">All</a>")),
+      Test.that("a category's page marks its tab and leaves the rest out", releases.contains("<a href=\"/blog/category/releases\" aria-current=\"page\">Releases</a>") && !releases.contains("href=\"/blog/second\"")),
+      Test.that("a category with nothing in it says so", empty.contains("Nothing has been published here yet.")),
+      Test.that("a category the blog does not have has no page", Option.isNone(&BlogView.index(SITE, &blog, "gossip"))),
+      Test.that("a post shows its title, its date, and what to read next", post.contains("About &lt;third.md&gt;") && post.contains("<time datetime=\"2026-12-17\">December 17, 2026</time>") && post.contains("Read next") && post.contains("BlogPosting")),
+      Test.that("a post that was not written has no page", Option.isNone(&BlogView.page(SITE, &blog, "fourth"))),
+      Test.that("the feed is a document with every post", Result.isOk(&Xml.decode(feed)) && feed.split("<item>").length() == 4 && feed.contains("Words &amp; more.") && feed.contains("<link>" + SITE + "/blog/third</link>")),
+      Test.that("the repository's posts are complete and in the order of their dates", kept.length() > 0 && Result.isOk(&keptBlog) && dates == List.reversed(&List.sorted(&dates)))
+    ])
+  let report = Test.run(&suite)
+  for failure in report.failures { let _shown = Io.writeErrorLine(failure) }
+  Test.report(&report)
+}

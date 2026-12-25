@@ -31,6 +31,8 @@ data Session = Session
   , sessionLoaded :: !(Maybe LoadedModule)
   , sessionContext :: !CompileContext
   , sessionDependencies :: ![(Text, Module)]
+  , sessionDependencyTexts :: ![(Text, Text)]
+  , sessionKept :: !(Maybe KeptProgram)
   , sessionRetainedTypes :: !(Maybe TypeInfo)
   }
 data EntryKind = ImportEntry | DeclarationEntry | StatementEntry | ExpressionEntry
@@ -42,6 +44,7 @@ submitEntry :: Session -> Text -> IO EntryResult
 submitEntryInContext :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
 inspectEntryType :: Session -> Text -> IO (Source, Int, [Diagnostic], Maybe Type)
 typeOfEntry :: Session -> Text -> IO (Maybe Type)
+entryBuffer :: Session -> Text -> IO (Maybe (Text, Int))
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
 loadModule :: FilePath -> Text -> IO (Session -> Session, [Diagnostic], Maybe Resolution)
 contextSummary :: Session -> [Text]
@@ -71,9 +74,15 @@ sessionExports :: Resolution -> [Text]
   stops before evaluation. It returns the real assembled source, the entry's
   first line, compiler diagnostics, and the inferred expression type so every
   inspection consumer shares source mapping and typing behavior.
-- Completion uses `typeOfEntry`, the narrow view of that probe: compiler errors
-  and entries without an expression type both become `Nothing` because no
-  completion list is safer than names that do not apply.
+- `entryBuffer` returns the assembled buffer for an unfinished entry together with
+  the offset where that entry starts. The entry is added after the session's
+  other imports, declarations and statements, as a submission at the prompt adds
+  it. It answers `Nothing` for an entry that no construct can start with.
+- Completion of program entries reads that buffer through [[Repl Suggest]], which
+  asks the language server's engine. `typeOfEntry` remains the narrow view of the
+  probe for `:type`-style answers: compiler errors and entries without an
+  expression type both become `Nothing` because no answer is safer than names
+  that do not apply.
 - `inspectSession`, `inspectContext`, and `inspectDocs` compile the session through
   the program compiler whenever imports are present, so inspecting documentation or
   context in an imported session resolves external module symbols identically to submission.
@@ -87,8 +96,8 @@ sessionExports :: Resolution -> [Text]
 
 ### Linkage
 
-- **Requires:** [[Compiler Pipeline]], [[Compiler Program]], [[Evaluator]], [[Lexer Facade]], [[Token]], [[Syntax Tree]], [[Name Resolution]], [[Source]], [[Parser Expression Recovery]], [[Repl Evaluation]], [[Eval Context]].
-- **Consumed by:** [[Pudu REPL]].
+- **Requires:** [[Compiler Pipeline]], [[Compiler Program]], [[Compiler Program Kept]], [[Evaluator]], [[Lexer Facade]], [[Token]], [[Syntax Tree]], [[Name Resolution]], [[Source]], [[Parser Expression Recovery]], [[Repl Evaluation]], [[Eval Context]].
+- **Consumed by:** [[Pudu REPL]], [[Repl Suggest]].
 
 ## Algorithm
 
@@ -143,7 +152,7 @@ DEPTH 0.70 (MEDIUM). It hides classification, buffer assembly, line mapping, acc
 
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Repl Suggest]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
 
 
 
@@ -191,3 +200,10 @@ See [[Bound Provider Delivery]].
 ## Templates, post-binding imports, and transient expressions
 
 `classifyEntry` and `extractEntryName` recognize `template` declarations alongside `type` and `fn`. Bare expression entries are evaluated without appending to `sessionStatements` (preventing repeated `W3004` warnings on subsequent turns), and imports or declarations submitted after local bindings re-link module frames while preserving live locals when retained types remain compatible.
+
+## Kept imports (#1273)
+
+The session holds `sessionKept`, the imported modules of its last compile, as a [[Compiler Program Kept]]. `sessionKept` is updated only by accepted submissions, so the next compile reuses each imported module that did not change. A rejected submission leaves it as it was. Whether dependencies changed while local values are retained is decided from their names and texts (`sessionDependencyTexts`), not by printing their trees.
+
+Resolved Grill Log: compare dependencies by name and text. _Rationale:_ the text is the exact input to compilation, and no tree needs to be rendered to decide that nothing changed. _Rejected:_ pretty-printing dependency trees to compare them.
+Resolved Grill Log: update the kept program only on acceptance. _Rationale:_ the kept program is the state of the last accepted compile, so a rejected entry cannot leave imports that the session does not hold. _Rejected:_ updating it on every submission.

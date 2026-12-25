@@ -4,6 +4,7 @@ import Std.Html.Build as H
 import Std.Html as Html
 import Std.Option as Option
 import Std.Url as Url
+import Domain.ProjectTab as ProjectTab
 import Service.Packages as Packages
 import View.Markdown as Markdown
 import View.Packages.Frame as Frame
@@ -36,10 +37,10 @@ fn sidebar(packages: &Packages.Packages, project: &Packages.Project) -> H.Node {
       parts = parts.push(sideSection("Install", [Frame.copyable(Frame.installCommand(project, ""), "the install command")]))
       parts = parts.push(sideSection("Latest release", [
             H.p().class("package-side-release").holding([
-                H.a().class("package-side-version").href(Frame.tabPath(project, "releases")).says(release.version),
+                H.a().class("package-side-version").href(Frame.tabPath(project, ProjectTab.Releases)).says(release.version),
                 H.span().class("package-muted").says(day(release.publishedAt))
               ]),
-            H.a().class("package-side-more").href(Frame.tabPath(project, "releases")).says("All releases →")
+            H.a().class("package-side-more").href(Frame.tabPath(project, ProjectTab.Releases)).says("All releases →")
           ]))
       let dependencies = if release.dependencies.isEmpty() { [H.p().class("package-muted").says("None")] } else {
         [H.ul().class("package-dependencies").holding(release.dependencies.map(|pair: (Str, Str)| dependencyChip(packages, pair[0], pair[1])))]
@@ -75,7 +76,7 @@ fn readme(project: &Packages.Project) -> H.Node {
 /// The project's landing page: its README beside what it is and what it needs.
 export fn overview(siteUrl: Str, packages: &Packages.Packages, project: &Packages.Project) -> Html.Html {
   let description = if project.description.isEmpty() { project.name + ", a Pudu package." } else { project.description }
-  Frame.page(siteUrl, packages, project, "overview", project.name, description, [
+  Frame.page(siteUrl, packages, project, ProjectTab.Overview, project.name, description, [
       H.div().class("package-columns").holding([sidebar(packages, project), readme(project)])
     ])
 }
@@ -108,7 +109,7 @@ export fn releases(siteUrl: Str, packages: &Packages.Packages, project: &Package
             H.div().class("package-release-notes doc").holding(notes),
             H.div().class("package-release-actions").holding([
                 Frame.copyable(Frame.installCommand(project, latest.version), "the install command"),
-                H.a().href(Frame.tabPath(project, "source")).says("Browse the source →")
+                H.a().href(Frame.tabPath(project, ProjectTab.Source)).says("Browse the source →")
               ])
           ]))
     }
@@ -133,5 +134,5 @@ export fn releases(siteUrl: Str, packages: &Packages.Packages, project: &Package
           ])
       ])
   }
-  Frame.page(siteUrl, packages, project, "releases", project.name + " releases", "Every release of " + project.name + ", with notes and install commands.", [H.section().class("package-body package-releases").holding(content)])
+  Frame.page(siteUrl, packages, project, ProjectTab.Releases, project.name + " releases", "Every release of " + project.name + ", with notes and install commands.", [H.section().class("package-body package-releases").holding(content)])
 }

@@ -28,7 +28,7 @@ within minutes of its publication, with no redeploy.
   and, when there is none, the reference `LiveFiles.derived` reads from its sources at its commit.
 - The default Source route reads the README when present, then the manifest, then the first file,
   exactly as the Source view chooses. An explicitly requested missing file remains a 404.
-- At most eight repositories have tags read per rebuild; tags are remembered 300 s, files at a tag an hour.
+- At most `PROBES` (16) repositories have releases read per merge, `WORKERS` (4) at a time; tags are remembered 300 s, files at a tag an hour.
 - The merged index is memoized for 30 s. `View.live` says whether GitHub contributed.
 - Without a listing from GitHub (outage, rate limit, malformed answer) the snapshot is returned unchanged.
 
@@ -44,8 +44,9 @@ See [[website Service LiveSource]] · [[website Web Dynamic]] · [[architecture/
 - **Q:** Which release date does a live release carry? **A:** The repository's last push.
   _Rationale:_ it is the nearest date the search states without another request per tag.
 
-Resolved Grill Log: live data only adds to or refreshes the snapshot; it never removes a snapshot
-project, and a failure anywhere yields exactly the snapshot.
+Resolved Grill Log: live data adds to or refreshes the snapshot. It hides a snapshot project only when a
+complete search did not list it; a failed or cut-short search hides nothing, and a failure anywhere
+yields exactly the snapshot.
 
 Since #369 the index is built from [[website Service LiveIndex]] and [[website Service LiveRelease]]:
 releases carry their GitHub release's publication date, or their tagged commit's, and a complete

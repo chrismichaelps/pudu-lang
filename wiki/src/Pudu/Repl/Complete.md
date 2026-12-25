@@ -17,7 +17,7 @@ aliases: [Repl Complete]
 
 ## Purpose
 
-Decide what completes at the cursor: a colon command, a filename, or a name the session can see.
+Decide what completes at the cursor when the answer follows from the text alone: a colon command, a `:show` topic, a `:set` flag, a filename, or a name from the session's pool. Program entries are decided by [[Repl Suggest]], which asks the language server's engine.
 
 ## Interface
 
@@ -27,10 +27,6 @@ Decide what completes at the cursor: a colon command, a filename, or a name the 
 data CompletionSource = CompletionSource { sourceSessionNames :: ![Text] }
 completionsFor :: CompletionSource -> Text -> Text -> [Text]
 wantsFilename :: Text -> Bool
-wantsModuleName :: Text -> Bool
-wantsTopic :: Text -> Bool
-wantsSetting :: Text -> Bool
-standardModuleNames :: [Text]
 isNameCharacter :: Char -> Bool
 keywordNames :: [Text]
 ```
@@ -40,21 +36,15 @@ keywordNames :: [Text]
 - Completion is a pure function of the text before the cursor, the word under it, and the names the session holds. It performs no IO, which is why it is testable without a terminal.
 - A word that starts the line with `:` completes commands; a `:` anywhere else is ordinary text and completes nothing.
 - Filenames are wanted after commands that take them (`:load` and `:edit`), once a space follows them.
-- Module names are offered after `:browse`, covering primary namespaces across the standard library
-  (including `Std.Math`, `Std.Json`, `Std.Text`, `Std.Http`, `Std.Db`, `Std.Random`, `Std.Regex`, `Std.Io`, `Std.Time`, `Std.Test`, etc.) and project imports.
 - Topics are completed after `:show` (`bindings`, `declarations`, `imports`, `settings`), and flags after `:set` and `:unset` (`+t`, `+s`, `+trunc`).
-- The name pool is assembled rather than fixed: the closed keyword vocabulary, [[Semantic Prelude]]'s wired-in types, the implicit prelude names, and whatever the session declared or bound. A declaration made at the prompt is therefore completable on the next line.
+- Program entries are not completed here. Their members, imported names and module names are answered by [[Repl Suggest]].
+- The name pool is assembled rather than fixed: the closed keyword vocabulary in `keywordNames`, [[Semantic Prelude]]'s wired-in types, the implicit prelude names, and whatever the session declared or bound. A declaration made at the prompt is therefore completable on the next line.
 - Results are sorted and duplicate-free, so the same prefix always offers the same list in the same order.
-
-- **After a dot, completion offers what the value carries rather than every name in scope.** The receiver's type decides the list, and the method names come from the tables dispatch reads, so what the prompt offers and what a call finds cannot disagree.
-- **The receiver's type is asked for without running it.** A reader pressing tab after `removeFile("notes")` has asked what a result carries, not for the file to be removed, so completion goes through a path that compiles and stops.
-- A receiver whose type cannot be worked out offers nothing rather than everything. A list of names that do not apply costs the reader more than no list, because each one has to be checked.
-- A dotted path such as `Std.Text.trimEnd` is not a member access and is left to the name pool. The two are told apart by whether anything precedes the dot inside the word: a receiver ending in `]`, `)`, or a quote is not part of it, because those are not name characters.
 
 ### Linkage
 
 - **Requires:** [[Repl Command]], [[Semantic Prelude]], [[Token]].
-- **Consumed by:** [[Pudu REPL]].
+- **Consumed by:** [[Pudu REPL]], [[Repl Suggest]].
 
 ## Algorithm
 
@@ -63,6 +53,7 @@ Classify the cursor position, then filter the appropriate candidate list by the 
 ## Negative Logic (Prohibited Paths)
 
 - No IO, no filesystem access, no evaluation, no ranking heuristics, and no completion of names the session cannot actually see.
+- No member completion. A name after a dot is never answered from the pool, because the pool holds no types.
 
 ## Edge Cases
 
@@ -75,11 +66,11 @@ DEPTH 0.40 (MEDIUM). It hides cursor classification and pool assembly behind one
 
 ## Grill Log
 
-- **Q:** Should completion query the compiler on every keystroke? **A:** No; the session's names are refreshed after each accepted entry and read from there. _Rationale:_ a Tab press must be instant, and recompiling the session to answer one is work the loop already did. _Rejected:_ compiling inside the completion function.
+- **Q:** Should completion query the compiler on every keystroke? **A:** No; the session's names are refreshed after each accepted entry and read from there. _Rationale:_ a Tab press must be instant, and recompiling the session to answer one is work the loop already did. _Rejected:_ compiling on every keystroke or inside this module's completion function. [[Repl Suggest]] now checks the entry when Tab is pressed, since a member list needs the receiver's checked type; this module still answers names without compiling.
 - **Q:** Should a completed name get a trailing space? **A:** Only a command does. _Rationale:_ a command is followed by an argument, while a function name is usually followed by `(`, and an inserted space would have to be deleted. _Rejected:_ a space after every completion.
-- **Q:** Why offer module completions for `:browse` and topic completions for `:show`? **A:** Discovering standard library modules and session state topics directly via Tab accelerates workflow and eliminates guesswork. _Rationale:_ interactive ergonomics. _Rejected:_ leaving command arguments uncompleted.
-- **Q:** How extensive should `stdModuleNames` be for `:browse` tab completion? **A:** It should list the core, high-frequency standard library modules (30+ namespaces). _Rationale:_ standard library discoverability is a primary function of `:browse <Tab>`, and limiting it to a fraction of modules hinders exploration. _Rejected:_ hardcoding only 10 modules; running runtime filesystem directory scans on every tab press.
+- **Q:** Why offer topic completions for `:show` and flag completions for `:set`? **A:** Discovering session state topics and flags directly via Tab accelerates workflow and eliminates guesswork. _Rationale:_ interactive ergonomics. _Rejected:_ leaving command arguments uncompleted.
+- **Q:** Why was the hand-written list of standard library modules removed? **A:** It named 40 of several hundred modules, so `:browse <Tab>` looked complete while missing most of the library. _Rationale:_ the module catalog reads every module an import can reach, so the list now comes from the same source as the import completion in [[Repl Suggest]]. _Rejected:_ extending the hand-written list, which would drift again with each new module.
 
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Command]] · [[Semantic Prelude]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Command]] · [[Semantic Prelude]] · [[Repl Suggest]]

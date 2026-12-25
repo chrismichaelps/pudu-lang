@@ -291,3 +291,7 @@ drops, and the glue is found by name in the function table.
 
 Resolved Grill Log: the table is static data beside the function, so a stop
 that unwinds a frame reads the same table the compiler wrote.
+
+## Parallel programs (#1292)
+
+The frame engine selects the atomic count macros of [[Native Share Counts]] when `PUDU_PARALLEL` is defined. A thread's frame and its arguments are its own; only the values they share are counted atomically. The exiting thread takes the gate lock and keeps it before releasing cells, output and handles.

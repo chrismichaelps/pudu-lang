@@ -1,0 +1,94 @@
+module SharedAcrossThreads
+import Std.Channel {Channel}
+import Std.Channel as Pipe
+import Std.Num {Integer}
+import Std.Sync {AtomicInt}
+import Std.Sync as Sync
+
+type Person = { name: Str, tags: Array[Str], scores: Map[Str, Int] }
+type Shape = Dot | Line(Int) | Many(Array[Shape])
+
+const TABLE: Map[Str, Int] = mapOf([("a", 1), ("b", 2), ("c", 3)])
+const WORDS: Array[Str] = ["alpha", "beta", "gamma"]
+const HUGE: BigInt = 123456789012345678901234567890
+
+fn weigh(shape: Shape) -> Int {
+  match shape {
+    case Dot => 1
+    case Line(n) => n
+    case Many(all) => {
+      var total = 0
+      for each in all { total = total + weigh(each) }
+      total
+    }
+  }
+}
+
+/// Reads and rewrites values every thread holds.
+fn work(seed: Int, shared: Person, prefix: Str, numbers: Array[Int], tree: Shape, total: AtomicInt) -> () {
+  var seen = 0
+  for i in 0..400 {
+    let copy = shared
+    let mine = Person{..copy, tags: copy.tags.push("t{i}")}
+    let grown = prefix + "x"
+    let again = prefix + "yy"
+    var local = numbers
+    local = local.push(i)
+    let kept = shared.scores.insert("k{i}", i)
+    let big = HUGE * i.toBigInt()
+    seen = seen + mine.tags.length() + grown.length() + again.length() + local.length() + kept.size() + weigh(tree)
+    match TABLE.get(WORDS[i % 3].slice(0, 1)) {
+      case Some(v) => { seen = seen + v }
+      case None => { seen = seen + 100 }
+    }
+    if big < 0 { seen = 0 }
+  }
+  let _added = Sync.atomicIntFetchAdd(&total, seen)
+}
+
+fn fails(n: Int) -> () {
+  let xs: Array[Int] = []
+  let _x = xs[n]
+}
+
+fn main() -> () {
+  let total = Sync.atomicInt(0)
+  let shared = Person{name: "ann", tags: ["one", "two"], scores: mapOf([("m", 1), ("n", 2), ("o", 3)])}
+  let prefix = "pre{shared.name}" + "fix"
+  let numbers = [1, 2, 3, 4]
+  let tree = Many([Dot, Line(4), Many([Dot, Dot])])
+  let guard = Sync.mutex()
+  let held = Sync.cell(0)
+  let pipe: Channel[Str] = Pipe.channel(4)
+  var handles: Array[Int] = []
+  for k in 0..8 {
+    match spawnThread(fn() -> () => {
+        work(k, shared, prefix, numbers, tree, total)
+        for _ in 0..50 {
+          let _l = Sync.withLock(&guard, fn() -> () => {
+              match Sync.get(&held) {
+                case Ok(v) => { let _s = Sync.set(&held, v + 1) }
+                case Err(_) => {}
+              }
+            })
+        }
+        for j in 0..20 { let _s = Pipe.send(&pipe, "{k}-{j}") }
+      }) {
+      case Ok(h) => { handles = handles.push(h) }
+      case Err(_) => {}
+    }
+  }
+  var received = 0
+  for _ in 0..160 {
+    match Pipe.receive(&pipe) {
+      case Ok(Some(text)) => { received = received + text.length() }
+      case _ => {}
+    }
+  }
+  for h in handles { let _done = joinThread(h) }
+  match spawnThread(fn() -> () => fails(3)) {
+    case Ok(h) => { let _p = print("failing thread: {show(joinThread(h))}") }
+    case Err(_) => {}
+  }
+  let _a = print("total {show(Sync.atomicIntLoad(&total))} counted {show(Sync.get(&held))} received {received}")
+}

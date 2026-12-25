@@ -51,6 +51,7 @@ testProtocolEvaluation = do
   smtping <- runEntry "test-fixtures/stdlib/UsesSmtp.pudu"
   compressedGzip <- runEntry "test-fixtures/stdlib/UsesGzip.pudu"
   floatMath <- runEntry "test-fixtures/stdlib/UsesFloatMath.pudu"
+  mathRange <- runEntry "test-fixtures/stdlib/UsesMathRange.pudu"
   intMap <- runEntry "test-fixtures/stdlib/UsesIntMap.pudu"
   intSet <- runEntry "test-fixtures/stdlib/UsesIntSet.pudu"
   bloomFilter <- runEntry "test-fixtures/stdlib/UsesBloomFilter.pudu"
@@ -228,6 +229,9 @@ testProtocolEvaluation = do
     , counterexample
         "IEEE-754 trigonometry, exponentials, logarithms, roots, low-level binary GCD, and edge cases"
         (floatMath === Just "20")
+    , counterexample
+        "integer functions answer every result that fits, at the edges of their types"
+        (mathRange === Just "[0, 0, 0, 0, 0]")
     , counterexample
         "IntMap Patricia Trie inserts, queries, deletes, unions, differences, sorts, and signed/boundary edge cases"
         (intMap === Just "17")

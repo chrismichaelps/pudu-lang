@@ -15,7 +15,7 @@ rangeHelpers :: CoreType -> [(Text, ([Text], [Text]))]
 rangeHelpers kind =
   [ helper "drop" ["big_release"]
       [ "static void " <> name "drop" <> "(pudu_box *box) {"
-      , "  if (box == NULL || --box->count != 0) return;"
+      , "  if (box == NULL || !pudu_unshare(box->count)) return;"
       , "  pudu_big_release(box->fields[1].big);"
       , "  pudu_big_release(box->fields[4].big);"
       , "  free(box);"

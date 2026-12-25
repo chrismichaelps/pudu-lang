@@ -30,13 +30,13 @@ decimalValueRuntimeParts =
       ])
   , ("dec_retain",
       [ "static inline pudu_dec *pudu_dec_retain(pudu_dec *value) {"
-      , "  if (value != NULL) value->count += 1;"
+      , "  if (value != NULL) pudu_share(value->count);"
       , "  return value;"
       , "}"
       ])
   , ("dec_release",
       [ "static inline void pudu_dec_release(pudu_dec *value) {"
-      , "  if (value != NULL && --value->count == 0) {"
+      , "  if (value != NULL && pudu_unshare(value->count)) {"
       , "    pudu_big_release(value->coefficient);"
       , "    free(value);"
       , "  }"

@@ -15,6 +15,85 @@ tags: [changelog]
 - A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave, and a repeated `infer` name requires equal types. See [[Expand Template]] and [[Expand Template Rest]].
 - A reference pattern `&(P)` matches a reference with the same `mut`, an `infer` name hides a parameter of the same name in its branch, and `FieldOf` reads fields whose type is a record, so lookups nest.
 - The grammar notes the rest pattern in template conditions. Coverage is in [[Template Pattern Spec]].
+## Unreleased — Threads of a native program run at the same time (#1292)
+
+- A native executable that starts threads and uses no foreign block, callback, window or audio device runs its threads at the same time. Reference counts become atomic in that program only, and the run gate becomes a lock held only during host calls that share state. Every other program is emitted as before. See [[Native Share Counts]] and [[Native Host State]].
+## Unreleased — Prompt completion of program text uses the language server (#1253)
+
+- Tab after a program entry at `puduci` is answered by the language server's completion engine, over the session's assembled buffer with the unfinished entry placed where the grammar would put it. After a dot only the part after the last dot is replaced, and only members are offered; a receiver of unknown type offers nothing. The argument of `:type` and `:time` completes as an expression, and the name after `import` and `:browse` completes from the full module catalog. See [[Repl Suggest]] and [[Repl Complete]].
+- [[Repl Complete]] keeps only what the text alone decides: colon commands, `:show` topics, `:set` flags, filenames and the name pool. The hand-written module list is removed, since it named 40 of several hundred modules.
+- [[Repl Session]] exports `entryBuffer`, which returns the assembled buffer for an unfinished entry and the offset where it starts. Completion compiles that buffer and evaluates nothing. refs #1253
+- Quoted text and comments offer nothing in the editor or at the prompt. An interpolation's hole completes as the expression in it, found by [[Lsp Quotation]], and a receiver in an unfinished `if`, `match`, `for` or parenthesis is typed from a text with that expression alone on its line ([[Lsp Repair]], `aloneOnLine`). [[Repl Suggest]] offers nothing inside quoted text, and a word that matches nothing yields an empty list with the typed word as the replaced word. refs #1253
+## Unreleased — Long engine runs stop on request (#1325)
+
+- A loop of arithmetic no longer stops other threads while it runs. Ctrl-C, timeouts and cancelled scopes stop it, and the asking thread waits until the engine has stopped. See [[Eval Vm Engine]]. refs #1325
+## Unreleased — Members are checked once their receiver's type is known (#1255, #1256)
+
+- A member, index, iteration or join read on a value whose type is still open waits for that type and is then checked as an immediate lookup would check it. A member whose type never settles is the warning `W3008` at the end of the module; it is not reported when the module already has an error. Reading a receiver-changing method without calling it, on a receiver whose type settles late, is `E3122`.
+- A function literal passed to a call takes its unwritten parameter types from the callee's declared input types when its body reads them, so `ws.map(fn(w) => w.length())` knows `w` is `Str`. The other arguments supply these types only to reads; the call still checks every argument once.
+- `join` requires `Str` elements or `dynamic` elements. A `dynamic` element is accepted because it may hold text; if it does not hold text at run time, `join` stops with `E7001`. Any other element type, an empty array of a non-text type included, is `E3121`, whose help is to write `.map(fn(each) => each.toText())` first. A program that joined an empty array of a non-text type is now refused.
+- A constant used before its declaration is now checked against the constant's value type.
+## Unreleased — Package installs that scale and hold the lock (#1307)
+
+- A lock that satisfies the manifest installs the locked commits directly: a cached commit starts no git process, and an uncached one is fetched as a single commit without history. See [[architecture/PACKAGES]].
+- Releases are listed only when the lock does not decide the version.
+- `git ls-remote` runs before a fetch, and a repository whose tags are unchanged is not fetched.
+- A deleted tag still installs from a lock while the locked commit exists.
+- Processes sharing the cache take turns per repository.
+- Checkouts under `cache/trees/` hold the commit's exact bytes.
+- A lock checksum that no longer matches stops the install, with or without `--locked`; an update records it anew.
+- `pudu release` refuses dependencies named by repository or path, naming each one.
+- A failed choice returns to the latest package that took part in the conflict.
+- Path dependencies that share a third dependency are one package, and a cycle of path dependencies is reported with its members.
+- A requirement that a locked release does not meet makes the install look for newer releases.
+- A dependency's requirement no longer admits a release younger than the minimum release age, exact or not; only the project's own requirement does, and the message names the exact install.
+- A package named by a repository or directory is settled before any release is chosen, so a registry requirement on it is checked against that source whichever is written first.
+- A lock written on a machine whose git converts line endings may now report a checksum that does not match; `pudu update <package>` records it anew.
+- Measured against local repositories: 100 packages install into an empty cache in 5.0 s (12.6 s before), an unchanged project in 0.08 s (2.7 s before), and a conflict beside five unrelated packages of twenty releases is reported in 0.4 s (45 s before).
+## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
+
+- A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
+## Unreleased — Std.Math answers every result that fits (#1274, 2026-12-22)
+
+- Std.Math answers every result that fits its type. No step on the way leaves the type: `pow`, `choose`, `powMod`, `isqrt`, `gcd`, `binaryGcd`, `digitCount` and the branchless functions each avoid an intermediate overflow. A result that does not fit still stops with E7005, except `branchlessAbs`, which wraps for the most negative value as documented. See [[Std Math]].
+- `isPrime` now asks for `Integer`. Below 3317044064679887385961981 it answers exactly with a strong probable prime test over the first thirteen primes, which covers every fixed-width integer up to 64 bits. Above the bound a strong Lucas test is also required, and the answer is not a proof. Trial division is no longer used. See [[Std Math]].
+## Unreleased — A new push stops the runs it replaces (#1321)
+
+- For `ci`, `desktop-webview` and `desktop-presentation`, a newer push to a pull request replaces only that pull request's run; push runs are never cancelled. `musl-runtime` and `website-linux` replace the run of the same branch.
+## Unreleased — Reference to a prefixed operand (#1280)
+
+- `&-x` is a reference to `-x` and `&*x` a reference to `*x` where an expression starts. Between two operands `&-` and `&*` remain the wrapping operators. The parser reads the pair, see [[Parser Expression]] and [[Parser Expression Recovery]]. The formatter attaches them to what follows when no operand precedes them, and keeps the space of a line opening with `&-` or `&*` that continues an operand above it, see [[Format Spacing]] and [[Format]]. The language rules are in [[grammar/pudu]].
+## Unreleased — Commands answer `--help` (#1275)
+
+- `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. Arguments that no command takes name the nearest command, or list the forms of a known command, instead of printing the whole help screen. A `.pudu` file named alone opens the prompt only when it exists; otherwise the command prints "pudu: cannot find <file>" and exits with status 1. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
+## Unreleased — Website redesign
+
+- The home page banner holds the name, a short lead, the release, and one action, on the `Field` pattern: a grid of blue tiles that a diagonal wave crosses every nine seconds. [[website Art Motif]] computes the tiles at compile time and writes them as `art/field.svg` and `art/panel.svg`. The wave is an animation declared only for readers without a reduced-motion preference, so those readers see the still pattern.
+- Animated tile pattern: dark containers (the banner and the tiled panels) share the one `art/panel.svg` ground, with a gradient that keeps their text legible. [[website Art Mark]] holds the logo's outlines and [[website Art Icon]] seventeen line icons.
+- Multiplatform page at `/multiplatform` ([[website View Multiplatform]]): a choice of how much to share and a choice of where to run, each a group of radio buttons with no script; a sample program with its phone drawing ([[website Art Device]]); a terminal window of the commands; and questions in disclosure elements.
+- Playground layout ([[website View Playground]]): a toolbar over the editor and output panes, with a program arguments field of up to 1000 characters. The arguments travel with the request, into the share link, and into the sandbox, where they follow `--` for `run`.
+- Assets are versioned by content: [[website Service Assets]] joins and compacts the layered stylesheets, [[website Web Assets]] serves every asset from one route with plain-name checks, and [[website AssetBuild]] writes the versioned asset folder. Every asset address is immutable and cached for a year.
+- The search dialog ([[website View Finder]], [[website View Suggest]], [[website public finder]]) runs [[website Browser]] in the browser, compiled natively to C11 and then to WebAssembly over [[website browser runtime]] and [[website browser build]].
+- The compact search index is one line per entry with tab-parted fields, headed `PUDU-SEARCH-2` ([[website Service Catalog]]).
+- New shared frame and page parts: [[website View Banner]], [[website View Masthead]], and [[website View Footer]]. The home page carries the runnable examples of [[website View Home Try]].
+- The masthead and footer show the logo in its own colours. The footer holds the project channels, including a link to X ([[website View Channels]]), one row of links, and the licence.
+- The search box hangs under the masthead ([[website View Finder]]). Type is Inter with JetBrains Mono for code, both under the Open Font License, self-hosted and preloaded ([[website public fonts]]).
+- The API reference has a library bar (name, version, search), and a tighter tree: its open branch shows the section's modules and the module's declarations, with a letter mark for each kind ([[website View LibraryNav]], [[website Domain Declaration]]). It keeps tabs for each kind of declaration, bordered rows with painted signatures, and links to the source at the documented version.
+- Static pages, the dynamic function, and the in-browser program share one ranking and one view ([[architecture/WEBSITE]]).
+- Shared page and text widths: the page width (`--max`) and the one prose measure (`--measure`) are set once in the tokens, so documents, docs and release notes share a measure. Documents and release notes open with the same Stage banner ([[website View Document]], [[website View Releases]], [[website public styles]]).
+- The playground's runtime takes no option from a program's arguments: `--RTS` precedes the first argument in the sandbox, so a reader's words cannot raise the memory bound or name a file to write ([[website playground sandbox]], [[website test Playground]]).
+
+- The pudu, an inline drawing that holds the edge of the last story in the news section ([[website Art Pudu]]). Its parts move on one nine-second clock in the `pudu` layer of [[website public styles]]: it pops up, looks each way, waves, hops, and drops out of sight; readers who ask for less motion see it standing and waving.
+- The documentation has an "On this page" contents list beside each chapter from 1000px wide, and folds it above the chapter on a narrower screen ([[website View Docs]]).
+- The download page has three numbered steps per system, each with its own shell: `shasum` on macOS, `sha256sum` on Linux, PowerShell on Windows, with cards for what to do next and a panel to the playground ([[website View Download]]).
+- The link preview image is 1200 by 630 pixels, with the home page's tile pattern, the P mark, the name and the tagline, so a shared link keeps the home page's ground ([[website Service Assets]]).
+- Word-to-value lookups are const maps that name each word once: talk kinds and their `mixed` and `drafts` flags ([[website Domain ProjectTab]]), owner types ([[website Service LiveIndex]]), declaration openers ([[website Domain Declarations]]), playground outcome and answer words ([[website Service Playground Wire]]), and the listing a project holds per talk kind ([[website View Packages Discussion]]).
+- The blog at `/blog`: posts are Markdown files in `website/blog/`, each with a header for its date, category and cover. There is a page for each of the four categories, a page for each post with a "Read next" block, and an RSS feed at `/blog/feed.xml` ([[website View Blog]], [[website Service Blog]], [[website Service Feed]]).
+- The community page at `/community` is a view of cards and bands rather than a document ([[website View Community]]).
+- The PUDA panel introduces the machine learning library on the home and community pages. Its banner is drawn as a small SVG of cells ([[website View Puda]], [[website Art Puda]]).
+- Sections are spaced by one token, `--space-section`: 64px, and 44px on a phone ([[website public styles]]).
+- Post headers move like the home page's opening: a post's cover is its category's moving drawing, while the category cards stay still ([[website Art Motif]], [[website public styles]]).
+
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].
