@@ -128,6 +128,12 @@ tags: [changelog]
 - A prompt binding may be declared again (#1260). Inside one statement a repeated name is still E2001; a `:save`d module opens a nested block where a name is bound again so the file compiles. See [[Repl Session]] and [[Resolve State]]. A `:save`d session that declares its own `main` keeps that `main`, its statements are left out and counted, and `:save` reports the count. See [[Repl Save]].
 - [[Repl Context]] holds the queue of lines waiting to be read, so that loading a file does not drop the rest of a script.
 
+## Unreleased — The desktop application loads fewer modules (#1345)
+
+- Compression moved below the protocols into [[Std Compress Codec]], which holds gzip members and the CRC-32 and imports no HTTP or routing module. [[Std Archive Zip]], [[Std Desktop Protocol]] and [[Std Desktop Update]] import it, so they no longer load the HTTP server. [[Std Compress Gzip]] keeps its public names, its structured `GzipError` and its own compression and decompression calls, and takes only the checksum and the three named limits from the codec.
+- A decompression failure reaches a person as one of four plain sentences (the data is not gzip, ends early, is larger than allowed, or is damaged) rather than a constructor's name. `pack` answers an error when compression fails instead of stopping the program. See [[Std Compress Codec]] and [[Std Desktop Protocol]].
+- `Std.Desktop.App` reaches 45 modules rather than 56. A program importing `Std.Desktop.Protocol` reaches its first line in 62 ms rather than 113.
+
 ## Unreleased — Desktop developer tools open in place and report their state (#1342)
 
 - On macOS each view has its own frame holding its page and the inspector docked beneath it, with the origin at the bottom, so the inspector docks inside its view. Before, the inspector docked at the top of the window and the view's own area stayed blank. See [[Pudu Webview macOS View]] and [[Pudu Webview macOS Host]].

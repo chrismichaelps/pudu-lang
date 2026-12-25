@@ -2,7 +2,7 @@ module Std.Desktop.Update
 
 import Std.Archive.Tar as Tar
 import Std.Channel as Channels
-import Std.Compress.Gzip as Gzip
+import Std.Compress.Codec as Codec
 import Std.Concurrent as Concurrent
 import Std.Crypto.Sign as Sign
 import Std.Desktop.Delta as Delta
@@ -264,9 +264,9 @@ export fn fetchArchive(config: &Config, release: &Release) -> Result[Bytes, Upda
   let (status, body) = fetched(artifact.url, config)?
   if status != 200 { return Err(Network("the artifact answered {status}")) }
   verify(config, &body, artifact.size, artifact.sha256, artifact.signature)?
-  match Gzip.decompress(&body) {
+  match Codec.decompress(&body) {
     case Ok(found) => Ok(found)
-    case Err(problem) => Err(Unpack(show(problem)))
+    case Err(problem) => Err(Unpack(problem))
   }
 }
 

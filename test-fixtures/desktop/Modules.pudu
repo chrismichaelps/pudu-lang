@@ -1,6 +1,7 @@
 module Modules
 
 import Std.Bytes as Bytes
+import Std.Compress.Codec as Codec
 import Std.Crypto.Sign as Sign
 import Std.Desktop.App as App
 import Std.Desktop.Auth as Auth
@@ -152,6 +153,13 @@ fn plugins(tally: Tally) -> Tally {
   t
 }
 
+fn unpackProblem(archive: &Bytes) -> Str {
+  match Protocol.unpack(archive) {
+    case Err(Protocol.NotArchive(why)) => why
+    case _ => ""
+  }
+}
+
 fn protocol(tally: Tally) -> Tally {
   var t = tally
   t = check(t, "index for the root", Protocol.resolveAsset("/") == Ok("index.html"))
@@ -162,6 +170,14 @@ fn protocol(tally: Tally) -> Tally {
   t = check(t, "ipc path", Protocol.ipcCommand("pudu://app/.pudu/ipc/pudu%3Aemit") == Some("pudu:emit"))
   t = check(t, "ipc path without its query", Protocol.ipcCommand("pudu://app/.pudu/ipc/save?draft=1#top") == Some("save"))
   t = check(t, "ipc path on another host", Protocol.ipcCommand("https://example.test/.pudu/ipc/save") == Some("save"))
+  t = check(t, "bytes that are no archive are refused", unpackProblem(&"not an archive".toBytes()) == "the data is not gzip")
+  if let Ok(whole) = Codec.compress(&"packed twice, packed twice, packed twice".toBytes()) {
+    let cut = whole.slice(0, whole.length() - 9)
+    let marred = whole.slice(0, 12).concat("????".toBytes()).concat(whole.slice(16, whole.length()))
+    t = check(t, "a cut archive is refused", unpackProblem(&cut) == "the compressed data ends early")
+    t = check(t, "a damaged archive is refused", unpackProblem(&marred) == "the compressed data is damaged")
+    t = check(t, "an archive over the limit is refused", Codec.decompressWithin(&whole, 8) == Err("the decompressed data is larger than allowed"))
+  }
   t = check(t, "an asset is no command", Protocol.ipcCommand("pudu://app/index.html") == None)
   let assets = Protocol.Packed(mapOf([("index.html", "<p>hi</p>".toBytes()), ("app.js", "1".toBytes())]))
   let page = Protocol.serve(&assets, &Webview.Pending{..pending("", "", "", "GET"), url: "pudu://app/"}, &Protocol.policy())

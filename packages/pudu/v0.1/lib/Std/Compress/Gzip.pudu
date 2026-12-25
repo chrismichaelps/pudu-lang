@@ -2,7 +2,7 @@
 module Std.Compress.Gzip
 
 import Std.Bytes as ByteSeq
-import Std.Checksum as Checksum
+import Std.Compress.Codec as Codec
 import Std.Http as Http
 import Std.Http.Server.Route as Route
 import Std.Math {min}
@@ -41,7 +41,7 @@ export type GzipError
 export fn config() -> GzipConfig {
   GzipConfig {
     level: Default,
-    chunkSize: 65535,
+    chunkSize: Codec.LARGEST_BLOCK,
     minCompressBytes: 256,
   }
 }
@@ -87,7 +87,7 @@ impl Configuring for GzipConfig {
 /// The same value `Std.Checksum.crc32` answers, widened to an `Int`; kept for
 /// the archive readers that compare it against a stored field.
 export fn crc32(data: &Bytes) -> Int {
-  uint32ToInt(Checksum.crc32(data))
+  Codec.crc32(data)
 }
 
 /// Compress bytes using the configured zlib level; checked form exposes host failure.
@@ -95,7 +95,7 @@ export fn compressChecked(data: &Bytes, cfg: &GzipConfig) -> Result[Bytes, GzipE
   let level = match cfg.level {
     case NoCompression => 0
     case Fast => 1
-    case Default => 6
+    case Default => Codec.BALANCED
     case Best => 9
   }
   Result.mapErr(gzipCompress(*data, level, cfg.chunkSize),
@@ -117,7 +117,7 @@ export fn compressText(text: Str, cfg: &GzipConfig) -> Bytes {
 
 /// Decode one gzip member with a default 64 MiB decompressed output limit.
 export fn decompress(stream: &Bytes) -> Result[Bytes, GzipError] {
-  decompressWithin(stream, 67108864)
+  decompressWithin(stream, Codec.OUTPUT_LIMIT)
 }
 
 /// Enforce output admission during inflation, including highly compressible inputs.
@@ -202,10 +202,6 @@ fn vary(headers: &Array[(Str, Str)]) -> Array[(Str, Str)] {
     }
   }
   headers.push(("Vary", "Accept-Encoding"))
-}
-
-fn uint32ToInt(val: UInt32) -> Int {
-  Option.unwrapOr(convertInteger[Int](val), 0)
 }
 
 fn acceptsGzip(headers: &Array[(Str, Str)]) -> Bool {

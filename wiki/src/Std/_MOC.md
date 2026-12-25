@@ -63,6 +63,7 @@ tags: [moc, module, stdlib]
 - [[Std HashMap]] — persistent indexed lookup with deterministic insertion order.
 - [[Std Bytes]] — compact byte sequences, binary reads/writes, and text codecs.
 - [[Std Compress Gzip]] — RFC 1952 GZIP compression, multi-block DEFLATE streaming, IEEE 802.3 CRC-32, and HTTP middleware.
+- [[Std Compress Codec]] — gzip members and CRC-32 over plain bytes, below every protocol, with no HTTP dependency.
 - [[Std Csv]] — quoted separated-row and header-table parsing/rendering.
 - [[Std Toml]] — TOML 1.0 configuration with exact numeric/time spellings.
 - [[Std Yaml]] — the configuration subset of YAML, refusing anchors, tags, and merge keys, with bounded nesting.
