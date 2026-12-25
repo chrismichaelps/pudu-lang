@@ -45,6 +45,9 @@ offset and size as eight bytes. The payloads follow the table.
 - **Writing is atomic.** `writePack` writes a temporary file beside the final name and renames it into
   place, so a compiler starting meanwhile opens a whole pack or none. A failed write removes the
   temporary file.
+- **Names end in a digest.** An entry's name ends with the digest that `nameDigest` computes over the entry.
+  The digest covers the entry's kind, so an entry whose name has a kind prefix, such as an image or a
+  verdict, is written and read like a product.
 - **Only entries with a full-width name are written.** The count returned is the number of rows.
 
 ## Governance
@@ -88,6 +91,11 @@ offset and size as eight bytes. The payloads follow the table.
   with its own digest, which the product cache checks. A damaged payload is then one absent product,
   and the compile checks that module again. _Rejected:_ rejecting the whole pack, which would discard
   every intact entry beside it.
+
+- **Q (2026-12-25):** Why is the kind prefix in a name not used to separate entries? **A:** The digest
+  already covers the kind, so the prefix adds nothing to an entry's identity, and every kind follows one
+  rule in the pack. _Rejected:_ filtering entries by prefix when the pack is written, which would carry an
+  image only when its name happened to say so.
 
 ## Referenced by
 

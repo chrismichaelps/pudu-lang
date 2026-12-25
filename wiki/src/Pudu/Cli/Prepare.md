@@ -14,8 +14,8 @@ aliases: [Pudu CLI Prepare]
 
 Own `pudu prepare [<program>...]`: compile every module of the standard library and each program
 named, and keep the products beside the library in the file [[Cache Pack]] reads. A program run
-where the library was prepared compiles none of the library, and a named program compiles nothing
-at all.
+where the library was prepared compiles none of the library, and a named program starts from its
+image and stores nothing.
 
 ```text
 prepareLibrary :: [FilePath] -> IO ()
@@ -30,10 +30,10 @@ the paths after the command name.
 2. Each named program must be an existing file. Missing paths refuse together, naming each one.
 3. Every file ending in the source extension under the library root is collected, in name order,
    with subdirectories visited in place.
-4. Every collected module and every named program is compiled through one collecting cache, which
-   holds the products in memory. A file with an error prints one line on standard error and is left
-   out. The command continues.
-5. The products are written to the pack file in the library root, with the identity of this compiler.
+4. Every collected module is compiled through one collecting cache, which holds the products in
+   memory. Every named program is started through [[Compiler Image]], so its image is kept in the same
+   pack. A file with an error prints one line on standard error and is left out. The command continues.
+5. The products and images are written to the pack file in the library root, with the identity of this compiler.
    A write that fails refuses with the path and the reason.
 6. The command prints the pack path, the number of products written, and the number of files.
 
@@ -68,6 +68,11 @@ Program]], [[Pudu Version]] for the identity, [[Compiler Library]] for the roots
   library would otherwise leave every other module without products. The file is named on standard error
   and left out, so its diagnostics come from the compiler that runs it. _Rejected:_ refusing the whole
   pack.
+
+- **Q (2026-12-25):** Why does a named program's image go into the pack, not only its products? **A:**
+  A run that starts from the image reads no module of the program, so the image must be present where the
+  library is kept for that first run to compile nothing. _Rejected:_ carrying products alone, which leaves
+  the start to check each module again.
 
 ## Referenced by
 

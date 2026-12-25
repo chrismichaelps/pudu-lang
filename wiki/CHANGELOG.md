@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A prepared program starts from its image (#1376)
+
+- `pudu prepare` keeps each named program's image in the library's pack, so a later run of that program reads the image and stores nothing. Named programs start through `startProgram` and library modules compile through `compileProgramCached`. See [[Pudu CLI Prepare]]. refs #1376
+- The pack names each entry by the digest that ends its name, so entries whose names have a kind prefix, such as images and verdicts, are carried with the products. See [[Cache Pack]]. refs #1376
+
 ## Unreleased — A kept connection says it continues when its version closes by default (#1374)
 
 - A kept connection of a version that closes by default is answered `Connection: keep-alive`, because the client otherwise waits for the close. An answer on a version whose default already keeps the connection states nothing. See [[Std Http Server]] and [[UsesHttpServerOpen]]. refs #1374

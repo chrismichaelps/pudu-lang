@@ -24,7 +24,7 @@ Compile a program once through a product cache, start it again, and check that t
 answers the same program from the image without compiling its modules. Then make each change in
 turn and check that the program compiles again: an edited module, a module placed earlier in the
 search than the one the image was made of, an edited project file, and a product that is no longer
-stored. A program with a diagnostic leaves no image. Two programs that derive with one strategy
+stored: every stored product is removed and the images are left in place. A program with a diagnostic leaves no image. Two programs that derive with one strategy
 keep an image each, so one does not replace the other. A bundle's image starts the bundle with no
 surroundings to compare.
 
@@ -40,6 +40,10 @@ Diagnostics are compared by their codes and locations, not by rendered text.
   program compiled again from the changed text. _Rationale:_ a second start that reads the same
   files proves only that the image was read, not that it stands for the new text. _Rejected:_
   asserting on a cache entry count alone.
+
+- **Q (2026-12-25):** Why remove every stored product rather than one? **A:** The case is that a start
+  finds no product to answer from while its image stands, so the start must be judged on the image alone.
+  _Rejected:_ removing nothing, which tested no missing product at all.
 
 ## Referenced by
 

@@ -73,7 +73,7 @@ readPacked pack name
   | ByteString.length wanted /= nameWidth = pure Nothing
   | otherwise = search 0 (ByteString.length table `div` rowWidth)
  where
-  wanted = Char8.pack name
+  wanted = Char8.pack (nameDigest name)
   table = packTable pack
   search low high
     | low >= high = pure Nothing
@@ -106,7 +106,7 @@ writePack identity path entries = do
   pure (length rows)
  where
   heading = headingFor identity
-  held = Map.toAscList (Map.filterWithKey (\name _ -> length name == nameWidth) entries)
+  held = Map.toAscList (Map.filterWithKey (\name _ -> length name == nameWidth) (Map.mapKeys nameDigest entries))
   start = ByteString.length heading + numberWidth + length held * rowWidth
   rows = zip3 (map fst held) (scanl (+) start sizes) sizes
   sizes = map (ByteString.length . snd) held
@@ -120,6 +120,11 @@ headingFor identity = Char8.pack "pudu-products-1\n" <> Encoding.encodeUtf8 iden
 numberAt :: ByteString -> Int -> Int
 numberAt bytes position = ByteString.foldr' (\byte higher -> (higher `shiftL` 8) .|. fromIntegral byte) 0
   (ByteString.take numberWidth (ByteString.drop position bytes))
+
+{-| The digest a name ends in. It was taken of the entry's kind too, so what a
+    kind writes before it tells no two entries apart. -}
+nameDigest :: String -> String
+nameDigest name = drop (length name - nameWidth) name
 
 {-| A product is named by a digest in hexadecimal. -}
 nameWidth :: Int

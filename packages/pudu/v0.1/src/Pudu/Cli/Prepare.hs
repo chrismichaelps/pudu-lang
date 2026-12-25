@@ -7,6 +7,7 @@ import Data.List (isSuffixOf, sort)
 import qualified Data.Map.Strict as Map
 import Pudu.Cache.Pack (writePack)
 import Pudu.Compiler.Cache (collectedEntries, libraryPack, openCollectingCache)
+import Pudu.Compiler.Image (startProgram)
 import Pudu.Compiler.Library (libraryRoots)
 import Pudu.Compiler.Program (ProgramResult (..), compileProgramCached)
 import Pudu.Diagnostic (hasErrors)
@@ -20,7 +21,8 @@ import System.IO (hPutStrLn, stderr)
     that produced beside the library.
 
     The programs are ones known to be run there. Their own products are kept
-    with the library's, so running one of them compiles nothing. -}
+    with the library's, and so is the image a start reads, so running one of
+    them compiles nothing and stores nothing. -}
 prepareLibrary :: [FilePath] -> IO ()
 prepareLibrary programs = do
   roots <- libraryRoots
@@ -31,8 +33,8 @@ prepareLibrary programs = do
       unless (null missing) $ refuse ("cannot read " <> unwords missing)
       modules <- sourcesUnder root
       cache <- openCollectingCache Map.empty
-      forM_ (modules <> programs) $ \path -> do
-        compiled <- compileProgramCached cache path
+      forM_ (map (compileProgramCached,) modules <> map (startProgram,) programs) $ \(settle, path) -> do
+        compiled <- settle cache path
         when (hasErrors (programDiagnostics compiled)) $
           hPutStrLn stderr ("pudu prepare: " <> path <> " does not compile and is left out")
       entries <- collectedEntries cache

@@ -1,8 +1,8 @@
 {-| @Test.ProgramImageSpec — a program starts from its stored image only while everything it was made from is as it was. -}
 module Pudu.ProgramImageSpec (programImageProperties) where
 
-import Control.Monad (forM_, when)
-import Data.List (isInfixOf)
+import Control.Monad (forM_, unless)
+import Data.List (isPrefixOf)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
@@ -101,13 +101,15 @@ testChanges = conjoin <$> mapM changed
       , settled after === (0, 2, True)
       ]
 
+{-| Remove every stored product and leave the images, which are the entries
+    named as verdicts are. -}
 removeChecked :: FilePath -> IO ()
 removeChecked directory = do
   names <- listDirectory directory
   forM_ names $ \name -> do
     let path = directory </> name
     nested <- doesDirectoryExist path
-    if nested then removeChecked path else when ("checked" `isInfixOf` name) (removeFile path)
+    if nested then removeChecked path else unless ("verdict-" `isPrefixOf` name) (removeFile path)
 
 testReported :: IO Property
 testReported = inProject $ \root entry -> do
