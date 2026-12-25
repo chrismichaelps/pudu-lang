@@ -67,14 +67,18 @@ export type Args = {
   values: Map[Str, Str],
   lists: Map[Str, Array[Str]],
   /// Everything that was not an option or an option's value, in order.
-  rest: Array[Str]
+  rest: Array[Str],
+  /// The values of options switched off in place, which `numberChecked`
+  /// still reads and nothing else answers.
+  switchedOff: Map[Str, Array[Str]]
 }
 
 /// Why a command line was refused.
+///
+/// `UnwantedValue` is a value written with `=` for an option that takes none.
 export type ArgsError
   = Unknown(Str)
   | MissingValue(Str)
-/// A value written with `=` for an option that takes none.
   | UnwantedValue(Str)
   | Missing(Str)
   | NotANumber(Str, Str)
@@ -134,9 +138,9 @@ export fn fromCommandLine(base: &Spec) -> Result[Args, ArgsError] {
 ///
 /// A `/` after an option's first dash switches it off in place: `-/-name value`,
 /// `-/n value`, `-/abc`. It is read and refused as the option it names would be,
-/// takes the same arguments, and records nothing.
+/// takes the same arguments, and has no effect.
 export fn parse(base: &Spec, given: &Array[Str]) -> Result[Args, ArgsError] {
-  var found = Args{flags: setOf([]), values: mapOf([]), lists: mapOf([]), rest: []}
+  var found = nothingGiven()
   var index = 0
   var optionsEnded = false
 
@@ -160,14 +164,13 @@ export fn parse(base: &Spec, given: &Array[Str]) -> Result[Args, ArgsError] {
     if written == "-" {
       return Err(Unknown(argument))
     }
+    let before = if off { nothingGiven() } else { found }
     let step = if written.startsWith("--") {
-      readLong(base, &found, written, given, index)?
+      readLong(base, &before, written, given, index)?
     } else {
-      readShort(base, &found, written, given, index)?
+      readShort(base, &before, written, given, index)?
     }
-    if !off {
-      found = step[0]
-    }
+    found = if off { settingAside(&found, &step[0]) } else { step[0] }
     index = step[1]
   }
 
@@ -176,6 +179,19 @@ export fn parse(base: &Spec, given: &Array[Str]) -> Result[Args, ArgsError] {
     case Some(name) => Err(Missing(name))
     case None => Ok(found)
   }
+}
+
+fn nothingGiven() -> Args {
+  Args{flags: setOf([]), values: mapOf([]), lists: mapOf([]), rest: [], switchedOff: mapOf([])}
+}
+
+/// What was found, with the values one switched off option was read with.
+fn settingAside(found: &Args, read: &Args) -> Args {
+  var kept = found.switchedOff
+  for (name, text) in read.values.entries() {
+    kept = kept.insert(name, Option.unwrapOr(kept.get(name), []).push(text))
+  }
+  Args{..*found, switchedOff: kept}
 }
 
 /// What an option switched off in place begins with.
@@ -322,7 +338,13 @@ export fn numberOf(found: &Args, long: Str) -> Option[Int] {
 }
 
 /// The value an option was given as a number, refusing text that is not one.
+///
+/// A value the option was given while switched off is refused as well, and
+/// never answered.
 export fn numberChecked(found: &Args, long: Str) -> Result[Option[Int], ArgsError] {
+  for text in Option.unwrapOr(found.switchedOff.get(long), []) {
+    if let None = wholeOf(text) { return Err(NotANumber(long, text)) }
+  }
   match valueOf(found, long) {
     case None => Ok(None)
     case Some(text) => {
