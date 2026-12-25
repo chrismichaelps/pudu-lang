@@ -67,12 +67,14 @@ import Pudu.Compiler.Entry (entryName, entryRefusals)
 import Pudu.Compiler.Library (libraryRoots)
 import Pudu.Core.Frame (FrameFault (..))
 import Pudu.Cli.Memory (withMemoryFailure)
+import Pudu.Compiler.Image (recordBundled, startBundled, startProgram)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
 import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target.Desktop (DesktopPlatform (..), DesktopTarget (..), desktopTargetNamed, desktopTargetNames)
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
+import Pudu.Cli.Prepare (prepareLibrary)
 import Pudu.Cli.Progress
   ( BuildPipeline
   , failPipelineStep
@@ -111,7 +113,6 @@ import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
   , compileProgramCached
-  , compileBundledProgram
   , programDependencies
   , programFolded
   , programIntegerKinds
@@ -221,7 +222,7 @@ runBundled bundle = withSystemTempDirectory "pudu-bundle" $ \root -> do
   style <- detectStyle
   entry <- materialise root bundle
   cache <- bundledCache bundle
-  program <- compileBundledProgram cache entry
+  program <- startBundled cache entry
   runCompiledProgram style program
 
 {-| The products a bundle carries, when the compiler that made them is this
@@ -260,6 +261,7 @@ runCommand = do
     ("repl" : path : _) -> openInRepl style path
     ("check" : rest) -> withOptions (readOptions "pudu check" noOptions rest) (needsPaths "check" (checkPaths style) . snd)
     ("doctor" : rest) -> runDoctor rest
+    ("prepare" : programs) -> refuseOptions "prepare" programs >> prepareLibrary programs
     ["expand", path] -> takesPaths "expand" [path] (mapM_ (expandProgram style))
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
@@ -888,7 +890,7 @@ runProgram style path = do
 {-| Run a program compiled through a given product cache. -}
 runProgramWith :: ProductCache -> RenderStyle -> FilePath -> IO ()
 runProgramWith cache style path = do
-  program <- compileProgramCached cache path
+  program <- startProgram cache path
   runCompiledProgram style program
 
 runCompiledProgram :: RenderStyle -> ProgramResult -> IO ()
@@ -1335,6 +1337,7 @@ buildProgram style path target runtime pipeline = do
   startStep "Parse & typecheck"
   collecting <- openCollectingCache Map.empty
   program <- compileProgramCached collecting path
+  recordBundled collecting program
   products <- collectedEntries collecting
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $

@@ -73,6 +73,7 @@ Compiler, evaluator, and harness test modules.
 - [[UIKit Coverage Tests]]
 - [[Watch Script]]
 - [[Watch Service Script]]
+- [[Prepared Library Script]]
 
 ### Pudu
 
@@ -160,6 +161,7 @@ Compiler, evaluator, and harness test modules.
 - [[Native Word128 Tests]]
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
+- [[Pack Spec]]
 - [[CLI Memory Tests]]
 - [[Cli Options Spec]]
 - [[Cli Replace Spec]]
@@ -169,6 +171,7 @@ Compiler, evaluator, and harness test modules.
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]
 - [[Program Lifecycle Spec]]
+- [[Program Reuse Spec]] — which stored checks a different program reuses, and whether each reused result matches a fresh compile.
 - [[Type Boundary Spec]]
 - [[Program View Spec]]
 - [[Native Core Contract Tests]]

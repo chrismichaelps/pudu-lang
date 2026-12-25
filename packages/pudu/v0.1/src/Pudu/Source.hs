@@ -24,6 +24,7 @@ module Pudu.Source
   , sourceText
   , spanEnd
   , spanOrigin
+  , withOrigin
   , spanSource
   , spanStart
   , unOffset
@@ -185,6 +186,12 @@ generatedSpan ordinal definition request = definition
       (spanIdentity definition) (spanStart definition) (spanEnd definition)
       (spanIdentity request) (spanStart request) (spanEnd request) ordinal)
   }
+
+{-| A span given the origin another span had: what a stored tree needs to read
+    one back exactly, whatever the span itself covers. -}
+withOrigin :: (Span, Span, Int) -> Span -> Span
+withOrigin (definition, request, ordinal) value =
+  value{spanOriginValue = spanOriginValue (generatedSpan ordinal definition request)}
 
 spanOrigin :: Span -> Maybe (Span, Span, Int)
 spanOrigin value = case spanOriginValue value of

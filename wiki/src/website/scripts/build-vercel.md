@@ -31,7 +31,10 @@ The build runs in this order:
    and the playground examples into `website/playground/examples`.
 8. Builds `website/src/Function.pudu` into `bootstrap` with `--runtime` set to the musl runtime.
 9. When the runner is `local`, also copies the runtime as `pudu`, the library `packages/pudu/v0.1/lib`, and
-   `website/playground/sandbox.sh` into the function.
+   `website/playground/sandbox.sh` into the function. It then runs `pudu prepare` over the playground examples
+   with `PUDU_LIB` set to the copied library. The prepare checks every module of that library and the examples,
+   and keeps the products in the library's `.products` file ([[Pudu CLI Prepare]], [[Cache Pack]]). A reader's
+   run therefore checks only the reader's program.
 10. Runs `website/src/Prerender.pudu` over the output directory. It sets the site URL, asset version, catalogue,
    packages path, docs path, blog path, releases, documents, release notes, examples, runner, `PUDU_PLAYGROUND_ISOLATION=confined`,
    and a token (`PUDU_PLAYGROUND_TOKEN`, defaulting to `prerender`). The prerender writes the pages and the routing.

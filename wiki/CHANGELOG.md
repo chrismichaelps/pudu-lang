@@ -190,6 +190,21 @@ tags: [changelog]
 - The watch loop has one set of times: a look at least every 50 ms, a settle of 25 ms, and a look paced to about a twentieth of its cost. The live mobile run uses the same loop and no longer carries its own times. See [[Pudu CLI Live]] and [[Pudu CLI Watch Stamps]].
 - A change is compared by the text of the sources the program was compiled from, so a touched file starts nothing. The check runs in the command, and `test/watch-service.mjs` covers a service through a change that does not compile. See [[Watch Service Script]].
 
+## Unreleased — A program none of whose files changed starts from a stored image (#1349)
+
+- A program whose text, project files and search roots are unchanged since its last clean run starts from a stored image: the modules in link order, each with the digest of its text, its checked product's name and its guests. Nothing is parsed, elaborated or keyed. A program with any diagnostic leaves no image, and a project file edited during the compile leaves none either. See [[Compiler Image]].
+- A bundle keeps its image among its products, and starts from it without looking outside itself. See [[Compiler Image]] and [[Compiler Cache]].
+- A module given implementations another module asked for is now stored under a name keyed by its requesters' texts, instead of being compiled and never stored. Its spans may point into the requesters' text, which the stored product records by name. See [[Compiler Program]], [[Cache Persist]] and [[Syntax Cache Provenance]].
+- Spans into a guest module, and generated spans whose definition and request lie in stored modules, are written with their source and origin, so a stored tree is read back with its origins. See [[Cache Persist]] and [[Source]].
+
+## Unreleased — A program reuses the library's checks (#1334)
+
+- A checked module's stored product is keyed by the modules its check can observe: the modules it imports, and the modules that introduce a bare name it or a reached module mentions. Bare names are installed for the whole program, so unimported modules are included where they are mentioned. The set is computed once per program by [[Compiler Reach]], from the words of each module held by [[Compiler Vocabulary]]. The key also holds the lifecycle settings. See [[Compiler Cache]].
+- A new or edited program reuses the library's checks, and an edit re-checks only the modules that can see it. `Std.Index` and any module holding an implementation that breaks the ownership rule are reached by every module, and a module whose words are unknown reaches the whole program. Implementations need no edge of their own. A module given an implementation another module asked for is neither read from nor written to the product cache, because its contents depend on the program that asked, so a program importing a strategy's module no longer stores it bare for a later derive to lose its implementation. See [[Compiler Program]].
+- [[Compile-Time Dependency Closure]] now answers only whether a module's expansion or folding reads its imports' text; the closure itself moved to [[Compiler Reach]]. Modules that read text keep source keys, as before.
+- `pudu prepare [<program>...]` compiles every module of the library and the named programs, and keeps their products in the library's `.products` file, which [[Compiler Cache]] reads before the user's cache directory. See [[Pudu CLI Prepare]] and [[Cache Pack]].
+- The site deployment runs `pudu prepare` over the library and the playground examples when the playground runner is local, so a reader's run checks only the reader's program. See [[Vercel output builder]].
+
 ## Unreleased — Template match arms name the type they match (#1290)
 
 - An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.

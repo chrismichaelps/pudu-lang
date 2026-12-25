@@ -22,8 +22,8 @@ the product use before compilation; this module never discovers dependencies.
 
 Restore a frontend only under its existing exact-source key; otherwise run the
 canonical frontend and store only a diagnostic-free admitted module. Restore
-checked syntax, integer kinds and frozen constants under the existing graph
-key. A miss runs the supplied canonical compile action and stores the same
+checked syntax, integer kinds and frozen constants under the observed key that
+[[Compiler Reach]] computes for the module. A miss runs the supplied canonical compile action and stores the same
 diagnostic-free executable product as before. A frontend with exported refinement
 types is never stored, as with exported templates, and a restored frontend carries
 an empty refinement set.
@@ -90,3 +90,9 @@ syntax selected by checking and do not need the widening metadata.
 ## Referenced by
 
 [[Compiler Program]] · [[Program Cache Spec]] · [[Program Compiler Module Map]] · [[Pudu Cabal Manifest]]
+
+## Places and reuse (#1349)
+
+- `ProductPlace` names where a module's checked product is kept and the `Sources` it is read with.
+- `checkedFor` takes an optional place and returns the result with whether the product is stored or was reused. A module with no place is compiled and not stored.
+- `reusedResult` is exported, turning a stored product into the result a run reads. It is also used when an image restores a program.

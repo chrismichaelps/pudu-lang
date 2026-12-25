@@ -332,6 +332,8 @@ jobs:
         run: node test/watch.mjs "$PUDU"
       - name: Verify a watched service keeps its port and answers through a source that does not compile
         run: node test/watch-service.mjs "$PUDU"
+      - name: Verify a program run beside a prepared library compiles only itself
+        run: node test/prepared-library.mjs "$PUDU"
       - name: Verify a live run answers its screen and turns strangers away
         run: node test/live-run.mjs "$PUDU"
       # A running process is the only place this can be checked: the request

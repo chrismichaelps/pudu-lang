@@ -516,3 +516,8 @@ separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdic
 `pudu run`, `pudu test` and `pudu explain` print the calls a run-time failure passed through on standard error, after the diagnostic. The text comes from [[Diagnostic Calls]]; a failure with fewer than two calls prints nothing extra. Argument values are not printed. Native programs do not print the trace yet. The run and the test runner also pass the program the place text through `evaluateProgramEntryPlaced`, so a contained failure reports where it happened.
 
 Resolved 2026-12-24, refs #1336: the trace is printed by the command line rather than by the renderer, so the diagnostic text itself is unchanged for every other caller.
+
+## Image start (#1349)
+
+- `pudu` runs start through [[Compiler Image]]: `startProgram` for a program path and `startBundled` for a bundle, instead of compiling directly. `buildProgram` calls `recordBundled` after the compile so a bundle built from the program keeps its image.
+- `compileBundledProgram` is no longer imported here; it is called from [[Compiler Image]].

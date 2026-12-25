@@ -87,8 +87,9 @@ compileProgramSourceKeeping :: Maybe Text -> Maybe KeptProgram -> Map FilePath T
 - Imported templates, types and refinements are expanded by [[Compiler Program Templates]].
 - Diagnostics retain their original source identities and are stable-sorted once across the program.
 - `compileProgramCached` reuses stored products from the [[Compiler Cache]]: a module whose text
-  was parsed before is not lexed or parsed, and one checked before in a program presenting the
-  same interfaces is not expanded, resolved, or checked. The compile context is built only when a
+  was parsed before is not lexed or parsed, and one checked before in a program whose observed modules present the
+  same keys is not expanded, resolved, or checked. The observed modules are those [[Compiler Reach]]
+  names for it. The compile context is built only when a
   module has to be checked. Reused modules carry no tokens, resolution, types, or documentation,
   so tooling that reads those compiles with `compileProgram`.
 - [[Compiler Product Publication]] now applies that execution-only publication
@@ -192,10 +193,12 @@ DEPTH 0.78 (DEEP). One IO entry point hides source-root derivation, canonical pa
 
 ## Compile-time cache dependencies
 
-Before graph fingerprinting, [[Compile-Time Dependency Closure]] inventories
-constant and derive roots and their transitive loaded imports. Modules in this
-closure contribute full source fingerprints, including private/ordinary helper
-bodies; other modules contribute their existing position-free interface keys.
+Before graph fingerprinting, [[Compiler Reach]] computes, for each module, the modules its checked
+product can observe: its imports, and the introducers of each bare name it or a reached module
+mentions, with the words from [[Compiler Vocabulary]]. [[Compile-Time Dependency Closure]] reports which
+modules' expansion or folding reads their imports' text. Those modules contribute full source
+fingerprints, including private/ordinary helper bodies; other reached modules contribute their
+existing position-free interface keys.
 This deliberately permits additional safe misses after source relocation in a
 compile-time dependency. It changes neither discovery nor body-checking order.
 
@@ -223,6 +226,22 @@ Resolved Grill Log: rewrite at export rather than resolving template bodies in t
 
 Resolved Grill Log: elaborate a root that generates code with the whole graph, and reuse the other modules' compile results. _Rationale:_ only whole-graph elaboration sees a generated implementation that conflicts with an `impl` an imported module or the root writes. _Rejected:_ reusing an elaboration computed without the root's generated code, and skipping the conflict check for kept roots.
 
+## Strategy hosts (#1334)
+
+`elaborateGraph` also returns the hosts: the modules given an implementation that another module
+asked for. `finish` checks a host under a hosted name, reading and writing that product, keyed by the texts of
+the modules that asked for its implementations. A host's contents depend on the program that asked, so
+its stored product is keyed by those requesters as well.
+
+Resolved Grill Log: a host is neither looked up in nor written to the cache. _Rationale:_ without
+this, a program importing a strategy's module stored it bare, and a later program deriving with
+that strategy then lost its implementation, because the bare product was reused. _Rejected:_ keying
+the host by the requesting program, which would make every such program a miss for every other.
+
+Superseded 2026-12-25, refs #1349: a host is neither looked up nor written under its bare name. It is
+stored under its hosted name and read with its requesters' texts as its sources, so each requester set
+has its own product.
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Template Hygiene]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]] · [[Compiler Program Kept]] · [[Compiler Program Templates]] · [[Compiler Program Kept Spec]]
@@ -242,3 +261,9 @@ unrelated modules compiled earlier. The evaluator retains capability denial whil
 Analysis products use [[Macro Expansion]] to rebuild documentation from authored modules and settled checked schemes, after graph elaboration. This retains strategy headers and definition comments without exposing generated implementations as authored declarations. Execution products retain no additional documentation or tree traversal.
 
 Resolved Grill Log: [[Doc Index]] is rebuilt only for admitted analysis documentation; ordinary compilation, diagnostics and execution retention remain unchanged.
+
+## Images and hosted products (#1349)
+
+- `ProgramResult` gains `programStored`, the modules whose checked product is stored, by product name and guests. `readSource` is exported for [[Compiler Image]].
+- A host is stored under its name from `hostedName`, read and written with its requesters' texts as `Sources`, and recorded in `programStored` with its guests.
+- A module whose check reports a diagnostic is not stored, so no product of it is kept for a later start.

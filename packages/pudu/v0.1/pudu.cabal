@@ -229,6 +229,7 @@ library
     Pudu.Cli.Lint
     Pudu.Cli.Options
     Pudu.Cli.Replace
+    Pudu.Cli.Prepare
     Pudu.Lint
     Pudu.Lint.Config
     Pudu.Lint.Constants
@@ -245,6 +246,7 @@ library
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle
+    Pudu.Cache.Pack
     Pudu.Cache.Persist
     Pudu.Cache.Location
     Pudu.Backend.Emit
@@ -375,6 +377,9 @@ library
     Pudu.Compiler.Constants
     Pudu.Compiler.Cache
     Pudu.Compiler.ComptimeDependencies
+    Pudu.Compiler.Image
+    Pudu.Compiler.Reach
+    Pudu.Compiler.Vocabulary
     Pudu.Compiler.Literals
     Pudu.Compiler.Library
     Pudu.Compiler.Lower
