@@ -13,6 +13,7 @@
  */
 
 #include "pudu_vm_arena.h"
+#include "pudu_vm_text.h"
 #include "pudu_vm_frames.h"
 #include "pudu_vm_isa.h"
 #include "pudu_vm_map.h"
@@ -480,6 +481,17 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
       arr->as.items = items;
       return PUDU_VM_OK;
     }
+    case PUDU_OP_STR_OF: return pudu_val_text_of(arena, fr[s1].as.i, s2, &fr[dst]);
+    case PUDU_OP_STR_SCALARS:
+      if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
+      fr[dst] = pudu_val_int(pudu_text_scalars(arena, fr[s1].as.bytes, fr[s1].len));
+      return PUDU_VM_OK;
+    case PUDU_OP_ARENA_MARK:
+      fr[dst] = pudu_val_int((int64_t)pudu_arena_mark(arena));
+      return PUDU_VM_OK;
+    case PUDU_OP_ARENA_RESET:
+      pudu_arena_restore(arena, (size_t)fr[s1].as.i);
+      return PUDU_VM_OK;
     default:
       return PUDU_VM_BAD_OP;
   }
@@ -580,7 +592,8 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 59..62 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 63..66 */
     &&t_extended, &&t_extended, &&t_extended,               /* 67..69 */
-    &&t_bytes_at, &&t_variant_eq                            /* 70..71 */
+    &&t_bytes_at, &&t_variant_eq,                           /* 70..71 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended  /* 72..75 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

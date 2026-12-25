@@ -46,9 +46,11 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Pack]] | 1 | packing values into slots and writeback |
 | [[Eval Vm Tagged Arith]] | 2 | operators per kind, checked and unsigned arithmetic, shift checks |
 | [[Eval Vm Tagged Run]] | 2 | execution, arena growth, fault diagnostics |
+| [[Eval Vm Tagged Reclaim]] | 2 | whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360) |
 | [[Eval Vm Tagged Call]] | 3 | inlined function and method calls |
 | [[Eval Vm Tagged Branch]] | 3 | `if`, `if let`, `match` |
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
+| [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text, lowered to STR_OF (#1360) |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
 | [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |
 | [[Eval Vm Tagged Qualified]] | 1 | `Owner.name` paths: a module's or type's functions and scalar constants (#1358) |
@@ -155,3 +157,10 @@ region only through this module, as it reaches a loop region.
 ## Carried sums (#1351)
 
 - Loops over a declared sum run on the tagged register engine when the sum is carried. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged State]].
+
+## Text and reclaim (#1360)
+
+- `display` and `show` of an integer or a `Bool` lower to STR_OF (72), and `display` of a text is the text itself. See [[Eval Vm Tagged Text]].
+- `Str.length()` lowers to STR_SCALARS (73). See [[Eval Vm Tagged Aggregate]].
+- A loop turn whose body writes no container may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
+- The four opcodes run in the VM's own dispatch loop. The generated-code path does not take them.

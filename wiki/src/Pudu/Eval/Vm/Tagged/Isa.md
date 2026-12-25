@@ -133,3 +133,12 @@ decline a chunk that contains it, so it runs in the tagged interpreter. See [[pu
 
 Resolved 2026-12-15, refs #1216. The capacity rule keeps the copy consistent with the push growth rule, so a push
 after the copy does not write past the copy's storage.
+
+## Opcodes 72 to 75 (#1360)
+
+- STR_OF (72) writes the text of an integer or a `Bool` into the arena.
+- STR_SCALARS (73) counts the characters of a text. `Str.length()` lowers to it.
+- ARENA_MARK (74) saves the arena's position at the head of a loop turn.
+- ARENA_RESET (75) gives back the arena memory taken since the matching mark.
+
+The opcode count is 76. The generated-code path does not take the four new opcodes, so a region that holds one runs in the VM's dispatch loop. See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Reclaim]].

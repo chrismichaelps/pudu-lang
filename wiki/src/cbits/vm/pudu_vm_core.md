@@ -55,3 +55,7 @@ Resolved 2026-12-24, refs #1325.
 
 - **Q:** Why check the stop word only at back edges and calls? **A:** Every unbounded run passes through one of
   them, and a straight-line region has no point at which stopping it would matter.
+
+## Text opcodes (#1360)
+
+The dispatch loop handles STR_OF (72), STR_SCALARS (73), ARENA_MARK (74), and ARENA_RESET (75). The generated-code path does not take them. See [[pudu-vm-text]] and [[Eval Vm Tagged Reclaim]].

@@ -97,6 +97,7 @@ emitMethodCall em layout sp target method args st = do
           Just (rIndex, KindInt PlatformSigned, st2) ->
             alloc1 (KindOption (KindInt (UnsignedKind 8))) (\d -> tEmit Nothing opBytesAt d r rIndex) st2
           _ -> Nothing
+      (KindStr, "length", []) -> pure (measure opStrScalars r st1)
       (KindBytes, "length", []) -> pure (measure opStrLen r st1)
       (KindMap _ _, "size", []) -> pure (measure opMapSize r st1)
       (KindArray _, "isEmpty", []) -> pure (empty opArrayLen r st1)

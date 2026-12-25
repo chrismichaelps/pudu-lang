@@ -133,3 +133,7 @@ unchanged. A pop that does not have this exact assignment shape is not lowered a
 `KindOption (KindInt (UnsignedKind 8))`, so `if let Some(b) = data.at(i)` and comparisons with `None` or with a
 `Some` of a byte use the existing option paths. The receiver is a bytes register and nothing is allocated. An index
 of any other kind is not lowered and falls back.
+
+## Str.length() (#1360)
+
+`Str.length()` lowers to STR_SCALARS (73), which counts the characters of the text through the arena's count cache. A loop that tests an index against `text.length()` counts the text once. See [[pudu-vm-text]] and [[Eval Vm Tagged Text]].

@@ -109,6 +109,7 @@ static inline int32_t pudu_vm_verify(
         }
         break;
       case PUDU_OP_GET_FIELD:
+      case PUDU_OP_STR_OF:
         if ((uint32_t)dst >= reg_cap || (uint32_t)s1 >= reg_cap) {
           status = PUDU_VERIFY_BAD_REG; goto done;
         }

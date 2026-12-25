@@ -30,6 +30,7 @@ module Pudu.Eval.Vm.Tagged.State
   , tEmit
   , tPatchAll
   , tPatchJump
+  , tReplace
   , withLoopScope
   ) where
 
@@ -222,10 +223,11 @@ tChecked sp kind operation op dst s1 s2 st =
    in st1{tChecks = Map.insert (tPc st) (kind, operation) (tChecks st1)}
 
 tPatchJump :: Int -> Word8 -> Word16 -> Int -> TState -> TState
-tPatchJump patchPc op s1 targetPc st =
-  let idx = tPc st - 1 - patchPc
-      patched = encodeInsn op 0 s1 (fromIntegral targetPc)
-   in st{tRevCode = replaceAt idx patched (tRevCode st)}
+tPatchJump patchPc op s1 targetPc = tReplace patchPc (encodeInsn op 0 s1 (fromIntegral targetPc))
+
+-- | Puts another instruction where one was emitted.
+tReplace :: Int -> Word64 -> TState -> TState
+tReplace pc word st = st{tRevCode = replaceAt (tPc st - 1 - pc) word (tRevCode st)}
  where
   replaceAt 0 v (_ : xs) = v : xs
   replaceAt n v (x : xs) = x : replaceAt (n - 1 :: Int) v xs

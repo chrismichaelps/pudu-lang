@@ -116,3 +116,7 @@ partial run, so the property checks both sides of the bound.
 - Arrays shorter than 16 elements, a callback with a bound receiver, and a run with a type that implements `Drop` are compared as well, to show that the evaluator answers them.
 
 Resolved 2026-12-25, refs #1356, #1357.
+
+## Text (#1360)
+
+- The property `texts` compares the text of `display` and `show` of integers, unsigned integers, `Bool`s, and texts inside loops, and the counts of `text.length()`, with the evaluator under `PUDU_VM=off`.

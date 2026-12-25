@@ -130,3 +130,7 @@ and still be safe to copy when no other name reads it directly.
 - `Inlined` entries carry a `Held` form for each constant. The `Held` form stores the name and the value the plan read, and `inlinedStill` checks it on reuse. See [[Eval Vm Tagged Call]].
 
 Resolved 2026-12-25, refs #1356.
+
+## Open turns and text registers (#1360)
+
+The planner state records the reserved instruction of each open turn, so the close of the turn can replace it. See [[Eval Vm Tagged Reclaim]]. A text register built by STR_OF is an ordinary register of the region, and its kind is the text kind. See [[Eval Vm Tagged Text]].

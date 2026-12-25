@@ -7,6 +7,7 @@ module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
 import GHC.Float (castDoubleToWord64)
 import Pudu.Eval.Env (Evaluator, integerKindAt, lookupName)
@@ -21,6 +22,7 @@ import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCop
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
+import Pudu.Eval.Vm.Tagged.Text (emitShown, shownNames)
 import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -107,6 +109,8 @@ emitExpr layout located@(Located sp expr) st = case expr of
     | Just self <- tSelf st, selfName self == fnName, not (Map.member fnName layout) ->
         emitSelfCall emitter layout sp self args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
+    | [argument] <- args, Set.member fnName shownNames, not (Map.member fnName layout) ->
+        emitShown emitter layout sp fnName argument st
     | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout sp fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st
   TupleExpression items | not (null items) -> emitTuple emitter layout sp items st

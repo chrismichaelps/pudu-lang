@@ -105,3 +105,7 @@ Resolved 2026-12-25, refs #1356.
   with the same owner rule. Outside an inlined body it keeps the order described above.
 
 Resolved 2026-12-25, refs #1358.
+
+## display and show (#1360)
+
+A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.

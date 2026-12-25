@@ -284,6 +284,9 @@ corpus =
       , "let t = xs.map(fn(x: Int) -> Int { x * k }).filter(fn(x: Int) -> Bool { x % 2 == 0 }).reduce(fn(a: Int, x: Int) -> Int { a + x }, 0)"
       ]
       "t"
+  , Shape "text built and measured each turn" []
+      [ "var t = 0", "for i in 0..{N} { t = t + \"{i}:{i % 2 == 0}\".length() }" ]
+      "t"
   , Shape "bytes read by position" []
       [ "let data = \"a,b,c\".toBytes()", "var t = 0", "var i = 0"
       , "while i < {N} {"

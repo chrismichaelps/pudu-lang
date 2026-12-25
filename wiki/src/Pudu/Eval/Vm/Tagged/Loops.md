@@ -92,3 +92,7 @@ Requires [[Eval Vm Tagged Isa]] for opcodes, [[Eval Vm Tagged Kind]] for `intSpe
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[VM-COVERAGE]] · [[src/Pudu/Eval/_MOC]]
+
+## Turns and reclaim (#1360)
+
+Each loop turn opens a turn before the loop's head and closes it where the turn ends and where `continue` lands. A turn whose body takes memory and writes no container is given back with ARENA_MARK and ARENA_RESET; any other turn keeps its memory, and its reserved instruction becomes a jump to the next one. See [[Eval Vm Tagged Reclaim]].

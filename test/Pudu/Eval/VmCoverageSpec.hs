@@ -24,6 +24,7 @@ vmCoverageProperties =
   , ("vm coverage: bytes read by position match the evaluator", conjoin <$> mapM agrees bytesRead)
   , ("vm coverage: options and sums compare as the evaluator compares them", conjoin <$> mapM agrees comparisons)
   , ("vm coverage: scalars a called body reads from its own scope match the evaluator", conjoin <$> mapM agrees scoped)
+  , ("vm coverage: text made and measured in a loop matches the evaluator", conjoin <$> mapM agrees texts)
   , ("vm coverage: map, filter and reduce match the evaluator", conjoin <$> mapM agrees wholes)
   , ("vm coverage: integer-keyed maps match the evaluator", agrees maps)
   , ("vm coverage: records match the evaluator", agrees records)
@@ -109,6 +110,32 @@ scoped =
     , "fn named(x: Int) -> Str { if x % 2 == 0 { \"even\" } else { NAME } }"
     , "fn down(x: Int) -> Int { if x < SCALE { x } else { down(x - SCALE) + SCALE } }"
     ]
+
+-- | Text made from scalars and measured, with what each turn made given back.
+texts :: [Program]
+texts =
+  [ ([], start <> over "t = t + \"{i - 4}\".length()", "t")
+  , ([], start <> ["var s = \"\""] <> over "s = s + \"{i - 4},\"", "s")
+  , ([], start <> ["var s = \"\""] <> over "s = \"<{i % 2 == 0}|{s.length()}>\"", "s")
+  , ([], ["var s = \"\"", "for v in [0u64, 18446744073709551615u64] { s = s + \"{v};\" }"], "s")
+  , ([], ["var s = \"\"", "for v in [-9223372036854775807 - 1, 9223372036854775807, 0] { s = s + show(v) + \";\" }"], "s")
+  , ([], ["var s = \"\"", "for v in [Some(true), None, Some(false)] { if let Some(b) = v { s = s + \"{b}\" } }"], "s")
+  , ([], start <> over "for w in [\"a\", \"h\\u{e9}\", \"\\u{1f600}!\"] { t = t * 3 + \"{w}{i}\".length() }", "t")
+  , ([], start <> ["let base = \"" <> long <> "\"", "var ends = base + \"{t}\""] <> over "let e = ends + (if i % 2 == 0 { \"ab\" } else { \"\\u{e9}\" })\n t = t * 5 + e.length() - ends.length()", "t")
+  , ([], start <> ["let whole = \"" <> long <> "\"", "var i = 0", "while i < whole.length() { t = t + \"{i}\".length()\n i = i + 1 }"], "t")
+  , ([], ["var rows: Array[Str] = []"] <> over "rows = rows.push(\"r{i}\")", "rows")
+  , ([], ["let held = [[\"\"], [\"\"]]", "var out = held"] <> over "out = out.set(i % 2, [\"n{i}\"])", "out")
+  , ([], ["var last = (0, \"\")"] <> over "last = (i, \"at{i}\")", "last")
+  , ([], ["var last = \"none\""] <> over "let now = \"n{i}\"\n if i == 3 { last = now }", "last")
+  , ([], start <> over "if i % 3 == 0 { continue }\n if i == 8 { break }\n t = t + \"{i * 1000}\".length()", "t")
+  , ([], start <> over "var line = \"\"\n for j in 0..i { line = line + \"{j}\" }\n t = t * 7 + line.length()", "t")
+  , (["fn display(n: Int) -> Str { \"own\" }"], start <> over "t = t + display(i).length()", "t")
+  , ([], start <> over "t = t + \"{i as Float}\".length()", "t")
+  ]
+ where
+  start = ["var t = 0"]
+  over body = ["for i in 0..12 { " <> body <> " }"]
+  long = Text.replicate 9 "0123456789"
 
 -- | Whole-array methods, with answers of other kinds than their items, and their faults.
 wholes :: [Program]

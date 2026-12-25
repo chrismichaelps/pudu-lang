@@ -83,3 +83,7 @@ Resolved 2026-12-15, refs #1212.
 - The corpus shape "constant read from a called body" reads a declaring-scope integer and text in a helper called from a loop. It must run resident with no evaluator steps.
 - The corpus shape "array built to its input length" builds an array as long as its input in a loop. It must run resident with no evaluator steps and no arena rerun beyond the first region.
 - The corpus shapes "map over a large array", "filter over a large array", and "reduce over a large array" use function literals on arrays of 16 or more elements. Each must run resident with no evaluator steps.
+
+## Text (#1360)
+
+- The corpus shape "text built and measured each turn" builds text inside a loop and measures it with `length()`. It must run resident with no evaluator steps, and its arena memory must not grow with the turn count.

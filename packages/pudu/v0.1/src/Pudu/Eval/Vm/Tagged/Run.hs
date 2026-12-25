@@ -30,11 +30,18 @@ import Pudu.Source (Span)
 
 -- | Arena a region that allocates starts with, and the most it may grow to.
 arenaStart, arenaCeiling :: Int
-arenaStart = 1024 * 1024
+arenaStart = 32 * 1024
 arenaCeiling = 1024 * 1024 * 1024
 
+{-| The arena to run again with after one ran short. Growing eightfold keeps
+    the work of the runs that fell short a small part of the last one's. -}
+largerArena :: Int -> Maybe Int
+largerArena size
+  | size >= arenaCeiling = Nothing
+  | otherwise = Just (min arenaCeiling (size * 8))
+
 {-| Runs the region from `initial`. A region that runs out of arena runs again
-    from the same inputs with twice the arena, since nothing it did is visible
+    from the same inputs with a larger arena, since nothing it did is visible
     until it finishes; past the ceiling the answer is `Nothing` and the caller
     runs the loop the ordinary way. One that spends its allowance runs again
     until it ends, unless it is folding, where the allowance is the limit. -}
@@ -49,9 +56,7 @@ executeTaggedRegion region env initial limited = attempt (startingAllowance limi
     case outcome of
       Finished finals -> pure (Just (Right finals))
       Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
-      NeedsArena
-        | arenaSize * 2 <= arenaCeiling -> attempt allowance (arenaSize * 2)
-        | otherwise -> pure Nothing
+      NeedsArena -> maybe (pure Nothing) (attempt allowance) (largerArena arenaSize)
       NeedsFrames -> pure Nothing
       NeedsTime pc
         | limited -> Just . Left <$> faultToEval env region pc stepLimitFault
@@ -76,9 +81,7 @@ executeTaggedFunction region kind maxFrames env args limited =
     case outcome of
       Finished answer -> pure (Just (Right answer))
       Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
-      NeedsArena
-        | arenaSize * 2 <= arenaCeiling -> attempt allowance (arenaSize * 2) frames
-        | otherwise -> pure Nothing
+      NeedsArena -> maybe (pure Nothing) (\larger -> attempt allowance larger frames) (largerArena arenaSize)
       NeedsFrames
         | frames < maxFrames -> attempt allowance arenaSize (min maxFrames (frames * 4))
         | otherwise -> pure Nothing

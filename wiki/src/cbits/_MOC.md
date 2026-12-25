@@ -96,12 +96,13 @@ tags: [moc, module, foreign, ffi]
 
 ## Tagged VM (cbits/vm)
 
-- [[pudu-vm-isa]] — opcodes 51 to 66, fault codes 13 to 15, range codes, and checked 64-bit arithmetic (#1212).
+- [[pudu-vm-isa]] — opcodes 51 to 75, fault codes 13 to 15, range codes, and checked 64-bit arithmetic (#1212).
 - [[pudu-vm-value]] — the 16-byte tagged value and its kind factory, including the Option and map kinds (#1212).
 - [[pudu-vm-map]] — the map table: packed and indexed forms, splitmix64 probing, growth at 70 percent load (#1212).
-- [[pudu-vm-arena]] — the bump arena: 8-byte aligned blocks, exact-end string bytes, and in-place extension at the top (#1212).
+- [[pudu-vm-arena]] — the bump arena: 8-byte aligned blocks, exact-end string bytes, and in-place extension at the top, and the text counts it forgets on reset (#1212, #1360).
 - [[pudu-vm-core]] — computed-goto engines for the integer, tagged, and call bytecodes; new handlers pending (#1212).
 - [[pudu-vm-jit]] — ARM64 JIT for CHECK_RANGE, WRAP, and SHIFT_CHECK; other new opcodes decline to the engine (#1212).
+- [[pudu-vm-text]] — integer and `Bool` text written into the arena, and UTF-8 character counts with an 8-entry cache (#1360).
 
 ## Mirrored source pages
 

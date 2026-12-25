@@ -122,6 +122,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_value.h
                     cbits/vm/pudu_vm_map.h
                     cbits/vm/pudu_vm_ops.h
+                    cbits/vm/pudu_vm_text.h
                     cbits/vm/pudu_vm_frames.h
                     cbits/sys/pudu_sys_abi.h
                     cbits/sys/pudu_sys_c23.h
@@ -771,7 +772,9 @@ library
     Pudu.Eval.Vm.Tagged.Pack
     Pudu.Eval.Vm.Tagged.Qualified
     Pudu.Eval.Vm.Tagged.Reason
+    Pudu.Eval.Vm.Tagged.Reclaim
     Pudu.Eval.Vm.Tagged.Run
+    Pudu.Eval.Vm.Tagged.Text
     Pudu.Eval.Vm.Tagged.State
     Pudu.Eval.Vm.Tagged.Variant
     Pudu.Eval.WordMap

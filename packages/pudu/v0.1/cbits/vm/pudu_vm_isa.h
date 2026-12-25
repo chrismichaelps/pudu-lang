@@ -137,8 +137,21 @@ typedef enum {
   /* Whether two variants have one tag and one payload word. */
   PUDU_OP_VARIANT_EQ   = 71,
 
-  PUDU_OP_COUNT        = 72
+  /* A scalar's word as text; the last operand is a pudu_text_form_t. */
+  PUDU_OP_STR_OF       = 72,
+
+  /* The characters in a string, where STR_LEN is its bytes. */
+  PUDU_OP_STR_SCALARS  = 73,
+
+  /* Keeps the arena's top in a register, and brings the top back to it. */
+  PUDU_OP_ARENA_MARK   = 74,
+  PUDU_OP_ARENA_RESET  = 75,
+
+  PUDU_OP_COUNT        = 76
 } pudu_vm_opcode_t;
+
+/* What the word STR_OF writes stands for. */
+typedef enum { PUDU_TEXT_SIGNED = 0, PUDU_TEXT_UNSIGNED = 1, PUDU_TEXT_BOOL = 2 } pudu_text_form_t;
 
 /* Range codes of CHECK_RANGE and WRAP, indexing pudu_range_table. */
 typedef enum {

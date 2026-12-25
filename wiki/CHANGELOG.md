@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Text built and measured in loops on the tagged engine (#1360)
+
+- `display` and `show` of an integer or a `Bool`, and `display` of a text, run on the tagged VM. The integer or `Bool` text is written into the arena by STR_OF (72). A callee that is not the built-in function stays on the evaluator. See [[Eval Vm Tagged Text]] and [[pudu-vm-text]].
+- `Str.length()` lowers to STR_SCALARS (73), which counts the characters of UTF-8 text. The arena keeps the counts of the last 8 texts of 64 bytes or more, so a loop that tests an index against `text.length()` counts the text once. See [[Eval Vm Tagged Aggregate]].
+- A loop turn whose body takes memory and writes no container gives its arena memory back with ARENA_MARK (74) and ARENA_RESET (75). A body that writes into a field, an array, or a map, or that calls the region, keeps its memory. See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]]. refs #1360
+
 ## Unreleased — Module functions and constants called by name on the tagged engine (#1358)
 
 - A loop that calls a function through its module's name, such as `Other.scaled(i)`, or reads a constant that way, runs on the tagged VM. The module's name is no longer read as a binding that holds nothing. A function is lowered in place, and a scalar constant becomes a constant of the plan, recorded as `Held`. An owner that is itself a value, or that a built-in type shares, stays on the evaluator as before. See [[Eval Vm Tagged Qualified]], [[Eval Vm Tagged Emit]] and [[Eval Loop Tier]]. refs #1358
