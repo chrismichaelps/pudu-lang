@@ -44,6 +44,11 @@ export fn slug() -> Validator.Validator[Messages.SlugQuery] {
   Validator.add(Validator.create(), Rule.build(TextRule.maximumLength(Rule.ruleFor("page", |asked: Messages.SlugQuery| asked.slug), MAX_NAME)))
 }
 
+/// The rules of a category of the blog.
+export fn category() -> Validator.Validator[Messages.CategoryQuery] {
+  Validator.add(Validator.create(), Rule.build(TextRule.maximumLength(Rule.ruleFor("category", |asked: Messages.CategoryQuery| asked.slug), MAX_NAME)))
+}
+
 /// The rules of a package search.
 export fn packages() -> Validator.Validator[Messages.PackageQuery] {
   let query = Rule.build(TextRule.maximumLength(Rule.ruleFor("q", |asked: Messages.PackageQuery| asked.query), MAX_QUERY))
@@ -73,6 +78,8 @@ export fn documentation(kinds: &Messages.Kinds) -> Array[Registration.Registrati
     Validation.register(&kinds.reference, reference()),
     Validation.register(&kinds.symbol, symbol()),
     Validation.register(&kinds.doc, slug()),
-    Validation.register(&kinds.document, slug())
+    Validation.register(&kinds.document, slug()),
+    Validation.register(&kinds.category, category()),
+    Validation.register(&kinds.post, slug())
   ]
 }

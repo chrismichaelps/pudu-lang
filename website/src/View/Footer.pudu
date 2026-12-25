@@ -1,0 +1,45 @@
+module View.Footer
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Constants as Constants
+import Service.Assets as Assets
+import View.Channels as Channels
+
+const LINKS: Array[(Str, Str)] = [
+  ("/contributing", "Contributing to Pudu"),
+  ("/releases", "Releases"),
+  ("/download", "Download"),
+  ("/community", "Community"),
+  ("/blog", "Blog"),
+  ("/security", "Security"),
+  ("/conduct", "Code of Conduct"),
+  ("/brand", "Brand assets"),
+  ("/privacy", "Privacy"),
+  ("/donate", "Donate")
+]
+
+/// The footer is the same on every page, so it is rendered once, while the
+/// site is compiled.
+const MARKUP: Str = Html.render(&built().html())
+
+/// The end of every page: where the project is, where else to go, and who
+/// makes it.
+export fn footer() -> H.Node { H.nothing().raw(MARKUP) }
+
+fn built() -> H.Node {
+  H.footer().class("footer on-dark").holding([
+      H.div().class("footer-inner").holding([
+          H.div().class("footer-channels").holding([H.span().says("Follow the project:")].concat(Channels.links())),
+          H.ul().class("footer-links").holding(LINKS.map(|link: (Str, Str)| H.li().holding([H.a().href(link[0]).says(link[1])]))),
+          H.div().class("footer-base").holding([
+              H.img().src(Assets.path("pudu-lang-logo.webp")).alt("Pudu").at("width", "168").at("height", "56").at("loading", "lazy"),
+              H.p().holding([H.span().says("Created by "), outside(Constants.AUTHOR_GITHUB_URL, Constants.AUTHOR_NAME), H.span().says(" and developed in the open.")]),
+              H.p().holding([H.span().says("Pudu is licensed under the "), outside(Constants.LICENSE_URL, "Apache License 2.0"), H.span().says(" with an exception for compiled programs.")]),
+              H.p().says(Constants.COPYRIGHT)
+            ])
+        ])
+    ])
+}
+
+fn outside(target: Str, label: Str) -> H.Node { H.a().href(target).at("rel", "external noopener noreferrer").says(label) }

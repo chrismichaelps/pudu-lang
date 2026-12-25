@@ -15,6 +15,7 @@ module Pudu.Frontend.Parser.Expression.Recovery
   , reservedKeywordGuidance
   , reservedPrefix
   , skipToLineBoundary
+  , prefixPairs
   , unaryOperators
   ) where
 
@@ -241,6 +242,12 @@ invalidAtCurrent = currentSpan >>= \spanValue -> pure (Located spanValue Invalid
 unaryOperators :: [SymbolKind]
 unaryOperators = [SymBang, SymMinus, SymAmpersand, SymTilde, SymStar]
 
+{-| The two-character symbols that open an expression as a reference to a
+    prefixed operand, each with the inner prefix. Between two operands the same
+    symbols are the wrapping operators. -}
+prefixPairs :: [(SymbolKind, SymbolKind)]
+prefixPairs = [(SymWrapSubtract, SymMinus), (SymWrapMultiply, SymStar)]
+
 {-| A line-leading binary symbol continues exactly when it cannot instead be
     read as a prefix expression.
 
@@ -286,7 +293,7 @@ beginsExpression kind = case kind of
       `elem` [ SymLeftParen, SymLeftBrace, SymLeftBracket, SymHash, SymAt
              , SymPipe, SymLogicalOr
              ]
-      || symbol `elem` (unaryOperators <> rangeOperators)
+      || symbol `elem` (unaryOperators <> map fst prefixPairs <> rangeOperators)
 
 isPrefixCapableBinary :: TokenKind -> Bool
 isPrefixCapableBinary kind = case kind of

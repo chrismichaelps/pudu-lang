@@ -88,3 +88,7 @@ require native private-mode observation and persistent replay of prior private i
 Resolved Grill Log: every Windows step that links the complete adapter also compiles
 [[Pudu Webview Windows Control]], and the window harness step checks window controls as well as
 geometry.
+
+## Run concurrency (#1321)
+
+The workflow holds one concurrency group per pull request, so a new push cancels the run of the commit it replaces. Runs for `dev` and `main` keep their own group and are not cancelled.

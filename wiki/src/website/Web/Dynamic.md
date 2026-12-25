@@ -24,9 +24,10 @@ graph into every cold start.
 `/packages/search`, and `/packages/suggest` answer from the snapshot with GitHub laid over it, and
 `/@owner/repo`, `/@owner/repo/releases`, and `/@owner` answer for packages the build has not seen
 (they arrive through the platform fallback because no static file exists). A path without `@` stays
-missing. Package answers carry `public, max-age=0, s-maxage=120, stale-while-revalidate=86400` when
-GitHub contributed and `s-maxage=30, stale-while-revalidate=600` when only the snapshot did; a
-missing package is cached 60 s so a new publication is not hidden for long.
+missing. Package answers carry `LIVE_CACHE` (`public, max-age=0, s-maxage=300, stale-while-revalidate=86400`) when
+GitHub contributed and `SNAPSHOT_CACHE` (`public, max-age=0, s-maxage=60, stale-while-revalidate=600`) when
+only the snapshot did; a missing package carries `MISSING_CACHE` (`public, max-age=0, s-maxage=60`), so a
+new publication is not hidden for long.
 
 Resolved Grill Log: the CDN absorbs reader traffic and revalidates in the background, so a function
 instance asks GitHub at most once per freshness window; an arbitrary `@owner/repo` never causes a

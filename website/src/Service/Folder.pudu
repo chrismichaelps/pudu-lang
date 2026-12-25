@@ -1,0 +1,42 @@
+module Service.Folder
+
+import Std.Io as Io
+import Std.List as List
+import Std.Text as Text
+import Domain.Article as Articles
+
+/// The Markdown files of a directory, as they are written, in the order their
+/// names give.
+///
+/// Each file is named for its place and its address, `02-basics.md`: the number
+/// orders the files and is left out of the address, so one can move without its
+/// address changing. `prefix` opens every address, and `kept` is the directory
+/// as the repository names it. The failure is the path that could not be read.
+export fn read(directory: Str, prefix: Str, kept: Str) -> Result[Array[Articles.Source], Str] {
+  let names = match Io.list(directory) {
+    case Ok(found) => List.sorted(&found.filter(|name: Str| name.endsWith(EXTENSION)))
+    case Err(_) => { return Err(directory) }
+  }
+  if names.isEmpty() { return Err(directory) }
+  var sources: Array[Articles.Source] = []
+  for name in names {
+    let path = directory + "/" + name
+    match Io.read(path) {
+      case Ok(text) => { sources = sources.push(Articles.Source{address: prefix + slugOf(name), file: kept + name, text: text}) }
+      case Err(_) => { return Err(path) }
+    }
+  }
+  Ok(sources)
+}
+
+const EXTENSION: Str = ".md"
+
+/// A file's address: its name without the extension or the ordering number.
+fn slugOf(name: Str) -> Str {
+  let base = name.take(name.length() - EXTENSION.length())
+  let dash = base.indexOf("-")
+  if dash > 0 {
+    if let Some(_) = Text.wholeOf(base.take(dash)) { return base.drop(dash + 1) }
+  }
+  base
+}
