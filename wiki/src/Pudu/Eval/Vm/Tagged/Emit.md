@@ -95,3 +95,13 @@ it enforces is recorded in [[Eval Vm Tagged Aggregate]].
 - The emitter records the value with the name as a `Held` entry, so [[Eval Vm Tagged Call]] can check it on reuse.
 
 Resolved 2026-12-25, refs #1356.
+
+## Qualified names (#1358)
+
+- A member read `Owner.name` whose owner is a capitalized name that holds nothing, and that is not a layout name, is
+  looked up through [[Eval Vm Tagged Qualified]]. A scalar constant found there is emitted as a constant load and
+  recorded as a `Held` entry under the path.
+- A call `Owner.f(args)` inside an inlined body is lowered through [[Eval Vm Tagged Call]] under the path `Owner.f`,
+  with the same owner rule. Outside an inlined body it keeps the order described above.
+
+Resolved 2026-12-25, refs #1358.

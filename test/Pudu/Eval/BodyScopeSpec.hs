@@ -61,7 +61,35 @@ bodyScopeProperties =
       , "  acc"
       , "}"
       , "fn total() -> Int = sum(wrap(low)) + sum(wrap(helper))" ])
+  , ("body scope: a method runs with the helpers of the module that wrote it", answers "306"
+      [ "fn total() -> Int {"
+      , "  let held = Far.Held { base: 1 }"
+      , "  var i = 0"
+      , "  var acc = 0"
+      , "  while i < 3 {"
+      , "    acc = acc + held.raised() + helper(0)"
+      , "    i = i + 1"
+      , "  }"
+      , "  acc"
+      , "}" ])
+  , ("body scope: a call and a constant written after a module's name", answers "[327, 0]" $
+      looping "acc = acc + Far.viaHelper(0) + Far.STEP + helper(0)")
+  , ("body scope: a value whose name is capitalized keeps its own members", answers "[9, 0]" $
+      "const TABLE: Array[Int] = [1, 2, 3]" : looping "acc = acc + TABLE.length()")
+  , ("body scope: a failure behind a module's name is the callee's", failsAlike $
+      looping "acc = acc + Far.divided(i - 1)")
   ]
+ where
+  looping turn =
+    [ "fn total() -> Array[Int] {"
+    , "  var i = 0"
+    , "  var acc = 0"
+    , "  while i < 3 {"
+    , "    " <> turn
+    , "    i = i + 1"
+    , "  }"
+    , "  [acc, 0]"
+    , "}" ]
 
 other :: Text
 other = Text.unlines
@@ -75,15 +103,32 @@ other = Text.unlines
   , "}"
   , "fn walk(x: Float) -> Float = 1.0"
   , "export fn stepped(x: Float) -> Float = walk(x)"
+  , "export const STEP: Int = 8"
+  , "export fn divided(x: Int) -> Int = 10 / x"
+  , "export type Held = { base: Int }"
+  , "impl Held {"
+  , "  fn raised(self: &Held) -> Int { helper(self.base) }"
+  , "}"
   ]
 
 -- | The program's answer from `total`, with the VMs off and on.
 answers :: Text -> [Text] -> IO Property
-answers expected declarations = withSystemTempDirectory "pudu-body-scope" $ \root -> do
+answers expected = checked (\results -> conjoin [result === expected | result <- results])
+
+-- | The program fails, with one diagnostic whether the VMs are off or on.
+failsAlike :: [Text] -> IO Property
+failsAlike = checked $ \results ->
+  conjoin [counterexample (show results) ("E7" `Text.isInfixOf` result && result == head' results) | result <- results]
+ where
+  head' = foldr const ""
+
+checked :: ([Text] -> Property) -> [Text] -> IO Property
+checked judge declarations = withSystemTempDirectory "pudu-body-scope" $ \root -> do
   let path = root </> "Main.pudu"
   TextIO.writeFile (root </> "Other.pudu") other
   TextIO.writeFile path $ Text.unlines
     ( [ "module Main"
+      , "import Other as Far"
       , "import Other {viaHelper, viaScaled, climb, stepped}"
       , "fn helper(x: Int) -> Int = x + 100"
       , "fn scaled(x: Float) -> Float = x + 100.0" ]
@@ -97,4 +142,4 @@ answers expected declarations = withSystemTempDirectory "pudu-body-scope" $ \roo
     Nothing -> pure (counterexample (show (programDiagnostics program)) False)
     Just parsed -> do
       results <- mapM (run parsed) ["off", "on"]
-      pure (counterexample (show (programDiagnostics program)) (conjoin [shown result === expected | result <- results]))
+      pure (counterexample (show (programDiagnostics program)) (judge (map shown results)))

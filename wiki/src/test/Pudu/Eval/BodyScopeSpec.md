@@ -24,6 +24,15 @@ looked up in the module holding the loop instead of the module declaring the fun
   helper in its own module.
 - Two closures share one body and capture different functions; each call returns what its own closure captured.
 - Each property is run with the register VM on and with it off, and both runs must give the same answer.
+- A method called through a value of an imported type runs with the helpers of the module that declares it.
+- A call and a constant written after an imported module's name, `Far.viaHelper(0)` and `Far.STEP`, are read as
+  paths and give the same answer with the VM on and off.
+- A value whose name is capitalized keeps its own members, so `TABLE.length()` is a member call, not a path.
+- A failure raised inside a function called through a module's name is reported once, with the same diagnostic
+  whether the VM is off or on.
+
+Resolved 2026-12-25, refs #1358: the module name in the test is a path, not a binding, so the spec reads the
+owner in each case the rule separates.
 
 ## Failures and negative logic
 

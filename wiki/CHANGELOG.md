@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Module functions and constants called by name on the tagged engine (#1358)
+
+- A loop that calls a function through its module's name, such as `Other.scaled(i)`, or reads a constant that way, runs on the tagged VM. The module's name is no longer read as a binding that holds nothing. A function is lowered in place, and a scalar constant becomes a constant of the plan, recorded as `Held`. An owner that is itself a value, or that a built-in type shares, stays on the evaluator as before. See [[Eval Vm Tagged Qualified]], [[Eval Vm Tagged Emit]] and [[Eval Loop Tier]]. refs #1358
+
 ## Unreleased — Array callbacks run on the tagged engine (#1357)
 
 - `map`, `filter`, and `reduce` on an array of 16 or more elements, given a function literal or declaration, run as loops on the tagged VM. The callback's body is lowered in place, so a fault reports the same diagnostic, position, and call trace as a call in a loop. Other cases stay in the evaluator. See [[Eval Loop Callback]] and [[Eval Builtin Array]].

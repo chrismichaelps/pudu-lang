@@ -19,6 +19,7 @@ import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
+import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
@@ -79,6 +80,13 @@ emitExpr layout located@(Located sp expr) st = case expr of
               (c, kind) <- scalarConst value
               constant c kind st{tInlined = Held nm value : tInlined st}
             _ -> pure Nothing
+  MemberExpression (Located _ (NameExpression (owner :| []))) (Located _ field)
+    | namesOwner owner, not (Map.member owner layout) -> do
+        found <- qualifiedName owner field
+        pure $ do
+          (path, value) <- found
+          (c, kind) <- scalarConst value
+          constant c kind st{tInlined = Held path value : tInlined st}
   MemberExpression target (Located _ field) -> emitMember emitter layout sp target field st
   IndexExpression target index -> emitIndex emitter layout sp target index st
   CallExpression (Located _ (NameExpression ("Some" :| []))) [payload]
@@ -89,6 +97,10 @@ emitExpr layout located@(Located sp expr) st = case expr of
   CallExpression (Located _ (RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [])) [payload] ->
     emitVariant emitter layout owner label (Just payload) st
   RecordExpression (ModuleName ("::constructor::" :| [owner, label])) [] -> emitVariant emitter layout owner label Nothing st
+  CallExpression (Located _ (MemberExpression (Located _ (NameExpression (owner :| []))) (Located _ method))) args
+    | tInlineDepth st > 0, namesOwner owner, not (Map.member owner layout) -> do
+        found <- qualifiedName owner method
+        maybe (pure Nothing) (\(path, _) -> emitInlinedCall emitter layout sp path args st) found
   CallExpression (Located _ (MemberExpression target (Located _ method))) args ->
     emitMethodCall emitter layout sp target method args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args

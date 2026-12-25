@@ -24,6 +24,7 @@ import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
 import Pudu.Eval.Value (Closure (..), Value (..))
+import Pudu.Eval.Vm.Tagged.Qualified (namesOwner)
 import qualified Pudu.Eval.Vm.Tagged as Tagged
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block, Function (..), Parameter (..))
@@ -78,8 +79,10 @@ tryTaggedAs
   :: Span -> [Span] -> [Text] -> [Value] -> Located Block
   -> (Map.Map Text (Int, Tagged.TaggedKind) -> Evaluator (Maybe Tagged.TaggedRegion))
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
-tryTaggedAs counted identity names extra body plan = unlessRefused TaggedPlanner counted $ do
-  values <- mapM lookupName names
+tryTaggedAs counted identity reads extra body plan = unlessRefused TaggedPlanner counted $ do
+  found <- mapM lookupName reads
+  -- A capitalized name that holds nothing is the module or type a path starts with.
+  let (names, values) = unzip [(name, value) | (name, value) <- zip reads found, isJust value || not (namesOwner name)]
   classify <- Tagged.classifyValue <$> carriedSums
   case sequence values of
     Nothing -> pure Nothing

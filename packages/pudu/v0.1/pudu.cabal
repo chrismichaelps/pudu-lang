@@ -769,6 +769,7 @@ library
     Pudu.Eval.Vm.Tagged.Kind
     Pudu.Eval.Vm.Tagged.Loops
     Pudu.Eval.Vm.Tagged.Pack
+    Pudu.Eval.Vm.Tagged.Qualified
     Pudu.Eval.Vm.Tagged.Reason
     Pudu.Eval.Vm.Tagged.Run
     Pudu.Eval.Vm.Tagged.State

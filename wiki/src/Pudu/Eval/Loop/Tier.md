@@ -123,3 +123,9 @@ Resolved 2026-12-15, refs #1212.
 
 - [[Eval Loop Callback]] is layer 3. It builds the loop of `map`, `filter`, and `reduce` as syntax and gives it to `tryTagged`. The tier sequence is unchanged, and a `Nothing` from this tier leaves the call to the evaluator.
 - A called body's constants are checked by the plan cache like its inlined callees. See [[Eval Vm Tagged Call]].
+
+## Owner names (#1358)
+
+- `tryTaggedAs` drops a capitalized name that holds nothing from the bindings it reads. Such a name is the module or
+  type a path starts with, so it carries no value for the region. The names and values stay aligned. See
+  [[Eval Vm Tagged Qualified]].
