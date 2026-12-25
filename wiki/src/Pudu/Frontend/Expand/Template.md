@@ -120,7 +120,7 @@ When a `ConditionalTypeExpr` checks a type parameter bound to a generic nominal 
 
 ## Rest and reference patterns (#1267)
 
-- A tuple pattern in a template condition may hold one `..infer R`. It binds the elements that the patterns before and after it leave, and it may bind none. The split is described in [[Expand Template Rest]]. A rest of one element is compared as that element, except by a tuple pattern or `infer`.
+- A tuple pattern in a template condition may hold one `..infer R`. It binds the elements that the patterns before and after it leave, and it may bind none. The split is described in [[Expand Template Rest]]. A rest of one element is compared as that element, except by a tuple pattern or `infer`. A repeated `infer` name in a tuple pattern compares its two bound types for equality, so `(infer A, ..infer A)` matches `(Int, Int)`. See [[Expand Template Rest]].
 - A pattern `&(P)` matches a reference whose `mut` agrees with the reference's own `mut`, and then matches the referenced type against `P`.
 - An `infer` name hides a template parameter of the same name everywhere in the chosen branch, so the branch sees the inferred type.
 - `FieldOf` accepts a field whose type is a record, so lookups nest.

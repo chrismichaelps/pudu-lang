@@ -139,7 +139,7 @@ closureHelpers :: CoreType -> [(Int, CoreClosureInfo)] -> [(Text, ([Text], [Text
 closureHelpers kind entries =
   [ (aggregateNeed "drop" kind, ([aggregateNeed "drop" member | (_, info) <- entries, member <- closureCaptures info, isAggregate member],
       [ "static void " <> aggregateHelper "drop" kind <> "(pudu_box *box) {"
-      , "  if (box == NULL || --box->count != 0) return;"
+      , "  if (box == NULL || !pudu_unshare(box->count)) return;"
       , "  switch (box->fields[0].scalar) {" ]
       <> concat [ ["    case " <> number identity <> ":"]
                   <> [ "      " <> released member (capture "box" position member) | (position, member) <- captures info, ownedType member ]
@@ -276,7 +276,7 @@ helpersOf :: CoreType -> [(Text, CoreType)] -> Maybe Text -> [(Text, ([Text], [T
 helpersOf kind labelled recordName =
   [ (aggregateNeed "drop" kind, ([aggregateNeed "drop" member | member <- members, isAggregate member],
       [ "static void " <> aggregateHelper "drop" kind <> "(pudu_box *box) {"
-      , "  if (box == NULL || --box->count != 0) return;" ]
+      , "  if (box == NULL || !pudu_unshare(box->count)) return;" ]
       <> [ "  " <> released member (field index member) | (index, member) <- indexed, ownedType member ]
       <> [ "  free(box);", "}" ]))
   , (aggregateNeed "make" kind, (concat [snd (retained member "") | member <- members],
@@ -332,7 +332,7 @@ sumHelpers :: CoreType -> [CoreVariant] -> [(Text, ([Text], [Text]))]
 sumHelpers kind variants =
   [ (aggregateNeed "drop" kind, ([aggregateNeed "drop" member | member <- allMembers, isAggregate member],
       [ "static void " <> aggregateHelper "drop" kind <> "(pudu_box *box) {"
-      , "  if (box == NULL || --box->count != 0) return;"
+      , "  if (box == NULL || !pudu_unshare(box->count)) return;"
       , "  switch (box->fields[0].scalar) {" ]
       <> concat [ ["    case " <> number tag <> ":"]
                   <> [ "      " <> released member (payload "box" position member) | (position, member) <- members variant, ownedType member ]

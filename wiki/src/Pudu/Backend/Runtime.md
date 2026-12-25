@@ -200,6 +200,10 @@ bytes as before for every existing failure.
 
 The thread-local report capture hook runs before unwind. A foreign loan arms it only after native code returns. Replaying the owned report re-enters ordinary callback, thread, or process failure handling.
 
+## Share helpers (revision 26)
+
+The runtime part `share` is registered from `Pudu.Backend.Runtime.Share`, and the runtime revision advances to 26. Counts are changed through the sharing helpers described in [[Native Share Counts]].
+
 ## Referenced by
 
 [[src/Pudu/Backend/_MOC]] · [[src/Pudu/_MOC]] · [[Backend Emit]] ·

@@ -382,6 +382,10 @@ jobs:
       # Repeated bounded concurrency must keep live memory flat.
       - name: Verify bounded concurrency helpers release what they create
         run: node test/concurrent-release.mjs "$PUDU"
+      # Threads of a built program run at once, so its counts, constants and
+      # shared text are watched for races while eight threads use them.
+      - name: Verify threads of a native program share values without a race
+        run: node test/native-threads.mjs "$PUDU" --require-watch
       # Golden binary64 results across the full exponent range, exact-kernel
       # edge cases and domain refusals, compared bit for bit with the host.
       - name: Verify binary64 kernels round exactly across the full range

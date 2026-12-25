@@ -49,6 +49,10 @@ does; a map or set is comparable when every key and value is.
 
 [[Backend Emit Cell]] · [[Native Persistent Trees]] · [[Backend Runtime Array]]
 
+## Shared count checks
+
+Owned update helpers test exclusivity with `pudu_sole` on the box count instead of comparing it to 1, and release calls `pudu_unshare` ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[Native Aggregate Emission]] · [[Native Maps and Sets]] · [[src/Pudu/Backend/_MOC]]
