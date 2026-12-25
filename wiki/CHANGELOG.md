@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A kept connection says it continues when its version closes by default (#1374)
+
+- A kept connection of a version that closes by default is answered `Connection: keep-alive`, because the client otherwise waits for the close. An answer on a version whose default already keeps the connection states nothing. See [[Std Http Server]] and [[UsesHttpServerOpen]]. refs #1374
+
+## Unreleased — Written-out paths are looked up once (#1373)
+
+- A route whose pattern has no capture and no `*rest` piece is found by its written path when the router is arranged. A request for that path reads one map entry, which holds every route that takes the path, and does not take the path apart unless the chosen route captures. A path with an extra separator still goes through the tree. Measured on two routes: a written-out path 23 to 14 µs, a path with a capture 29 to 32 µs. See [[Std Http Server Route]]. refs #1373
+
 ## Unreleased — Entering a function or method costs far less (#1369)
 
 - A call to a closure that has a captured environment, a fixed layout, no `&mut` parameter, and exactly one argument per parameter, and that is not async, enters through [[Eval Call Enter]]. Its arguments are written to the body's positions, and the environment changes once on entry and once on exit. Every other call keeps the general path. Call traces, the depth limit diagnostic, `return`, `break` outside a loop, type witnesses, and restoration of the caller's frames, slots, and depth are unchanged. refs #1369
@@ -14,6 +22,7 @@ tags: [changelog]
 - `while let`, `loop`, `let ... else` and destructuring `let` are compiled. Names bound by `for`, `while let`, `let ... else` and destructuring `let` take slots in a body on slots instead of a frame per turn, through the loop field `loopTurn`; the tree walker passes `withFrame` there. See [[Eval Loop]] and [[Eval Compile Layout]]. refs #1369
 - A binary operator's function is chosen once per site: two integers are computed directly under the same checks as `combine`, and every other pair goes to `combine`. See [[Eval Compile Operation]]. refs #1369
 - Measured on an optimized build, before to after: parsing a request head 22.9 to 14.5 µs, routing a request 36.0 to 25.3 µs, a contained handler 61.2 to 38.5 µs, a message cell 8.5 to 3.7 µs. refs #1369
+- The bench service answered 11,250 requests a second before and 24,630 after with 16 kept connections, and 8,860 and 14,200 with a new connection each time (same server library, native load client). refs #1369
 
 ## Unreleased — Text draws from a glyph table and admits its rectangles together (#1371)
 

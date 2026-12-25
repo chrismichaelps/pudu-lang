@@ -225,7 +225,7 @@ fn serveWith(
 ) -> Option[Bytes] {
   match readRequest(target, connection, arrived, idleMillis, peer) {
     case Err(refusal) => {
-      let _sent = Net.sendWithin(connection, &answerBytes(&refusal, false, false), target.writeMillis)
+      let _sent = Net.sendWithin(connection, &answerBytes(&refusal, false, Some("close")), target.writeMillis)
       None
     }
     case Ok(read) => {
@@ -234,7 +234,7 @@ fn serveWith(
       // again only when it holds middleware of its own that could fail.
       let answer = if target.middleware.length() == 0 { handle(request) } else { contained(handle, request) }
       let keeping = wantsKeepAlive(&request.message, read.keeping)
-      let written = answerBytes(&answer, request.message.method == Http.Head, keeping)
+      let written = answerBytes(&answer, request.message.method == Http.Head, stated(keeping, read.keeping))
       let sent = Net.sendWithin(connection, &written, target.writeMillis)
       if keeping && Result.isOk(&sent) { Some(read.after) } else { None }
     }
@@ -252,16 +252,16 @@ fn serveWith(
 /// The length is stated here rather than left to a handler, because a response
 /// without it leaves the client reading until the connection closes: the body
 /// arrives, but only after a wait that looks like the server being slow.
-fn answerBytes(answer: &Http.Response, headOnly: Bool, keeping: Bool) -> Bytes {
+fn answerBytes(answer: &Http.Response, headOnly: Bool, connection: Option[Str]) -> Bytes {
   let code = answer.status.code
   let reason = answer.status.reason
   if reason.contains("\r") || reason.contains("\n") || code < 100 || code > 599 {
-    return answerBytes(&text(500, "invalid response status"), headOnly, keeping)
+    return answerBytes(&text(500, "invalid response status"), headOnly, connection)
   }
   var lines = [Http.renderStatusLine(&answer.status)]
   for entry in answer.headers {
     if let Err(_) = Safe.headerWritable(entry[0], entry[1]) {
-      return answerBytes(&text(500, "the response could not be written"), headOnly, keeping)
+      return answerBytes(&text(500, "the response could not be written"), headOnly, connection)
     }
     let name = entry[0].toLower()
     if name != "content-length" && name != "transfer-encoding" { lines = lines.push(entry[0] + ": " + entry[1]) }
@@ -269,9 +269,21 @@ fn answerBytes(answer: &Http.Response, headOnly: Bool, keeping: Bool) -> Bytes {
   let bodiless = code < 200 || code == 204 || code == 304
   let payload = if bodiless || code == 205 { ByteSeq.empty() } else { Http.responseBytes(answer) }
   if !bodiless { lines = lines.push("Content-Length: " + show(payload.length())) }
-  if !keeping { lines = lines.push("Connection: close") }
+  if let Some(option) = connection { lines = lines.push("Connection: " + option) }
   let head = (lines.join("\r\n") + "\r\n\r\n").toBytes()
   if headOnly { head } else { head.concat(payload) }
+}
+
+/// What the answer says of the connection: nothing when it does what the
+/// request's version does by default, since a client assumes that.
+fn stated(keeping: Bool, byDefault: Bool) -> Option[Str] {
+  if !keeping {
+    Some("close")
+  } else if byDefault {
+    None
+  } else {
+    Some("keep-alive")
+  }
 }
 
 /// Whether the connection stays open after this request: what its

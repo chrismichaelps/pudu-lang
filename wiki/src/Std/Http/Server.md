@@ -85,6 +85,11 @@ a kept-alive connection to be parsed as the next request.
   open bound to the current count, waits 50 ms and retries; 200 refusals in a row end the loop.
   _Rationale:_ a process short of descriptors recovers as connections close, and one transient refusal
   should not end the server (#1366).
+- 2026-12-25 **Q:** Tell a client of a version that closes by default when its connection is kept? **A:**
+  Yes, with `Connection: keep-alive`. Nothing is stated when the version's default already keeps the
+  connection. _Rationale:_ such a client waits for the server to close unless the answer says the
+  connection continues, so the answer states it (#1374). _Rejected:_ stating `keep-alive` on every
+  answer, which repeats what the default of the version already says.
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http Server Lambda]] · [[Std Http Server Route]] · [[Std Http Server Reply]] · [[Std Http]] · [[Std Net]] · [[architecture/STDLIB]]
 
@@ -152,7 +157,9 @@ bytes after it are not read. A refused request is answered 400 and the connectio
 An answer is built in one pass over its headers. Each header is checked by `Safe.headerWritable` and
 copied, except `Content-Length` and `Transfer-Encoding`, which the server states itself. A 1xx, 204 or
 304 answer carries no length; a 205 carries zero; any other carries the length of its payload. A HEAD
-answer sends its head only. `Connection: close` is added when the connection does not continue.
+answer sends its head only. `Connection: close` is added when the connection does not continue. A kept connection of a version
+that closes by default is answered `Connection: keep-alive`. When the version's default already keeps
+the connection, no `Connection` header is added. A refused request is answered `Connection: close`.
 
 ## Worker handler reuse
 

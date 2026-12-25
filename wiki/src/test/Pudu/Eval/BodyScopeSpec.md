@@ -42,6 +42,14 @@ owner in each case the rule separates.
 A property fails when the VM answer differs from the answer with the VM off, or when a name in an imported body
 resolves in the calling module.
 
+## Grill Log
+
+- 2026-12-25 **Q:** Why also run the programs with bodies walked by the tree walker? **A:** Entering a body
+  now has a compiled path and a walked path, and a body that the VM does not compile is walked. A run with
+  the VM off alone never reaches the walker for bodies the VM would otherwise compile, so a difference
+  between the two could go unseen. Each property is therefore checked in all three modes, and every mode
+  must give the same answer. Resolved 2026-12-25, refs #1369.
+
 ## Referenced by
 
 [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Function]] · [[src/Pudu/Eval/_MOC]]

@@ -49,7 +49,7 @@ and exact typed failures at physical line numbers.
 [[Uses Yaml Block]] compares complete scalar/list/mapping trees and checks literal/folded
 paragraphs, indentation, physical final newlines, chomping modes and malformed indentation.
 
-[[UsesHttpServerOpen]] returns exactly 12 assertions, and the protocol spec expects that exact count. It
+[[UsesHttpServerOpen]] returns exactly 14 assertions, and the protocol spec expects that exact count. It
 keeps 40 quiet connections open beyond the server's 16 starting workers while another client is answered
 within five seconds, then sends requests together and split across writes, and checks the framing of
 bodiless, HEAD, 405 and refused-header answers over a loopback socket.
@@ -66,7 +66,7 @@ bodiless, HEAD, 405 and refused-header answers over a loopback socket.
 - **Q:** Why does the Bloom filter fixture expect 12?
   **A:** Two checks were added, for distinct counting and distinct probes.
 
-- 2026-12-25 **Q:** Assert the open-connection server with its exact count? **A:** Yes, 12. _Rationale:_
+- 2026-12-25 **Q:** Assert the open-connection server with its exact count? **A:** Yes, 14. _Rationale:_
   a server that serves only its starting workers, or that frames an answer differently, changes the
   count (#1366, #1367, #1368). _Rejected:_ a positive lower bound.
 

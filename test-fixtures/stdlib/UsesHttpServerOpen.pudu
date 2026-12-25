@@ -62,6 +62,13 @@ export fn main() -> Int {
   let unasked = exchange(port, ["DELETE /one HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"])
   if unasked.contains("HTTP/1.1 405") && unasked.contains("Allow: GET, HEAD") { held = held + 1 }
 
+  // A version that closes by default is told when it is kept, and only then.
+  let older = exchange(port, ["GET /one HTTP/1.0\r\nConnection: Keep-Alive\r\n\r\nGET /one HTTP/1.0\r\n\r\n"])
+  if count(older, "first") == 2 && count(older, "Connection: keep-alive") == 1 && count(older, "Connection: close") == 1 {
+    held = held + 1
+  }
+  if !together.contains("Connection: keep-alive") { held = held + 1 }
+
   // A header that would begin another is replaced by a failure.
   let broken = exchange(port, ["GET /broken HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"])
   if broken.contains("HTTP/1.1 500") && !broken.contains("X-Bad") { held = held + 1 }

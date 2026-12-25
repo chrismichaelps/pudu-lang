@@ -162,7 +162,7 @@ testProtocolEvaluation = do
         or split across writes, and the framing of each kind of answer. -}
     , counterexample
         "a server keeps many connections open and answers every request on one"
-        (servingOpen === Just "12")
+        (servingOpen === Just "14")
     {-| That a client bounds what a request may cost and where it may go: an
         address the network trusts is refused unless the caller named it, and
         refused again at every redirect rather than only at the first, since a

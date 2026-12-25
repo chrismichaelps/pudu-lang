@@ -167,10 +167,13 @@ type Place = {
   remaining: Array[Int]
 }
 
-/// The routes of a router with their patterns taken apart once.
+/// The routes of a router with their patterns taken apart once, and the routes
+/// that take each path a pattern writes out in full.
 type Arranged = {
   places: Array[Place],
+  written: Map[Str, Array[Int]],
   patterns: Array[Array[Str]],
+  capturing: Array[Bool],
   routes: Array[Route],
   fallback: Handler
 }
@@ -185,7 +188,29 @@ fn arranged(target: &Router) -> Arranged {
     places = placed(places, &pieces, patterns.length())
     patterns = patterns.push(pieces)
   }
-  Arranged{places: places, patterns: patterns, routes: target.routes, fallback: target.fallback}
+  var written: Array[(Str, Array[Int])] = []
+  var capturing: Array[Bool] = []
+  for pieces in patterns {
+    let takes = captures(&pieces)
+    capturing = capturing.push(takes)
+    if !takes { written = written.push(("/" + pieces.join("/"), matching(&places, &pieces))) }
+  }
+  Arranged {
+    places: places,
+    written: mapOf(written),
+    patterns: patterns,
+    capturing: capturing,
+    routes: target.routes,
+    fallback: target.fallback
+  }
+}
+
+/// Whether a pattern takes any piece from the path.
+fn captures(pattern: &Array[Str]) -> Bool {
+  for piece in pattern {
+    if piece.startsWith(":") || piece.startsWith("*") { return true }
+  }
+  false
 }
 
 /// The tree with one more route in it. What a pattern holds after `*rest` is
@@ -199,12 +224,12 @@ fn placed(tree: Array[Place], pieces: &Array[Str], route: Int) -> Array[Place] {
       places[at] = Place{..here, remaining: here.remaining.push(route)}
       return places
     }
-    let captures = piece.startsWith(":")
-    match if captures { here.capture } else { here.literals.get(piece) } {
+    let capturing = piece.startsWith(":")
+    match if capturing { here.capture } else { here.literals.get(piece) } {
       case Some(next) => { at = next }
       case None => {
         let next = places.length()
-        places[at] = if captures {
+        places[at] = if capturing {
           Place{..here, capture: Some(next)}
         } else {
           Place{..here, literals: here.literals.insert(piece, next)}
@@ -308,13 +333,25 @@ export fn dispatching(target: &Router) -> Handler {
 /// since a client may ask for the head of anything it may get, and the server
 /// leaves the body out of what it sends.
 fn answered(held: &Arranged, request: Request) -> Http.Response {
-  let given = piecesOf(request.path)
-  let found = matching(&held.places, &given)
+  let (found, given) = match held.written.get(request.path) {
+    case Some(routes) => (routes, [])
+    case None => {
+      let pieces = piecesOf(request.path)
+      (matching(&held.places, &pieces), pieces)
+    }
+  }
   let method = request.message.method
   var chosen = firstFor(held, &found, &method)
   if Option.isNone(&chosen) && method == Http.Head { chosen = firstFor(held, &found, &Http.Get) }
   if let Some(first) = chosen {
-    let params = capturedBy(&held.patterns[first], &given)
+    // A path written out in full was not taken apart to find its routes.
+    let params = if !held.capturing[first] {
+      mapOf([])
+    } else if given.isEmpty() {
+      capturedBy(&held.patterns[first], &piecesOf(request.path))
+    } else {
+      capturedBy(&held.patterns[first], &given)
+    }
     return held.routes[first].handler(withParams(&request, params))
   }
   if found.length() > 0 { methodNotAllowed(held, &found) } else { held.fallback(request) }
