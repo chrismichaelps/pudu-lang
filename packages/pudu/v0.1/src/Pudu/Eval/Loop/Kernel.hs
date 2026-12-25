@@ -12,7 +12,7 @@ import GHC.IOArray (IOArray, newIOArray, unsafeReadIOArray, unsafeWriteIOArray)
 import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, descend, expectBool, integerKindAt
-  , inDeclaredRecord, lookupLocal, lookupModule, lookupName, tally, updateExisting )
+  , inDeclaredRecord, lookupLocal, lookupModule, lookupName, passing, tally, updateExisting )
 import Pudu.Diagnostic (Call (..), withCall)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
 import Pudu.Eval.Loop.Step (Step, finallyStep, liftStep, runStep, stopStep, stoppedStep)
@@ -361,7 +361,7 @@ closedCallee offset (Located _ (NameExpression (name :| []))) arity = do
                 invoke spanValue slots env values =
                   bindResult (action env (tally "closure call" >>
                     if envDepth env > callLimit
-                      then descend (Just spanValue) >> pure UnitValue
+                      then passing name (Just spanValue) (descend (Just spanValue)) >> pure UnitValue
                       else pure UnitValue)) $ \_ -> do
                         liftStep (install slots offset values)
                         finallyStep (stoppedStep (called name spanValue) (code slots env))
