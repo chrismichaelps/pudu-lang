@@ -15,6 +15,23 @@ tags: [changelog]
 - A binary operator's function is chosen once per site: two integers are computed directly under the same checks as `combine`, and every other pair goes to `combine`. See [[Eval Compile Operation]]. refs #1369
 - Measured on an optimized build, before to after: parsing a request head 22.9 to 14.5 µs, routing a request 36.0 to 25.3 µs, a contained handler 61.2 to 38.5 µs, a message cell 8.5 to 3.7 µs. refs #1369
 
+## Unreleased — Text draws from a glyph table and admits its rectangles together (#1371)
+
+- `Std.Ui.Text` reads each glyph's rectangles from the constant `GLYPH_BLOCKS` instead of decoding the bitmap column by column on every draw. `draw` admits a text's rectangles with one `Canvas.fillAll`, in the same order as a `fill` per rectangle. Lines and glyph cells wholly outside a window are skipped before they are read, and `measure` splits the text at newlines. 116 characters went from 27 ms to 4 ms per draw, with the same display list. See [[Std Ui Text]] and [[Std Ui Canvas]]. refs #1371
+- `Std.Ui.Canvas.fillAll(target, areas, color)` admits many rectangles of one color with one validation of the canvas. Since 0.1.6. See [[Std Ui Canvas]]. refs #1371
+
+## Unreleased — Canvas repaint copies the surface once (#1370)
+
+- `Canvas.repaint` gathers the rows of every damaged region as runs ordered by where they begin and copies the earlier surface once, instead of splicing each region into a fresh copy. Overlapping regions come from one display list, so their shared bytes are equal, and a later run contributes only the bytes not yet written. Four small regions on a 1280 by 800 surface went from 8.4 ms to 2.2 ms per repaint. See [[Std Ui Canvas]] and [[Uses Ui Canvas]]. refs #1370
+- `Uses Ui Canvas` adds a repaint check over repeated, nested, and out-of-order regions that share bytes, and now returns 44 held assertions. See [[Uses Ui Canvas]]. refs #1370
+
+## Unreleased — Quiet connections no longer hold up the HTTP server (#1366, #1367, #1368)
+
+- A server starts `workers` threads and starts another whenever every started thread holds a connection, up to `connections` open at once (1024 by default). `Server.withConnections` sets that bound, and `withWorkers` sets it with the starting count. The `server.openConnections` setting (1..65536) configures it for applications. A kept connection's idle wait shrinks as the server fills. With 16 idle connections the next client's answer went from 29,987 ms to 2 ms; 900 open connections use 302 MiB. See [[Std Http Server]] and [[Std App]]. refs #1366
+- A refused accept lowers the open bound, waits 50 ms and retries, up to 200 refusals in a row. See [[Std Http Server]]. refs #1366
+- Bytes that arrive after a request begin the next one, so pipelined requests and requests split across writes are answered in order. `Std.Net.Read.untilAfter` reads a delimiter from bytes already received, and `Std.Http.Message.parseHeadVersion` reads a head and its protocol version in one pass. Each answer is built in one pass over its headers. See [[Std Net Bounded Read]], [[Std Http Message]] and [[UsesHttpServerOpen]]. refs #1367
+- A `HEAD` request with no `HEAD` route is answered by the `GET` route without its body. A 405 names the methods the path answers in `Allow`. See [[Std Http Server Route]]. refs #1368
+
 ## Unreleased — A WebSocket frame is unmasked in one pass (#1365)
 
 - `bytesJoin(parts: Array[Bytes]) -> Bytes` copies every part once into one run. `bytesXor(value: Bytes, key: Bytes) -> Bytes` combines each byte with the key's byte at the same place, the key repeating; an empty key answers the bytes themselves. Both are native kernels. See [[Eval Buffer]] and [[Native Builtin Kernels]]. refs #1365

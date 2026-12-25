@@ -42,6 +42,7 @@ testProtocolEvaluation = do
   messaged <- runEntry "test-fixtures/stdlib/UsesHttpMessageReplyAll.pudu"
   protocol <- runEntry "test-fixtures/stdlib/UsesHttp.pudu"
   serving <- runEntry "test-fixtures/stdlib/UsesHttpServer.pudu"
+  servingOpen <- runEntry "test-fixtures/stdlib/UsesHttpServerOpen.pudu"
   fetched <- runEntry "test-fixtures/stdlib/UsesHttpClient.pudu"
   secured <- runEntry "test-fixtures/stdlib/UsesTls.pudu"
   lasting <- runEntry "test-fixtures/stdlib/UsesSocket.pudu"
@@ -157,6 +158,11 @@ testProtocolEvaluation = do
     , counterexample
         "a server routes, wraps, and answers over a connection"
         (serving === Just "39")
+    {-| Quiet connections beyond the starting workers, requests sent together
+        or split across writes, and the framing of each kind of answer. -}
+    , counterexample
+        "a server keeps many connections open and answers every request on one"
+        (servingOpen === Just "12")
     {-| That a client bounds what a request may cost and where it may go: an
         address the network trusts is refused unless the caller named it, and
         refused again at every redirect rather than only at the first, since a
