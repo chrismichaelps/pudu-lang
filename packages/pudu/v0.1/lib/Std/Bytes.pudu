@@ -194,23 +194,7 @@ export fn concat(left: &Bytes, right: &Bytes) -> Bytes { left.concat(*right) }
 /// Bytes.join(&[header, body, trailer])
 /// ```
 export fn join(parts: &Array[Bytes]) -> Bytes {
-  if parts.length() == 0 {
-    let none: Array[UInt8] = []
-    bytesOf(none)
-  } else {
-    var level = *parts
-    while level.length() > 1 {
-      var next: Array[Bytes] = []
-      var index = 0
-      while index + 1 < level.length() {
-        next = next.push(level[index].concat(level[index + 1]))
-        index = index + 2
-      }
-      if index < level.length() { next = next.push(level[index]) }
-      level = next
-    }
-    level[0]
-  }
+  bytesJoin(*parts)
 }
 
 /// A sequence repeated, or nothing repeated when the count is not positive.
@@ -298,16 +282,7 @@ export fn endsWith(source: &Bytes, suffix: &Bytes) -> Bool { source.endsWith(*su
 /// Bytes.length(&Bytes.xorWith(&a, &b))  // the shorter of the two lengths
 /// ```
 export fn xorWith(left: &Bytes, right: &Bytes) -> Bytes {
-  let size = if left.length() < right.length() { left.length() } else { right.length() }
-  var octets: Array[UInt8] = []
-  var index = 0
-  while index < size {
-    let a = Option.unwrapOr(left.at(index), 0u8)
-    let b = Option.unwrapOr(right.at(index), 0u8)
-    octets = octets.push(a ^ b)
-    index = index + 1
-  }
-  bytesOf(octets)
+  if left.length() < right.length() { bytesXor(*left, *right) } else { bytesXor(left.take(right.length()), *right) }
 }
 
 /// A sequence in reverse. This copies.

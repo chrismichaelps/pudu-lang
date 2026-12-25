@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A WebSocket frame is unmasked in one pass (#1365)
+
+- `bytesJoin(parts: Array[Bytes]) -> Bytes` copies every part once into one run. `bytesXor(value: Bytes, key: Bytes) -> Bytes` combines each byte with the key's byte at the same place, the key repeating; an empty key answers the bytes themselves. Both are native kernels. See [[Eval Buffer]] and [[Native Builtin Kernels]]. refs #1365
+- `Std.Bytes.join` and `Std.Bytes.xorWith` use the two builtins.
+- `Std.Http.WebSocket.applyMask` and `Std.Http.Server.Socket.decode` unmask with `bytesXor`. Before, each eight bytes copied the whole frame: a 1 MiB frame took 5,054 ms and a 64 KiB frame 58 ms. Socket's own `unmasked` function is removed. refs #1365
+- `Std.Html.Buffer.renderToBytes`, `renderCompactToBytes` and checked assembly gather the parts and join them once. Checked assembly still answers `CopyFailed` and `LengthMismatch` as before. refs #1365
+
 ## Unreleased — Entering a loop costs a few of its turns (#1363)
 
 - A loop entered many times over one array packs that array once. The tagged VM keeps the packed items of the last 8 arrays of 32 or more items per run, found by identity, and reuses them for an input the region never writes. The kept items take at most 64 MiB together. See [[Eval Vm Tagged Inputs]] and [[Eval Vm Tagged Pack]].

@@ -34,6 +34,7 @@ Resolved Grill Log: the `KernelUrlEncode` name is one closed kernel, so lowering
   **A:** A test needs only to know whether a match exists, while the capture form also reports the slots. Keeping them apart lets the test path skip slot bookkeeping.
 - **Q:** Why does the all-matches kernel exist beside the capture-slot kernel?
   **A:** `KernelRegexFindAllSlots` answers the slots of every non-overlapping match in one array, so a find-all does not re-read the subject once per match.
+- **Q:** Are `KernelBytesJoin` and `KernelBytesXor` separate from the buffer kernels? **A:** They are named kernels of their own, with the same first-class and direct-call forms as the rest. (2026-12-25, refs #1365).
 
 ## Referenced by
 
