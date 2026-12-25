@@ -18,7 +18,7 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting, envEffects, envVm, envVmRun)
 import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed

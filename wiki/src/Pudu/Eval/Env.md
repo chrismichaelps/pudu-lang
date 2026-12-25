@@ -25,6 +25,8 @@ The exported signatures are the module header's export list; [[Evaluator]] is th
 
 ### Governance
 
+- The state types live in [[Eval State]]: `Env` holds what a call or a block changes, and `Fixed` holds what a run settles once. This module keeps the operations on them and re-exports the types. Fixed fields are read through their accessors and changed only through `changeFixed`.
+
 - A function literal's capture is **narrowed to what it can reach**. Module scope — every frame that
   was on the stack when the program's declarations finished loading, recorded as `envModuleDepth` —
   is kept whole and by reference, because a name in it may be looked up by a key no syntax spells and

@@ -59,6 +59,7 @@ tags: [moc, module]
 - [[Eval Value]] — runtime values, and the total order the keyed collections are held in.
 - [[Eval Foreign]] — the call into a library written elsewhere, and every check made before the value leaves.
 - [[Eval Env]] — environment frames, control unwinding, and abort diagnostics.
+- [[Eval State]] — the types of the evaluation state, split into the per-call `Env` and the per-run `Fixed`.
 - [[Eval Match]] — total pattern matching against values.
 - [[Eval Operator]] — unary, binary, member, index, and `?` semantics.
 - [[Eval Place]] — storing into a variable, a field, an element, or `*r`, and handing a `&mut` loan back.

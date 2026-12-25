@@ -496,6 +496,7 @@ library
     Pudu.Eval.DeclaredOwner
     Pudu.Eval.Install
     Pudu.Eval.Env
+    Pudu.Eval.State
     Pudu.Eval.Drop
     Pudu.Eval.Frozen
     Pudu.Eval.Foreign

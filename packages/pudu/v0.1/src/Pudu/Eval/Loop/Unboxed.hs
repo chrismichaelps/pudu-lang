@@ -35,7 +35,8 @@ import Pudu.Diagnostic.Arithmetic
   , overflowMessage
   )
 import Pudu.Eval.Env
-  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName, within )
+  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName, within, envTally
+  )
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Engine (Allowance (..), runCalls, runLoop, startingAllowance, stepLimitFault)
@@ -660,6 +661,7 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
     else case (closureSelf closure, closureWitnesses closure, functionAsync fn, functionBody fn, traverse (platformIntValue . snd) bindings) of
       (Nothing, [], False, Just (Located bodySpan body), Just argInts)
         | length params == length argInts
+        , closureCallsItself closure
         , hasSelfCall fnName body -> do
             let paramNames = map (locatedValue . parameterName) params
                 layout = Map.fromList (zip paramNames [0 ..])

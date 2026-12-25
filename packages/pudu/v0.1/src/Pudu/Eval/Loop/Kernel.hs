@@ -12,7 +12,8 @@ import GHC.IOArray (IOArray, newIOArray, unsafeReadIOArray, unsafeWriteIOArray)
 import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, descend, expectBool, integerKindAt
-  , inDeclaredRecord, lookupLocal, lookupModule, lookupName, passing, tally, updateExisting )
+  , inDeclaredRecord, lookupLocal, lookupModule, lookupName, passing, tally, updateExisting, envRecordFields, envEffects
+  )
 import Pudu.Diagnostic (Call (..), withCall)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
 import Pudu.Eval.Loop.Step (Step, finallyStep, liftStep, runStep, stopStep, stoppedStep)

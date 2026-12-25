@@ -44,7 +44,7 @@ import Pudu.Eval.Env
   , registerOwnedValue
   , transferTemporaryDrops
   , withTemporaryDrops
-  , updateExisting
+  , updateExisting, Fixed (..), changeFixed
   )
 import Pudu.Eval.Runtime (withRuntimeEnv)
 import Pudu.Eval.Compile (Walker (..), blockIntroducesBindings, compileBody)
@@ -112,9 +112,9 @@ runCounted counters (Evaluator action) = do
   vm <- lookupEnv "PUDU_VM"
   run <- newUnique
   withRuntime $ \env ->
-    outcomeOf <$> action env
-      { envEffects = True, envTally = counters, envCompiledBodies = bodies
-      , envVm = vm /= Just "off", envVmRun = Just run }
+    outcomeOf <$> action (changeFixed (\fixed -> fixed
+      { fixedEffects = True, fixedTally = counters, fixedCompiledBodies = bodies
+      , fixedVm = vm /= Just "off", fixedVmRun = Just run }) env)
 
 {-| Run an evaluation, choosing whether the program may reach the world.
 
@@ -124,7 +124,7 @@ runCounted counters (Evaluator action) = do
     nobody asked for. -}
 runWithEffects :: Bool -> Evaluator Value -> IO EvalOutcome
 runWithEffects effects (Evaluator action) =
-  withRuntime $ \env -> outcomeOf <$> action env{envEffects = effects}
+  withRuntime $ \env -> outcomeOf <$> action (changeFixed (\fixed -> fixed{fixedEffects = effects}) env)
 
 {-| Allocate one resource set for a run and close it on every exit path.
 

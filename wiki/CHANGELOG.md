@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Calls copy only what a call changes (#1350)
+
+- The evaluation state is split into a per-call record and a per-run record. A call copies only the fields it changes, and a call no longer walks its body to learn whether it calls itself. See [[Eval State]] and [[Eval Env]].
+
 ## Unreleased — A failure names the calls it passed through (#1336)
 
 - A run-time failure in the interpreter lists the calls it passed through, innermost first, ending with the program's entry. The list keeps 24 innermost and 8 outermost calls and a count of the rest, so a runaway recursion reports in constant space. Nothing is recorded while calls succeed. See [[Diagnostic Calls]] and [[Eval Env]].

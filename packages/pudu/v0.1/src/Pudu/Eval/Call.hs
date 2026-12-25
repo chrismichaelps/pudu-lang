@@ -89,7 +89,6 @@ import Pudu.Eval.Env
   , releaseChild
   , transferTemporaryDrops
   , withTemporaryDrops
-  , Env (envCallbackAncestry, envPlace)
   , Eval (..)
   , Evaluator (..)
   , abortAt
@@ -101,7 +100,7 @@ import Pudu.Eval.Env
   , passing
   , unwind
   , Unwind (..)
-  , withFrame
+  , withFrame, envPlace, Fixed (..), changeFixed
   )
 import Pudu.Eval.Loop
   ( firstBound
@@ -598,7 +597,7 @@ callSpawnThread apply spanValue arguments = case arguments of
           slot <- newEmptyMVar
           let Evaluator body = apply spanValue action []
           threadId <- forkIO $ do
-            outcome <- try (body env{envCallbackAncestry = Set.empty}) :: IO (Either SomeException (Eval Value))
+            outcome <- try (body (changeFixed (\fixed -> fixed{fixedCallbackAncestry = Set.empty}) env)) :: IO (Either SomeException (Eval Value))
             putMVar slot (reported outcome)
           token <- threadRegister concurrent threadId slot
           pure (Done (VariantValue "Ok" [intOf (fromIntegral token)]) env)
@@ -630,7 +629,7 @@ callAttempt builtin failed apply spanValue arguments = case arguments of
           (Just "a compile-time constant is folded while the compiler runs, so it cannot run an action apart")
       else Evaluator $ \env -> do
         let Evaluator body = apply spanValue action []
-        outcome <- try (body env{envCallbackAncestry = Set.empty}) :: IO (Either SomeException (Eval Value))
+        outcome <- try (body (changeFixed (\fixed -> fixed{fixedCallbackAncestry = Set.empty}) env)) :: IO (Either SomeException (Eval Value))
         let place = case outcome of
               Right (Aborted stop) -> envPlace env stop
               _ -> ""

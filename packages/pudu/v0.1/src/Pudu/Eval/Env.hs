@@ -1,6 +1,30 @@
 {-| @Eval.Env.Module — owns evaluation state and abort diagnostics -}
 module Pudu.Eval.Env
   ( Env (..)
+  , Fixed (..)
+  , changeFixed
+  , envAudioStreamStore
+  , envCallbackAncestry
+  , envCallbackStore
+  , envChildStore
+  , envCompiledBodies
+  , envConcurrentStore
+  , envDesktopStore
+  , envDropValue
+  , envEffects
+  , envForeignStore
+  , envHandleStore
+  , envIntegerKinds
+  , envMethods
+  , envNativeCallbacks
+  , envPlace
+  , envRecordFields
+  , envSocketStore
+  , envTally
+  , envTlsStore
+  , envVariantOwners
+  , envVm
+  , envVmRun
   , Evaluator (..)
   , Eval (..)
   , Unwind (..)
@@ -107,6 +131,7 @@ import Pudu.Diagnostic
 import Pudu.Diagnostic.Evaluation (callDepthCode, callDepthHelp, callDepthMessage)
 import Pudu.Eval.Render (valueKind)
 import Pudu.Eval.Socket (SocketStore)
+import Pudu.Eval.State
 import Pudu.Eval.Tls (TlsStore)
 import Pudu.Eval.Frame (frameAssign, frameBind, frameLookup, frameSnapshot)
 import Pudu.Eval.Value (Captured (..), Frame (..), Value (..))
@@ -114,87 +139,14 @@ import Pudu.Foreign.Callback.Native (NativeCallbackCache)
 import Pudu.Foreign.CallbackStore (CallbackKey, CallbackStore)
 import Pudu.Foreign.Ownership (ForeignStore)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
-import GHC.IOArray (IOArray, newIOArray, unsafeReadIOArray, unsafeWriteIOArray)
+import GHC.IOArray (newIOArray, unsafeReadIOArray, unsafeWriteIOArray)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Control.Monad (foldM, forM_, when)
 import Data.Maybe (listToMaybe)
-import Data.Unique (Unique)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Ownership (ownedBinderKind)
 import Pudu.Source (Span)
-
-{-| @Eval.Env — name-keyed frames, innermost first -}
-data Env = Env
-  { envFrames :: ![Frame]
-  , envFrameCount :: !Int
-  , envMethods :: !(Map Text Value)
-  , envVariantOwners :: !(Map Text Text)
-  {-| Each record type's fields, and each record-payload variant's, in the
-      order the declaration lists them. A record value holds its fields in
-      this order whatever order the literal wrote them in, so equality,
-      ordering and rendering see one shape per value. -}
-  , envRecordFields :: !(Map Text [Text])
-  , envIntegerKinds :: !(Map Span Text)
-  {-| Where to tally the work, when someone asked to see it.
-
-      `Nothing` is the ordinary case and costs one comparison. A tally is not
-      free, and a program that nobody asked to explain should not pay for the
-      explanation. -}
-  , envTally :: !(Maybe (IORef (Map Text Int)))
-  {-| How many frames at the bottom of the stack belong to the program rather
-      than to a call.
-
-      Everything below this line is module scope: the root's declarations, each
-      dependency's, and the built-ins. A name in one of them may be looked up by
-      a key the source never spells — an implementation's `Owner.advance`, found
-      from the type of a value the loop is holding — so those frames are kept
-      whole by anything that narrows the stack. Everything above the line was
-      pushed by a call or a block and holds only names somebody wrote. -}
-  , envModuleDepth :: !Int
-  , envDepth :: !Int
-  , envScopes :: ![[Value]]
-  , envEffects :: !Bool
-  {-| Whether pure loop regions may run on the register VMs. Off, every loop
-      runs in the evaluator, the reference the VMs are held to. -}
-  , envVm :: !Bool
-  {-| This run's identity for caches that live across loop entries, such as
-      the tagged VM's plans. `Nothing` keeps nothing between entries. -}
-  , envVmRun :: !(Maybe Unique)
-  {-| Function bodies compiled to closures, by the span of the body, when this
-      run compiles them. `Nothing` runs every body through the tree walker,
-      which is what compile-time evaluation and every other run does. -}
-  , envCompiledBodies :: !(Maybe (IORef (Map Span (Evaluator Value))))
-  {-| The slots of the compiled body now running, which its code reads and
-      writes by position. Each call sets its own and restores its caller's. -}
-  , envSlots :: !(Maybe (IOArray Int Value))
-  {-| Where a failure happened, as text for the program to report. Empty in a
-      run that was given no sources to resolve positions with. -}
-  , envPlace :: !(Diagnostic -> Text)
-  , envHandleStore :: !HandleStore
-  , envChildStore :: !ChildStore
-  , envSocketStore :: !SocketStore
-  , envTlsStore :: !TlsStore
-  , envConcurrentStore :: !ConcurrentStore
-  , envDesktopStore :: !DesktopStore
-  , envAudioStreamStore :: !AudioStreamStore
-  , envForeignStore :: !ForeignStore
-  , envCallbackAncestry :: !(Set CallbackKey)
-  , envNativeCallbacks :: !NativeCallbackCache
-  , envCallbackStore :: !(CallbackStore Value Diagnostic)
-  {-| How a value that needs drop is dropped, once the program implements
-      `Drop`. `Nothing` keeps every scope free of drop bookkeeping. -}
-  , envDropValue :: !(Maybe (Value -> Evaluator ()))
-  {-| What each open scope owns, innermost first, newest entry first. -}
-  , envDropScopes :: ![IORef [Held]]
-  {-| Temporary operand scopes, innermost first. A call clears only its own
-      operands when it hands them to a validated callee. -}
-  , envTemporaryDrops :: ![IORef [Held]]
-  }
-
-{-| An owned binding of a scope: a name read from the scope's frame when it
-    ends, or the value of an earlier binding the same name shadowed. -}
-data Held = HeldName !Text | HeldValue !Value
 
 currentHandleStore :: Evaluator HandleStore
 currentHandleStore = Evaluator $ \env -> pure (Done (envHandleStore env) env)
@@ -259,81 +211,6 @@ releaseChild child =
 insideScope :: Evaluator Bool
 insideScope = Evaluator $ \env -> pure (Done (not (null (envScopes env))) env)
 
-{-| @Eval.Unwind — a control transfer in flight.
-
-    `return`, `break`, and `continue` are not values, so they travel as an
-    unwind that the construct owning them catches: a call catches a return, a
-    loop catches a break or a continue. This is what makes a `return` inside a
-    nested block leave its function instead of becoming that block's value.
-
-    A break and a continue carry the label they were written with, if any. A
-    loop catches one addressed to it — by name, or by being the innermost when
-    no name was given — and lets every other one keep travelling outward, which
-    is exactly how leaving a loop from inside a nested one works. A break also
-    carries the value the loop it leaves will produce; a break that named none
-    carries unit. -}
-data Unwind
-  = ReturnUnwind !Value
-  | BreakUnwind !(Maybe Text) !Value
-  | ContinueUnwind !(Maybe Text)
-  deriving stock (Eq, Show)
-
-{-| Evaluation produces a value, transfers control, or aborts with one runtime
-    diagnostic; there is no partial state to inspect afterwards. -}
-data Eval a
-  = Done !a !Env
-  | Unwound !Unwind !Env
-  | Aborted !Diagnostic
-
-{-| @Eval.Evaluator — evaluation threaded through the environment, over `IO`.
-
-    Evaluation performs effects: a program reads a file, writes to its output,
-    and asks its environment questions. Running over `IO` is what lets it,
-    rather than a second interpreter existing beside this one for the effectful
-    half of the language.
-
-    Compile-time evaluation runs the same interpreter with `envEffects` off, so
-    a constant that tried to read a file is refused at the boundary rather than
-    quietly performing the read while the compiler runs. -}
-newtype Evaluator a = Evaluator (Env -> IO (Eval a))
-
-instance Functor Evaluator where
-  {-# INLINE fmap #-}
-  fmap transform (Evaluator action) =
-    Evaluator $ \env -> do
-      outcome <- action env
-      pure $ case outcome of
-        Done value next -> Done (transform value) next
-        Unwound transfer next -> Unwound transfer next
-        Aborted stop -> Aborted stop
-
-instance Applicative Evaluator where
-  {-# INLINE pure #-}
-  {-# INLINE (<*>) #-}
-  pure value = Evaluator $ \env -> pure (Done value env)
-  Evaluator leftAction <*> Evaluator rightAction =
-    Evaluator $ \env -> do
-      left <- leftAction env
-      case left of
-        Aborted stop -> pure (Aborted stop)
-        Unwound transfer next -> pure (Unwound transfer next)
-        Done transform afterLeft -> do
-          right <- rightAction afterLeft
-          pure $ case right of
-            Aborted stop -> Aborted stop
-            Unwound transfer next -> Unwound transfer next
-            Done value afterRight -> Done (transform value) afterRight
-
-instance Monad Evaluator where
-  {-# INLINE (>>=) #-}
-  Evaluator action >>= continue =
-    Evaluator $ \env -> do
-      outcome <- action env
-      case outcome of
-        Aborted stop -> pure (Aborted stop)
-        Unwound transfer next -> pure (Unwound transfer next)
-        Done value next -> let Evaluator continued = continue value in continued next
-
 {-| Run an effect, when the environment admits effects at all.
 
     Compile-time evaluation does not: a constant is folded while the compiler
@@ -358,10 +235,10 @@ effectsAdmitted = Evaluator $ \env -> pure (Done (envEffects env) env)
 withoutEffects :: Evaluator a -> Evaluator a
 withoutEffects (Evaluator action) =
   Evaluator $ \env -> do
-    outcome <- action env{envEffects = False}
+    outcome <- action (changeFixed (\fixed -> fixed{fixedEffects = False}) env)
     pure $ case outcome of
-      Done value next -> Done value next{envEffects = envEffects env}
-      Unwound transfer next -> Unwound transfer next{envEffects = envEffects env}
+      Done value next -> Done value (changeFixed (\fixed -> fixed{fixedEffects = envEffects env}) next)
+      Unwound transfer next -> Unwound transfer (changeFixed (\fixed -> fixed{fixedEffects = envEffects env}) next)
       Aborted stop -> Aborted stop
 
 {-| Start a control transfer. It travels outward until a construct catches it. -}
@@ -395,34 +272,36 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
   Env
     { envFrames = [MapFrame Map.empty]
     , envFrameCount = 1
-    , envMethods = Map.empty
-    , envVariantOwners = Map.empty
-    , envRecordFields = Map.empty
-    , envIntegerKinds = Map.empty
-    , envTally = Nothing
     , envModuleDepth = 0
     , envDepth = 0
     , envScopes = []
-    , envEffects = True
-    , envVm = True
-    , envVmRun = Nothing
-    , envCompiledBodies = Nothing
     , envSlots = Nothing
-    , envPlace = const ""
-    , envHandleStore = handles
-    , envChildStore = children
-    , envSocketStore = sockets
-    , envTlsStore = secured
-    , envConcurrentStore = concurrent
-    , envDesktopStore = desktop
-    , envAudioStreamStore = audioStreams
-    , envForeignStore = foreignStore
-    , envCallbackAncestry = Set.empty
-    , envNativeCallbacks = nativeCallbacks
-    , envCallbackStore = callbackStore
-    , envDropValue = Nothing
     , envDropScopes = []
     , envTemporaryDrops = []
+    , envFixed = Fixed
+        { fixedMethods = Map.empty
+        , fixedVariantOwners = Map.empty
+        , fixedRecordFields = Map.empty
+        , fixedIntegerKinds = Map.empty
+        , fixedTally = Nothing
+        , fixedEffects = True
+        , fixedVm = True
+        , fixedVmRun = Nothing
+        , fixedCompiledBodies = Nothing
+        , fixedPlace = const ""
+        , fixedHandleStore = handles
+        , fixedChildStore = children
+        , fixedSocketStore = sockets
+        , fixedTlsStore = secured
+        , fixedConcurrentStore = concurrent
+        , fixedDesktopStore = desktop
+        , fixedAudioStreamStore = audioStreams
+        , fixedForeignStore = foreignStore
+        , fixedCallbackAncestry = Set.empty
+        , fixedNativeCallbacks = nativeCallbacks
+        , fixedCallbackStore = callbackStore
+        , fixedDropValue = Nothing
+        }
     }
 
 bind :: Text -> Value -> Evaluator ()
@@ -613,7 +492,7 @@ lookupMethod name = Evaluator $ \env -> pure (Done (Map.lookup selected (envMeth
 {-| Record an implementation's method, where every module can reach it. -}
 bindMethod :: Text -> Value -> Evaluator ()
 bindMethod name value =
-  Evaluator $ \env -> pure (Done () env{envMethods = Map.insert name value (envMethods env)})
+  Evaluator $ \env -> pure (Done () (changeFixed (\fixed -> fixed{fixedMethods = Map.insert name value (fixedMethods fixed)}) env))
 
 {-| Every implementation the program has so far.
 
@@ -631,7 +510,7 @@ currentMethods = Evaluator $ \env -> pure (Done (envMethods env) env)
     environment its body reads names in. -}
 replaceMethods :: Map Text Value -> Evaluator ()
 replaceMethods methods =
-  Evaluator $ \env -> pure (Done () env{envMethods = methods})
+  Evaluator $ \env -> pure (Done () (changeFixed (\fixed -> fixed{fixedMethods = methods}) env))
 
 {-| Record which sum a variant belongs to.
 
@@ -642,7 +521,7 @@ replaceMethods methods =
 recordVariantOwner :: Text -> Text -> Evaluator ()
 recordVariantOwner variant owner =
   Evaluator $ \env ->
-    pure (Done () env{envVariantOwners = Map.insert variant owner (envVariantOwners env)})
+    pure (Done () (changeFixed (\fixed -> fixed{fixedVariantOwners = Map.insert variant owner (fixedVariantOwners fixed)}) env))
 
 {-| What inference settled on for the literal written at this span.
 
@@ -669,11 +548,11 @@ withTally :: Evaluator a -> Evaluator (a, Map Text Int)
 withTally (Evaluator action) =
   Evaluator $ \env -> do
     counters <- newIORef Map.empty
-    outcome <- action env{envTally = Just counters}
+    outcome <- action (changeFixed (\fixed -> fixed{fixedTally = Just counters}) env)
     collected <- readIORef counters
     pure $ case outcome of
-      Done value next -> Done (value, collected) next{envTally = envTally env}
-      Unwound transfer next -> Unwound transfer next{envTally = envTally env}
+      Done value next -> Done (value, collected) (changeFixed (\fixed -> fixed{fixedTally = envTally env}) next)
+      Unwound transfer next -> Unwound transfer (changeFixed (\fixed -> fixed{fixedTally = envTally env}) next)
       {-| An abort carries a diagnostic and no environment, so there is nothing
           to restore and nothing to count. Leaving it out made this a crash
           rather than the diagnostic the reader was owed. -}
@@ -681,11 +560,11 @@ withTally (Evaluator action) =
 
 withIntegerKinds :: Map Span Text -> Evaluator ()
 withIntegerKinds kinds =
-  Evaluator $ \env -> pure (Done () env{envIntegerKinds = kinds})
+  Evaluator $ \env -> pure (Done () (changeFixed (\fixed -> fixed{fixedIntegerKinds = kinds}) env))
 
 {-| Run drops at the end of every scope from here on. -}
 installDrops :: (Value -> Evaluator ()) -> Evaluator ()
-installDrops release = Evaluator $ \env -> pure (Done () env{envDropValue = Just release})
+installDrops release = Evaluator $ \env -> pure (Done () (changeFixed (\fixed -> fixed{fixedDropValue = Just release}) env))
 
 dropping :: Evaluator Bool
 dropping = Evaluator $ \env -> pure (Done (maybe False (const True) (envDropValue env)) env)
@@ -874,7 +753,7 @@ integerKindAt spanValue =
 recordFieldOrder :: Text -> [Text] -> Evaluator ()
 recordFieldOrder owner fields =
   Evaluator $ \env ->
-    pure (Done () env{envRecordFields = Map.insert owner fields (envRecordFields env)})
+    pure (Done () (changeFixed (\fixed -> fixed{fixedRecordFields = Map.insert owner fields (fixedRecordFields fixed)}) env))
 
 declaredFieldOrder :: Text -> Evaluator (Maybe [Text])
 declaredFieldOrder owner =

@@ -43,7 +43,7 @@ import Pudu.Eval.Env
   , Evaluator (..)
   , bind
   , abortAt
-  , lookupName
+  , lookupName, Fixed (..), changeFixed
   )
 import Pudu.Eval.Drop (dropValue, implementsDropAnywhere)
 import Pudu.Eval.Frozen (Frozen, freeze, thaw)
@@ -132,7 +132,7 @@ evaluateProgramEntryPlaced
   -> IO EvalOutcome
 evaluateProgramEntryPlaced place folded integerKinds dependencies entryName moduleValue =
   runCounted Nothing $ do
-    Evaluator (\env -> pure (Done () env{envPlace = place}))
+    Evaluator (\env -> pure (Done () (changeFixed (\fixed -> fixed{fixedPlace = place}) env)))
     programEntry folded integerKinds dependencies entryName moduleValue
 
 {-| The same, and what running it cost.
@@ -209,7 +209,7 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
   installed <- currentMethods
   when (implementsDropAnywhere installed) $ do
     installDrops (dropValue callNeeds)
-    Evaluator (\env -> pure (Done () env{envCompiledBodies = Nothing}))
+    Evaluator (\env -> pure (Done () (changeFixed (\fixed -> fixed{fixedCompiledBodies = Nothing}) env)))
   found <- lookupName entryName
   case found of
     Just (FunctionValue closure) -> do
@@ -226,13 +226,13 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
 evaluateInteractiveBlock
   :: Bool -> Map.Map Span Text -> [(Text, Module)] -> Module -> Located Block -> Evaluator Value
 evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue block = do
-  Evaluator $ \env -> pure (Done () env
-    { envIntegerKinds = Map.union integerKinds (envIntegerKinds env) })
+  Evaluator $ \env -> pure (Done ()
+    (changeFixed (\fixed -> fixed{fixedIntegerKinds = Map.union integerKinds (fixedIntegerKinds fixed)}) env))
   unless reuseDeclarations $ do
     locals <- currentFrame
-    Evaluator $ \env -> pure (Done () env
-      { envFrames = [MapFrame Map.empty], envFrameCount = 1, envMethods = Map.empty, envVariantOwners = Map.empty
-      , envRecordFields = Map.empty })
+    Evaluator $ \env -> pure (Done ()
+      (changeFixed (\fixed -> fixed{fixedMethods = Map.empty, fixedVariantOwners = Map.empty, fixedRecordFields = Map.empty})
+        env{envFrames = [MapFrame Map.empty], envFrameCount = 1}))
     builtins <- linkDependencies dependencies
     pushFrame builtins
     pushFrame Map.empty
