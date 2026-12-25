@@ -118,3 +118,8 @@ Resolved 2026-12-15, refs #1212.
 
 - `tryTaggedFunction` asks for the plan in the scope where the closure was declared, not in the caller's scope.
 - A kept plan is reused only when each recorded nested name still means the same body in its own scope. See [[Eval Vm Tagged Call]].
+
+## Whole-array callbacks (#1357)
+
+- [[Eval Loop Callback]] is layer 3. It builds the loop of `map`, `filter`, and `reduce` as syntax and gives it to `tryTagged`. The tier sequence is unchanged, and a `Nothing` from this tier leaves the call to the evaluator.
+- A called body's constants are checked by the plan cache like its inlined callees. See [[Eval Vm Tagged Call]].

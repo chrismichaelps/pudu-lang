@@ -88,3 +88,10 @@ it enforces is recorded in [[Eval Vm Tagged Aggregate]].
 ## Comparisons of variants (#1354)
 
 - A binary operator whose two operands join to a kind that `comparesByBits` accepts is emitted by the arithmetic layer, which lowers `==` and `!=` to VARIANT_EQ (71). Operands of different kinds that do not join take no lowering.
+
+## Constants of called bodies (#1356)
+
+- A name read from a called body's declaring scope is emitted as a constant load of its value, not as a register read, when [[Eval Vm Tagged State]] `tScoped` is set and the value is a `Bool`, an integer of 64 bits or fewer, a 64-bit `Float`, or a text.
+- The emitter records the value with the name as a `Held` entry, so [[Eval Vm Tagged Call]] can check it on reuse.
+
+Resolved 2026-12-25, refs #1356.

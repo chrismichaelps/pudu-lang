@@ -5,6 +5,7 @@ module Pudu.Eval.Vm.Tagged.Run (executeTaggedFunction, executeTaggedRegion) wher
 
 import Data.Int (Int32)
 import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
 import Data.Text (Text)
 import Data.Word (Word8)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
@@ -15,7 +16,7 @@ import Pudu.Diagnostic.Arithmetic
   ( CheckedOperation (..), divideByZeroCode, divideByZeroMessage, overflowCode, overflowHelp, overflowMessage
   , negativeShiftHelp, negativeShiftMessage, shiftCode, wideShiftHelp, wideShiftMessage )
 import Pudu.Eval.Env (Env, Eval, Evaluator (..), abortAt, envCarriedSums, within)
-import Pudu.Eval.Value (Value)
+import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Engine (Allowance (..), runTagged, startingAllowance, stepLimitFault)
 import Pudu.Eval.Vm.Tagged.Isa
   ( faultDivideByZero, faultIndex, faultOutOfMemory, faultOverflowAdd, faultOverflowDivide, faultOverflowMultiply
@@ -39,7 +40,7 @@ arenaCeiling = 1024 * 1024 * 1024
     until it ends, unless it is folding, where the allowance is the limit. -}
 executeTaggedRegion
   :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) [(Text, Value)]))
-executeTaggedRegion region env initial limited = attempt (startingAllowance limited initial) (firstArena region)
+executeTaggedRegion region env initial limited = attempt (startingAllowance limited initial) (firstArena region initial)
  where
   sums = envCarriedSums env
   regCount = max 1 (max (length initial) (trRegCount region))
@@ -66,7 +67,7 @@ executeTaggedRegion region env initial limited = attempt (startingAllowance limi
 executeTaggedFunction
   :: TaggedRegion -> TaggedKind -> Int -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) Value))
 executeTaggedFunction region kind maxFrames env args limited =
-  attempt (startingAllowance limited args) (firstArena region) (min firstFrames maxFrames)
+  attempt (startingAllowance limited args) (firstArena region args) (min firstFrames maxFrames)
  where
   sums = envCarriedSums env
   stride = max 1 (trRegCount region)
@@ -89,8 +90,16 @@ executeTaggedFunction region kind maxFrames env args limited =
 firstFrames :: Int
 firstFrames = 64
 
-firstArena :: TaggedRegion -> Int
-firstArena region = if trNeedsArena region then arenaStart else 64
+{-| Room for twice the longest array the region is given: one that builds an
+    array of that length then does not run again for want of room. -}
+firstArena :: TaggedRegion -> [Value] -> Int
+firstArena region given
+  | trNeedsArena region = min arenaCeiling (maximum (arenaStart : map room given))
+  | otherwise = 64
+ where
+  room value = case value of
+    ArrayValue items -> 2 * slotBytes * Seq.length items
+    _ -> 0
 
 -- | How one run ended: its answer, a fault the program reports, or a want of room or time.
 data Outcome a = Finished a | Faulted Int Int32 | NeedsArena | NeedsFrames | NeedsTime Int

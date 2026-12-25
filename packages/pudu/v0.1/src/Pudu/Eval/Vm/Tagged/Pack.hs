@@ -64,7 +64,7 @@ pokeConst :: Ptr Word8 -> Int -> TaggedConst -> IO ()
 pokeConst base idx c = case c of
   CBool b -> pokeCopied Map.empty slot (BoolValue b)
   CInt i -> pokeCopied Map.empty slot (IntValue PlatformSigned (toInteger i))
-  CFloat d -> pokeCopied Map.empty slot (FloatValue Float64Width d)
+  CFloat bits -> pokeCopied Map.empty slot (FloatValue Float64Width (castWord64ToDouble bits))
   CStr _ -> pure ()
   CArray _ -> pure ()
  where
@@ -74,7 +74,7 @@ constToValue :: TaggedConst -> Value
 constToValue c = case c of
   CBool b -> BoolValue b
   CInt i -> IntValue PlatformSigned (toInteger i)
-  CFloat d -> FloatValue Float64Width d
+  CFloat bits -> FloatValue Float64Width (castWord64ToDouble bits)
   CStr txt -> StrValue txt
   CArray cs -> ArrayValue (Seq.fromList (map constToValue cs))
 

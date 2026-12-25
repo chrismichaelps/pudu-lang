@@ -121,3 +121,12 @@ Resolved 2026-12-14, refs #1212.
 ## Lowered call trace (#1336)
 
 `faultToEval` reads each fault site from `trSpans` together with its calls, and runs the report inside `within`, so the calls of a body lowered in place appear in the diagnostic.
+
+## Arena size from the arrays given (#1356)
+
+- A region that takes memory starts with room for twice the longest array it is given, so a loop that builds an array as long as its input does not run again for want of room. The 1 MiB start applies when that is larger.
+- The growth rule above is unchanged: an out-of-memory fault still doubles the arena and runs the region again, up to the 1 GiB cap.
+
+Resolved 2026-12-25, refs #1356.
+
+- **Q:** Why size the first arena from the arrays and not only double after a fault? **A:** A loop that builds an array of the input's length always faults once and runs twice. Starting at twice the longest input removes that rerun for the common case, and the rerun still covers any larger need.

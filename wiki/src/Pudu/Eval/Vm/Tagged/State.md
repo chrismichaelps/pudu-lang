@@ -123,3 +123,10 @@ and still be safe to copy when no other name reads it directly.
 
 - The planner state holds the scope in which the body being lowered was declared, so the body's names resolve there and not in the calling loop's scope.
 - Each inlined entry keeps the names its body calls, so the reuse check can test them in their own scope. See [[Eval Vm Tagged Call]].
+
+## Declaring scope of constants (#1356)
+
+- `tScoped` records whether the body being lowered has a declaring scope of its own. Constants are read from a called body only when it does.
+- `Inlined` entries carry a `Held` form for each constant. The `Held` form stores the name and the value the plan read, and `inlinedStill` checks it on reuse. See [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-25, refs #1356.

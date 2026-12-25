@@ -13,6 +13,7 @@ module Pudu.Eval.Vm.Tagged.Call
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
+import Data.Maybe (isJust)
 import Data.Word (Word16)
 import Pudu.Diagnostic (Call (..))
 import Pudu.Eval.DeclaredOwner (declaredOwner)
@@ -20,7 +21,7 @@ import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMeth
 import Pudu.Eval.Place (exclusiveParameters)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sameScalar)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (emitVariant)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -72,6 +73,7 @@ bodySpan = fmap locatedSpan . functionBody . closureFunction
 inlinedStill :: [Inlined] -> Evaluator Bool
 inlinedStill inlined = and <$> mapM holds inlined
  where
+  holds (Held name value) = maybe False (sameScalar value) <$> lookupName name
   holds (Inlined reached expected within) = do
     found <- case reached of
       ByName name -> lookupName name
@@ -161,12 +163,13 @@ inline em sp closure pairs st
   shared = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
   pinned = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
   enter self returnDst cur =
-    (pin pinned (borrow shared cur)){tSelf = self, tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []
+    (pin pinned (borrow shared cur)){tSelf = self, tScoped = tScoped st || isJust (closureCaptured closure), tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []
       , tWithin = Call (closureName closure) (Just sp) : tWithin st}
   leave cur =
     cur
       { tInlineDepth = tInlineDepth st
       , tSelf = tSelf st
+      , tScoped = tScoped st
       , tWithin = tWithin st
       , tAllowCtrl = tAllowCtrl st
       , tReturnDst = tReturnDst st

@@ -7,6 +7,7 @@ module Pudu.Eval.Loop.Tier
   ( LoopTier (..)
   , ranOn
   , tryTagged
+  , tryTaggedAs
   , tryTaggedFunction
   , tryUnboxed
   , whenVm
@@ -26,6 +27,7 @@ import Pudu.Eval.Value (Closure (..), Value (..))
 import qualified Pudu.Eval.Vm.Tagged as Tagged
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block, Function (..), Parameter (..))
+import Pudu.Source (Span)
 
 -- | Where one entry of a loop ran.
 data LoopTier = MachineWordVm | TaggedVm | TaggedVmFunction | BoxedKernel | TreeWalker
@@ -68,14 +70,22 @@ tryUnboxed names region orElse = do
 tryTagged
   :: [Text] -> [Value] -> Located Block -> (Map.Map Text (Int, Tagged.TaggedKind) -> Evaluator (Maybe Tagged.TaggedRegion))
   -> Evaluator (Maybe (Evaluator (Maybe Value)))
-tryTagged names extra body plan = unlessRefused TaggedPlanner (locatedSpan body) $ do
+tryTagged names extra body = tryTaggedAs (locatedSpan body) [locatedSpan body] names extra body
+
+{-| The same, for a region that is not identified by its body alone: refusals
+    are counted against `counted`, and plans are kept under `identity`. -}
+tryTaggedAs
+  :: Span -> [Span] -> [Text] -> [Value] -> Located Block
+  -> (Map.Map Text (Int, Tagged.TaggedKind) -> Evaluator (Maybe Tagged.TaggedRegion))
+  -> Evaluator (Maybe (Evaluator (Maybe Value)))
+tryTaggedAs counted identity names extra body plan = unlessRefused TaggedPlanner counted $ do
   values <- mapM lookupName names
   classify <- Tagged.classifyValue <$> carriedSums
   case sequence values of
     Nothing -> pure Nothing
     Just initial -> case (traverse classify initial, traverse classify extra) of
       (Just kinds, Just extraKinds) -> do
-        planned <- cachedPlan (locatedSpan body) (kinds ++ extraKinds) (plan (Map.fromList (zip names (zip [0 ..] kinds))))
+        planned <- cachedPlan identity (kinds ++ extraKinds) (plan (Map.fromList (zip names (zip [0 ..] kinds))))
         case planned of
           Nothing -> declined (map (,True) names)
           Just region -> writable (Tagged.taggedWrittenNames region) (runTagged region (initial ++ extra))
@@ -102,7 +112,7 @@ tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalli
     , Just kinds <- traverse (Tagged.classifyValue (envCarriedSums env)) args ->
         let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $ do
               planned <- withCaptured (closureCaptured closure) $
-                cachedPlan bodySpan kinds (Tagged.planTaggedFunction name bodySpan (zip names kinds) body)
+                cachedPlan [bodySpan] kinds (Tagged.planTaggedFunction (isJust (closureCaptured closure)) name bodySpan (zip names kinds) body)
               case planned of
                 Just region | Just kind <- Tagged.taggedResult region -> runFunction region kind args
                 _ -> pure Nothing

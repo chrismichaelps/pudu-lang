@@ -44,6 +44,7 @@ import Data.Word (Word16, Word64, Word8)
 import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
+import Pudu.Eval.Value (Value)
 import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
@@ -60,7 +61,8 @@ type Emitted = (Word16, TaggedKind, TState)
 
 data TaggedConst
   = CInt !Int64
-  | CFloat !Double
+  | CFloat !Word64
+  -- ^ A 64-bit float by its bits, so two zeros stay two constants.
   | CBool !Bool
   | CStr !Text
   | CArray ![TaggedConst]
@@ -97,13 +99,16 @@ data TState = TState
   , tPinned :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
   , tInlined :: ![Inlined]
+  , tScoped :: !Bool
+  -- ^ Whether the body being lowered has a declaring scope, whose scalars no loop changes.
   , tSelf :: !(Maybe SelfCall)
   , tCallSites :: ![CallSite]
   }
 
 {-| A called name a plan lowered in place: the span of the body it found, and
-    the names that body was found to call, read where the body was declared. -}
-data Inlined = Inlined !Reached !(Maybe Span) ![Inlined]
+    the names that body was found to read, each in the body's own scope.
+    `Held` is a scalar the body reads, planned as the constant it was. -}
+data Inlined = Inlined !Reached !(Maybe Span) ![Inlined] | Held !Text !Value
 
 -- | How a called body was reached: by a name in scope, or by a method's key.
 data Reached = ByName !Text | ByMethod !Text
@@ -171,6 +176,7 @@ initTState outer baseRegs =
     , tPinned = Set.empty
     , tChecks = Map.empty
     , tInlined = []
+    , tScoped = False
     , tSelf = Nothing
     , tCallSites = []
     }

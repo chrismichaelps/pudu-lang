@@ -14,9 +14,9 @@ import Pudu.Eval.Vm.Tagged (TaggedKind, TaggedRegion, taggedPlanHolds)
 import Pudu.Source (Span)
 import System.IO.Unsafe (unsafePerformIO)
 
-{-| A loop body, the kinds of what it is entered with, and whether the call
+{-| What a region stands for, as the spans that identify it, the kinds of what it is entered with, and whether the call
     depth already stops inlining, which changes what plans. -}
-data Key = Key !Span ![TaggedKind] !Bool
+data Key = Key ![Span] ![TaggedKind] !Bool
   deriving stock (Eq, Ord)
 
 {-| The planners whose refusals are kept. The tagged planner's answer also
@@ -41,7 +41,7 @@ store = unsafePerformIO (newIORef Nothing)
 {-| The plan for `body` entered with `kinds`: kept from an earlier entry while
     every name it inlined still holds the same function, else made by `plan`
     and kept. -}
-cachedPlan :: Span -> [TaggedKind] -> Evaluator (Maybe TaggedRegion) -> Evaluator (Maybe TaggedRegion)
+cachedPlan :: [Span] -> [TaggedKind] -> Evaluator (Maybe TaggedRegion) -> Evaluator (Maybe TaggedRegion)
 cachedPlan body kinds (Evaluator plan) = Evaluator $ \env -> case envVmRun env of
   Nothing -> plan env
   Just run -> do

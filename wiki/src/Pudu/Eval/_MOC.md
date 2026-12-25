@@ -86,6 +86,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 
 - [[Eval Loop Kernel]] — complete pure regions, proven MultiMap calls and closed module functions.
 - [[Eval Loop Plan Cache]] — per-run cache of tagged plans and planner refusals, with inlined callee revalidation (#1212).
+- [[Eval Loop Callback]] — whole-array `map`, `filter`, and `reduce` lowered as loops on the tagged VM, declined to the evaluator otherwise (#1357).
 - [[Eval Loop Tier]] — tier sequence that chooses the machine-word VM, the tagged VM, or the boxed kernel (#1212).
 - [[Eval Vm Engine]] — the one module that calls the three register engines in C, with allowances and the stop word (#1325).
 - [[Eval Vm Tagged]] — facade of the tagged VM region planners and public surface (#1212).

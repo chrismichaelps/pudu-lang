@@ -273,6 +273,17 @@ corpus =
       , "var t = 0", "for i in 0..{N} { t = t + area(&figures[i % 3]) }"
       ]
       "t"
+  , Shape "constants and captured values in called bodies"
+      ["const SCALE: Int = 7", "fn scaled(x: Int) -> Int { x * SCALE }"]
+      [ "let k = 3", "let f = fn(x: Int) -> Int { x + k }"
+      , "var t = 0", "for i in 0..{N} { t = t + scaled(i) + f(i) }"
+      ]
+      "t"
+  , Shape "map, filter and reduce over scalars" []
+      [ "let k = 3", "var xs: Array[Int] = []", "for i in 0..{N} { xs = xs.push(i) }"
+      , "let t = xs.map(fn(x: Int) -> Int { x * k }).filter(fn(x: Int) -> Bool { x % 2 == 0 }).reduce(fn(a: Int, x: Int) -> Int { a + x }, 0)"
+      ]
+      "t"
   , Shape "bytes read by position" []
       [ "let data = \"a,b,c\".toBytes()", "var t = 0", "var i = 0"
       , "while i < {N} {"

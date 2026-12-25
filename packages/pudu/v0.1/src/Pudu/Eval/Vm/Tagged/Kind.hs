@@ -7,6 +7,7 @@ module Pudu.Eval.Vm.Tagged.Kind
   , TaggedKind (..)
   , classifyValue
   , comparesByBits
+  , sameScalar
   , intSpec
   , isCopiedKind
   , isFlatKind
@@ -26,6 +27,7 @@ import qualified Data.Map.Strict as Map
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Word (Word16)
+import GHC.Float (castDoubleToWord64)
 import Pudu.Eval.Value (OrdValue (..), Value (..))
 import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (..), integerKindFits, integerKindOf)
@@ -139,6 +141,13 @@ isCopiedKind kind = case kind of
   KindOption payload -> payload == KindPending || isFlatKind payload
   KindSum _ _ -> True
   _ -> isFlatKind kind
+
+{-| Whether two scalars are one constant. Floats compare by their bits, since
+    two zeros are equal and still answer differently. -}
+sameScalar :: Value -> Value -> Bool
+sameScalar left right = case (left, right) of
+  (FloatValue wide a, FloatValue wide' b) -> wide == wide' && castDoubleToWord64 a == castDoubleToWord64 b
+  _ -> left == right
 
 {-| Kinds whose variants are equal exactly when their tags and payload words are.
     A float is not: two zeros differ in bits and one not-a-number does not equal itself. -}

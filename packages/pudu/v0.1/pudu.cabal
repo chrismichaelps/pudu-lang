@@ -751,6 +751,7 @@ library
     Pudu.Runtime.Broadphase
     Pudu.Eval.Builtin.Lanes
     Pudu.Eval.MultiMap
+    Pudu.Eval.Loop.Callback
     Pudu.Eval.Loop.Kernel
     Pudu.Eval.Loop.PlanCache
     Pudu.Eval.Loop.Tier

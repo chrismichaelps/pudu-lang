@@ -23,6 +23,8 @@ vmCoverageProperties =
   , ("vm coverage: declared sums match the evaluator", conjoin <$> mapM agrees sums)
   , ("vm coverage: bytes read by position match the evaluator", conjoin <$> mapM agrees bytesRead)
   , ("vm coverage: options and sums compare as the evaluator compares them", conjoin <$> mapM agrees comparisons)
+  , ("vm coverage: scalars a called body reads from its own scope match the evaluator", conjoin <$> mapM agrees scoped)
+  , ("vm coverage: map, filter and reduce match the evaluator", conjoin <$> mapM agrees wholes)
   , ("vm coverage: integer-keyed maps match the evaluator", agrees maps)
   , ("vm coverage: records match the evaluator", agrees records)
   , ("vm coverage: arrays that start empty match the evaluator", agrees arrays)
@@ -83,6 +85,50 @@ comparisons =
  where
   start = ["var acc = 0", "var i = 0"]
   over body = ["while i < 9 { " <> body <> "\n i = i + 1 }"]
+
+{-| Constants of the module and values a function captured. The last three
+    hand one loop functions of one body that captured different values. -}
+scoped :: [Program]
+scoped =
+  [ (constants, start <> over "t = t + scaled(i)", "t")
+  , (constants, start <> over "if named(i) == NAME { t = t + 1 }", "t")
+  , (constants, start <> over "t = t + down(i)", "t")
+  , ([], start <> ["let k = 3", "let f = fn(x: Int) -> Int { x * k }"] <> over "t = t + f(i)", "t")
+  , ([adder], start <> ["for k in 0..4 { let f = adder(k * 10)\n for i in 0..9 { t = t + f(i) } }"], "t")
+  , ( ["fn over(d: Float) -> fn(Float) -> Float { fn(x: Float) -> Float { x / d } }"]
+    , ["var t = 0.0", "for d in [0.0, -0.0, 0.0] { let f = over(d)\n for i in 0..3 { t = f(1.0) } }"], "t")
+  , ([adder], start <> ["let xs = (0..20).toArray()", "for k in 0..4 { for x in xs.map(adder(k)) { t = t * 3 % 1000003 + x } }"], "t")
+  ]
+ where
+  start = ["var t = 0"]
+  over body = ["for i in 0..9 { " <> body <> " }"]
+  adder = "fn adder(k: Int) -> fn(Int) -> Int { fn(x: Int) -> Int { x + k } }"
+  constants =
+    [ "const SCALE: Int = 7", "const NAME: Str = \"odd\""
+    , "fn scaled(x: Int) -> Int { x * SCALE }"
+    , "fn named(x: Int) -> Str { if x % 2 == 0 { \"even\" } else { NAME } }"
+    , "fn down(x: Int) -> Int { if x < SCALE { x } else { down(x - SCALE) + SCALE } }"
+    ]
+
+-- | Whole-array methods, with answers of other kinds than their items, and their faults.
+wholes :: [Program]
+wholes =
+  [ ([], items, "xs.map(fn(x: Int) -> Int { x * 2 })")
+  , ([], items, "xs.map(fn(x: Int) -> Float { if x % 2 == 0 { return 0.5 }\n 1.5 })")
+  , ([], items, "xs.map(fn(x: Int) -> Option[Int] { if x > 9 { Some(x) } else { None } })")
+  , ([], items, "xs.map(fn(x: Int) -> Str { if x > 9 { \"high\" } else { \"low\" } }).join(\"\")")
+  , ([], items, "xs.map(fn(x: Int) -> (Int, Bool) { (x, x > 3) })")
+  , ([], items, "xs.filter(fn(x: Int) -> Bool { x % 3 == 0 })")
+  , ([], items, "xs.filter(fn(x: Int) -> Bool { x > 100 })")
+  , ([], items, "xs.reduce(fn(a: Int, x: Int) -> Int { a * 31 % 1009 + x }, 7)")
+  , ([], items, "xs.map(fn(x: Int) -> Int { x * x }).filter(fn(x: Int) -> Bool { x > 50 }).reduce(fn(a: Int, x: Int) -> Int { a + x }, 0)")
+  , (["fn half(x: Int) -> Int { 100 / (x - 12) }"], items, "xs.map(half)")
+  , ([], items, "xs.reduce(fn(a: Int, x: Int) -> Int { a * 1000003 + 1 }, 7)")
+  , ([], ["let ws = [\"a\", \"bb\", \"a\", \"bb\", \"a\", \"bb\", \"a\", \"bb\", \"a\", \"bb\", \"a\", \"bb\", \"a\", \"bb\", \"a\", \"bb\", \"a\"]"], "ws.map(fn(w: Str) -> Int { w.length() })")
+  , ([], ["var seen: Array[Array[Int]] = []", "for n in 14..19 { seen = seen.push((0..n).toArray().map(fn(x: Int) -> Int { x + n })) }"], "seen")
+  ]
+ where
+  items = ["let xs = (0..20).toArray()"]
 
 shapes :: [Text]
 shapes =

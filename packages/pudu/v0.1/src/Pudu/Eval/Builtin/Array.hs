@@ -30,6 +30,7 @@ import Pudu.Eval.Array
   , arraySlice
   )
 import Pudu.Eval.Env (Evaluator (..), abortAt)
+import Pudu.Eval.Loop.Callback (filterWhole, mapWhole, reduceWhole)
 import Pudu.Eval.Sort (sortWith)
 import Pudu.Eval.Value (ArrayMethod (..), Closure (..), Value (..), intOf)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -124,19 +125,20 @@ callArrayMethod apply spanValue method receiver arguments = case method of
   ArrayMap -> case arguments of
     [closureValue] -> case receiver of
       ArrayValue elements ->
-        ArrayValue <$> traverse (apply spanValue closureValue . (: [])) elements
+        whole (mapWhole spanValue closureValue receiver)
+          (ArrayValue <$> traverse (apply spanValue closureValue . (: [])) elements)
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "map" 1
   ArrayFilter -> case arguments of
     [closureValue] -> case receiver of
-      ArrayValue elements -> do
+      ArrayValue elements -> whole (filterWhole spanValue closureValue receiver) $ do
         kept <- foldM (keepAccepted closureValue) Seq.empty elements
         pure (ArrayValue kept)
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "filter" 1
   ArrayReduce -> case arguments of
     [closureValue, initial] -> case receiver of
-      ArrayValue elements ->
+      ArrayValue elements -> whole (reduceWhole spanValue closureValue initial receiver) $
         foldM (\acc element -> apply spanValue closureValue [acc, element]) initial elements
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "reduce" 2
@@ -150,6 +152,8 @@ callArrayMethod apply spanValue method receiver arguments = case method of
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "sortBy" 1
  where
+  whole attempt callEach = attempt >>= maybe callEach pure
+
   fastSortPlatformInts :: Value -> Seq.Seq Value -> Maybe (Seq.Seq Value)
   fastSortPlatformInts (FunctionValue closure) elements = do
     desc <- directIntComparator closure

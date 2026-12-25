@@ -8,6 +8,7 @@ module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import GHC.Float (castDoubleToWord64)
 import Pudu.Eval.Env (Evaluator, integerKindAt, lookupName)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Value (..))
@@ -36,22 +37,25 @@ constant c kind st = (\(r, st1) -> (r, kind, st1)) <$> tConst c st
 -- | A literal's constant and kind, for literals that fit one slot.
 literalConst :: Located Expression -> Evaluator (Maybe (TaggedConst, TaggedKind))
 literalConst (Located sp expr) = case expr of
-  LiteralExpression (Tree.BoolValue b) -> pure (Just (CBool b, KindBool))
-  LiteralExpression (Tree.StringValue txt) -> pure (Just (CStr txt, KindStr))
+  LiteralExpression (Tree.BoolValue b) -> pure (scalarConst (BoolValue b))
+  LiteralExpression (Tree.StringValue txt) -> pure (scalarConst (StrValue txt))
   LiteralExpression (Tree.FloatValue raw) -> pure $ case parseFloatLiteral raw of
-    Just ParsedFloat{parsedFloatFits = True, parsedFloatWidth = Float64Width, parsedFloatValue = d} -> Just (CFloat d, KindFloat)
+    Just ParsedFloat{parsedFloatFits = True, parsedFloatWidth = Float64Width, parsedFloatValue = d} -> scalarConst (FloatValue Float64Width d)
     _ -> Nothing
-  LiteralExpression (Tree.ResolvedInteger kind n) -> pure (intConst kind n)
+  LiteralExpression (Tree.ResolvedInteger kind n) -> pure (scalarConst (IntValue kind n))
   LiteralExpression lit@(Tree.IntegerValue _) -> do
     selected <- integerKindAt sp
-    pure $ case integerLiteralValue selected lit of
-      IntValue kind n -> intConst kind n
-      _ -> Nothing
+    pure (scalarConst (integerLiteralValue selected lit))
   _ -> pure Nothing
- where
-  intConst kind n
-    | Just _ <- intSpec kind, integerKindFits kind n = Just (CInt (fromInteger n), KindInt kind)
-    | otherwise = Nothing
+
+-- | A scalar value as a constant, for values that fit one slot.
+scalarConst :: Value -> Maybe (TaggedConst, TaggedKind)
+scalarConst value = case value of
+  BoolValue b -> Just (CBool b, KindBool)
+  StrValue text -> Just (CStr text, KindStr)
+  FloatValue Float64Width d -> Just (CFloat (castDoubleToWord64 d), KindFloat)
+  IntValue kind n | Just _ <- intSpec kind, integerKindFits kind n -> Just (CInt (fromInteger n), KindInt kind)
+  _ -> Nothing
 
 emitExpr :: Layout -> Located Expression -> TState -> Evaluator (Maybe Emitted)
 emitExpr layout located@(Located sp expr) st = case expr of
@@ -71,6 +75,9 @@ emitExpr layout located@(Located sp expr) st = case expr of
           found <- lookupName nm
           case found of
             Just (SumValue owner label []) -> emitVariant emitter layout owner label Nothing st
+            Just value | tScoped st -> pure $ do
+              (c, kind) <- scalarConst value
+              constant c kind st{tInlined = Held nm value : tInlined st}
             _ -> pure Nothing
   MemberExpression target (Located _ field) -> emitMember emitter layout sp target field st
   IndexExpression target index -> emitIndex emitter layout sp target index st

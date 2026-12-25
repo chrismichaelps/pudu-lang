@@ -92,3 +92,15 @@ When a call is lowered in place, `tWithin` gains the callee's name and call site
 Resolved 2026-12-25, refs #1353.
 
 - **Q:** Why check nested names in their own scope rather than drop them from the check? **A:** Two closures can share a body and capture different functions, so the body alone does not settle what it calls.
+
+## Constants of a called body (#1356)
+
+- A name in a called body that is neither a parameter nor a local is read in the scope where the function was declared. When it holds a `Bool`, an integer of 64 bits or fewer, a 64-bit `Float`, or a text, it becomes a constant of the plan.
+- The rule applies only when the body has a declaring scope of its own (`tScoped` in [[Eval Vm Tagged State]]). Without one, the name could be a binding that the enclosing loop itself changes, so it is read as a binding and never as a constant.
+- Each such name is recorded with its value as a `Held` entry of `Inlined`. `inlinedStill` compares the entry with what the name holds on a later entry. A `Float` is compared by its bits, so a not-a-number and a negative zero are compared as the values they are. A different value fails the check, and the plan is made again.
+- A function that calls itself is planned with the same rule, in its declaring scope.
+
+Resolved 2026-12-25, refs #1356.
+
+- **Q:** Why record the value and not only the name? **A:** A name can hold a different value on a later entry of the same loop, for example after the declaring scope rebinds it. A plan that embedded the first value would then answer with it. The recorded value lets the check see the change and replan.
+- **Q:** Why compare floats by their bits? **A:** Equality on `Float` treats a not-a-number as unequal to itself and two zeros of different sign as equal. Comparing bits keeps the check exact, so a changed constant is always seen.

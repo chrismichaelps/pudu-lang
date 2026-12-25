@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Array callbacks run on the tagged engine (#1357)
+
+- `map`, `filter`, and `reduce` on an array of 16 or more elements, given a function literal or declaration, run as loops on the tagged VM. The callback's body is lowered in place, so a fault reports the same diagnostic, position, and call trace as a call in a loop. Other cases stay in the evaluator. See [[Eval Loop Callback]] and [[Eval Builtin Array]].
+- A region that takes memory starts with room for twice the longest array it is given, so a loop that builds an array of that length does not run again for want of room. See [[Eval Vm Tagged Run]]. refs #1357
+
+## Unreleased — Constants in called bodies on the tagged engine (#1356)
+
+- A name in a called body that is not a parameter or local, and is read in the scope where the function was declared, becomes a constant of the plan when it holds a `Bool`, an integer of 64 bits or fewer, a 64-bit `Float`, or a text. The plan records the value, and a different value on a later entry makes a new plan. See [[Eval Vm Tagged Call]], [[Eval Vm Tagged State]] and [[Eval Vm Tagged Function]].
+- A function that calls itself is planned with the same rule. See [[Eval Loop Plan Cache]]. refs #1356
+
 ## Unreleased — Loops read bytes and compare options on the tagged engine (#1354)
 
 - `bytes.at(i)` lowers to BYTES_AT (70), which gives the byte at an index as an `Option` of `UInt8`, and `None` below zero or past the end. The check is one unsigned comparison. See [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Isa]] and [[pudu-vm-isa]].
