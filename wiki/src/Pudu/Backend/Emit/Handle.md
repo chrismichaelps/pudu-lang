@@ -22,6 +22,10 @@ and a generation. Generation zero represents a borrowed result.
   Equality compares address and generation within the statically known type.
   Ordering follows the evaluator's same-shape comparison for handles.
 
+## Shared count release
+
+Release calls `pudu_unshare` on the box count ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[src/Pudu/Backend/_MOC]] · [[Native Aggregate Emission]] · [[Native Foreign Call Sites]]
