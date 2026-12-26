@@ -9,6 +9,7 @@
  *   bits  8..23 : dst    (uint16_t register index)
  *   bits 24..39 : src1   (uint16_t register index)
  *   bits 40..55 : src2   (uint16_t register index or jump target PC)
+ *   bits 56..63 : what a value read out of an aggregate is, for compiled code
  */
 
 #ifndef PUDU_VM_ISA_H
@@ -39,6 +40,8 @@ typedef enum {
 
 typedef enum {
   /* Core integer & control (0..19) */
+  /* Ends a run. In a region of tagged values its operands say what is read
+     back: the registers before `dst`, or all when it is 0, and `src1`. */
   PUDU_OP_HALT        = 0,
   PUDU_OP_LOAD_IMM    = 1,
   PUDU_OP_MOV         = 2,
@@ -225,6 +228,11 @@ static inline int64_t pudu_range_wrap(uint32_t code, int64_t x) {
 #define PUDU_DECODE_DST(w)  ((uint16_t)(((w) >> 8) & 0xFFFFU))
 #define PUDU_DECODE_SRC1(w) ((uint16_t)(((w) >> 24) & 0xFFFFU))
 #define PUDU_DECODE_SRC2(w) ((uint16_t)(((w) >> 40) & 0xFFFFU))
+#define PUDU_DECODE_NAMED(w) ((uint8_t)((w) >> 56))
+
+/* What the planner knows of the value an instruction reads out of an
+   aggregate; 0 when it is not one word. */
+enum { PUDU_NAMED_SCALAR = 1, PUDU_NAMED_FLOAT = 2 };
 
 #if defined(__GNUC__) || defined(__clang__)
 #define PUDU_LIKELY(x)   __builtin_expect(!!(x), 1)

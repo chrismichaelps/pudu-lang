@@ -28,6 +28,7 @@ module Pudu.Eval.Vm.Tagged.State
   , lend
   , markWrite
   , nextTurn
+  , outOfLoop
   , pin
   , refine
   , relying
@@ -36,6 +37,8 @@ module Pudu.Eval.Vm.Tagged.State
   , tChecked
   , tConst
   , tEmit
+  , tHalt
+  , tNaming
   , tPatchAll
   , tPatchJump
   , tReplace
@@ -60,7 +63,7 @@ import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Value (Value)
-import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov, opArrayGet, opGetField, opKeepField, opKeepItem, withoutOwning)
+import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, namedFloat, namedScalar, naming, opHalt, opJmp, opMov, opArrayGet, opGetField, opKeepField, opKeepItem, withoutOwning)
 import Pudu.Eval.Vm.Tagged.Kind (hasPending, TaggedKind (..), isCopiedKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Frontend.Syntax.Located (Located)
@@ -258,6 +261,19 @@ tEmit mSp op dst s1 s2 st =
       spans = maybe (tSpans st) (\s -> Map.insert pc (s, tWithin st) (tSpans st)) mSp
    in st{tRevCode = encodeInsn op dst s1 s2 : tRevCode st, tPc = pc + 1, tSpans = spans}
 
+-- | Has the instruction just emitted say that it reads a value of this kind.
+tNaming :: TaggedKind -> TState -> TState
+tNaming kind st = case (tRevCode st, kind) of
+  (word : before, KindFloat) -> st{tRevCode = naming namedFloat word : before}
+  (word : before, _) | isWord -> st{tRevCode = naming namedScalar word : before}
+  _ -> st
+ where
+  isWord = case kind of
+    KindInt _ -> True
+    KindBool -> True
+    KindChar -> True
+    _ -> False
+
 -- | An instruction whose fault reports `kind` and `operation`.
 tChecked :: Span -> IntegerKind -> CheckedOperation -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState
 tChecked sp kind operation op dst s1 s2 st =
@@ -330,6 +346,15 @@ guardFor st reg = fromMaybe st $ do
   (rZero, st2) <- tConst (CInt 0) st1
   pure (tEmit Nothing opMov guard rZero 0 st2){tGuards = Map.insert reg (guard, rZero) (tGuards st2)}
 
+{-| The state after a loop begun in `before`. Its guards end with it, and the
+    registers they were for count as copied, so a loop around it guards them
+    itself and the copy is made once for all its turns. -}
+outOfLoop :: TState -> TState -> TState
+outOfLoop before ended = ended
+  { tGuards = tGuards before
+  , tCopied = Set.union (tCopied ended) (Map.keysSet (Map.difference (tGuards ended) (tGuards before)))
+  }
+
 -- | An emitted value that something else holds too, from here on.
 heldTwice :: Emitted -> Emitted
 heldTwice (reg, kind, st) = (reg, kind, if sharesStorage kind then borrow [reg] st else st)
@@ -374,6 +399,11 @@ isPinned reg st = Set.member reg (tPinned st)
 -- | Instruction words in memory, one after another.
 laidOut :: Int -> [Word64] -> ByteString
 laidOut count code = ByteString.unsafeCreate (count * sizeOf (0 :: Word64)) $ \target -> pokeArray (castPtr target) code
+
+{-| Ends a region's code with the registers read when it is done: those before
+    `readBack`, and one more. Compiled code writes no other register back. -}
+tHalt :: Int -> Word16 -> TState -> TState
+tHalt readBack more = tEmit Nothing opHalt (fromIntegral readBack) more 0
 
 finishRegion :: Span -> Layout -> TState -> Maybe TaggedRegion
 finishRegion sp layout st

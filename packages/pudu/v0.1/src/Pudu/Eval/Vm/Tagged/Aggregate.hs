@@ -82,7 +82,7 @@ tupleAt use sp rTup kinds idx st
 readInner :: Use -> Word8 -> Word8 -> TaggedKind -> (Word8 -> Word16 -> TState -> TState) -> TState -> Maybe Emitted
 readInner use keeping viewing kind instruction st = case use of
   Passing | sharesStorage kind -> alloc1 kind (instruction viewing) st
-  _ -> heldTwice <$> alloc1 kind (instruction keeping) st
+  _ -> heldTwice <$> alloc1 kind (\d -> tNaming kind . instruction keeping d) st
 
 {-| The value a read goes through. A field or element of a name in the layout is
     passed through without counting as held; anything else is evaluated as usual. -}

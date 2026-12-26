@@ -31,14 +31,14 @@ import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Vm.Tagged.Call (inlinedStill)
 import Pudu.Eval.Vm.Tagged.Emit (emitter)
 import Pudu.Eval.Vm.Tagged.Inputs (inputKind)
-import Pudu.Eval.Vm.Tagged.Isa (opHalt, opJmp, opMov)
+import Pudu.Eval.Vm.Tagged.Isa (opJmp, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), platformInt)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Reason (fallbackReason, readsOf, readsOfBlock)
 import Pudu.Eval.Vm.Tagged.Function (planTaggedFunction)
 import Pudu.Eval.Vm.Tagged.Run (executeTaggedFunction, executeTaggedRegion)
 import Pudu.Eval.Vm.Tagged.State
-  (Layout, Returned (..), TState (..), TaggedConst (..), TaggedRegion (..), finishRegion, initTState, tAlloc, tConst, tEmit, tPatchAll)
+  (Layout, Returned (..), TState (..), TaggedConst (..), TaggedRegion (..), finishRegion, initTState, tAlloc, tConst, tEmit, tHalt, tPatchAll)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block, Expression (..))
 import Pudu.Source (Span)
@@ -65,9 +65,9 @@ halted sp layout planned = do
       let over = tPc st3 + 1
           st4 = tEmit Nothing opJmp 0 0 0 (tEmit Nothing opMov rDid rNo 0 st3)
           st5 = tEmit Nothing opMov rDid rYes 0 (tPatchAll jumps (tPc st4) st4)
-      region <- finishRegion sp layout (tEmit Nothing opHalt 0 0 0 (tPatchAll [over] (tPc st5) st5))
+      region <- finishRegion sp layout (tHalt (max (Map.size layout) (fromIntegral rValue + 1)) rDid (tPatchAll [over] (tPc st5) st5))
       pure region{trReturned = Just (Returned (fromIntegral rDid) (fromIntegral rValue) kind)}
-    _ -> finishRegion sp layout (tEmit Nothing opHalt 0 0 0 st)
+    _ -> finishRegion sp layout (tHalt (max 1 (Map.size layout)) 0 st)
 
 planTaggedWhile :: Span -> Layout -> Located Expression -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedWhile sp layout cond body =

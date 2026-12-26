@@ -2,6 +2,7 @@
     range codes and instruction word layout, matching `cbits/vm/pudu_vm_isa.h`. -}
 module Pudu.Eval.Vm.Tagged.Isa
   ( encodeInsn
+  , namedFloat, namedScalar, naming
   , opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg
   , opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot
   , opJz, opJnz, opJmp, opLoopBack
@@ -39,6 +40,15 @@ encodeInsn op dst s1 s2 =
     .|. (fromIntegral dst `shiftL` 8)
     .|. (fromIntegral s1 `shiftL` 24)
     .|. (fromIntegral s2 `shiftL` 40)
+
+-- | What a value read out of an aggregate is, when it is one word.
+namedScalar, namedFloat :: Word8
+namedScalar = 1
+namedFloat = 2
+
+-- | An instruction that says what it reads, so compiled code may keep it in a hardware register.
+naming :: Word8 -> Word64 -> Word64
+naming named word = word .|. (fromIntegral named `shiftL` 56)
 
 opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
 opHalt = 0

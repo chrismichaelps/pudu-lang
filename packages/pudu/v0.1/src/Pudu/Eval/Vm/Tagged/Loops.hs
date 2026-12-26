@@ -58,7 +58,7 @@ guardAliases layout body =
 withTurns :: Layout -> Located Block -> TState -> (Turn -> TState -> Evaluator (Maybe (TState, Int, Int))) -> Evaluator (Maybe TState)
 withTurns layout block st body = case openTurn (guardAliases layout block st) of
   Nothing -> pure Nothing
-  Just (turn, st1) -> fmap (\ended -> ended{tSkipped = tSkipped st, tGuards = tGuards st}) <$> steady turn st1{tSkipped = False}
+  Just (turn, st1) -> fmap (\ended -> outOfLoop st ended{tSkipped = tSkipped st}) <$> steady turn st1{tSkipped = False}
  where
   steady turn start = do
     lowered <- withLoopScope start (body turn)
@@ -179,7 +179,7 @@ emitForArray em layout sp mVar arrExpr body st
               Nothing -> pure (Just (layout, st5))
               Just nm -> pure $ do
                 (rElem, st6) <- tAlloc st5
-                let (_, _, st7) = heldTwice (rElem, element, tEmit (Just sp) (keptItem element) rElem rArr rIdx st6)
+                let (_, _, st7) = heldTwice (rElem, element, tNaming element (tEmit (Just sp) (keptItem element) rElem rArr rIdx st6))
                 pure (Map.insert nm (fromIntegral rElem, element) layout, st7)
             case bound of
               Nothing -> pure Nothing

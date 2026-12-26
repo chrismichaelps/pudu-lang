@@ -343,8 +343,8 @@ armTest sp scrutinee@(Scrutinee rS kS mTag) (Located patternSpan pattern) st = c
           parts (CoverTag tag) [exit] [Part item kind (held kinds at) | (at, item, kind) <- zip3 [0 :: Int ..] items kinds] st2
     _ -> pure Nothing
   held kinds at d
-    | isInline kinds = tEmit Nothing opGetPayload d rS 0
-    | otherwise = tEmit (Just sp) opGetVariantField d rS (fromIntegral at)
+    | isInline kinds = tNaming (kinds !! at) . tEmit Nothing opGetPayload d rS 0
+    | otherwise = tNaming (kinds !! at) . tEmit (Just sp) opGetVariantField d rS (fromIntegral at)
   tagRead = case mTag of
     Just rTag -> Just (rTag, st)
     Nothing -> do
@@ -429,7 +429,7 @@ emitTry em layout value st = case tReturnDst st of
       ((atTest, op, rTest), st3) <- tagTest 2 tag rTag (tEmit Nothing opGetTag rTag reg 0 st2)
       (rHeld, st4) <- tAlloc st3
       let read' = if isInline [kept] then tEmit Nothing opGetPayload rHeld reg 0 else tEmit Nothing opGetVariantField rHeld reg 0
-          (_, _, st5) = heldTwice (rHeld, kept, read' st4)
+          (_, _, st5) = heldTwice (rHeld, kept, tNaming kept (read' st4))
           over = tPc st5
           st6 = tEmit Nothing opMov rRet reg 0 (tPatchJump atTest op rTest (over + 1) (tEmit Nothing opJmp 0 0 0 st5))
           out = tPc st6
