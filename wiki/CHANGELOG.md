@@ -9,6 +9,15 @@ tags: [changelog]
 
 - A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
 
+## Unreleased — Loops reuse their working memory and give back what each turn made (#1424, #1425)
+
+- The engine's working memory is kept between runs, at most 16 blocks of 4 MB or less, and a block belongs to one run at a time. The largest block is given first, so a loop entered again does not start at 32 KB and grow again. See [[Eval Vm Memory]] and [[Eval Vm Tagged Run]]. refs #1424
+- A turn of a loop that writes into arrays or records made in the turn now gives its memory back. Before, any `push` in the body kept it. Maps and calls still keep it. See [[Eval Vm Tagged Reclaim]]. refs #1425
+- `xs = f(xs, v)` lowers the body with the parameter standing for `xs` and assigns the answer in each branch. A body with an early return, or one that declares the parameter's name again, is lowered as before. See [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Emit]]. refs #1425
+- Measured on a four and four core machine: building 1,000-item arrays, 32 million pushes over eight tasks, went from 160 ms to 93 to 115 ms with one worker and from 169 to 1,720 ms to 25 to 41 ms with four, by array size. 200,000 turns of `xs = add(xs, i)` went from 120 ms to 4 ms, and the recursive `grown(xs.push(i), ...)` at 4,000 deep, ten runs, went from 1,283 ms to 41 ms. 120 algorithms against 0.1.5 went from 1,458 ms to 189 ms in total. refs #1424, #1425
+- Whether the engine refused a function is asked before the kinds of its arguments are read, in [[Eval Loop Tier]]. A new spec, [[Test Eval Loop Memory]], checks the memory rules and the in-place assignment against the evaluator. refs #1424, #1425
+- An argument whose kind cannot be read no longer counts as a refusal of the function. refs #1425
+
 ## Unreleased — A loop calls the function value it holds now (#1421)
 
 - Fixed: a loop that calls a function value held by a name keeps its plan only while the names it read still hold what they held. An array writer whose body is `xs.remove(i).insert(i, v)`, a constructor held by a name, and a variant read by a closure are now recorded, so `run(setA)` followed by `run(setB)` answers for `setB`. See [[Eval Vm Tagged State]], [[Eval Vm Tagged Call]], and [[Eval Vm Tagged Aggregate]]. refs #1421

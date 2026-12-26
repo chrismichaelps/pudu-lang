@@ -17,7 +17,7 @@ import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Tagged.Aggregate
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
-import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
+import Pudu.Eval.Vm.Tagged.Call (emitCallInto, emitInlinedCall, emitSelfCall)
 import Pudu.Eval.Vm.Tagged.Character (charFromCodeName, emitCharFromCode)
 import Pudu.Eval.Vm.Tagged.Convert (emitConvert)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
@@ -283,7 +283,11 @@ emitStmt layout located@(Located sp expr) st = case expr of
     KindMap keyKind valueKind -> orWhole (emitMapAssign emitter layout sp nm pos keyKind valueKind rhs st)
     _ -> whole pos kDst rhs
    where
-    orWhole special = special >>= maybe (whole pos kDst rhs) (pure . Just)
+    orWhole special = special >>= maybe (called >>= maybe (whole pos kDst rhs) (pure . Just)) (pure . Just)
+    called = case locatedValue rhs of
+      CallExpression (Located _ (NameExpression (fnName :| []))) args | not (Map.member fnName layout) ->
+        emitCallInto emitter layout (locatedSpan rhs) nm (pos, kDst) fnName args st
+      _ -> pure Nothing
   whole pos kDst rhs = do
     res <- emitExpr layout rhs st
     pure $ do

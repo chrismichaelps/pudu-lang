@@ -16,7 +16,8 @@ plan for a loop body, and each planner's refusal of a loop body. A loop entered 
 for example from a recursive function, pays the planner once per distinct entry shape instead of once per
 entry.
 
-The module exports `Planner`, `cachedPlan`, and `unlessRefused`. [[Eval Loop Tier]] is the only caller.
+The module exports `Planner`, `cachedPlan`, `refusedAlready`, and `unlessRefused`. [[Eval Loop Tier]] and
+[[Eval Loop Kernel]] call it.
 
 ## Run identity
 
@@ -49,6 +50,12 @@ a const table:
 | Boxed | 1 |
 | Tagged | 4 |
 
+`refusedAlready` answers whether a planner has refused a body as often as its limit allows in the run,
+for the same depth flag. It answers false when there is no run identity. `unlessRefused` is built on it:
+when it answers true, `unlessRefused` returns `Nothing` without running the planner, and otherwise it
+runs the planner and counts a refusal. A caller that needs the answer before it does other work asks
+`refusedAlready` first.
+
 A planner's answer is counted only when it is a refusal. A successful plan is never skipped by this count.
 
 ## Algorithm and invariants
@@ -72,7 +79,7 @@ is shared between runs.
 ## Dependencies and consumers
 
 Requires [[Eval Env]] (`envVmRun`, `envDepth`, `callLimit`), [[Eval Vm Tagged]] (`TaggedKind`,
-`TaggedRegion`, `taggedPlanHolds`), and the source span type of the loop body. Consumed only by [[Eval Loop Tier]].
+`TaggedRegion`, `taggedPlanHolds`), and the source span type of the loop body. Consumed by [[Eval Loop Tier]] and [[Eval Loop Kernel]].
 
 ## Resolved Grill Log
 

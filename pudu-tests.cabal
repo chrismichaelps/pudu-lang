@@ -257,6 +257,7 @@ test-suite pudu-test
     Pudu.Eval.FloatFunctionSpec
     Pudu.Eval.MachineCodeSpec
     Pudu.Eval.SharedArraySpec
+    Pudu.Eval.LoopMemorySpec
     Pudu.Eval.LoopReturnSpec
     Pudu.Eval.NestedWritesSpec
     Pudu.Eval.VariantValuesSpec

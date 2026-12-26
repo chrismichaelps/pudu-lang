@@ -94,13 +94,14 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Loop Callback]] — whole-array `map`, `filter`, and `reduce` lowered as loops on the tagged VM, declined to the evaluator otherwise (#1357).
 - [[Eval Loop Tier]] — tier sequence that chooses the machine-word VM, the tagged VM, or the boxed kernel (#1212).
 - [[Eval Vm Engine]] — the one module that calls the three register engines in C, with allowances and the stop word (#1325).
+- [[Eval Vm Memory]] — working memory of engine runs kept between them: at most 16 blocks of 4 MB or less, one run at a time, largest first (#1424).
 - [[Eval Vm Tagged]] — facade of the tagged VM region planners and public surface (#1212).
 - [[Eval Vm Tagged Isa]] · [[Eval Vm Tagged Kind]] · [[Eval Vm Tagged State]] · [[Eval Vm Tagged Pack]] — VM opcodes, kinds, planner state, and slot packing (#1212).
 - [[Eval Vm Tagged Inputs]] — arrays kept between entries of a run, found by identity (#1363).
 - [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Variant]] · [[Eval Vm Tagged Convert]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, variants of Option and declared sums, integer conversion, emission, and fallback reasons (#1212, #1351, #1405).
 - [[Eval Vm Tagged Qualified]] — functions and scalar constants written as `Owner.name`, looked up as paths (#1358).
 - [[Eval Vm Tagged Path]] — writes into an array or record inside another, and the push or pop of such an array, in place.
-- [[Eval Vm Tagged Reclaim]] — whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360).
+- [[Eval Vm Tagged Reclaim]] — whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360, #1424).
 - [[Eval Vm Tagged Text]] — `display` and `show` of an integer or `Bool`, and `display` of text or a character, lowered to STR_OF; text joined to a shown value (#1360, #1413, #1414).
 - [[Eval Vm Tagged Character]] — `code()` of a character and `charFromCode(value)`, lowered on the register engine (#1413).
 - [[Eval Vm Tagged Numeric]] — float functions and the built-in methods of numbers, lowered on the register engine (#1418).

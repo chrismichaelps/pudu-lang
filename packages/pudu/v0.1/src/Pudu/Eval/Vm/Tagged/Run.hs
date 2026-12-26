@@ -23,6 +23,7 @@ import Pudu.Diagnostic.Arithmetic
 import Pudu.Eval.Env (Env, Eval, Evaluator (..), abortAt, envCarriedSums, within)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Engine (Allowance (..), runTagged, startingAllowance, stepLimitFault)
+import Pudu.Eval.Vm.Memory (withMemory)
 import Pudu.Eval.Vm.Tagged.Isa
   ( faultDivideByZero, faultIndex, faultOutOfMemory, faultOverflowAdd, faultOverflowDivide, faultOverflowMultiply
   , faultOverflowNegate, faultOverflowSubtract, faultRange, faultShiftNegative, faultShiftWide, faultStackOverflow
@@ -132,7 +133,7 @@ firstArena region given
 -- | How one run ended: its answer, a fault the program reports, or a want of room or time.
 data Outcome a = Finished a | Faulted Int Int32 | NeedsArena | NeedsFrames | NeedsTime Int
 
-{-| One run over `regCount` registers and `arenaSize` bytes of arena, with
+{-| One run over `regCount` registers and at least `arenaSize` bytes of arena, with
     `given` in its first registers. Nothing it did is visible until `answer`
     reads it, so a run short of room can simply run again with more. -}
 runCode :: Env -> TaggedRegion -> Int -> Int -> Given -> Allowance -> (Known -> Ptr Word8 -> IO a) -> IO (Outcome a)
@@ -141,17 +142,21 @@ runCode env region regCount arenaSize given allowance answer = do
   let packing = Packing (envCarriedSums env) (keptItems env) known
   ByteString.unsafeUseAsCString (trProgram region) $ \code ->
     allocaBytes (regCount * slotBytes) $ \valPtr ->
-      allocaBytes arenaSize $ \arenaPtr ->
+      room $ \roomSize arenaPtr ->
         alloca $ \faultPcPtr ->
           withHeld packing valPtr (givenHeld given) $ withPacked packing valPtr (givenPacked given ++ packedConsts) $ do
             mapM_ (\(i, c) -> pokeConst valPtr i c) (trConsts region)
-            fault <- runTagged allowance (castPtr code) valPtr (fromIntegral regCount) arenaPtr (fromIntegral arenaSize) faultPcPtr
+            fault <- runTagged allowance (castPtr code) valPtr (fromIntegral regCount) arenaPtr (fromIntegral roomSize) faultPcPtr
             case Map.lookup fault roomFaults of
               _ | fault == 0 -> Finished <$> (readIORef known >>= \seen -> answer seen valPtr)
               Just short -> pure short
               _ | fault == stepLimitFault -> NeedsTime . fromIntegral <$> peek faultPcPtr
               Nothing -> (\pc -> Faulted (fromIntegral pc) fault) <$> peek faultPcPtr
  where
+  -- A region that allocates nothing has no use for kept memory.
+  room action
+    | trNeedsArena region = withMemory arenaSize action
+    | otherwise = allocaBytes arenaSize (action arenaSize)
   withHeld _ _ [] action = action
   withHeld packing base ((position, items, buffer) : rest) action =
     withKept packing (base `plusPtr` (position * slotBytes)) items buffer (withHeld packing base rest action)

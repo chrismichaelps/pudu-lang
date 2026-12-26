@@ -168,7 +168,8 @@ region only through this module, as it reaches a loop region.
 
 - `display` and `show` of an integer or a `Bool` lower to STR_OF (72), and `display` of a text is the text itself. `display` of a character lowers to STR_OF in the character form (#1413). A shown value joined to a text is one STR_PUT instruction (#1414). See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Character]].
 - `Str.length()` lowers to STR_SCALARS (73). See [[Eval Vm Tagged Aggregate]].
-- A loop turn whose body writes no container may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
+- A loop turn whose body writes no container the turn did not make, and touches no map, may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
+- Regions that allocate take their arena from [[Eval Vm Memory]], which keeps up to 16 blocks of 4 MB or less between runs (#1424).
 - The four opcodes run in the VM's own dispatch loop. The generated-code path does not take them.
 
 ## Kept inputs and smaller arena (#1363)

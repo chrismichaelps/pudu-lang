@@ -157,3 +157,15 @@ Resolved 2026-12-25, refs #1363.
 register is read as a boolean. When it is true, the answer is read with its kind, or as unit for a bare return. When it
 is false, nothing is returned and the loop continues as it would without a return. An arena retry runs the region again
 with both results, so a retried return is answered the same way as a first run.
+
+## Kept working memory (#1424)
+
+`runCode` takes its arena from [[Eval Vm Memory]] for a region that allocates, and from a stack allocation otherwise. The
+kept block is at least the size the run asks for, and the largest kept block is given first. A loop entered again therefore
+starts at the size its last run grew to, instead of at the 32 KiB start. The run's allocation is unchanged; only where the
+bytes come from differs.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why keep the arena only for regions that allocate? **A:** A region that allocates nothing has no use for a kept block,
+  and a stack allocation costs nothing to take and give back.
