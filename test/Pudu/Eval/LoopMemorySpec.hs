@@ -13,6 +13,7 @@ loopMemoryProperties =
   , ("loop memory: what a turn hands to a longer-lived name stays whole", conjoin <$> mapM agrees handed)
   , ("loop memory: a name of the turn that holds an outer value leaves it alone", conjoin <$> mapM agrees outer)
   , ("loop memory: many turns that each build a long array finish", conjoin <$> mapM agrees many)
+  , ("loop memory: an array handed to a function and assigned its answer", conjoin <$> mapM agrees through)
   ]
 
 type Program = ([Text], [Text], Text)
@@ -52,3 +53,25 @@ outer =
 many :: [Program]
 many =
   [ ([], ["var t = 0", "for r in 0..2000 { var xs: Array[Int] = []\n for i in 0..300 { xs = xs.push(i + r) }\n t = t + xs[299] }"], "t") ]
+
+add, grow, cut, shadow, twice, count :: Text
+add = "fn add(xs: Array[Int], v: Int) -> Array[Int] { xs.push(v) }"
+grow = "fn grow(v: Int, xs: Array[Int]) -> Array[Int] { let n = xs.length()\n if v % 3 == 0 { xs } else if v % 3 == 1 { xs.push(n) } else { [v, n] } }"
+cut = "fn cut(xs: Array[Int], v: Int) -> Array[Int] { if v > 3 { return [v] }\n xs.push(v) }"
+shadow = "fn shadow(xs: Array[Int], v: Int) -> Array[Int] { let ys = xs\n if v % 2 == 0 { let xs = ys.push(v)\n xs } else { ys.push(0 - v) } }"
+twice = "fn twice(xs: Array[Int], v: Int) -> Array[Int] { add(add(xs, v), v + 1) }"
+count = "fn count(m: Map[Int, Int], k: Int) -> Map[Int, Int] { m.insert(k, 1) }"
+
+through :: [Program]
+through =
+  [ ([add], ["var xs: Array[Int] = []", "for i in 0..40 { xs = add(xs, i) }"], "xs")
+  , ([add], ["var xs = [1, 2]", "var kept = xs", "for i in 0..12 { if i == 5 { kept = xs }\n xs = add(xs, i)\n xs[0] = i }"], "[xs, kept]")
+  , ([add], ["var xs = [4]", "for i in 0..12 { xs = add(xs, xs[0] + xs.length()) }"], "xs")
+  , ([add], ["var g = [[1], [2]]", "for i in 0..9 { var r = g[i % 2]\n r = add(r, i)\n g[(i + 1) % 2] = r\n r = add(r, 100) }"], "g")
+  , ([grow], ["var xs = [1]", "for i in 0..20 { xs = grow(i, xs) }"], "xs")
+  , ([cut], ["var xs = [1]", "for i in 0..6 { xs = cut(xs, i) }"], "xs")
+  , ([shadow], ["var xs = [1]", "for i in 0..9 { xs = shadow(xs, i) }"], "xs")
+  , ([add, twice], ["var xs = [1]", "let first = xs", "for i in 0..9 { xs = twice(xs, i) }"], "[xs, first]")
+  , ([count], ["var m: Map[Int, Int] = mapOf([])", "var old = m", "for i in 0..9 { if i == 4 { old = m }\n m = count(m, i % 6) }"], "(m, old)")
+  , ([add], ["let a = [1, 2, 3]", "var t = 0", "for i in 0..9 { var xs = a\n xs = add(xs, i)\n xs = add(xs, i)\n t = t + xs.length() + xs[4] }"], "([t], a)")
+  ]

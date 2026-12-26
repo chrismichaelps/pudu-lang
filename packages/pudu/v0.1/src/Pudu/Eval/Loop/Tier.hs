@@ -111,8 +111,10 @@ tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalli
     | envDepth env < callLimit
     , isJust (envVmRun env)
     , Just args <- traverse (`lookup` bindings) names ->
-        let Evaluator attempt = mapM Tagged.inputKind args >>= maybe (pure Nothing) (carried args) . sequence
-            carried given kinds = unlessRefused TaggedPlanner bodySpan $ do
+        -- Reading a long argument's kind walks it, so a refused body is left alone first.
+        let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $
+              mapM Tagged.inputKind args >>= maybe (pure Nothing) (carried args) . sequence
+            carried given kinds = do
               planned <- withCaptured (closureCaptured closure) $
                 cachedPlan [bodySpan] kinds (Tagged.planTaggedFunction (isJust (closureCaptured closure)) name bodySpan (zip names kinds) body)
               case planned of
