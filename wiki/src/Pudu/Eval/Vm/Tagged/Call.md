@@ -48,8 +48,10 @@ rule follows from the record-result rule in [[Eval Vm Tagged Aggregate]].
 
 ## Recording and revalidating inlined callees (#1212)
 
-`emitInlinedCall` records the callee name and its body span in `tInlined` when it inlines a call. `inlinedStill`
-checks that each recorded name still resolves to the same non-recursive closure body. It runs when a cached
+`emitInlinedCall` records an `Inlined` entry in `tInlined` when it inlines a call. The entry holds `Reached`, which
+is `ByName` for a call through a name in scope or `ByMethod` for a method reached by its key, then the body's span,
+then the names that body calls, which are recorded in its own scope. `inlinedStill` checks that each recorded
+reach still resolves to the same non-recursive closure body, reading the nested names in the scope of that body. It runs when a cached
 plan is about to be reused, through [[Eval Vm Tagged]] `taggedPlanHolds`. A name that now resolves to another
 body fails the check, so the plan is rebuilt. See [[Eval Loop Plan Cache]].
 
