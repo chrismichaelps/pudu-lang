@@ -30,9 +30,9 @@ static inline size_t pudu_character_text(uint8_t *text, size_t at, uint32_t code
   return at;
 }
 
-static inline pudu_vm_fault_t pudu_val_text_of(pudu_arena_t *arena, int64_t word, uint16_t form, pudu_val_t *out) {
-  uint8_t text[PUDU_INT_TEXT_MAX];
-  size_t at = sizeof text;
+/* Writes a scalar's text to the end of `text`, answering where it begins. */
+static inline size_t pudu_scalar_text(uint8_t text[PUDU_INT_TEXT_MAX], int64_t word, uint32_t form) {
+  size_t at = PUDU_INT_TEXT_MAX;
   if (form == PUDU_TEXT_BOOL) {
     const char *name = word != 0 ? "true" : "false";
     size_t n = word != 0 ? 4U : 5U;
@@ -46,11 +46,34 @@ static inline pudu_vm_fault_t pudu_val_text_of(pudu_arena_t *arena, int64_t word
     do { text[--at] = (uint8_t)('0' + rest % 10U); rest /= 10U; } while (rest != 0U);
     if (negative) text[--at] = '-';
   }
-  size_t len = sizeof text - at;
+  return at;
+}
+
+static inline pudu_vm_fault_t pudu_val_text_of(pudu_arena_t *arena, int64_t word, uint32_t form, pudu_val_t *out) {
+  uint8_t text[PUDU_INT_TEXT_MAX];
+  size_t at = pudu_scalar_text(text, word, form), len = sizeof text - at;
   uint8_t *bytes = pudu_arena_bytes(arena, len);
   if (PUDU_UNLIKELY(!bytes)) return PUDU_VM_OOM;
   memcpy(bytes, text + at, len);
   *out = pudu_val_str(bytes, (uint32_t)len);
+  return PUDU_VM_OK;
+}
+
+/* `left` with `len` bytes after it. A left string that ends at the arena's top
+   grows in place; the bytes written lie past the end of every other string. */
+static inline pudu_vm_fault_t pudu_val_append(
+    pudu_arena_t *arena, pudu_val_t left, const uint8_t *right, uint32_t len, pudu_val_t *out) {
+  uint64_t total = (uint64_t)left.len + (uint64_t)len;
+  if (PUDU_UNLIKELY(total > UINT32_MAX)) return PUDU_VM_OOM;
+  if (left.len > 0U && pudu_arena_extend(arena, left.as.bytes + left.len, right, len)) {
+    *out = pudu_val_str(left.as.bytes, (uint32_t)total);
+    return PUDU_VM_OK;
+  }
+  uint8_t *joined = pudu_arena_bytes(arena, (size_t)total);
+  if (PUDU_UNLIKELY(!joined)) return PUDU_VM_OOM;
+  if (left.len > 0U) memcpy(joined, left.as.bytes, left.len);
+  if (len > 0U) memcpy(joined + left.len, right, len);
+  *out = pudu_val_str(joined, (uint32_t)total);
   return PUDU_VM_OK;
 }
 

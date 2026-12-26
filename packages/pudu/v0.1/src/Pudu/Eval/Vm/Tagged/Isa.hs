@@ -15,7 +15,7 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
   , opArrayCopy, opArrayPop, opBytesAt, opStrConcat, opVariantEq
-  , opStrOf, opStrScalars, opStrToInt, opArenaMark, opArenaReset
+  , opStrOf, opStrPut, opStrScalars, opStrToInt, opArenaMark, opArenaReset
   , textSigned, textUnsigned, textBool, textCharacter
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
@@ -143,6 +143,11 @@ opBytesAt, opVariantEq :: Word8
 opBytesAt = 70
 opVariantEq = 71
 
+{-| The first of the instructions that write a scalar after a string, one for
+    each form in the order of the forms' numbers. -}
+opStrPut :: Word8
+opStrPut = 86
+
 -- | A scalar as text, the characters in a string, and the arena's top kept and brought back.
 opStrOf, opStrScalars, opArenaMark, opArenaReset :: Word8
 opStrOf = 72
@@ -198,6 +203,7 @@ textCharacter = 3
 allocatingOps :: Set Word8
 allocatingOps =
   Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opStrOf, opOwnItem, opOwnField]
+    <> Set.fromList [opStrPut .. opStrPut + fromIntegral textCharacter]
 
 faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply :: Int32
 faultDivideByZero = 1

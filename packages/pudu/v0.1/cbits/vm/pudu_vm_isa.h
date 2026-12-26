@@ -168,7 +168,14 @@ typedef enum {
   PUDU_OP_PUT_ITEM     = 84,
   PUDU_OP_PUT_FIELD    = 85,
 
-  PUDU_OP_COUNT        = 86
+  /* A string with a scalar's word written after it as text: STR_CONCAT of
+     what STR_OF makes, one instruction for each form, in the forms' order. */
+  PUDU_OP_STR_PUT_SIGNED    = 86,
+  PUDU_OP_STR_PUT_UNSIGNED  = 87,
+  PUDU_OP_STR_PUT_BOOL      = 88,
+  PUDU_OP_STR_PUT_CHARACTER = 89,
+
+  PUDU_OP_COUNT        = 90
 } pudu_vm_opcode_t;
 
 /* What the word STR_OF writes stands for. */

@@ -1,5 +1,6 @@
 {-| @Test.Eval.CharacterLoopSpec — a character's code, the character of a code
-    and a character shown as text, in loops, answer what the evaluator answers. -}
+    and values written after a text, in loops, answer what the evaluator
+    answers. -}
 module Pudu.Eval.CharacterLoopSpec (characterLoopProperties) where
 
 import Data.Text (Text)
@@ -11,6 +12,7 @@ characterLoopProperties :: [(String, IO Property)]
 characterLoopProperties =
   [ ("character loops: codes at every edge match the evaluator", conjoin <$> mapM agrees edges)
   , ("character loops: characters of every length are shown alike", conjoin <$> mapM agrees shown)
+  , ("character loops: values written after a text keep every other text", conjoin <$> mapM agrees joined)
   , ("character loops: a name that hides a built-in is the one used", conjoin <$> mapM agrees hidden)
   ]
 
@@ -34,6 +36,19 @@ shown =
   [ ([], [codes, "var text = \"\"", "for code in codes { if let Some(c) = charFromCode(code) { text = text + display(c) } }"], "text.toBytes()")
   , ([], ["var text = \"\"", "for c in \"a\\u{e9}\\u{4e2d}\\u{1f600}\".chars() { text = \"{c}{text}.\" }"], "text")
   , ([], ["var n = 0", "for c in \"a\\u{e9}\\u{4e2d}\\u{1f600}\".chars() { n = n + show(c).length() + display(c).toBytes().length() }"], "n")
+  ]
+
+-- | Each keeps a text while another that begins with it grows.
+joined :: [Program]
+joined =
+  [ ([], ["var text = \"\"", "for i in -3..40 { text = \"{text}{i},\" }"], "text")
+  , ([], ["var text = \"\"", "for i in 0..40 { text = text + (display(i) + (\"-\" + display(i % 2 == 0)) + text.length().toText()) }"], "text")
+  , ([], ["var text = \"\"", "var kept = \"\"", "for i in 0..30 { if i % 7 == 3 { kept = text }\n text = text + display(i) }"], "[text, kept]")
+  , ([], ["var kept: Array[Str] = []", "var text = \"ab\"", "for i in 0..12 { kept = kept.push(text + display(i))\n kept = kept.push(text + display(i * 100))\n text = text + \"c\" }"], "kept")
+  , ([], ["var text = \"x\"", "for i in 0..12 { text = text + (display(i) + text) }"], "text")
+  , ([], ["var text = \"x\"", "for i in 0..9 { text = text + { text = \"{text}!\"\n display(text.length()) } }"], "text")
+  , ([], ["var out = \"\"", "for n in [-9223372036854775807, 9223372036854775807] { out = \"{out}{n} {n < 0}{\"\"}\" }"], "out")
+  , ([], ["var out = \"\"", "for n in [0u64, 18446744073709551615u64] { out = \"<{out}{n}>\" }"], "out")
   ]
 
 hidden :: [Program]

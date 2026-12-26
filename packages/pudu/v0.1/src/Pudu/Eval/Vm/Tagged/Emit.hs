@@ -9,7 +9,6 @@ import Control.Applicative ((<|>))
 import Data.Char (ord)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
 import Data.Text (Text)
 import GHC.Float (castDoubleToWord64)
 import Pudu.Eval.Env (Evaluator, integerKindAt, lookupName)
@@ -28,7 +27,7 @@ import Pudu.Eval.Vm.Tagged.Path (emitPathAssign, emitPathGrow, isDeep)
 import Pudu.Eval.Vm.Tagged.Reason (convertName, convertedTo)
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
-import Pudu.Eval.Vm.Tagged.Text (emitShown, shownNames)
+import Pudu.Eval.Vm.Tagged.Text (emitShown, emitTextAfter, isShownText)
 import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -121,7 +120,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
     | Just self <- tSelf st, selfName self == fnName, not (Map.member fnName layout) ->
         emitSelfCall emitter layout sp self args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
-    | [argument] <- args, Set.member fnName shownNames, not (Map.member fnName layout) ->
+    | [argument] <- args, isShownText layout fnName ->
         emitShown emitter layout sp fnName argument st
     | [argument] <- args, fnName == charFromCodeName, not (Map.member fnName layout) ->
         emitCharFromCode emitter layout sp argument st
@@ -144,6 +143,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
     lhs <- (>>= holdAcross [r]) <$> emitExpr layout l st
     case lhs of
       Nothing -> pure Nothing
+      Just (rL, KindStr, st1) | op == "+" -> emitTextAfter emitter layout sp rL r st1
       Just (rL, kL, st1) -> do
         rhs <- emitExpr layout r st1
         pure $ case rhs of
