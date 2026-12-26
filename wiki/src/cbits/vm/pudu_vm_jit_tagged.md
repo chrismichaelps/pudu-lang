@@ -109,8 +109,9 @@ Otherwise the answer is written with CSET into the destination's payload.
 - **Q:** Why align a loop head to 16 bytes? **A:** The loop's back edge is the hot branch. Starting its target on a
   16-byte boundary keeps the loop body in whole fetch groups. The source states the alignment and records no measurement
   for it.
-- **Q:** Why is the integer first word used for scalar results? **A:** The generator writes x23 for every scalar slot; the
-  source gives no separate kind for Bool or character results. See [[pudu_vm_jit_slots]] for what is not established.
+- **Q:** Why is the integer first word used for scalar results? **A:** The engine tells text from non-text by the first word,
+  and for scalars it does not tell the integer, Bool and character kinds apart by it. The generator therefore writes x23
+  for every scalar, and [[pudu_vm_jit_slots]] has the same statement.
 
 Resolved 2026-12-26, refs #1416.
 

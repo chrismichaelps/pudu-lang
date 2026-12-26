@@ -12,9 +12,9 @@ aliases: [Test Eval Machine Code]
 ## Purpose and interface
 
 Property suite for loops that run as machine code in the register VM ([[Eval Vm Tagged]]). It checks that a loop
-whose code is generated answers as the evaluator does in six situations: more live scalars than hardware
+whose code is generated answers as the evaluator does in seven situations: more live scalars than hardware
 registers, values that outlast the instructions the interpreter runs, scalars that share a hardware register,
-wide and unsigned arithmetic, faults, and a run that starts again when its room runs out.
+a field past the reach of one load, wide and unsigned arithmetic, faults, and a run that starts again when its room runs out.
 
 The module exports `machineCodeProperties`, a list of named properties for the test runner. It uses `agrees` from
 [[Eval Vm Coverage Tests]]. Each property runs a set of programs and requires every program to agree.
@@ -29,6 +29,7 @@ register VM off is the reference.
 | more live scalars than registers keep their values | `crowded` at 3, 16, 17, 40, 70 and 150 | that many integers and floats, each fed from the one before it each turn, and an array that takes a sum per turn |
 | live scalars outlast the interpreter's instructions | `across` (five programs) | a map insert, float arithmetic, a record with fields, a text join, a string length, an option; each loop carries values through a call into the interpreter |
 | scalars that share a register keep apart | `sharing` (four programs) | scalars with short spans in turns of nested loops, a `while` with `break` and `continue`, and a value carried from one turn to the next |
+| a field past the reach of one load is still that field | `reaching` at 2045, 2046, 2047, 2048 and 2500 | a record of that many fields plus one, read and written at its last field in a loop, with fields 0, 1 and 452 also read |
 | wide and unsigned arithmetic matches | `wide` (three programs) | unsigned hashes and divides, the least signed word divided and taken by a remainder, and shifts |
 | faults report the evaluator's diagnostics | `faults` (six programs) | integer overflow in multiply, unsigned overflow in multiply and subtraction, an index past the end, a division by zero, and a doubling that overflows after a map insert each turn |
 | a run short of room starts again whole | `roomy` (two programs) | an array grown to 6000 items, and a text grown by 8000 bytes, sizes that outgrow the arena's first room |

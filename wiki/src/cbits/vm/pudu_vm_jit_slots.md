@@ -144,9 +144,9 @@ in the header checks the offsets, so a change to the arena layout fails the buil
   their slots and that the instruction reads, or that are kept after it and not written by it. Other words are not needed
   by the step or by any later instruction, so they are not stored.
 - **Q:** Why is the integer kind written for every scalar? **A:** `tag_word_done` and `tag_save` write the integer first
-  word (x23) for every scalar, whatever its kind. The source does not give a reason. Whether a reader depends on the kind
-  of a Bool or character slot written this way is not established; the planner's read-back kinds are in
-  [[Eval Vm Tagged Aggregate]].
+  word (x23) for every scalar. The engine tells text from non-text by that word. For scalars it does not tell the
+  integer, Bool and character kinds apart by that word, so the integer first word serves a Bool or character result as
+  well. The planner's read-back kinds are in [[Eval Vm Tagged Aggregate]].
 
 Resolved 2026-12-26, refs #1416.
 

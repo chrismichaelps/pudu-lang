@@ -122,8 +122,17 @@ a register, and the branch reads the flags.
 | Homes | `plan_homes` | the hardware register of each scalar and float |
 | Ahead, then wanted | `plan_ahead`, `plan_wanted` | the sets above, iterated until they hold |
 
-`plan_scan` refuses a region when it finds a `RUN_NOT` opcode, a register number of 1024 or more, a jump target
+`plan_scan` refuses a region when it finds a `RUN_NOT` opcode, a register number of 1024 or more, a field number of
+2047 or more (`PLAN_MAX_FIELDS`), a jump target
 past the end, a range code outside its table, or a shift count above 64.
+
+## Field reach
+
+A GET_FIELD, GET_VARIANT_FIELD, VIEW_FIELD, KEEP_FIELD or OWN_FIELD names its field in `src2`, and SET_FIELD or
+PUT_FIELD names it in `src1`. `plan_field` reads that number, and a region naming field 2047 or later is refused. A load
+reaches a slot through a 12-bit scaled offset in [[pudu_vm_a64]], and the field's slot is counted from the record's
+start with its own count included, so 2047 is the farthest slot one load can name. A region past that falls back to the
+engine. A property in [[Test Eval Machine Code]] reads and writes the last field of records from 2045 to 2500 fields.
 
 ## Grill Log
 
@@ -136,6 +145,10 @@ past the end, a range code outside its table, or a shift count above 64.
 - **Q:** Why weight a use by the depth of its loop? **A:** A use inside a loop runs once per turn of that loop, so keeping
   its register in hardware saves the most there. The factor of 8 per level makes the uses in an inner loop outweigh the
   uses outside it.
+
+- **Q:** Why refuse a field past 2047 rather than split the load? **A:** One load reaches the slot only through its 12-bit
+  offset, and the generator emits one load per field access. Splitting it would add an address computation to every
+  field access in the region. The planner refuses instead, and the engine runs the region.
 
 Resolved 2026-12-26, refs #1416.
 
