@@ -35,7 +35,7 @@ import Pudu.Repl.Answer
   , showTokens
   , showType
   )
-import Pudu.Repl.Command (Command (..), commandNamed)
+import Pudu.Repl.Command (Command (..), commandNamed, commandNear)
 import Pudu.Repl.Context (ReplContext (..), say)
 import Pudu.Repl.Describe (describeKindLines)
 import Pudu.Repl.Held (heldFrom, heldName, heldSession, mentionsHeld, nameHeld)
@@ -59,6 +59,7 @@ import Pudu.Repl.Session
 import Pudu.Repl.Setting (changeSetting)
 import Pudu.Repl.Shell (argumentWords, changeDirectory, quotedText, runShell)
 import Pudu.Repl.Startup (directoryScript, trustDirectory, untrustDirectory)
+import Pudu.Repl.Uses (usesOf)
 import Pudu.Type (renderType)
 import System.Console.Haskeline (InputT)
 import System.Directory (makeAbsolute)
@@ -149,8 +150,18 @@ runCommand context session command = case command of
   ShowKind name -> describe "kind" describeKindLines name
   ShowInstances name ->
     asking "instances" instancesOf ("no instances for '" <> Text.strip name <> "'") name
-  ShowSetting flag -> adjust flag True
-  ClearSetting flag -> adjust flag False
+  ShowUses name
+    | Text.null name -> usage ":uses <name>"
+    | otherwise -> do
+        found <- liftIO (usesOf session name)
+        mapM_ say (maybe [notInScope name] (emptyAs ("nothing uses '" <> name <> "'")) found)
+        pure (Just session)
+  ShowSetting flag
+    | Text.null (Text.strip flag) -> runCommand context session (ShowState "settings")
+    | otherwise -> adjust flag True
+  ClearSetting flag
+    | Text.null (Text.strip flag) -> usage ":unset <setting>"
+    | otherwise -> adjust flag False
   ShowState topic -> do
     lines' <- liftIO (showState (contextSettings context) session (Text.strip topic))
     mapM_ say lines'
@@ -214,7 +225,7 @@ runCommand context session command = case command of
     pure (Just session)
   Unknown name -> do
     say ("unknown command ':" <> name <> "'")
-    say "use :? for help."
+    say (maybe "use :? for help." (\near -> "did you mean ':" <> near <> "'? use :? for help.") (commandNear name))
     pure (Just session)
  where
   options = contextOptions context

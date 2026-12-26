@@ -46,14 +46,20 @@ Resolved 2026-12-25.
 
 - **Q:** Why are the arguments of a self call borrowed after it when the call answers one of them? **A:** The answer may be the argument's own storage. The caller then holds it twice, so an argument the answer may share stays borrowed after the call and a later write copies first.
 
+## Float functions (#1418)
+
+`emitArgs` is now exported. [[Eval Vm Tagged Numeric]] uses it to lower the arguments of a kernel or a method with the same rules as an inlined call.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]] · [[Eval Vm Tagged Numeric]]
 
 ## Recording and revalidating inlined callees (#1212)
 
-`emitInlinedCall` records the callee name and its body span in `tInlined` when it inlines a call. `inlinedStill`
-checks that each recorded name still resolves to the same non-recursive closure body. It runs when a cached
+`emitInlinedCall` records an `Inlined` entry in `tInlined` when it inlines a call. The entry holds `Reached`, which
+is `ByName` for a call through a name in scope or `ByMethod` for a method reached by its key, then the body's span,
+then the names that body calls, which are recorded in its own scope. `inlinedStill` checks that each recorded
+reach still resolves to the same non-recursive closure body, reading the nested names in the scope of that body. It runs when a cached
 plan is about to be reused, through [[Eval Vm Tagged]] `taggedPlanHolds`. A name that now resolves to another
 body fails the check, so the plan is rebuilt. See [[Eval Loop Plan Cache]].
 
@@ -71,9 +77,10 @@ registers in each frame.
 
 ## Pinned call arguments (#1216)
 
-An aggregate argument of an inlined call shares the caller's register. `emitInlinedCall` pins each such register
-through [[Eval Vm Tagged State]] while the body is lowered, and releases the pins on leave. A write inside the body to
-a pinned argument declines, because the caller's name reads the same storage.
+An aggregate argument of an inlined call shares the caller's register. `entering` pins each such register through
+[[Eval Vm Tagged State]] while the body is lowered, and `leaving` releases the pins. The inlined call and `emitCallInto`,
+whose answer goes back to its own argument, both go through `entering` and `leaving`. A write inside the body to a
+pinned argument declines, because the caller's name reads the same storage.
 
 Resolved 2026-12-15, refs #1216: the pins end on leave, so the caller's later writes are planned as before.
 
@@ -135,3 +142,25 @@ Resolved 2026-12-25.
 A called body's record of the names it read is added with `relying`, so a name read more than once is recorded once.
 A bare `return` is never lowered inside a called body: the lowering records bare returns only for the loop, not for the
 calls it is within.
+
+## Recorded names and body spans (#1421)
+
+`bodySpan` is exported, so [[Eval Vm Tagged Aggregate]] can record an in-place lowering of an array writer with the same span the call path uses. `recorded` now adds the body's entry through `relying`, so a body inlined twice adds one entry. A constructor held by a name, such as `make(i)` where `make` is `Left` or `Right`, is recorded as `Held` when the variant is emitted through [[Eval Vm Tagged Emit]]'s variant path.
+
+Resolved 2026-12-26, refs #1421: the reuse check must see every name a cached plan depends on, including a constructor passed as a function value, because a loop that calls `run(Left)` and later `run(Right)` shares one plan shape.
+
+## Assignment into the same name (#1424)
+
+`emitCallInto` lowers `nm = f(…, nm, …)` for an array or map `nm` with the parameter that receives `nm` standing for `nm`
+itself. The body is planned into the caller's register, and its answer is assigned to `nm` in each branch. A branch that
+answers the parameter leaves `nm` as it is. What `nm` held is not read after the call, so the body may change it where it
+stands. The lowering is refused, and the call is lowered as any other, when the body returns early, when a block of the
+body declares the parameter's name again, when another argument assigns, when `nm` appears more than once among the
+arguments, or when the function is the one being planned.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why must a body with an early return be lowered as any other call? **A:** An early return leaves the body before the
+  assignment in each branch is reached, so the answer would not be written back to `nm`.
+- **Q:** Why refuse a redeclared parameter name? **A:** A later `let` of the same name means another value, and assigning the
+  answer to `nm` would then write a value the program does not name.

@@ -2,6 +2,7 @@
     range codes and instruction word layout, matching `cbits/vm/pudu_vm_isa.h`. -}
 module Pudu.Eval.Vm.Tagged.Isa
   ( encodeInsn
+  , namedFloat, namedScalar, naming
   , opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg
   , opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot
   , opJz, opJnz, opJmp, opLoopBack
@@ -14,9 +15,10 @@ module Pudu.Eval.Vm.Tagged.Isa
   , withoutOwning
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
-  , opArrayCopy, opArrayPop, opBytesAt, opStrConcat, opVariantEq
-  , opStrOf, opStrScalars, opStrToInt, opArenaMark, opArenaReset
-  , textSigned, textUnsigned, textBool
+  , opArrayCopy, opFsqrt, opFabs, opRound, opIntToFloat, opFloatToInt, opFloatBits, opBitsFloat, opMath
+  , opArrayOwn, opArrayPop, opBytesAt, opStrConcat, opVariantEq
+  , opStrOf, opStrPut, opStrScalars, opStrToInt, opArenaMark, opArenaReset
+  , textSigned, textUnsigned, textBool, textCharacter
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
   , faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory
@@ -39,6 +41,15 @@ encodeInsn op dst s1 s2 =
     .|. (fromIntegral dst `shiftL` 8)
     .|. (fromIntegral s1 `shiftL` 24)
     .|. (fromIntegral s2 `shiftL` 40)
+
+-- | What a value read out of an aggregate is, when it is one word.
+namedScalar, namedFloat :: Word8
+namedScalar = 1
+namedFloat = 2
+
+-- | An instruction that says what it reads, so compiled code may keep it in a hardware register.
+naming :: Word8 -> Word64 -> Word64
+naming named word = word .|. (fromIntegral named `shiftL` 56)
 
 opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
 opHalt = 0
@@ -138,10 +149,33 @@ opStrConcat = 68
 opArrayCopy :: Word8
 opArrayCopy = 69
 
+{-| `opArrayCopy` unless the guard in its first operand says the register has
+    had storage of its own since anything last shared it. -}
+opArrayOwn :: Word8
+opArrayOwn = 90
+
+{-| Functions of floats: the square root and absolute value, ROUND by the way
+    its last operand names, conversions between a number and a float and
+    between a float and its bits, and MATH, which names a library function. -}
+opFsqrt, opFabs, opRound, opIntToFloat, opFloatToInt, opFloatBits, opBitsFloat, opMath :: Word8
+opFsqrt = 45
+opFabs = 46
+opRound = 91
+opIntToFloat = 92
+opFloatToInt = 93
+opFloatBits = 94
+opBitsFloat = 95
+opMath = 96
+
 -- | The byte at an index as an Option, and whether two variants are the same.
 opBytesAt, opVariantEq :: Word8
 opBytesAt = 70
 opVariantEq = 71
+
+{-| The first of the instructions that write a scalar after a string, one for
+    each form in the order of the forms' numbers. -}
+opStrPut :: Word8
+opStrPut = 86
 
 -- | A scalar as text, the characters in a string, and the arena's top kept and brought back.
 opStrOf, opStrScalars, opArenaMark, opArenaReset :: Word8
@@ -188,15 +222,17 @@ plainReads :: Map Word8 Word8
 plainReads = Map.fromList [(opViewItem, opArrayGet), (opKeepItem, opArrayGet), (opViewField, opGetField), (opKeepField, opGetField)]
 
 -- | What the word `opStrOf` writes stands for.
-textSigned, textUnsigned, textBool :: Word16
+textSigned, textUnsigned, textBool, textCharacter :: Word16
 textSigned = 0
 textUnsigned = 1
 textBool = 2
+textCharacter = 3
 
 -- | Instructions that may take memory from the region's arena.
 allocatingOps :: Set Word8
 allocatingOps =
-  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opStrOf, opOwnItem, opOwnField]
+  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opArrayOwn, opStrOf, opOwnItem, opOwnField]
+    <> Set.fromList [opStrPut .. opStrPut + fromIntegral textCharacter]
 
 faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply :: Int32
 faultDivideByZero = 1

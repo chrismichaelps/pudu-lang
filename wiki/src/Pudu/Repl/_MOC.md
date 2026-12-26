@@ -25,6 +25,7 @@ tags: [moc, module]
 - [[Repl Shell]] — host commands, the working directory and argument splitting.
 - [[Repl Startup]] — startup files, the trusted working directories and their environment switches.
 - [[Repl Listing]] — `:list`, the loaded source with line numbers and named declarations.
+- [[Repl Uses]] — `:uses`, the lines of the loaded file and of the entered text that read a name, from the compiler's references.
 - [[Repl Dispatch]] — runs one colon command against the context and reports the next session.
 - [[Repl Save]] — writes a prompt session as a module, nesting a statement that binds a name again.
 - [[Repl Setting]] — the settings `:set` and `:unset` change, one row each in a single table.

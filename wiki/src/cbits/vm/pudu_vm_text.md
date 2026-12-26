@@ -40,3 +40,18 @@ ARENA_RESET forgets every stored count, because the texts they describe are no l
 ## Referenced by
 
 [[Backend Runtime]] · [[pudu-vm-arena]] · [[pudu-vm-core]] · [[Eval Vm Tagged Text]]
+
+## Writing a scalar after a text (#1414)
+
+`pudu_scalar_text` writes a scalar's text to the end of a buffer and answers where it begins. `pudu_val_text_of` uses it
+for STR_OF. `pudu_val_append` writes a left string with bytes after it: it extends the left string in place when
+`pudu_arena_extend` accepts it, which is when the left string ends at the arena top, and otherwise copies both into a new
+allocation. The STR_PUT instructions (86 to 89) and STR_CONCAT both use it. The form word is a 32-bit value here, so the
+character form (3) is written by `pudu_character_text` and every other form by the integer path.
+
+Resolved 2026-12-25, refs #1414.
+
+- **Q:** Why return the start of the text and not the text? **A:** The caller appends the bytes or copies them, so the
+  helper writes into the caller's buffer and avoids a second buffer.
+- **Q:** Why does the in-place path need the arena top? **A:** Only the string at the top can grow without moving a string
+  that another register still reads.

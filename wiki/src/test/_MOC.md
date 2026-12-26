@@ -171,6 +171,7 @@ Compiler, evaluator, and harness test modules.
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]
+- [[Json Change Spec]]
 - [[Program Lifecycle Spec]]
 - [[Program Reuse Spec]] — which stored checks a different program reuses, and whether each reused result matches a fresh compile.
 - [[Type Boundary Spec]]
@@ -192,6 +193,7 @@ Compiler, evaluator, and harness test modules.
 - [[Eval Common]]
 - [[Eval Entry Arity Tests]]
 - [[Eval Float Order Tests]]
+- [[Eval Function Value Tests]]
 - [[Foreign Result Spec]]
 - [[Eval If Unit Tests]]
 - [[Eval Loop Step Tests]]
@@ -259,6 +261,13 @@ Compiler, evaluator, and harness test modules.
 - [[Type Check Control Flow Spec]]
 - [[Type Check Discard Spec]]
 - [[Test Eval Compound Assignment]]
+- [[Test Eval Character Loop]] — loops over character codes, `charFromCode`, characters shown as text, and values written after a text agree with the evaluator (#1413, #1414).
+- [[Test Eval Late Kind]]
+- [[Test Eval Shared Array]] — loops that write an array or record another name may hold copy it once per loop, and agree with the evaluator (#1415).
+- [[Test Eval Waiting Line]] — waiting lines of channels and mutexes: exclusion, one wake per item, passed-on wakes, expiring waits, and closing.
+- [[Test Eval Loop Memory]] — a turn gives back the arrays and records it made, storage handed to a longer-lived name stays whole, and a function's array answer is assigned in place (#1424).
+- [[Test Eval Machine Code]] — loops that run as machine code agree with the evaluator for crowded scalars, shared registers, wide arithmetic, faults and arena room (#1416).
+- [[Test Eval Float Function]] — float functions and the methods of numbers in a loop agree with the evaluator at the edges of their ranges (#1418).
 - [[Type Check Dropped Branch Spec]]
 - [[Type Check Function Generic Spec]]
 - [[Type Check Import Spec]]

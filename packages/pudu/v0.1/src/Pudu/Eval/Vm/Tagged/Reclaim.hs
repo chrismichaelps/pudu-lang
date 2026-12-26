@@ -45,9 +45,12 @@ closeTurn layout turn from st
   harmless word
     | Set.member op sharingOps = False
     | Set.member op registerFree = True
-    | otherwise = target word >= turnOwn turn || Set.member (target word) copied || Just (target word) == answer
+    | Set.member op containerOps = own (target word)
+    | Set.member op innerOps = own (target word) && own (source word)
+    | otherwise = own (target word) || Set.member (target word) copied || Just (target word) == answer
    where
     op = operation word
+    own = (>= turnOwn turn)
   -- A write of the answer is followed by the jump that leaves the loop.
   answer = fst <$> tReturnDst st
   -- The named registers a write fills whole, with nothing behind them.
@@ -59,13 +62,25 @@ operation word = fromIntegral (word .&. 0xFF)
 target :: Word64 -> Word16
 target word = fromIntegral ((word `shiftR` 8) .&. 0xFFFF)
 
-{-| Instructions that may leave a reference to the turn's memory inside a
-    container, whose own register may share storage with one that outlives the
-    turn, and calls, whose instructions are not the body's. -}
+-- | The register an instruction reads first.
+source :: Word64 -> Word16
+source word = fromIntegral ((word `shiftR` 24) .&. 0xFFFF)
+
+{-| Writes into the array or record of their first register. A register of the
+    turn's own is written only once nothing else holds its storage, so the
+    storage was made in the turn and ends with it. -}
+containerOps :: Set Word8
+containerOps = Set.fromList [opSetField, opArraySet, opArrayPush, opArrayCopy, opArrayOwn, opPutItem, opPutField]
+
+-- | Reads that give the read part storage of its own, inside the second register's value.
+innerOps :: Set Word8
+innerOps = Set.fromList [opOwnItem, opOwnField]
+
+{-| Instructions that may leave a reference to the turn's memory in a map,
+    whose table is built where the map stands, and calls, whose instructions
+    are not the body's. -}
 sharingOps :: Set Word8
-sharingOps = Set.fromList
-  [opSetField, opArraySet, opArrayPush, opArrayCopy, opMapGet, opMapContains, opMapInsert, opMapRemove, opCall
-  , opOwnItem, opOwnField, opPutItem, opPutField]
+sharingOps = Set.fromList [opMapGet, opMapContains, opMapInsert, opMapRemove, opCall]
 
 -- | Instructions whose first operand is not a register they write.
 registerFree :: Set Word8

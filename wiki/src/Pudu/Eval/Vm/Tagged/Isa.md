@@ -54,9 +54,9 @@ Neither opcode is in `allocatingOps`. The native generators are described in [[p
 ## Allocating opcodes
 
 `allocatingOps` lists the instructions that may take memory from the region's arena: MAKE_RECORD, ARRAY_PUSH,
-MAP_GET, MAP_INSERT, MAP_CONTAINS, MAP_REMOVE, STR_CONCAT (68), ARRAY_COPY (69), and OWN_ITEM and OWN_FIELD (82, 83). STR_CONCAT joins two strings and is
-listed because it may write new bytes at the arena top, which [[pudu-vm-arena]] describes. ARRAY_COPY is listed for the
-same reason, since its copy is taken from the arena.
+MAP_GET, MAP_INSERT, MAP_CONTAINS, MAP_REMOVE, STR_CONCAT (68), ARRAY_COPY (69), ARRAY_OWN (90), and OWN_ITEM and OWN_FIELD (82, 83). STR_CONCAT joins two strings and is
+listed because it may write new bytes at the arena top, which [[pudu-vm-arena]] describes. ARRAY_COPY and ARRAY_OWN are listed for the
+same reason, since their copy is taken from the arena.
 
 ## Range codes
 
@@ -114,22 +114,28 @@ Resolved 2026-12-14, refs #1212.
 - **Q:** Why append opcodes instead of renumbering? **A:** The C interpreter, the JIT, and the compiled
   region records read the codes as numbers; appending keeps every earlier region valid.
 
+## Float functions (#1418)
+
+Names are added for opcodes 45 (square root) and 46 (absolute value), and for the new opcodes 91 to 96: ROUND, INT_TO_FLOAT, FLOAT_TO_INT, FLOAT_BITS, BITS_FLOAT and MATH. The opcode count is 97. See [[pudu_vm_math]].
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]] · [[pudu_vm_math]]
 
 ## Array pop (#1212)
 
 Code 67, `ARRAY_POP`, drops the last item of an owned array in place. Its one operand is the array register.
-It is declined by both native JIT backends, so it runs in the tagged interpreter. See [[pudu-vm-jit]].
+On 64-bit ARM it runs as a call into the interpreter's step from the region's code (RUN_CALL in [[pudu_vm_plan]]). The
+x86_64 backend declines it, so it runs in the tagged interpreter there. See [[pudu-vm-jit]].
 
 ## Array copy (#1216)
 
 Code 69, `ARRAY_COPY`, gives an array register storage of its own. The items are copied into the arena, so a later
 in-place write reaches no other register. The copy's capacity is 8, or the next power of two at or above the length,
 because `ARRAY_PUSH` treats an arena array of length n at or above 8 that is not a power of two as having room up to
-the next power of two. It is emitted only before a write to a borrowed, unpinned array. Both native JIT backends
-decline a chunk that contains it, so it runs in the tagged interpreter. See [[pudu-vm-jit]].
+the next power of two. It is emitted only before a write to a borrowed, unpinned array. On 64-bit ARM it runs as a
+call into the interpreter's step from the region's code. The x86_64 backend declines a chunk that contains it, so it
+runs in the tagged interpreter there. See [[pudu-vm-jit]].
 
 Resolved 2026-12-15, refs #1216. The capacity rule keeps the copy consistent with the push growth rule, so a push
 after the copy does not write past the copy's storage.
@@ -159,7 +165,7 @@ The slot's length word is the tag, so this instruction checks no length. Its dst
 
 `text.toInt()` lowers to this opcode with the result kind `KindOption platformInt`. An optional sign, then one or more
 digits, is read from the text. Any other byte, an empty digit run, or a number outside the 64-bit signed range answers
-`None`. The opcode writes no storage, so it is not in `allocatingOps`. See [[pudu-vm-text]].
+`None`. The opcode writes no storage, so it is not in `allocatingOps`. See [[pudu_vm_text]].
 
 ## Nested place opcodes (78 to 85)
 
@@ -197,3 +203,70 @@ Resolved 2026-12-25.
   so no mark is ever cleared or set in a way that a read could see. VIEW and KEEP then give the same value as the plain
   read, and the plain read is one that the native compiler already takes. Keeping the marked reads only where an OWN
   makes them matter keeps the common loop on the faster path.
+
+## Opcodes 86 to 89 (#1414)
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 86 | STR_PUT_SIGNED | dst, s1 string, s2 word | the string with the signed text of s2 written after it |
+| 87 | STR_PUT_UNSIGNED | dst, s1, s2 | as 86, for an unsigned word |
+| 88 | STR_PUT_BOOL | dst, s1, s2 | as 86, for a Bool word |
+| 89 | STR_PUT_CHARACTER | dst, s1, s2 | as 86, for a character word |
+
+`opStrPut` is 86, and the form of an instruction is its offset from it, so the four codes follow the order of the form
+numbers. All four are in `allocatingOps`, because the text they write may take memory at the arena top. The opcode count
+is 90. Earlier statements of the count as 86 in this page are superseded.
+
+Resolved 2026-12-25, refs #1414.
+
+## Text forms of STR_OF (#1413)
+
+The operand `s2` of STR_OF (72) names what the word stands for. The values are the constants `textSigned`, `textUnsigned`,
+`textBool`, and `textCharacter` in this module, the same numbers as the native enumeration in [[pudu-vm-isa]].
+
+| Value | Name | Written as |
+|---|---|---|
+| 0 | textSigned | a signed integer |
+| 1 | textUnsigned | an unsigned integer |
+| 2 | textBool | `true` or `false` |
+| 3 | textCharacter | the character whose code point is the word, as UTF-8 |
+
+A form is appended, and the existing values keep their numbers. The native writer treats any value other than the
+character form and the Bool form as an integer, so an unknown value is not an error. See [[Eval Vm Tagged Text]].
+
+## Array own (#1415)
+
+Code 90, `ARRAY_OWN`, is ARRAY_COPY with a guard. Its first operand is the array or record register, and its second operand is
+the guard register. The instruction does the following:
+
+- When the guard is nonzero, it does nothing and answers OK. The check of the register's kind is not reached.
+- Otherwise it checks that the register is an array or a record, and separates its storage as ARRAY_COPY does. A failed copy
+  leaves the guard at zero.
+- A successful copy sets the guard to one.
+
+The guard is zeroed by a MOV at each sharing of the register (see [[Eval Vm Tagged State]]). `owning` in
+[[Eval Vm Tagged Aggregate]] emits the instruction only for a register that has a guard. The opcode count is 91.
+
+Resolved 2026-12-26, refs #1415.
+
+- **Q:** Why a new opcode and not a flag on ARRAY_COPY? **A:** The instruction set is appended to and no existing code is reused,
+  so the guarded form takes the next code. Rejected: marking the value itself, because a plain move would copy the mark.
+- **Q:** Why is the guard tested before the kind? **A:** A guard is set only after a copy of a checked register, so a nonzero
+  guard implies the register already passed the check.
+
+## Named reads (#1416)
+
+`namedScalar` is 1 and `namedFloat` is 2. `naming named word` ORs the named kind into bits 56 to 63 of an instruction
+word, which is the field [[pudu_vm_isa]] describes. The field is read by the ARM64 planner and not by the interpreter.
+`tNaming` in [[Eval Vm Tagged State]] attaches the kind to the instruction emitted last: a float gets `namedFloat`, and
+an integer, Bool or character gets `namedScalar`. Other kinds leave the word as it is.
+
+The module exports `namedFloat`, `namedScalar` and `naming`. The instructions that receive a named kind are the element
+and field reads listed in [[Eval Vm Tagged Aggregate]], the held parts of a match in [[Eval Vm Tagged Branch]], and the
+element read of a `for` loop over an array in [[Eval Vm Tagged Loops]].
+
+Resolved 2026-12-26, refs #1416.
+
+- **Q:** Why attach the kind after the instruction is emitted and not as an argument of the emitter? **A:** The source
+  attaches it after emission, so the emitters keep their signatures and only the callers that know the element's kind
+  name the read.

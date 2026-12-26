@@ -167,3 +167,9 @@ records therefore gets a kind and runs in the tagged VM. Text and bytes classify
 Two sums of the same declared type with the same variant names join variant by variant, so a pending part in one takes
 the part of the other. A sum whose variants name different tags does not join.
 
+
+## Pending parts (#1411)
+
+- `hasPending` reports whether a kind still has an open part: `KindPending` itself, or one inside an array, an option, a tuple, a record or a map.
+- A sum does not count as pending. Its variants are met one at a time, so a pending part of one variant is not a part every value of the name holds.
+- [[Eval Vm Tagged State]] `skipPart` reads `hasPending` for each name in the layout.

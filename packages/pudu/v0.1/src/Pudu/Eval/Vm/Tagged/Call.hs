@@ -4,12 +4,16 @@
     share the caller's register, borrowed while the body is lowered so the
     callee never changes the caller's value in place. -}
 module Pudu.Eval.Vm.Tagged.Call
-  ( emitInlinedCall
+  ( bodySpan
+  , emitArgs
+  , emitCallInto
+  , emitInlinedCall
   , emitInlinedMethod
   , emitSelfCall
   , inlinedStill
   ) where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -22,10 +26,12 @@ import Pudu.Eval.Place (exclusiveParameters)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, joinKind, sameScalar, sharesStorage)
+import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (emitVariant)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Expression, Function (..), FunctionBody (..), Parameter (..))
+import Pudu.Frontend.Syntax.Tree
+  (Block (..), Declaration (..), Expression (..), Function (..), FunctionBody (..), Parameter (..), Statement (..))
 import Pudu.Source (Span)
 
 emitInlinedCall :: Emitter -> Layout -> Span -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
@@ -39,8 +45,66 @@ emitInlinedCall em layout sp fnName args st = guarded $ do
             Just (pairs, st1) ->
               recorded (ByName fnName) closure st1 <$> inline em sp closure pairs st1{tInlined = []}
             Nothing -> pure Nothing
-    Just (SumValue owner label []) -> emitVariant em layout sp owner label args st
+    Just variant@(SumValue owner label []) -> emitVariant em layout sp owner label args (relying (Held fnName variant) st)
     _ -> pure Nothing
+
+{-| `nm = f(…, nm, …)` for an array or map `nm`: the body is lowered with that
+    parameter standing for `nm` itself, and its answer assigned to it. What
+    `nm` held is not read after the call, so the body may change it where it
+    stands. A body that returns early is lowered as any other call. -}
+emitCallInto :: Emitter -> Layout -> Span -> Text -> (Word16, TaggedKind) -> Text -> [Located Expression] -> TState -> Evaluator (Maybe TState)
+emitCallInto em layout sp nm (pos, kind) fnName args st
+  | isPinned pos st || not (all (Set.null . expressionAssigns) args) || length (filter isTarget args) /= 1 || fmap selfName (tSelf st) == Just fnName = pure Nothing
+  | otherwise = guarded $ do
+      found <- lookupName fnName
+      case found of
+        Just (FunctionValue closure)
+          | closureSelf closure == Nothing, inlinable closure args st
+          , [target] <- [param | (param, arg) <- zip (parameterNames closure) args, isTarget arg]
+          , Just body <- closureAnswer closure >>= assignedTo target -> do
+              prepared <- emitArgs em layout (filter (not . isTarget) args) st
+              case prepared of
+                Just (others, st1) | pos `notElem` map fst others -> do
+                  let rest = zip (filter (/= target) (parameterNames closure)) others
+                      inner = Map.fromList [(name, (fromIntegral r, k)) | (name, (r, k)) <- (target, (pos, kind)) : rest]
+                  ran <- withCaptured (closureCaptured closure) $ do
+                    self <- plannedSelf (tSelf st1)
+                    emBlock em inner body (entering sp closure others st1{tInlined = []} self Nothing st1{tInlined = []})
+                  pure $ do
+                    (_, st2) <- ran
+                    let st3 = leaving others st1 st2
+                    pure (relying (Inlined (ByName fnName) (bodySpan closure) (tInlined st3)) st3{tInlined = tInlined st1})
+                _ -> pure Nothing
+        _ -> pure Nothing
+ where
+  isTarget (Located _ (NameExpression (name :| []))) = name == nm
+  isTarget _ = False
+
+-- | A body as a block, when it has an answer at its end.
+closureAnswer :: Closure -> Maybe (Located Block)
+closureAnswer closure = case functionBody (closureFunction closure) of
+  Just (Located at (ExpressionBody expr)) -> Just (Located at (Block [] (Just expr)))
+  Just (Located _ (BlockBody block@(Located _ (Block _ (Just _))))) -> Just block
+  _ -> Nothing
+
+{-| The block with its answer assigned to `name`, in each branch of an answer
+    that chooses; a branch that answers `name` leaves it as it is. `Nothing`
+    when a block may declare the name again, which then means another value. -}
+assignedTo :: Text -> Located Block -> Maybe (Located Block)
+assignedTo name (Located at (Block statements result))
+  | any (declares . locatedValue) statements = Nothing
+  | otherwise = Located at . Block statements <$> traverse answered result
+ where
+  declares statement = case statement of
+    DeclarationStatement (Located _ (BindingDeclaration _ _ (Located _ declared) _ _ _)) -> declared == name
+    DeclarationStatement _ -> True
+    LetPatternStatement{} -> True
+    _ -> False
+  answered whole@(Located sp expr) = Located sp <$> case expr of
+    IfExpression condition yes (Just no) -> IfExpression condition <$> assignedTo name yes <*> (Just <$> answered no)
+    BlockExpression block -> BlockExpression <$> assignedTo name block
+    NameExpression (held :| []) | held == name -> Just (BlockExpression (Located sp (Block [] Nothing)))
+    _ -> Just (BinaryExpression (Located sp (NameExpression (name :| []))) "=" whole)
 
 -- | An inlined body's answer, its calls kept under the name that reached it.
 recorded :: Reached -> Closure -> TState -> Maybe Emitted -> Maybe Emitted
@@ -132,17 +196,9 @@ emitArgs em layout (e : es) st = do
     is one only when its name still means that function there. -}
 inline :: Emitter -> Span -> Closure -> [(Word16, TaggedKind)] -> TState -> Evaluator (Maybe Emitted)
 inline em sp closure pairs st
-  | functionAsync fn
-      || not (null (closureWitnesses closure))
-      || length params /= length pairs
-      || any (maybe False (const True) . parameterDefault) params
-      || tInlineDepth st <= 0 =
-      pure Nothing
-  | otherwise = withCaptured (closureCaptured closure) (maybe (pure Nothing) samePlanned (tSelf st) >>= lowered)
+  | not (inlinable closure pairs st) = pure Nothing
+  | otherwise = withCaptured (closureCaptured closure) (plannedSelf (tSelf st) >>= lowered)
  where
-  samePlanned self = do
-    still <- inlinedStill [Inlined (ByName (selfName self)) (Just (selfBody self)) []]
-    pure (if still then Just self else Nothing)
   lowered self = case functionBody fn of
       Just (Located _ (ExpressionBody expr)) -> do
         res <- emExpr em inner expr (enter self Nothing st)
@@ -161,22 +217,56 @@ inline em sp closure pairs st
   -- An aggregate answer may be an argument, or part of the caller's by now.
   answered kind from to cur = if isCopiedKind kind then cur else borrow [from, to] cur
   fn = closureFunction closure
+  inner = Map.fromList (zip (parameterNames closure) [(fromIntegral r, k) | (r, k) <- pairs])
+  enter = entering sp closure pairs st
+  leave = leaving pairs st
+
+-- | Whether a call with these arguments may be lowered in place.
+inlinable :: Closure -> [a] -> TState -> Bool
+inlinable closure args st =
+  not (functionAsync fn)
+    && null (closureWitnesses closure)
+    && length params == length args
+    && not (any (isJust . parameterDefault) params)
+    && tInlineDepth st > 0
+ where
+  fn = closureFunction closure
   params = map locatedValue (functionParameters fn)
-  inner = Map.fromList (zip (map (locatedValue . parameterName) params) [(fromIntegral r, k) | (r, k) <- pairs])
-  shared = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
-  pinned = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
-  enter self returnDst cur =
-    (pin pinned (lend shared cur)){tSelf = self, tScoped = tScoped st || isJust (closureCaptured closure), tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []
-      , tWithin = Call (closureName closure) (Just sp) : tWithin st}
-  leave cur =
-    cur
-      { tInlineDepth = tInlineDepth st
-      , tSelf = tSelf st
-      , tScoped = tScoped st
-      , tWithin = tWithin st
-      , tAllowCtrl = tAllowCtrl st
-      , tReturnDst = tReturnDst st
-      , tReturnJumps = tReturnJumps st
-      , tBorrowed = foldr Set.delete (tBorrowed cur) (filter (`Set.notMember` tShared cur) shared)
-      , tPinned = foldr Set.delete (tPinned cur) pinned
-      }
+
+parameterNames :: Closure -> [Text]
+parameterNames = map (locatedValue . parameterName . locatedValue) . functionParameters . closureFunction
+
+-- | The function being planned, while its name still means it where a called body stands.
+plannedSelf :: Maybe SelfCall -> Evaluator (Maybe SelfCall)
+plannedSelf = maybe (pure Nothing) $ \self -> do
+  still <- inlinedStill [Inlined (ByName (selfName self)) (Just (selfBody self)) []]
+  pure (if still then Just self else Nothing)
+
+-- | The arguments whose storage the caller owns, and those not pinned yet.
+lentBy, pinnedBy :: [(Word16, TaggedKind)] -> TState -> [Word16]
+lentBy pairs st = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
+pinnedBy pairs st = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
+
+-- | The state a called body is lowered in; `before` is the caller's.
+entering
+  :: Span -> Closure -> [(Word16, TaggedKind)] -> TState -> Maybe SelfCall -> Maybe (Word16, Maybe TaggedKind) -> TState -> TState
+entering sp closure pairs before self returnDst cur =
+  (pin (pinnedBy pairs before) (lend (lentBy pairs before) cur))
+    { tSelf = self, tScoped = tScoped before || isJust (closureCaptured closure), tInlineDepth = tInlineDepth before - 1
+    , tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []
+    , tWithin = Call (closureName closure) (Just sp) : tWithin before }
+
+-- | The caller's state again, after a body lowered from `before`.
+leaving :: [(Word16, TaggedKind)] -> TState -> TState -> TState
+leaving pairs before cur =
+  cur
+    { tInlineDepth = tInlineDepth before
+    , tSelf = tSelf before
+    , tScoped = tScoped before
+    , tWithin = tWithin before
+    , tAllowCtrl = tAllowCtrl before
+    , tReturnDst = tReturnDst before
+    , tReturnJumps = tReturnJumps before
+    , tBorrowed = foldr Set.delete (tBorrowed cur) (filter (`Set.notMember` tShared cur) (lentBy pairs before))
+    , tPinned = foldr Set.delete (tPinned cur) (pinnedBy pairs before)
+    }

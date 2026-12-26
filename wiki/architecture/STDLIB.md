@@ -266,6 +266,7 @@ resource-lifetime audit, mirror review, and delivery split recorded in
 | `Std.LinkedMap` | 27 | a map that iterates in the order its keys were first inserted |
 | `Std.EnumMap` | 22 | a total map over a fixed key domain, whose `get` answers a value rather than an `Option` |
 | `Std.BiMap` | 24 | a pairing read from either side, kept a bijection through every write |
+| `Std.SlotMap` | 12 | items under generational keys, where a removed key never finds the item that later takes its slot |
 | `Std.MultiMap` | 30 | many values under one key, where a key with no values does not exist |
 | `Std.MultiKeyMap` | 24 | a two-part key with lookup by the whole key or by either part alone |
 | `Std.LruCache` | 22 | a map with a capacity, discarding what has gone longest unused |
@@ -288,6 +289,8 @@ resource-lifetime audit, mirror review, and delivery split recorded in
 | `Std.Option` | 24 | transforming, filtering, collecting, and bridging to `Result` |
 | `Std.Result` | 24 | transforming either side, collecting many results into one |
 | `Std.Json` | 21 | a `Json` value, a native-first decoder with positions in its errors, JSON Lines folding, compact and pretty encoding |
+| `Std.Json.Pointer` | 12 | RFC 6901 addresses: reading, adding, removing and replacing one value, with refusals that say where the walk stopped |
+| `Std.Json.Patch` | 7 | RFC 6902 patches applied whole or not at all, RFC 7396 merge patches, and the difference between two documents |
 | `Std.Url` | 16 | parsing, rendering, query handling, percent encoding, scheme ports |
 | `Std.Ip` | 36 | strict address parsing, RFC 5952 rendering, classification, networks, allowlists |
 | `Std.Order` | 27 | the `Ordering` type and comparisons built from it |
@@ -332,6 +335,7 @@ resource-lifetime audit, mirror review, and delivery split recorded in
 | `Std.Text.Case` | 7 | word splitting, and camel, Pascal, snake, kebab, constant and title joins |
 | `Std.Text.Encoding` | 8 | UTF-8, UTF-16, Windows-1252 and Latin-1 both ways, marks, strict and lossy decoding, guessing |
 | `Std.Text.Grapheme` | 4 | text measured in columns and in the characters a reader sees, and cut between those characters at a column count |
+| `Std.Text.Normal` | 6 | the four normal forms, case folding, and comparison of texts by both |
 | `Std.MessagePack` | 12 | shortest-form values, checked decoding with a depth limit, map fields, timestamp extensions |
 | `Std.Concurrent.Flight` | 7 | single flight: one run and one answer per key among concurrent callers, nothing kept |
 | `Std.Crypto` | 59 | SHA-2, SHA-3, BLAKE2b, HMAC, constant-time comparison, derivation, sealing, fresh key material |

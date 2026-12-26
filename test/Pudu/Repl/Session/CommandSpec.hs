@@ -15,7 +15,7 @@ import Test.QuickCheck (Property, conjoin, counterexample, property, (===))
 
 import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..), entriesFor)
 import Pudu.Eval.Operator (builtinMethodNamesFor)
-import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
+import Pudu.Repl.Command (Command (..), Entry (..), commandNear, parseEntry)
 import Pudu.Repl.Complete
   ( CompletionSource (..)
   , completionsFor
@@ -37,6 +37,8 @@ commandProperties =
   [ ("commands parse with unambiguous abbreviations", testCommandParsing)
   , ("submissions are classified by their leading token", testClassification)
   , ("completion offers commands paths and session names", testCompletion)
+  , ("completion reads an abbreviated command as the prompt does", testArgumentCompletion)
+  , ("a misspelt command names the one it is near", testNearCommands)
   , ("completion offers what the value before the dot carries", testMemberCompletion)
   , ("trivia and comments are identified for multiline prompt blocks", testTriviaOnly)
   , ("entriesFor matches unqualified and qualified module names", testDocLookup)
@@ -157,6 +159,31 @@ testCompletion = do
     , counterexample "setting flags complete after :set"
         (completionsFor empty ":set " "+t" === ["+t", "+trunc"])
     ]
+
+testArgumentCompletion :: IO Property
+testArgumentCompletion = pure $ conjoin
+  [ completionsFor source ":sho " "b" === ["bindings"]
+  , completionsFor source ":uns " "+t" === ["+t", "+trunc"]
+  , counterexample "`:s` searches, so the topics of `:show` are no answer"
+      (completionsFor source ":s " "b" === [])
+  , completionsFor source ":s " "meas" === ["measure"]
+  , counterexample "a keyword has no documentation" (completionsFor source ":doc " "impo" === [])
+  , completionsFor source ":uses " "meas" === ["measure"]
+  , completionsFor source ":l" "" === completionsFor source "" ""
+  ]
+ where
+  source = CompletionSource{sourceSessionNames = ["measure"]}
+
+testNearCommands :: IO Property
+testNearCommands = pure $ conjoin
+  [ commandNear "tpye" === Just "type"
+  , commandNear "broswe" === Just "browse"
+  , commandNear "relod" === Just "reload"
+  , commandNear "hellp" === Just "help"
+  , commandNear "kimd" === Just "kind"
+  , commandNear "zz" === Nothing
+  , commandNear "nothing" === Nothing
+  ]
 
 testMemberCompletion :: IO Property
 testMemberCompletion = do

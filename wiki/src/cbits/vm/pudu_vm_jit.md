@@ -29,14 +29,16 @@ Features, as the file states them:
 - three modes, no bound, counted, and watched; a watched run reads the `running` word at each back edge and
   call, and the mode is part of the cache key (#1325).
 
-A tagged loop engine assigns the hottest integer and boolean registers to integer registers and the
-hottest floating point registers to floating point registers. A register gets an integer register only when
-an instruction shows it to be an integer, a Bool or a float, because a hardware register holds the payload
-word alone. Every other register stays in its slot. A move, element read, element store, field read or field
-store of such a register copies the header and the payload together, through `emit_slot_from_item` (slot to
-item) and `emit_item_from_slot` (item to slot). A value moved in a loop therefore keeps its length or tag.
+The tagged generator is not in this file. Its instruction code, slot access and register plan are in
+[[pudu_vm_jit_tagged]], [[pudu_vm_jit_slots]] and [[pudu_vm_plan]], and the encoders they use are in
+[[pudu_vm_a64]]. This file keeps the code buffer, the code cache, the refusal table, the three bound modes and the
+untagged generator, and it includes the tagged generator after the buffer is defined.
 
-The encoders for each instruction are static inline functions grouped by kind.
+The entry `pudu_vm_jit_exec_tagged` takes the arena as a sixth argument. On the ARM64 build it places the code
+(or finds it in the cache), and it refuses a region only when the planner refuses it. An instruction without
+machine code does not refuse the region: the generated code calls the interpreter's step for that instruction
+(see [[pudu_vm_core]]). A region that holds CALL, TAILCALL or RET is refused by the planner, so the engine runs
+it. On x86_64 the entry forwards to [[pudu_vm_jit_x64]].
 
 ## Grill Log
 
@@ -77,3 +79,30 @@ Resolved 2026-12-25, refs #1363.
 ## Variant part read (opcode 76)
 
 The ARM64 generator emits GET_VARIANT_FIELD with the load GET_FIELD uses, and omits the length comparison. The region's read and write masks count it as a field read, so a register it reads is kept out of the live set. See [[pudu-vm-isa]].
+
+## Tagged generator split (#1416)
+
+Every loop instruction of a tagged region now runs as machine code or as one call into the interpreter's step.
+The former generator in this file declined a region that held an instruction it did not compile. The new generator
+calls the step for that instruction and carries on, so a region with an array push, a string join or a map read stays
+in machine code. The split is by layer:
+
+- [[pudu_vm_a64]] holds the instruction encoders;
+- [[pudu_vm_plan]] decides the run kind of each instruction, which hardware register holds each scalar, and the sets of
+  words that must be saved or restored around a call;
+- [[pudu_vm_jit_slots]] holds the register roles, the exits, the save and load round a call, and the item, field and
+  push fast paths;
+- [[pudu_vm_jit_tagged]] holds the code of each instruction, the region's entry and exits, and the branch patches.
+
+Resolved 2026-12-26, refs #1416.
+
+- **Q:** Why is the planner's scan the only refusal? **A:** Every opcode but CALL, TAILCALL and RET has a row in the
+  planner's table, and the shared step handler has no entry for those three. A region with one of them is refused, and
+  every other region is accepted. The source does not record a further reason.
+- **Q:** Why does the refusal table in this file still hold 64 entries? **A:** It keys regions by a hash of their
+  instructions and holds only the regions the planner refused. The source does not change its size in this commit.
+
+The former generator kept its per-register counts in arrays of 64 entries. The use weight of a register was incremented
+without a bound check, so a loop with more than 64 registers wrote past its array. The planner's tables are sized to
+1024 registers ([[pudu_vm_plan]]).
+

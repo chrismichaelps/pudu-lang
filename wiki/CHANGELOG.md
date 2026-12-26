@@ -5,6 +5,70 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A match on a literal needs every value covered (#1433)
+
+- A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
+
+## Unreleased — Threads waiting on a lock or channel are woken one at a time (#1426)
+
+- A release wakes one waiting thread instead of all of them. Waiters of a mutex, and senders and receivers of a bounded channel, now wait in their own line. At most one thread of a line is awake at a time, and it says, by taking what it was woken for or by going back, whether the next is due. A waiter that is interrupted gives up its place and passes its waking on, and closing a channel wakes everyone. See [[Eval Concurrent Line]]. refs #1426
+- The channel and mutex internals moved out of [[Eval Concurrent]] into [[Eval Concurrent Channel]] and [[Eval Concurrent Mutex]]. The parent keeps the handle tables and the thread, cell, atomic, read-write lock and sleep primitives. An item left over wakes the next receiver, and room left over wakes the next sender. refs #1426
+- Measured over 80,000 lock and unlock pairs on one mutex, for 1, 2, 4 and 8 tasks: 197, 271, 416 and 1262 ms before, and 174, 244, 251 and 251 ms after. One bounded channel with 1, 2, 4 and 8 receivers: 182, 153, 249 and 1149 ms before, and 193, 158, 168 and 172 ms after. The first waiter is woken first, but a thread that arrives while the lock is free may take it before the woken one, so the order of admission is not promised. refs #1426
+- A model of the waiting line shows that whenever something is free and someone waits, one thread is awake to take it. A new spec, [[Test Eval Waiting Line]], checks exclusion of a shared lock, delivery through bounded channels, passed-on wakes from stopped waiters, expiring waits, and closing. refs #1426
+
+## Unreleased — Loops reuse their working memory and give back what each turn made (#1424, #1425)
+
+- The engine's working memory is kept between runs, at most 16 blocks of 4 MB or less, and a block belongs to one run at a time. The largest block is given first, so a loop entered again does not start at 32 KB and grow again. See [[Eval Vm Memory]] and [[Eval Vm Tagged Run]]. refs #1424
+- A turn of a loop that writes into arrays or records made in the turn now gives its memory back. Before, any `push` in the body kept it. Maps and calls still keep it. See [[Eval Vm Tagged Reclaim]]. refs #1425
+- `xs = f(xs, v)` lowers the body with the parameter standing for `xs` and assigns the answer in each branch. A body with an early return, or one that declares the parameter's name again, is lowered as before. See [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Emit]]. refs #1425
+- Measured on a four and four core machine: building 1,000-item arrays, 32 million pushes over eight tasks, went from 160 ms to 93 to 115 ms with one worker and from 169 to 1,720 ms to 25 to 41 ms with four, by array size. 200,000 turns of `xs = add(xs, i)` went from 120 ms to 4 ms, and the recursive `grown(xs.push(i), ...)` at 4,000 deep, ten runs, went from 1,283 ms to 41 ms. 120 algorithms against 0.1.5 went from 1,458 ms to 189 ms in total. refs #1424, #1425
+- Whether the engine refused a function is asked before the kinds of its arguments are read, in [[Eval Loop Tier]]. A new spec, [[Test Eval Loop Memory]], checks the memory rules and the in-place assignment against the evaluator. refs #1424, #1425
+- An argument whose kind cannot be read no longer counts as a refusal of the function. refs #1425
+
+## Unreleased — A loop calls the function value it holds now (#1421)
+
+- Fixed: a loop that calls a function value held by a name keeps its plan only while the names it read still hold what they held. An array writer whose body is `xs.remove(i).insert(i, v)`, a constructor held by a name, and a variant read by a closure are now recorded, so `run(setA)` followed by `run(setB)` answers for `setB`. See [[Eval Vm Tagged State]], [[Eval Vm Tagged Call]], and [[Eval Vm Tagged Aggregate]]. refs #1421
+
+## Unreleased — Float functions and number methods run in loops from machine code (#1418)
+
+- Float functions (square root, absolute value, rounding in each mode, the library functions of floats, `toInt`, and the bit views) and the built-in methods of numbers (`toInt`, `clamp`, `min`, `max`, `signum`, and the rest of the lowered set) run as machine code inside a loop. Rounding and the conversions between a number and a float are one instruction each: ROUND, INT_TO_FLOAT, FLOAT_TO_INT, FLOAT_BITS and BITS_FLOAT. The library functions are one MATH instruction that names the function of the platform's math library the evaluator calls, so the answers match to the last bit. See [[Eval Vm Tagged Numeric]], [[pudu_vm_math]] and [[pudu_vm_jit_real]]. refs #1418
+- `toInt` answers `None` unless the value is at least the least `Int` and below 2 to the power of 63, and the range is tested before the conversion. `clamp` tests the lower bound first. A name the program declares again is not lowered as a kernel. `floatFma`, `pow`, `toTextRadix` and `toTextFixed` stay in the evaluator. The x64 generator refuses the new instructions, and the native interpreter runs them. refs #1418
+- Measured over 120 algorithms against 0.1.5: total time 1,440.6 ms to 191.6 ms with this change, and 297.4 ms before this commit. Logistic regression falls from 53.9 ms to 1.3 ms and BM25 from 63.1 ms to 15.9 ms. A new spec, [[Test Eval Float Function]], compares the lowered functions and methods with the evaluator. refs #1418
+
+## Unreleased — Every loop instruction runs from machine code (#1416)
+
+- A loop of tagged values runs each instruction as machine code, or as one call into the interpreter's step for that instruction, instead of refusing the whole region when it holds one instruction without code. Scalars that the loop uses most stand in hardware registers, sixteen integers and sixteen floats, weighted by loop depth. The generator is split into [[pudu_vm_a64]], [[pudu_vm_plan]], [[pudu_vm_jit_slots]] and [[pudu_vm_jit_tagged]], with [[pudu_vm_jit]] keeping the buffer, the cache and the untagged generator. A region with CALL, TAILCALL or RET is still refused and runs in the engine. refs #1416
+- A region that names a field 2047 or later is left to the engine, because a load reaches a slot through a 12-bit offset. A property in [[Test Eval Machine Code]] checks records of 2045 to 2500 fields. See [[pudu_vm_plan]]. refs #1416
+- Fixed: the former generator kept per-register use weights in arrays of 64 entries and wrote them for every register number, so a loop with more than 64 registers wrote past its array. The planner's tables are sized to 1024 registers. refs #1416
+- A scalar or float read from an aggregate names its kind in the instruction, and a `HALT` names the registers it reads back. A guard of an inner loop is handed to the loop around it, so an array is copied once for all its turns. See [[pudu_vm_core]], [[pudu_vm_isa]], [[Eval Vm Tagged Isa]], [[Eval Vm Tagged State]], [[Eval Vm Tagged Loops]] and [[Eval Vm Tagged Aggregate]]. refs #1416
+- Measured over 120 algorithms against 0.1.5: total time 1,443 ms to 297 ms, a geometric mean 1.67 times faster. A few sub-millisecond algorithms are slower. A new spec, [[Test Eval Machine Code]], compares loops that run as machine code with the evaluator. refs #1416
+
+## Unreleased — An array another name holds is copied once for each loop (#1415)
+
+- An array or record that another name may hold is copied before it is written in place. Inside a loop that needs it, the copy is made once: a guard register says whether the copy was made and nothing has shared the storage since. The write is ARRAY_OWN (90), which copies only while the guard is zero and then sets it; each sharing (`borrow`) sets the guard back to zero. The guard is made when the loop is lowered again, and holds until the loop ends. Outside a loop a write copies as before. See [[Eval Vm Tagged Loops]], [[Eval Vm Tagged State]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Isa]], [[pudu-vm-core]] and [[pudu-vm-isa]]. refs #1415
+- The opcode count is 91. A new spec, [[Test Eval Shared Array]], compares loops that write a shared array or record with the evaluator. refs #1415
+
+## Unreleased — Text joined to a shown value is written in place (#1414)
+
+- `text + display(x)` and a hole in an interpolated text write the shown value straight after the text, by one STR_PUT instruction for each form (signed, unsigned, Bool and character). A right side that is itself a join is written part by part. The text on the left grows where memory ends and is copied only when it does not. Joining to an empty text answers the other text without a copy in STR_CONCAT. See [[Eval Vm Tagged Text]], [[Eval Vm Tagged Isa]] and [[pudu-vm-text]]. refs #1414
+- A new group in [[Test Eval Character Loop]] checks that values written after a text keep every other text the program holds. refs #1414
+
+## Unreleased — Std.Text.Normal puts text in normal forms and compares it without case (#1386)
+
+- A new module, [[Std Text Normal]], gives `nfc`, `nfd`, `nfkc` and `nfkd` forms of a text, `folded` for case folding, and `sameFolded` to compare two texts by both. Its tables are in [[Std Text Normal Table]], written by [[Unicode Tables]] from the Unicode database, and Hangul syllables are computed. refs #1386
+- [[Uses Normal]] checks the laws and the stated answers, and [[Uses Normal Cases]] checks the published cases except the part that lists characters one by one. Both answer 0. refs #1386
+
+## Unreleased — Loops over characters run on the register engine (#1413)
+
+- `code()` on a character and `charFromCode(value)` run on the register engine in loops. A character's slot holds its code point, so `code()` is the slot itself, and `charFromCode` tests the two ranges of characters and answers `Some` or `None`. See [[Eval Vm Tagged Character]] and [[Eval Vm Tagged Aggregate]]. refs #1413
+- `display` of a character writes its UTF-8 through STR_OF in the character form. A `show(c)` written out for a character stays with the evaluator. A character in an interpolated hole is a `display` and is lowered. See [[Eval Vm Tagged Text]] and [[pudu-vm-text]]. refs #1413
+- A new spec, [[Test Eval Character Loop]], compares these loops with the evaluator. refs #1413
+
+## Unreleased — Loops that read back an array begun empty run on the register engine (#1411)
+
+- Loops that read back an array begun empty run on the register engine (#1411). While a loop is planned, the element kind is pending. A part that cannot be lowered while a name holds a pending kind is left out: the rest of the block after such a statement, one branch of a value `if` or `match`, or the right side of `&&` or `||` goes on. The loop is lowered again once a later part shows the kind, and a lowering that left a part out is never accepted. See [[Eval Vm Tagged Loops]] and [[Eval Vm Tagged State]]. refs #1411
+- A new spec, [[Test Eval Late Kind]], compares such loops with the evaluator, including reads of an array still empty, which fail as the evaluator does. refs #1411
+
 ## Unreleased — Parts of a value are read by name (#1408)
 
 - `pair.first` and `pair.second` read the parts of a tuple, for any tuple long enough. A part is not a place, so assigning to it is `E3077`, and a missing part is `E3005`. The names are one table, [[Pudu Tuple Part]], read by the checker, the evaluator, the loop engine, the native lowering and completion. See [[Type Check Rule]] and [[Eval Operator Access]]. refs #1408
@@ -125,10 +189,31 @@ Each row is one item of its workload. refs #1379
 ## Unreleased — A loop moves the whole of a value with a length or tag (#1389)
 
 - A loop that moves a text, `Option`, sum, or an element or field of one copies the value's header with its payload, so a length or tag is no longer left at its old value. Only a register that an instruction shows to be an integer, `Bool`, or float is kept in hardware, and the other registers stay in their slots. See [[VM ARM64 JIT]] and [[Test Eval Whole Slot]]. refs #1389
+
 ## Unreleased — A stored product is read under its own name only (#1395)
 
 - Each entry of the program store ends with a digest of its name and its payload. A whole entry stored under another entry's name is a miss and is compiled again; before, it ended the program or ran an older version of it. The same rule holds for a store on disk, in memory, in a bundle, and in the library's pack. See [[Compiler Cache]]. refs #1395
 - A test stores two versions of one program, gives each entry the bytes of the other, and checks that the program is compiled again and answers with its current text. See [[Program Cache Spec]]. refs #1395
+
+## Unreleased — JSON addresses, patches, and slot maps (#1419)
+
+- `Std.Json.Pointer` reads, adds, removes, and replaces one value of a document by its RFC 6901 address. A refused address says whether it is malformed or names nothing, and where the walk stopped. See [[Std Json Pointer]] and [[Uses Json Pointer All]]. refs #1419
+- `Std.Json.Patch` applies RFC 6902 patches whole or not at all, reads RFC 7396 merge patches, and writes the difference between two documents as a patch. See [[Std Json Patch]] and [[Uses Json Patch All]]. refs #1419
+- `Std.SlotMap` holds items under keys that carry a generation, so a key kept after its item is removed finds nothing, even when its slot has been used again. See [[Std SlotMap]] and [[Uses Slot Map All]]. refs #1419
+- The three modules are run by [[Json Change Spec]], registered in [[Program Evaluation Tests]]. refs #1419
+
+## Unreleased — The prompt lists the lines that use a name and suggests near commands (#1427)
+
+- `:uses <name>` lists the lines of the loaded file and of what was entered that read a name, from the compiler's references, so a comment or a string that holds the spelling is not listed. Parameters and a function's own locals are not looked for; fields and methods are not names the prompt resolves. See [[Repl Uses]] and [[Repl Session]]. refs #1427
+- `:set` with no argument shows the settings, as `:show settings` does. `:unset` with no argument prints its usage. See [[Repl Dispatch]]. refs #1427
+- An unknown command names the one command it is one slip from, where a letter is wrong, missing or added, or two neighbours are exchanged, and changes nothing. See [[Repl Command]]. refs #1427
+- Completion of a command's argument is chosen from the command an abbreviation resolves to. `:s ` completes for `:search` and not for `:show`, and `:doc`, `:info`, `:search`, `:kind` and `:instances` offer no keywords. See [[Repl Complete]]. refs #1427
+
+## Unreleased — Notification text is never read as a command (#1431)
+
+- On macOS a notification's title, body and subtitle are passed to `osascript` as arguments, and the script is fixed, so a quote or a `do shell script` in the text is shown as text and runs nothing. See [[Pudu Webview macOS OS]] and [[Webview Drive Harness]]. refs #1431
+- On Linux the `notify-send` options end before the title and body, so a title that starts with a dash is shown and not read as an option. See [[Pudu Webview GTK OS]]. refs #1431
+- The native harness sends a notification whose body would break out of its quoting and must not run anything, and requires that no marker is written within three seconds. See [[Webview Drive Harness]]. refs #1431
 
 ## Unreleased — The prompt marks what was typed (#1277)
 
@@ -143,10 +228,12 @@ Each row is one item of its workload. refs #1379
 
 - `pudu prepare` keeps each named program's image in the library's pack, so a later run of that program reads the image and stores nothing. Named programs start through `startProgram` and library modules compile through `compileProgramCached`. See [[Pudu CLI Prepare]]. refs #1376
 - The pack names each entry by the digest that ends its name, so entries whose names have a kind prefix, such as images and verdicts, are carried with the products. See [[Cache Pack]]. refs #1376
+
 ## Unreleased — Shaping keeps its laws at the least Int (#1402)
 
 - Signed and radix rendering take the digits of a negative number from its text or from the non-positive side, so the least `Int` no longer overflows when negated. See [[Std Fmt]]. refs #1402
 - The laws of placement, numerals and the least `Int` are checked by [[UsesFmtLaws]] over every body, every width from 0 to 14, and the edge values of `Int`. The protocol spec expects zero broken laws. refs #1402
+
 ## Unreleased — Single flight shares one run of the work per key (#1380)
 
 - `Std.Concurrent.Flight` gives callers that ask for the same key while its work is under way one run and one answer. `share`, `shareUntil`, `forget`, `underWay` and `flight`. Nothing is kept after the answer, a crash reaches every waiter, and a follower that stops waiting does not stop the leader. See [[Std Concurrent Flight]] and [[Uses Concurrent Flight All]]. refs #1380
@@ -383,9 +470,11 @@ Each row is one item of its workload. refs #1379
 - A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave, and a repeated `infer` name requires equal types. See [[Expand Template]] and [[Expand Template Rest]].
 - A reference pattern `&(P)` matches a reference with the same `mut`, an `infer` name hides a parameter of the same name in its branch, and `FieldOf` reads fields whose type is a record, so lookups nest.
 - The grammar notes the rest pattern in template conditions. Coverage is in [[Template Pattern Spec]].
+
 ## Unreleased — Threads of a native program run at the same time (#1292)
 
 - A native executable that starts threads and uses no foreign block, callback, window or audio device runs its threads at the same time. Reference counts become atomic in that program only, and the run gate becomes a lock held only during host calls that share state. Every other program is emitted as before. See [[Native Share Counts]] and [[Native Host State]].
+
 ## Unreleased — Prompt completion of program text uses the language server (#1253)
 
 - Tab after a program entry at `puduci` is answered by the language server's completion engine, over the session's assembled buffer with the unfinished entry placed where the grammar would put it. After a dot only the part after the last dot is replaced, and only members are offered; a receiver of unknown type offers nothing. The argument of `:type` and `:time` completes as an expression, and the name after `import` and `:browse` completes from the full module catalog. See [[Repl Suggest]] and [[Repl Complete]].
@@ -393,16 +482,17 @@ Each row is one item of its workload. refs #1379
 - [[Repl Session]] exports `entryBuffer`, which returns the assembled buffer for an unfinished entry and the offset where it starts. Completion compiles that buffer and evaluates nothing. refs #1253
 - Quoted text and comments offer nothing in the editor or at the prompt. An interpolation's hole completes as the expression in it, found by [[Lsp Quotation]], and a receiver in an unfinished `if`, `match`, `for` or parenthesis is typed from a text with that expression alone on its line ([[Lsp Repair]], `aloneOnLine`). [[Repl Suggest]] offers nothing inside quoted text, and a word that matches nothing yields an empty list with the typed word as the replaced word. refs #1253
 
-
 ## Unreleased — Long engine runs stop on request (#1325)
 
 - A loop of arithmetic no longer stops other threads while it runs. Ctrl-C, timeouts and cancelled scopes stop it, and the asking thread waits until the engine has stopped. See [[Eval Vm Engine]]. refs #1325
+
 ## Unreleased — Members are checked once their receiver's type is known (#1255, #1256)
 
 - A member, index, iteration or join read on a value whose type is still open waits for that type and is then checked as an immediate lookup would check it. A member whose type never settles is the warning `W3008` at the end of the module; it is not reported when the module already has an error. Reading a receiver-changing method without calling it, on a receiver whose type settles late, is `E3122`.
 - A function literal passed to a call takes its unwritten parameter types from the callee's declared input types when its body reads them, so `ws.map(fn(w) => w.length())` knows `w` is `Str`. The other arguments supply these types only to reads; the call still checks every argument once.
 - `join` requires `Str` elements or `dynamic` elements. A `dynamic` element is accepted because it may hold text; if it does not hold text at run time, `join` stops with `E7001`. Any other element type, an empty array of a non-text type included, is `E3121`, whose help is to write `.map(fn(each) => each.toText())` first. A program that joined an empty array of a non-text type is now refused.
 - A constant used before its declaration is now checked against the constant's value type.
+
 ## Unreleased — Package installs that scale and hold the lock (#1307)
 
 - A lock that satisfies the manifest installs the locked commits directly: a cached commit starts no git process, and an uncached one is fetched as a single commit without history. See [[architecture/PACKAGES]].
@@ -420,22 +510,28 @@ Each row is one item of its workload. refs #1379
 - A package named by a repository or directory is settled before any release is chosen, so a registry requirement on it is checked against that source whichever is written first.
 - A lock written on a machine whose git converts line endings may now report a checksum that does not match; `pudu update <package>` records it anew.
 - Measured against local repositories: 100 packages install into an empty cache in 5.0 s (12.6 s before), an unchanged project in 0.08 s (2.7 s before), and a conflict beside five unrelated packages of twenty releases is reported in 0.4 s (45 s before).
+
 ## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
 
 - A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
+
 ## Unreleased — Std.Math answers every result that fits (#1274, 2026-12-22)
 
 - Std.Math answers every result that fits its type. No step on the way leaves the type: `pow`, `choose`, `powMod`, `isqrt`, `gcd`, `binaryGcd`, `digitCount` and the branchless functions each avoid an intermediate overflow. A result that does not fit still stops with E7005, except `branchlessAbs`, which wraps for the most negative value as documented. See [[Std Math]].
 - `isPrime` now asks for `Integer`. Below 3317044064679887385961981 it answers exactly with a strong probable prime test over the first thirteen primes, which covers every fixed-width integer up to 64 bits. Above the bound a strong Lucas test is also required, and the answer is not a proof. Trial division is no longer used. See [[Std Math]].
+
 ## Unreleased — A new push stops the runs it replaces (#1321)
 
 - For `ci`, `desktop-webview` and `desktop-presentation`, a newer push to a pull request replaces only that pull request's run; push runs are never cancelled. `musl-runtime` and `website-linux` replace the run of the same branch.
+
 ## Unreleased — Reference to a prefixed operand (#1280)
 
 - `&-x` is a reference to `-x` and `&*x` a reference to `*x` where an expression starts. Between two operands `&-` and `&*` remain the wrapping operators. The parser reads the pair, see [[Parser Expression]] and [[Parser Expression Recovery]]. The formatter attaches them to what follows when no operand precedes them, and keeps the space of a line opening with `&-` or `&*` that continues an operand above it, see [[Format Spacing]] and [[Format]]. The language rules are in [[grammar/pudu]].
+
 ## Unreleased — Commands answer `--help` (#1275)
 
 - `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. Arguments that no command takes name the nearest command, or list the forms of a known command, instead of printing the whole help screen. A `.pudu` file named alone opens the prompt only when it exists; otherwise the command prints "pudu: cannot find <file>" and exits with status 1. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
+
 ## Unreleased — Website redesign
 
 - The home page banner holds the name, a short lead, the release, and one action, on the `Field` pattern: a grid of blue tiles that a diagonal wave crosses every nine seconds. [[website Art Motif]] computes the tiles at compile time and writes them as `art/field.svg` and `art/panel.svg`. The wave is an animation declared only for readers without a reduced-motion preference, so those readers see the still pattern.
@@ -468,6 +564,7 @@ Each row is one item of its workload. refs #1379
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].
 - `Std.Regex` `UnknownEscape` carries the position of the backslash in the pattern. See [[Std Regex]].
+
 ## Unreleased — Unchanged files keep their clean verdict (#1258)
 
 - A file that was clean before is answered from its stored verdict while nothing it was judged from has changed. The verdict covers the text of the file named on the command line whatever its extension, every other module reached, the search roots, and `pudu.toml` and `pudu.lock` in every directory above the file. Replay resolves every module name through the present search roots, so a new shadowing file is noticed.
@@ -475,14 +572,17 @@ Each row is one item of its workload. refs #1379
 - `PUDU_CACHE=off` disables the verdicts, and another compiler build reads none of them. See [[Compiler Verdict]].
 - Files without a clean verdict are compiled concurrently through [[Cli Judge]], with a bounded number at once. Each file's result prints as soon as it and every file before it are settled, so a long check shows progress and a failure on one file does not discard the output of the files before it. Output keeps the order the files were given.
 - A verdict is not used while the project has a diagnostic, and none is recorded when a project file changes during the work or when the file's path does not end in its module's name.
+
 ## Unreleased — Header breaks and token characters checked in one step (#1287)
 
 - `Std.Http.Safe` searches a header name or value for carriage return, line feed and the zero character in one step, through `HEADER_BREAKS`, and refuses each the same way as before. See [[Std Http Safe]].
 - `Std.Http.Message` holds a token to one text of its characters, `TOKEN_CHARACTERS`, so `isToken` is one span test. Header names and request methods accept and refuse the same characters as before. See [[Std Http Message]].
 - The `UsesGuard` fixture gains header cases for breaks at each position, allowed spaces and multi-byte characters, empty names and values, token characters, and refused separators. See [[Uses Guard]]. refs #1287
+
 ## Unreleased — Route tree dispatch (#1285)
 
 - Routes are arranged once as a tree keyed by the pieces of their patterns. `Route.dispatching` returns the handler that answers from it, `handlerOf` in the server uses it, and `Route.dispatch` answers one request through the same tree. A request reads only the pieces of its own path; the order routes are written still decides which one answers, and a path found only under another method is a wrong method. See [[Std Http Server Route]] and [[Std Http Server]]. refs #1285
+
 ## Unreleased — Release 0.1.5 (#1250)
 
 - The compiler and the test package are 0.1.5.
@@ -537,10 +637,10 @@ Each row is one item of its workload. refs #1379
 - The new kernel `regexFindAllSlots` returns every non-overlapping match's slots in one array, and both backends run every search over one decoded subject and one set of state tables. Native uses a shared `regex_search` part; the interpreter builds the subject once with `subjectOf`. See [[Backend Runtime Kernel Regex]] and [[Pudu Eval Regex]].
 - Tests added: UsesRegex cases 34 (empty matches advance), 35 (captures and offsets on a non-ASCII subject) and 36 (4,000 matches agree between `findAll` and `count`), total 36; ProtocolSpec expects 36, and NativeSpec gains the native-matches-interpreter conformance check.
 
-
 ## Unreleased — Native text append in place (#1225)
 
 - Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].
+
 ## Unreleased — Container hardening (#1224)
 
 - `Std.HashMap`, `Std.Map`, `Std.SortedMap` and `Std.LinkedMap` gain `exchange`, `take` and `getOrInsert`; `Std.HashMap` also gains `insertIfAbsent`. Each answers the previous value from one search. See [[Std HashMap]], [[Std SortedMap]], [[Std LinkedMap]].
@@ -549,11 +649,13 @@ Each row is one item of its workload. refs #1379
 - `Std.Heap` carries its size; `contains` prunes subtrees. `Std.Graph.dijkstra` settles nodes from a heap.
 - `Std.BloomFilter` forces the second hash odd and counts distinct items only.
 - `Std.List.set`, `Std.RadixSort`, `Std.DisjointSet`, `Std.BitVector` and `Std.Glob` write array slots in place.
+
 ## Unreleased — Moves through branches and nested loops (#1229)
 
 - The tail-move walk counts only jumps that leave a shape, so arrays built by loops inside returned branches or around nested loops move instead of copying each iteration. `Std.Bytes.decodeHex` of 200 KB goes from 12.7 s to 0.02 s, `decodeBase64` of 200 KB from 15.8 s to 0.04 s, and 400 KB from 87 s to 0.08 s natively. See [[Pudu/Compiler/Lower/TailMove]].
 - `Std.Hex` delegates whole buffers to `Std.Bytes` and reads its digits from constant tables; 1 MB encode plus decode goes from 0.30 s to 0.18 s natively. See [[Std Hex]].
 - The threaded-array properties move to their own spec, [[test/Pudu/Backend/ThreadedArraySpec]], which shares the compiled-program helpers exported by [[test/Pudu/Backend/FrameRuntimeSpec]]. refs #1229
+
 ## Unreleased — README refresh (#1230)
 
 - The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].
@@ -972,7 +1074,6 @@ Each row is one item of its workload. refs #1379
 - [[Std Index]] adds `Index` and `IndexMut`; [[Type Check Subscript]] types `[]` through them with tuple or array keys (`E3116`–`E3118`), and [[Compiler Literals]] rewrites it into calls that keep the order target, indices, value.
 - [[Std Span]] and [[Std MdSpan]] implement `Index`; the collections guide documents the feature.
 
-
 ## 2026-11-28 — The native measurement, pinned and attributed
 
 - The runtime benchmark measured the same fixtures, library and protocol at three pinned revisions, five samples each, cache off: MultiMap native 3005/3042 ms before the ownership work, 3013/3042 ms at the ownership commit, and 533/540 ms after the in-place rewrite that the ownership work made possible; Maps 218/221 ms, 218/223 ms and 92/94 ms; Records 48/51 ms, 45/48 ms and 41/44 ms. The ownership work did not itself move these workloads, and the earlier attribution of that gain to it is corrected here. The native rows time an executable's own runtime and the evaluator rows time the whole `pudu run` process, so they are separate measurements and not a ratio between two engines. refs #995
@@ -1184,7 +1285,6 @@ A default parameter value is evaluated in the declaring function's environment. 
 - Added `test-fixtures/stdlib/UsesWebStyleScript.pudu` covering every public export across all four modules. [[Std Web Style]] · [[Std Web Style Extended]] · [[Std Web Script]] · [[Std Web Script Runtime]] refs #1075
 - Review fixes: delegated listeners check that the matched element stays inside their component; `mergePrograms` keeps each program in its own block scope; `styleElement` neutralizes every `</` in any letter case; keep-last dedupe preserves the cascade and `compactDecls` keeps fallbacks; names, operators, regex and template text are validated or escaped; full JavaScript coverage through `Script.Tree` and `Script.Emit`, with `Script.Page` loading helpers; flat dotted-path builders (`path`, `callAt`, `run`, `setAt`, literals, `when`, `func`, `varDecl`, one-level operators); `Std.Web.Style.Property` lists every CSS property for editor completion; kinds dispatch through enum-keyed factory tables; modules split to stay under 500 lines.
 - The `UsesWebStyleScript` fixture previously referenced nonexistent modules; it now runs with regression checks. A real page script rebuilt with the builders behaved identically to the original in all 12 scenarios. [[Std Web Style]] · [[Std Web Script]] refs #1075
-
 
 ## 2026-12-01 — Request regions proposal (#1018)
 
@@ -3435,8 +3535,6 @@ See [[Native Refutable Binding Delivery]].
   dispose their claim counter, failure cell and result slots; four-item `mapBounded` no longer
   leaves about 118 KB per call. [[Concurrent Release Gate]] holds live memory flat on success,
   failure and `parallel` paths with [[Concurrent Release Fixture]].
-
-
 
 ## 2026-10-28 — Visible qualified constructors (#717)
 

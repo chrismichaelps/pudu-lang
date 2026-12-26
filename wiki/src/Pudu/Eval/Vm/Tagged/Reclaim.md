@@ -35,7 +35,9 @@ instructions of the body and decides:
 A turn may be reclaimed only when all of the following hold:
 
 - the body takes memory, so there is something to give back;
-- the body never writes into a container: no write to a field, an array element, or a map entry, and no nested place write;
+- the body writes into no container the turn did not make: a write to a field, an array element, a nested place, or an
+  array's storage is allowed only on a register of the turn, whose storage nothing else holds (see below);
+- the body reads or writes no map entry, since a map's table is built where the map stands;
 - the body makes no call to the region itself, so no frame of a self-calling function outlives the turn;
 - every register older than the loop that the body writes is a named register, and its kind is copied whole.
 
@@ -52,17 +54,21 @@ declared inside the body is newer than the loop and is not counted by the last r
 
 ## Failures and negative logic
 
-A body that writes into a container, calls the region, or writes an older register that is not named or not copied
-whole keeps its memory for the turn. The turn then costs more memory than the reclaim would, and the answer is
+A body that writes into a container the turn did not make, touches a map, calls the region, or writes an older register
+that is not named or not copied whole keeps its memory for the turn. The turn then costs more memory than the reclaim would, and the answer is
 unchanged. A refusal is never an error and never a fallback to the evaluator.
 
-## Why every write into a container is refused
+## Why a write into a container is allowed only for the turn's own storage
 
-An inner register may share storage with a container that outlives the turn, and the instruction alone does not say
-which. An array held in a register may also be held by a field of a record or by an entry of a map that lives past
-the turn. Giving the turn's memory back would then free storage the container still reads. The instruction set
-records a write, not the owner of the storage it writes into, so the check cannot tell a shared write from a local
-one. Every container write is therefore refused, and the turn keeps its memory.
+A write into an array, a record field, or a nested place changes storage that may be held by a value that outlives the
+turn. The check therefore sorts the container instructions by the register each one writes into. A write whose first
+register was made in the turn, and whose storage no other name holds, changes only storage that ends with the turn, so
+it does not block reclaim. Such a register is recognised by its number: the turn's own registers are the ones at or
+above the first register the turn made. Any other write keeps the memory, as before.
+
+The instructions that give storage to a part of a value (OWN_ITEM and OWN_FIELD) are allowed only when both their
+registers are of the turn, since they read the part out of the second register and write it into the first. Map reads
+and writes stay refused, because a map's table is built where the map stands.
 
 ## Dependencies and consumers
 
@@ -92,22 +98,33 @@ Resolved 2026-12-25, refs #1360.
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Text]] · [[src/Pudu/Eval/_MOC]]
 
-## Nested place writes
+## Nested place writes (#1424)
 
-The sharing set includes OWN_ITEM, OWN_FIELD, PUT_ITEM and PUT_FIELD from [[Eval Vm Tagged Isa]]. A turn that writes a
-nested place therefore keeps its memory, for the same reason a write to a field or an element does. A turn that only
-reads a nested place with a VIEW or a KEEP is not refused for it.
+PUT_ITEM and PUT_FIELD from [[Eval Vm Tagged Isa]] are container writes, classed with SET_FIELD and ARRAY_SET by the
+register they write into. OWN_ITEM and OWN_FIELD are classed as inner reads: they are allowed only when both registers
+are of the turn. A turn that only reads a nested place with a VIEW or a KEEP is not refused for it.
 
 ## Resolved Grill Log (nested place writes)
 
-Resolved 2026-12-25.
+Resolved 2026-12-25. Superseded for turn-made storage on 2026-12-26 by #1424.
 
 - **Q:** Why keep the memory of a turn that writes a nested place? **A:** The write stores a value into a slot of a
   container that outlives the turn, and the check does not follow which container that is. The rule that refuses every
-  container write applies unchanged.
+  container write applied at the time. Since #1424 a write whose register the turn made is allowed.
 
 ## Answer register (#1406)
 
 A write into the answer register of a loop that returns is harmless to reclaim, as a write into a register that is not
 a container is. The write is followed by a jump out of the loop, which goes past the turn's reset, so the answer is not
 given back before the loop finishes. `closeTurn` takes the answer register from the state's return destination.
+
+## Array own and array copy (#1415, #1424)
+
+ARRAY_OWN (90) and ARRAY_COPY (69) are container writes. Since #1424 they block reclaim only when the register they write
+into is not of the turn. A copy into a register the turn made does not hold memory the turn gives back to a longer-lived
+name, so the turn is reclaimed.
+
+Resolved 2026-12-26, refs #1415 and #1424.
+
+- **Q:** Why list ARRAY_OWN with ARRAY_COPY? **A:** Both write an array or record in place. The check reads the instructions
+  of the body and does not read the guard, so a write into the register the turn made is the only one it may ignore.

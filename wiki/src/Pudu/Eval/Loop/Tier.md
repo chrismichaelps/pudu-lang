@@ -145,3 +145,21 @@ Resolved 2026-12-25, refs #1363.
 the loop wrote are stored, and then, when the region returned, the result is an unwind with the answer. An unwind through
 the evaluator's `ReturnUnwind` leaves the function with that value. A stop from the region is unchanged. See
 [[Eval Vm Tagged]] and [[Eval Vm Tagged Run]].
+
+## Refusal asked before the arguments (#1424)
+
+`tryTaggedFunction` asks whether the engine refused the body (`refusedAlready`) before it reads the kinds of the arguments.
+Reading a long argument's kind walks it, so a body the engine already refused is left alone first, and the walk is not
+paid for a refused body. The plan is then made under `unlessRefused`.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why ask the refusal first? **A:** A refused body is never lowered, so reading the kinds of its arguments would be
+  work with no result.
+
+Resolved 2026-12-26, refs #1425.
+
+- **Q:** Why does an argument with no kind not count as a refusal of the body? **A:** A missing kind says only that this
+  call's arguments do not classify. It says nothing about the body, so counting it would refuse the body for later calls
+  whose arguments do classify. Such a call returns `Nothing` without a refusal, and a later call with classifying
+  arguments is still planned.
