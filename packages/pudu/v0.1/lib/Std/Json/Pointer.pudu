@@ -169,7 +169,11 @@ const LIST_END: Str = "-"
 
 /// Whether every tilde of a written step starts an escape.
 fn isEscaped(written: Str) -> Bool {
-  written.replace("~0", "").replace("~1", "").contains("~") == false
+  let parts = written.split("~")
+  for position in 1..parts.length() {
+    if !parts[position].startsWith("0") && !parts[position].startsWith("1") { return false }
+  }
+  true
 }
 
 /// The position a step names: digits, with no zero before another digit.

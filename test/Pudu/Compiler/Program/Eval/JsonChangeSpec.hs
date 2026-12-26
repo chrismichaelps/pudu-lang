@@ -10,8 +10,8 @@ import Test.QuickCheck (Property, conjoin, counterexample, (===))
 -- | Each fixture answers how many of its assertions held.
 testJsonChanges :: IO Property
 testJsonChanges = conjoin <$> mapM evaluated
-  [ ("an address reads, adds, removes and replaces one value", "UsesJsonPointerAll", "45")
-  , ("a patch applies whole, and the difference of two values is one", "UsesJsonPatchAll", "65")
+  [ ("an address reads, adds, removes and replaces one value", "UsesJsonPointerAll", "47")
+  , ("a patch applies whole, and the difference of two values is one", "UsesJsonPatchAll", "69")
   , ("a key finds its own item or nothing", "UsesSlotMapAll", "19")
   ]
  where

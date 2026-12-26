@@ -50,8 +50,9 @@ Every operation answers a new document and leaves the one given as it was.
 - **Refusals are exact.** A step that is not a non-negative position is refused. A leading zero is
   refused, as is `-` when reading, because `-` names a place after the last item and not an item.
   A position past the end of a list is `Missing`.
-- **Escapes are checked.** A tilde that is not followed by `0` or `1` makes the whole address
-  `Malformed`, so no address is silently reinterpreted.
+- **Escapes are checked.** Every tilde must be followed by `0` or `1`, and that check runs on each
+  tilde in turn, so `/~~01` is `Malformed`: the first tilde is followed by another tilde, not by an
+  escape. A malformed address is refused whole, so no address is silently reinterpreted.
 - **The whole document cannot be removed.** `remove` with the empty address answers
   `Missing("")`.
 - **Addresses round trip.** Every address that `parse` accepts is written back identically by

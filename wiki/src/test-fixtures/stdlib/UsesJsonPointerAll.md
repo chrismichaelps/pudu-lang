@@ -13,8 +13,8 @@ grammar: "[[grammar/pudu]]"
 
 ## Purpose and interface
 
-Executable fixture for [[Std Json Pointer]]. It answers how many of its 45 assertions held, and the
-spec [[Json Change Spec]] compares that count with 45.
+Executable fixture for [[Std Json Pointer]]. It answers how many of its 47 assertions held, and the
+spec [[Json Change Spec]] compares that count with 47.
 
 Imports:
 

@@ -21,8 +21,8 @@ when a count differs:
 
 | Claim | Fixture | Expected |
 |---|---|---|
-| an address reads, adds, removes and replaces one value | [[Uses Json Pointer All]] | 45 |
-| a patch applies whole, and the difference of two values is one | [[Uses Json Patch All]] | 65 |
+| an address reads, adds, removes and replaces one value | [[Uses Json Pointer All]] | 47 |
+| a patch applies whole, and the difference of two values is one | [[Uses Json Patch All]] | 69 |
 | a key finds its own item or nothing | [[Uses Slot Map All]] | 19 |
 
 ## Governance and algorithm

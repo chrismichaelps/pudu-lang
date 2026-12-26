@@ -51,6 +51,8 @@ fn main() -> Int {
     reads("/m~0n", "8"),
     refuses("foo", Pointer.Malformed("foo")),
     refuses("/a~2b", Pointer.Malformed("/a~2b")),
+    refuses("/~~01", Pointer.Malformed("/~~01")),
+    refuses("/~~0", Pointer.Malformed("/~~0")),
     refuses("/a~", Pointer.Malformed("/a~")),
     refuses("/foo/2", Pointer.Missing("/foo/2")),
     refuses("/foo/01", Pointer.Missing("/foo/01")),

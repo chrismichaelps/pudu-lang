@@ -118,7 +118,8 @@ export fn merge(document: &Json.Json, patch: &Json.Json) -> Json.Json {
 }
 
 /// Whether two values are equal as the standard compares them: numbers by their
-/// value however they are written, and objects by their keys in any order.
+/// value however they are written, and objects by their keys in any order. Of a
+/// key written twice in one object the first counts, as it does for `Json.field`.
 ///
 /// ## Examples
 ///
@@ -135,9 +136,11 @@ export fn same(left: &Json.Json, right: &Json.Json) -> Bool {
       true
     }
     case (Json.Object(a), Json.Object(b)) => {
-      if a.length() != b.length() { return false }
-      for entry in a {
-        match Json.field(right, entry[0]) {
+      let (entries, _) = distinct(&a)
+      let (others, known) = distinct(&b)
+      if entries.length() != others.length() { return false }
+      for entry in entries {
+        match known.get(entry[0]) {
           case Some(value) => { if !same(&entry[1], &value) { return false } }
           case None => { return false }
         }
@@ -224,6 +227,19 @@ fn applied(document: &Json.Json, operation: &Operation) -> Result[Json.Json, Cau
 
 fn entriesOf(value: &Json.Json) -> Array[(Str, Json.Json)] { Option.unwrapOr(Json.asObject(value), []) }
 
+/// The entries of an object with only the first of each key, and its values by key.
+fn distinct(entries: &Array[(Str, Json.Json)]) -> (Array[(Str, Json.Json)], Map[Str, Json.Json]) {
+  var kept: Array[(Str, Json.Json)] = []
+  var known: Map[Str, Json.Json] = mapOf([])
+  for entry in *entries {
+    if !known.containsKey(entry[0]) {
+      kept = kept.push(entry)
+      known = known.insert(entry[0], entry[1])
+    }
+  }
+  (kept, known)
+}
+
 fn written(name: Str, steps: &Array[Str], value: Option[Json.Json]) -> Json.Json {
   let entry = [("op", Json.Text(name)), ("path", Json.Text(Pointer.render(steps)))]
   Json.Object(match value {
@@ -237,18 +253,17 @@ fn written(name: Str, steps: &Array[Str], value: Option[Json.Json]) -> Json.Json
 fn changes(before: &Json.Json, after: &Json.Json, steps: &Array[Str], found: &Array[Json.Json]) -> Array[Json.Json] {
   match (*before, *after) {
     case (Json.Object(old), Json.Object(fresh)) => {
+      let (oldEntries, oldKnown) = distinct(&old)
+      let (freshEntries, freshKnown) = distinct(&fresh)
       var out = *found
-      for entry in old {
-        out = match Json.field(after, entry[0]) {
+      for entry in oldEntries {
+        out = match freshKnown.get(entry[0]) {
           case Some(value) => changes(&entry[1], &value, &steps.push(entry[0]), &out)
           case None => out.push(written("remove", &steps.push(entry[0]), None))
         }
       }
-      for entry in fresh {
-        out = match Json.field(before, entry[0]) {
-          case Some(_) => out
-          case None => out.push(written("add", &steps.push(entry[0]), Some(entry[1])))
-        }
+      for entry in freshEntries {
+        if !oldKnown.containsKey(entry[0]) { out = out.push(written("add", &steps.push(entry[0]), Some(entry[1]))) }
       }
       out
     }

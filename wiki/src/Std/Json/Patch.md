@@ -54,7 +54,10 @@ Addresses are read by [[Std Json Pointer]].
   result of the one before and returns the first refusal with nothing changed. The document the
   caller holds is as it was.
 - **Equality is by value.** `test` compares numbers by value, so `1` equals `1.0`, and objects by
-  their keys in any order. Lists compare item by item in order.
+  their keys in any order. Lists compare item by item in order. An object written with a key twice
+  is read by its first entry for that key, as `Json.field` reads it, so the later entry is ignored.
+  `same` and `difference` read each object through a private helper, `distinct`, which keeps the
+  first entry of each key and returns a map by key, so an object is not searched once per key.
 - **A move into itself is refused.** A `move` whose target lies inside its source is `Within`,
   because the value would have to contain itself. A `copy` into its own source is allowed: it stores
   the value as it was before the copy.
@@ -77,7 +80,8 @@ document forward. `changes` walks two documents together. Objects are compared k
 only in `before` becomes `remove`, a key only in `after` becomes `add`, and a shared key recurses.
 Lists go through `listChanges`, which skips the items the two lists share at the start and at the
 end and compares only the middle. Items left in the middle are paired by position and recurse, and
-the rest are added or removed. So one item added or removed in a list is one operation. Values of
+the rest are added or removed. Objects are first reduced by `distinct`, so each key is looked up in a
+map rather than searched for once per key. So one item added or removed in a list is one operation. Values of
 other kinds that differ become one `replace`.
 
 The output is not the shortest possible patch. A list with a changed item in the middle and another
@@ -98,6 +102,8 @@ for a single linear pass.
 - A `move` whose target is inside its source is refused as `Within`. A `copy` into its own source
   succeeds and stores the value as it was before the copy.
 - Equal documents give an empty patch, and applying that patch gives the document back.
+- An object with a key written twice compares and differences by its first entry for that key; the
+  later entry has no effect.
 - Numbers `1` and `1.0` are `same`; exponents too large to compare keep their text.
 
 ## Depth
@@ -112,6 +118,9 @@ arm of `applied`, so a new operation kind changes one place.
   with the first problem named, lets a caller retry or report without undoing anything.
   _Rejected:_ applying the operations that succeed and reporting the rest, which would leave a
   document no one asked for.
+- **Q:** Which entry of a repeated key counts? **A:** The first, as `Json.field` reads it, so `same`,
+  `difference` and `Json.field` agree on every object. _Rejected:_ refusing a repeated key, which would
+  make a document that `Json.decode` accepts unusable here.
 - **Q:** Why compare numbers by value and objects in any key order? **A:** The standard states the
   comparison in those terms, and a test that depended on how a number was written or in what order a
   key appeared would refuse equal documents for reasons that do not change the data.
