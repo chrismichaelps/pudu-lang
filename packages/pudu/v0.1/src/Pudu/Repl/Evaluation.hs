@@ -1,19 +1,23 @@
 {-| @Repl.Evaluation — executes checked entry regions against retained values. -}
 module Pudu.Repl.Evaluation
-  ( declarationUpdateAllowed
+  ( bindEntry
+  , declarationUpdateAllowed
   , evaluateEntry
+  , sessionFunction
+  , specializes
   , retainedTypes
   ) where
 
-import Data.Maybe (maybeToList)
+import Data.Maybe (fromMaybe, listToMaybe, maybeToList)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Diagnostic (Severity (Error), diagnostic, mkDiagnosticCode)
 import Pudu.Eval.Context (EvaluationContext, evaluateInContextAndCommit)
-import Pudu.Eval.Env (abortAt)
+import Pudu.Eval.Env (Evaluator, abortAt, bind)
 import Pudu.Eval.Program (evaluateInteractiveBlock)
+import Pudu.Eval.Value (Value (UnitValue))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Declaration (..), Function (..), FunctionBody (..), Module (..) )
@@ -59,13 +63,24 @@ evaluateEntry context previous contextCompatible executesLocals reuseDeclaration
                                   (compileIntegerKinds result)
                                 else compileIntegerKinds result
                            in evaluateInteractiveBlock reuseDeclarations kinds dependencies parsed
-                                (Located location selected)
-      outcome <- evaluateInContextAndCommit context action publish
-      pure $ case outcome of
-        Right value -> Just value
-        Left _ -> Just (EvalOutcome Nothing (maybeToList $ do
-          code <- mkDiagnosticCode "E7001"
-          diagnostic code Error position "the interactive evaluation context is closed"))
+                                (Located (fromMaybe location (listToMaybe (filter (within start width) regions))) selected)
+      Just <$> settled position context action publish
+
+{-| Bind a name to a value already produced, as a statement that produced it
+    would have. Nothing is evaluated. -}
+bindEntry :: EvaluationContext -> CompileResult -> Text -> Value -> (EvalOutcome -> IO ()) -> IO (Maybe EvalOutcome)
+bindEntry context result name value publish = case compileModule result of
+  Nothing -> pure Nothing
+  Just parsed -> Just <$> settled (locatedSpan (moduleName parsed)) context (UnitValue <$ bind name value) publish
+
+settled :: Span -> EvaluationContext -> Evaluator Value -> (EvalOutcome -> IO ()) -> IO EvalOutcome
+settled position context action publish = do
+  outcome <- evaluateInContextAndCommit context action publish
+  pure $ case outcome of
+    Right value -> value
+    Left _ -> EvalOutcome Nothing (maybeToList $ do
+      code <- mkDiagnosticCode "E7001"
+      diagnostic code Error position "the interactive evaluation context is closed")
 
 compatible :: Maybe TypeInfo -> Maybe TypeInfo -> Bool
 compatible Nothing _ = True
@@ -127,11 +142,15 @@ within :: Int -> Int -> Span -> Bool
 within start width location =
   unOffset (spanStart location) >= start && unOffset (spanEnd location) <= start + width
 
+{-| The function of the prompt's buffer that holds every statement entered. -}
+sessionFunction :: Text
+sessionFunction = "__session"
+
 sessionBlock :: Module -> Maybe (Located Block)
 sessionBlock parsed = case
   [ block
   | Located _ (FunctionDeclaration function) <- moduleDeclarations parsed
-  , locatedValue (functionName function) == "__session"
+  , locatedValue (functionName function) == sessionFunction
   , Just (Located _ (BlockBody block)) <- [functionBody function]
   ] of
     block : _ -> Just block

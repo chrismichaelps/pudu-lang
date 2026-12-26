@@ -20,6 +20,12 @@ Each entry point takes a tag that the reply carries back. Replies are sent as nu
 `IAP_PRODUCTS` (98), `IAP_PURCHASED` (99), `AUDIO_RECORDED` (100) and `DIAG_REPORT` (101). The
 class is final and holds only static state, including the active recorder and its output path.
 
+## Refused purchase requests (#1301)
+
+The Android host links no store. The three purchase requests (product query, purchase and restore)
+answer `UNAVAILABLE` (111) with reason `Unsupported`, sent through [[PuduRefusal]]. Decoded by
+[[Std Mobile Unavailable]].
+
 ## Grill Log
 
 - **Q:** Why are replies numeric event codes rather than named callbacks? **A:** The native bridge

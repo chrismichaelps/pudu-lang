@@ -141,6 +141,113 @@ export const GLYPHS: Array[UInt64] = [
 @since("0.1.4")
 export const MISSING_GLYPH: UInt64 = 33874822719u64
 
+/// Each glyph of `GLYPHS` as the fewest rectangles its bitmap allows, followed
+/// by the missing-glyph box: lit columns in a row join into one run, and a run
+/// repeated in the rows below it joins into one taller rectangle, so a stem is
+/// one command rather than seven. A rectangle's four hexadecimal digits are its
+/// column, row, width and height.
+const GLYPH_BLOCKS: Array[Array[Int]] = [
+  [],
+  [0x2015, 0x2611],
+  [0x1012, 0x3012],
+  [0x1011, 0x3011, 0x0151, 0x1213, 0x3213, 0x0551, 0x1611, 0x3611],
+  [0x2011, 0x1141, 0x0211, 0x2211, 0x1331, 0x2411, 0x4411, 0x0541, 0x2611],
+  [0x0022, 0x4111, 0x3211, 0x2311, 0x1411, 0x0511, 0x3522],
+  [0x1021, 0x0112, 0x3111, 0x2211, 0x1311, 0x0412, 0x2411, 0x4411, 0x3511, 0x1621, 0x4611],
+  [0x2012],
+  [0x3011, 0x2111, 0x1213, 0x2511, 0x3611],
+  [0x1011, 0x2111, 0x3213, 0x2511, 0x1611],
+  [0x2112, 0x0211, 0x4211, 0x1331, 0x0411, 0x2412, 0x4411],
+  [0x2112, 0x0351, 0x2412],
+  [0x2412, 0x1611],
+  [0x0351],
+  [0x1522],
+  [0x4111, 0x3211, 0x2311, 0x1411, 0x0511],
+  [0x1031, 0x0113, 0x4111, 0x3221, 0x2311, 0x4313, 0x0421, 0x0511, 0x1631],
+  [0x2011, 0x1121, 0x2214, 0x1631],
+  [0x1031, 0x0111, 0x4112, 0x3311, 0x2411, 0x1511, 0x0651],
+  [0x0041, 0x4112, 0x1331, 0x4412, 0x0641],
+  [0x3011, 0x2121, 0x1211, 0x3212, 0x0311, 0x0451, 0x3512],
+  [0x0051, 0x0111, 0x0241, 0x4313, 0x0511, 0x1631],
+  [0x2021, 0x1111, 0x0211, 0x0341, 0x0412, 0x4412, 0x1631],
+  [0x0051, 0x4111, 0x3211, 0x2311, 0x1413],
+  [0x1031, 0x0112, 0x4112, 0x1331, 0x0412, 0x4412, 0x1631],
+  [0x1031, 0x0112, 0x4112, 0x1341, 0x4411, 0x3511, 0x1621],
+  [0x1122, 0x1422],
+  [0x1122, 0x1421, 0x2511, 0x1611],
+  [0x3011, 0x2111, 0x1211, 0x0311, 0x1411, 0x2511, 0x3611],
+  [0x0251, 0x0451],
+  [0x1011, 0x2111, 0x3211, 0x4311, 0x3411, 0x2511, 0x1611],
+  [0x1031, 0x0111, 0x4112, 0x3311, 0x2411, 0x2611],
+  [0x1031, 0x0115, 0x4111, 0x2231, 0x2311, 0x4311, 0x2431, 0x1641],
+  [0x1031, 0x0112, 0x4112, 0x0351, 0x0413, 0x4413],
+  [0x0041, 0x0112, 0x4112, 0x0341, 0x0412, 0x4412, 0x0641],
+  [0x1031, 0x0115, 0x4111, 0x4511, 0x1631],
+  [0x0031, 0x0115, 0x3111, 0x4213, 0x3511, 0x0631],
+  [0x0051, 0x0112, 0x0341, 0x0412, 0x0651],
+  [0x0051, 0x0112, 0x0341, 0x0413],
+  [0x1031, 0x0115, 0x4111, 0x2331, 0x4412, 0x1641],
+  [0x0013, 0x4013, 0x0351, 0x0413, 0x4413],
+  [0x1031, 0x2115, 0x1631],
+  [0x2031, 0x3115, 0x0511, 0x1621],
+  [0x0013, 0x4011, 0x3111, 0x2211, 0x0321, 0x0413, 0x2411, 0x3511, 0x4611],
+  [0x0016, 0x0651],
+  [0x0011, 0x4011, 0x0121, 0x3121, 0x0215, 0x2212, 0x4215],
+  [0x0012, 0x4014, 0x0221, 0x0314, 0x2311, 0x3421, 0x4512],
+  [0x1031, 0x0115, 0x4115, 0x1631],
+  [0x0041, 0x0112, 0x4112, 0x0341, 0x0413],
+  [0x1031, 0x0115, 0x4114, 0x2411, 0x3511, 0x1621, 0x4611],
+  [0x0041, 0x0112, 0x4112, 0x0341, 0x0413, 0x2411, 0x3511, 0x4611],
+  [0x1041, 0x0112, 0x1331, 0x4412, 0x0641],
+  [0x0051, 0x2116],
+  [0x0016, 0x4016, 0x1631],
+  [0x0015, 0x4015, 0x1511, 0x3511, 0x2611],
+  [0x0016, 0x4016, 0x2313, 0x1611, 0x3611],
+  [0x0012, 0x4012, 0x1211, 0x3211, 0x2311, 0x1411, 0x3411, 0x0512, 0x4512],
+  [0x0012, 0x4012, 0x1211, 0x3211, 0x2314],
+  [0x0051, 0x4111, 0x3211, 0x2311, 0x1411, 0x0511, 0x0651],
+  [0x1031, 0x1115, 0x1631],
+  [0x0111, 0x1211, 0x2311, 0x3411, 0x4511],
+  [0x1031, 0x3115, 0x1631],
+  [0x2011, 0x1111, 0x3111, 0x0211, 0x4211],
+  [0x0651],
+  [0x1011, 0x2111],
+  [0x1231, 0x4311, 0x1441, 0x0511, 0x4511, 0x1641],
+  [0x0013, 0x2221, 0x0321, 0x4313, 0x0412, 0x0641],
+  [0x1231, 0x0313, 0x4511, 0x1631],
+  [0x4013, 0x1221, 0x0313, 0x3321, 0x4412, 0x1641],
+  [0x1231, 0x0311, 0x4311, 0x0451, 0x0511, 0x1631],
+  [0x2021, 0x1112, 0x4111, 0x0331, 0x1413],
+  [0x1141, 0x0212, 0x4212, 0x1441, 0x4511, 0x1631],
+  [0x0013, 0x2221, 0x0321, 0x4314, 0x0413],
+  [0x2011, 0x1221, 0x2313, 0x1631],
+  [0x3011, 0x2221, 0x3313, 0x0511, 0x1621],
+  [0x0014, 0x3211, 0x2311, 0x0421, 0x0512, 0x2511, 0x3611],
+  [0x1021, 0x2115, 0x1631],
+  [0x0221, 0x3211, 0x0314, 0x2312, 0x4314],
+  [0x0211, 0x2221, 0x0321, 0x4314, 0x0413],
+  [0x1231, 0x0313, 0x4313, 0x1631],
+  [0x0241, 0x0311, 0x4311, 0x0441, 0x0512],
+  [0x1221, 0x4211, 0x0311, 0x3321, 0x1441, 0x4512],
+  [0x0211, 0x2221, 0x0321, 0x4311, 0x0413],
+  [0x1231, 0x0311, 0x1431, 0x4511, 0x0641],
+  [0x1012, 0x0231, 0x1313, 0x4511, 0x2621],
+  [0x0214, 0x4213, 0x3521, 0x1621, 0x4611],
+  [0x0213, 0x4213, 0x1511, 0x3511, 0x2611],
+  [0x0214, 0x4214, 0x2412, 0x1611, 0x3611],
+  [0x0211, 0x4211, 0x1311, 0x3311, 0x2411, 0x1511, 0x3511, 0x0611, 0x4611],
+  [0x0212, 0x4212, 0x1441, 0x4511, 0x1631],
+  [0x0251, 0x3311, 0x2411, 0x1511, 0x0651],
+  [0x3011, 0x2112, 0x1311, 0x2412, 0x3611],
+  [0x2017],
+  [0x1011, 0x2112, 0x3311, 0x2412, 0x1611],
+  [0x1211, 0x0311, 0x2311, 0x4311, 0x3411],
+  [0x0051, 0x0115, 0x4115, 0x0651]
+]
+
+/// Where `GLYPH_BLOCKS` holds the missing-glyph box.
+const MISSING_BLOCKS: Int = 95
+
 /// A face at a whole-number scale from 1 to 64.
 export fn face(scale: Int) -> Result[Face, TextError] {
   if scale < 1 || scale > MAX_SCALE { Err(InvalidScale(scale)) } else { Ok(Face{scale: scale}) }
@@ -165,20 +272,14 @@ export fn hasGlyph(character: Char) -> Bool {
 /// The width is the widest line without the space after its last glyph; the
 /// height runs from the top of the first line to the bottom of the last.
 export fn measure(target: &Face, text: Str) -> Result[Canvas.Size, TextError] {
-  let characters = admitted(text)?
+  admitted(text)?
+  let lines = text.split("\n")
   var widest = 0
-  var current = 0
-  var lineCount = 1
-  for character in characters {
-    if character == '\n' {
-      lineCount = lineCount + 1
-      current = 0
-    } else {
-      current = current + 1
-      if current > widest { widest = current }
-    }
+  for line in lines {
+    let length = line.length()
+    if length > widest { widest = length }
   }
-  Ok(Canvas.size(lineWidth(target, widest), textHeight(target, lineCount)))
+  Ok(Canvas.size(lineWidth(target, widest), textHeight(target, lines.length())))
 }
 
 /// Text broken into lines no wider than a width.
@@ -229,9 +330,8 @@ export fn wrapped(target: &Face, text: Str, width: Int) -> Result[Array[Str], Te
 
 /// A canvas with text drawn from an origin at the top left of its first line.
 ///
-/// Each glyph becomes the fewest rectangles its bitmap allows: lit columns in
-/// a row join into one run, and a run repeated in the rows below it joins into
-/// one taller rectangle, so a stem is one command rather than seven.
+/// Each glyph becomes the fewest rectangles its bitmap allows, and the
+/// rectangles of the whole text are admitted to the canvas together.
 export fn draw(
   target: &Face,
   onto: &Canvas.Canvas,
@@ -265,31 +365,50 @@ fn drawn(
   color: Canvas.Color,
   window: Option[Canvas.Rect]
 ) -> Result[Canvas.Canvas, TextError] {
-  let characters = admitted(text)?
-  var held = *onto
-  var column = 0
-  var line = 0
-  for character in characters {
-    if character == '\n' {
-      line = line + 1
-      column = 0
-    } else {
-      let x = origin.x + column * ADVANCE_UNITS * target.scale
-      let y = origin.y + line * LINE_UNITS * target.scale
-      held = glyphDrawn(target, &held, glyphOf(character), x, y, color, window)?
-      column = column + 1
+  admitted(text)?
+  let scale = target.scale
+  let glyphWidth = GLYPH_COLUMNS * scale
+  let glyphHeight = GLYPH_ROWS * scale
+  var areas: Array[Canvas.Rect] = []
+  var y = origin.y
+  for line in text.split("\n") {
+    if reaches(window, origin.x, y, line.length() * ADVANCE_UNITS * scale, glyphHeight) {
+      var x = origin.x
+      for character in line.chars() {
+        let shown = reaches(window, x, y, glyphWidth, glyphHeight)
+        for block in if shown { GLYPH_BLOCKS[blocksOf(character)] } else { [] } {
+          let area = Canvas.rect(
+            x + (block >> 12) * scale,
+            y + (block >> 8 & 15) * scale,
+            (block >> 4 & 15) * scale,
+            (block & 15) * scale
+          )
+          areas = areas.push(within(area, window))
+        }
+        x = x + ADVANCE_UNITS * scale
+      }
     }
+    y = y + LINE_UNITS * scale
   }
-  Ok(held)
+  match Canvas.fillAll(onto, &areas, color) {
+    case Ok(next) => Ok(next)
+    case Err(reason) => Err(Drawing(reason))
+  }
 }
 
-fn admitted(text: Str) -> Result[Array[Char], TextError] {
-  let characters = text.chars()
-  if characters.length() > MAX_CHARACTERS {
-    Err(TextTooLong(characters.length()))
-  } else {
-    Ok(characters)
+/// Whether any of an area lies inside the window, or there is no window.
+fn reaches(window: Option[Canvas.Rect], x: Int, y: Int, width: Int, height: Int) -> Bool {
+  match window {
+    case None => true
+    case Some(bounds) =>
+    x < bounds.x + bounds.width && x + width > bounds.x &&
+    y < bounds.y + bounds.height && y + height > bounds.y
   }
+}
+
+fn admitted(text: Str) -> Result[(), TextError] {
+  let length = text.length()
+  if length > MAX_CHARACTERS { Err(TextTooLong(length)) } else { Ok(()) }
 }
 
 fn lineWidth(target: &Face, characters: Int) -> Int {
@@ -300,52 +419,9 @@ fn textHeight(target: &Face, lines: Int) -> Int {
   ((lines - 1) * LINE_UNITS + GLYPH_ROWS) * target.scale
 }
 
-fn glyphOf(character: Char) -> UInt64 {
-  if hasGlyph(character) { GLYPHS[character.code() - 32] } else { MISSING_GLYPH }
-}
-
-fn glyphDrawn(
-  target: &Face,
-  onto: &Canvas.Canvas,
-  glyph: UInt64,
-  x: Int,
-  y: Int,
-  color: Canvas.Color,
-  window: Option[Canvas.Rect]
-) -> Result[Canvas.Canvas, TextError] {
-  var held = *onto
-  var row = 0
-  while row < GLYPH_ROWS {
-    var start = 0
-    while start < GLYPH_COLUMNS {
-      if lit(glyph, row, start) {
-        var end = start + 1
-        while end < GLYPH_COLUMNS && lit(glyph, row, end) { end = end + 1 }
-        if !(row > 0 && isRun(glyph, row - 1, start, end)) {
-          var rows = 1
-          while row + rows < GLYPH_ROWS && isRun(glyph, row + rows, start, end) { rows = rows + 1 }
-          let area = within(
-            Canvas.rect(
-              x + start * target.scale,
-              y + row * target.scale,
-              (end - start) * target.scale,
-              rows * target.scale
-            ),
-            window
-          )
-          held = match Canvas.fill(&held, area, color) {
-            case Ok(next) => next
-            case Err(reason) => { return Err(Drawing(reason)) }
-          }
-        }
-        start = end
-      } else {
-        start = start + 1
-      }
-    }
-    row = row + 1
-  }
-  Ok(held)
+/// Where a character's rectangles are in `GLYPH_BLOCKS`.
+fn blocksOf(character: Char) -> Int {
+  if hasGlyph(character) { character.code() - 32 } else { MISSING_BLOCKS }
 }
 
 fn within(area: Canvas.Rect, window: Option[Canvas.Rect]) -> Canvas.Rect {
@@ -367,22 +443,4 @@ fn within(area: Canvas.Rect, window: Option[Canvas.Rect]) -> Canvas.Rect {
   } else {
     area
   }
-}
-
-fn lit(glyph: UInt64, row: Int, column: Int) -> Bool {
-  let shift = GLYPH_ROWS * GLYPH_COLUMNS - 1 - (row * GLYPH_COLUMNS + column)
-  ((glyph >> shift) & 1u64) == 1u64
-}
-
-/// Whether a row's lit columns from `start` up to `end` form exactly one
-/// maximal run, which is when a rectangle from the row above may continue.
-fn isRun(glyph: UInt64, row: Int, start: Int, end: Int) -> Bool {
-  var column = start
-  var all = true
-  while column < end && all {
-    all = lit(glyph, row, column)
-    column = column + 1
-  }
-  all && (start == 0 || !lit(glyph, row, start - 1)) &&
-  (end == GLYPH_COLUMNS || !lit(glyph, row, end))
 }

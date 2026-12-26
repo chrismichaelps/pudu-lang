@@ -139,12 +139,13 @@ static uint8_t *x64_acquire_arena(void) {
   return tls_x64_cache.arena;
 }
 
-typedef int32_t (*pudu_x64_loop_fn)(int64_t *regs, int64_t limit, int32_t *fault_pc);
+typedef int32_t (*pudu_x64_loop_fn)(int64_t *regs, int64_t bound, int32_t *fault_pc);
 
 static int32_t pudu_vm_jit_exec_x64(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
   uint32_t bc_len = 0;
@@ -160,7 +161,8 @@ static int32_t pudu_vm_jit_exec_x64(
   uint8_t *arena = x64_acquire_arena();
   if (!arena) return -1;
 
-  uint32_t mode = (limit >= 0) ? 1U : 0U;
+  uint32_t bound_mode = pudu_vm_bound_mode(limit, running);
+  uint32_t mode = bound_mode;
   uint64_t hash = x64_hash_bc(code, bc_len, mode);
   uint32_t slot_idx = (uint32_t)(hash & X64_CACHE_MASK);
   x64_cache_meta_t *meta = &tls_x64_cache.meta[slot_idx];
@@ -169,7 +171,7 @@ static int32_t pudu_vm_jit_exec_x64(
   if (PUDU_LIKELY(meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode
       && memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0)) {
     pudu_x64_loop_fn fn = (pudu_x64_loop_fn)(void *)buf;
-    return fn(regs, limit, fault_pc);
+    return fn(regs, pudu_vm_bound_word(limit, running), fault_pc);
   }
 
   uint32_t bc_to_off[X64_MAX_BC];
@@ -346,7 +348,13 @@ static int32_t pudu_vm_jit_exec_x64(
         pc++;
         break;
       case PUDU_OP_LOOP_BACK:
-        if (limit >= 0) {
+        if (bound_mode == PUDU_VM_WATCHED) {
+          x64_u8(&e, 0x41U); x64_u8(&e, 0x83U); x64_u8(&e, 0x3CU); x64_u8(&e, 0x24U); x64_u8(&e, 0x00U); /* cmp dword [r12], 0 */
+          x64_u8(&e, 0x0FU); x64_u8(&e, 0x85U); /* jne on */
+          uint32_t jne = e.len; x64_u32(&e, 0);
+          x64_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT);
+          uint32_t rel = e.len - (jne + 4U); memcpy(e.buf + jne, &rel, 4);
+        } else if (bound_mode == PUDU_VM_COUNTED) {
           x64_u8(&e, 0x49U); x64_u8(&e, 0xFFU); x64_u8(&e, 0xC6U); /* inc r14 */
           x64_u8(&e, 0x4DU); x64_u8(&e, 0x39U); x64_u8(&e, 0xE6U); /* cmp r14, r12 */
           x64_u8(&e, 0x0FU); x64_u8(&e, 0x8EU); /* jle ok */
@@ -405,11 +413,11 @@ static int32_t pudu_vm_jit_exec_x64(
   memcpy(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t));
 
   pudu_x64_loop_fn fn = (pudu_x64_loop_fn)(void *)buf;
-  return fn(regs, limit, fault_pc);
+  return fn(regs, pudu_vm_bound_word(limit, running), fault_pc);
 }
 
 /* Tagged 16-byte pudu_val_t helpers: kind at +0, payload (i64/f64) at +8. */
-typedef int32_t (*pudu_x64_tagged_fn)(void *vals, int64_t limit, int32_t *fault_pc);
+typedef int32_t (*pudu_x64_tagged_fn)(void *vals, int64_t bound, int32_t *fault_pc);
 
 static void x64_load_tval_q(x64_emit_t *e, uint8_t dst, uint16_t vreg, uint32_t field_off) {
   uint32_t disp = (uint32_t)vreg * 16U + field_off;
@@ -457,6 +465,7 @@ static int32_t pudu_vm_jit_exec_tagged_x64(
     const uint64_t * restrict code,
     void * restrict vals,
     int64_t limit,
+    const int32_t * running,
     int32_t * restrict fault_pc)
 {
   if (!code || !vals) return -1;
@@ -520,7 +529,7 @@ x64_tagged_scan_done:
   if (meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode &&
       memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0) {
     pudu_x64_tagged_fn fn = (pudu_x64_tagged_fn)(void *)buf;
-    return fn(vals, limit, fault_pc);
+    return fn(vals, pudu_vm_bound_word(limit, running), fault_pc);
   }
 
   x64_emit_t e = { buf, 0, 0 };
@@ -528,7 +537,7 @@ x64_tagged_scan_done:
   x64_patch_t patches[X64_MAX_BC];
   uint32_t patch_count = 0;
 
-  /* Prologue: save rbx, r12, r13, r14; rbx=vals, r12=limit, r13=fault_pc, r14=0 */
+  /* Prologue: save rbx, r12, r13, r14; rbx=vals, r12=bound, r13=fault_pc, r14=0 */
   x64_u8(&e, 0x53U);
   x64_u8(&e, 0x41U); x64_u8(&e, 0x54U);
   x64_u8(&e, 0x41U); x64_u8(&e, 0x55U);
@@ -738,7 +747,7 @@ x64_tagged_scan_done:
   memcpy(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t));
 
   pudu_x64_tagged_fn fn = (pudu_x64_tagged_fn)(void *)buf;
-  return fn(vals, limit, fault_pc);
+  return fn(vals, pudu_vm_bound_word(limit, running), fault_pc);
 }
 
 #endif

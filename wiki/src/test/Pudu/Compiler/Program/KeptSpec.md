@@ -25,6 +25,10 @@ against fresh compiles of the same program.
 - A program with an error is not kept, so no later compile reuses its modules.
 - An implementation the root derives leaves with it: once the root stops asking for the derive,
   the implementation is gone, and a fresh compile and a kept compile agree on that.
+- Only the entry module may bind a name again. The test compiles a root whose function `again` binds
+  `n` twice, with the rebinding setting named as the entry (`Just "again"`), and finds no E-codes. A root
+  that imports `Twice`, a module whose `again` binds `n` twice, gets exactly one E2001: the rebinding
+  setting is cleared for imported modules, so the file rule refuses the repeated binding there.
 
 ## Referenced by
 

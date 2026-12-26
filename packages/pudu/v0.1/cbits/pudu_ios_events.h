@@ -43,7 +43,7 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_LOCALE_INFO = 104, PUDU_UI_FONT_LOADED = 105,
                       PUDU_UI_NET_DETAILS_EVENT = 106, PUDU_UI_TRANSFER_PROGRESS = 107,
                       PUDU_UI_TRANSFER_DONE = 108, PUDU_UI_REMINDERS_LIST = 109,
-                      PUDU_UI_PLUGIN_EVENT = 110;
+                      PUDU_UI_PLUGIN_EVENT = 110, PUDU_UI_UNAVAILABLE = 111;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */
@@ -103,6 +103,14 @@ static void pudu_queue_words(uint64_t kind, NSInteger tag, NSString *text, uint3
 
 static void pudu_queue(uint64_t kind, NSInteger tag, NSString *text, uint32_t detail) {
   pudu_queue_words(kind, tag, text, detail, nil);
+}
+
+/* Why a request was not served; the codes match Std.Mobile.Unavailable. */
+enum { PUDU_REFUSED_UNSUPPORTED = 1, PUDU_REFUSED_NOT_ALLOWED = 2, PUDU_REFUSED_DECLINED = 3 };
+
+/* Answers a request the system cannot serve: its name and subject, and why. */
+static void pudu_refuse(NSString *request, uint32_t tag, NSString *subject, uint32_t reason) {
+  pudu_queue(PUDU_UI_UNAVAILABLE, tag, [NSString stringWithFormat:@"%@\t%@", request, subject ?: @""], reason);
 }
 
 /* Drops queued events of `kind` the program has not read. */

@@ -41,6 +41,11 @@ Uses [[Pudu Webview Records]] and [[Pudu Webview macOS Host]]; views come from
 [[Pudu Webview macOS View]]. Called by [[Eval Webview]]. Live behavior is covered by
 [[Desktop Webview Gate]].
 
+## Keeping pages active (#1304)
+
+- The `keep-active` declarations and the window and view behaviour are in [[pudu-webview-macos-host]],
+  [[pudu-webview-macos-window]] and [[pudu-webview-macos-view]]. This unit has no change of its own.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[architecture/DESKTOP-WEBVIEW]]

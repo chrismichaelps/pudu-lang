@@ -49,6 +49,10 @@ size, or a shift whose limb count does so ends in `pudu_memory_failure`.
 
 [[Backend Runtime Integer]] registers the parts; [[Backend BigInt Operations]] calls them.
 
+## Shared count changes
+
+Retain calls `pudu_share` on the value count. Release calls `pudu_unshare` and frees only when that reports the last holder ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[Native BigInt]] · [[src/Pudu/Backend/_MOC]]

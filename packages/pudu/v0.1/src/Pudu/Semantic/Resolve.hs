@@ -2,6 +2,7 @@
 module Pudu.Semantic.Resolve
   ( Resolution (..)
   , resolveModule
+  , resolveModuleRebinding
   , resolveModuleWith
   ) where
 
@@ -75,6 +76,8 @@ import Pudu.Semantic.Resolve.Context
   , outsideLoops
   , recordVariantSymbol
   , visibleAfter
+  , bindsAgain
+  , replacingFrom
   , resolveLoopTarget
   , resolveTypeName
   , resolveExpressionName
@@ -91,7 +94,7 @@ import Pudu.Semantic.Resolve.Ambiguity (PathUse (ValuePath), recordImportedVaria
 import Pudu.Semantic.Resolve.Canonical (resolveHead, resolveMemberHead, resolveConstructorPath, resolveTypePath)
 import Pudu.Semantic.ScopeIndex (ScopeIndex, delimitedExtent, spanExtent, spanningExtent)
 import Pudu.Semantic.Symbol (Namespace (..), Reference, Symbol (..), SymbolOrigin (..))
-import Pudu.Source (Span, spanEnd, spanOrigin, unOffset)
+import Pudu.Source (Span, spanEnd, spanOrigin, unOffset, spanStart)
 
 {-| @Semantic.Resolve.Result — the symbol table and reference map later phases
     consume, separate from the diagnostics produced alongside them -}
@@ -106,17 +109,25 @@ data Resolution = Resolution
 {-| Resolve one parsed module. The walk is two-pass at module scope so a
     declaration may reference one that appears later in the file. -}
 resolveModule :: Module -> (Resolution, [Diagnostic])
-resolveModule = resolvePrepared Nothing []
+resolveModule = resolvePrepared Nothing Nothing []
 
 resolveModuleWith :: ExportIndex -> Module -> (Resolution, [Diagnostic])
-resolveModuleWith exports moduleValue =
+resolveModuleWith = resolveAgainst Nothing
+
+{-| Resolve a prompt's buffer: the statements of the named function may each
+    bind a name an earlier statement bound. -}
+resolveModuleRebinding :: Maybe Text -> Maybe ExportIndex -> Module -> (Resolution, [Diagnostic])
+resolveModuleRebinding rebinds = maybe (resolvePrepared rebinds Nothing []) (resolveAgainst rebinds)
+
+resolveAgainst :: Maybe Text -> ExportIndex -> Module -> (Resolution, [Diagnostic])
+resolveAgainst rebinds exports moduleValue =
   let prepared = map (importBindings exports) (moduleImports moduleValue)
-   in resolvePrepared (Just (map fst prepared)) (concatMap snd prepared) moduleValue
+   in resolvePrepared rebinds (Just (map fst prepared)) (concatMap snd prepared) moduleValue
 
 resolvePrepared
-  :: Maybe [[ImportBinding]] -> [Diagnostic] -> Module -> (Resolution, [Diagnostic])
-resolvePrepared prepared importDiagnostics moduleValue =
-  let products = runResolver (resolveUnit prepared moduleValue)
+  :: Maybe Text -> Maybe [[ImportBinding]] -> [Diagnostic] -> Module -> (Resolution, [Diagnostic])
+resolvePrepared rebinds prepared importDiagnostics moduleValue =
+  let products = runResolver rebinds (resolveUnit prepared moduleValue)
       symbols = producedSymbols products
    in ( Resolution
           { resolutionSymbols = symbols
@@ -311,7 +322,10 @@ walkFunctionWith binders spanValue value = outsideLoops $ inScopeOver (spanExten
   mapM_ bindParameter (functionParameters value)
   mapM_ walkType (functionReturn value)
   mapM_ walkConstraint (functionConstraints value)
-  mapM_ walkBody (functionBody value)
+  again <- bindsAgain (locatedValue (functionName value))
+  case functionBody value of
+    Just (Located _ (BlockBody block)) | again -> walkRebindingBlock block
+    body -> mapM_ walkBody body
 
 {-| A derive's build callback binds its `Field[T, F]` type and `where`
     subjects rigidly, exactly as a compile-time loop does. Only a genuine
@@ -376,6 +390,14 @@ walkBlock :: Located Block -> Resolver ()
 walkBlock (Located spanValue block) = inScopeOver (delimitedExtent spanValue) $ do
   mapM_ walkStatement (blockStatements block)
   mapM_ walkExpression (blockResult block)
+
+{-| A block each of whose statements may bind a name an earlier one bound. -}
+walkRebindingBlock :: Located Block -> Resolver ()
+walkRebindingBlock (Located spanValue block) = inScopeOver (delimitedExtent spanValue) $ do
+  mapM_ replacing (blockStatements block)
+  mapM_ walkExpression (blockResult block)
+ where
+  replacing located = replacingFrom (unOffset (spanStart (locatedSpan located))) (walkStatement located)
 
 walkStatement :: Located Statement -> Resolver ()
 walkStatement (Located spanValue statement) = case statement of

@@ -3,6 +3,7 @@ module UsesUiCanvas
 import Std.Buffer as Buffer
 import Std.Bytes as Bytes
 import Std.Option as Option
+import Std.Result as Result
 import Std.Ui.Canvas as Canvas
 
 /// Exact native-canvas behavior without opening a host window.
@@ -238,6 +239,16 @@ export fn main() -> Int {
               if let Ok(patched) = Canvas.repaint(&after, &old, &regions) {
                 if Canvas.rgbaBytes(&patched) == Canvas.rgbaBytes(&full) { held = held + 1 }
               }
+              // Repeated, nested and out of order, the regions share bytes.
+              let shared = [
+                Canvas.rect(2, 2, 3, 2),
+                Canvas.rect(0, 0, 6, 4),
+                Canvas.rect(3, 1, 2, 2),
+                Canvas.rect(3, 1, 2, 2)
+              ]
+              if let Ok(patched) = Canvas.repaint(&after, &old, &shared) {
+                if Canvas.rgbaBytes(&patched) == Canvas.rgbaBytes(&full) { held = held + 1 }
+              }
               if let Ok(same) = Canvas.repaint(&after, &old, &[]) {
                 if Canvas.rgbaBytes(&same) == Canvas.rgbaBytes(&old) { held = held + 1 }
               }
@@ -297,6 +308,17 @@ export fn main() -> Int {
         }
       }
     }
+  }
+
+  // Many rectangles at once give what one at a time gives, and are refused for
+  // the same reasons.
+  if let Ok(sheet) = Canvas.canvasWithinLimits(6, 4, white, 24, 2) {
+    let areas = [Canvas.rect(0, 0, 2, 2), Canvas.rect(1, 1, 0, 3), Canvas.rect(3, 1, 2, 2)]
+    var single = sheet
+    for area in areas { single = Result.unwrapOr(Canvas.fill(&single, area, red), single) }
+    if Canvas.fillAll(&sheet, &areas, red) == Ok(single) && Canvas.commandCount(&single) == 2 { held = held + 1 }
+    if Canvas.fillAll(&single, &areas, red) == Err(Canvas.CommandBudgetExceeded(2)) { held = held + 1 }
+    if Canvas.fillAll(&sheet, &[Canvas.rect(0, 0, 1, -1)], red) == Err(Canvas.NegativeExtent(1, -1)) { held = held + 1 }
   }
 
   held

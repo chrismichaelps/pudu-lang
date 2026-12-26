@@ -28,6 +28,7 @@ parseTemplate :: [Located Attribute] -> Visibility -> Parser (Located Declaratio
 - `template` is recognized contextually at top-level declaration start (`Identifier "template"`), preserving backward compatibility with existing value identifiers.
 - Template parameters support optional `extends` bounds (`T extends { id: Int }`, `F extends fn(.._) -> infer R`) using [[Parser Type]].
 - Every recursive loop obeys [[Parser State]]'s shared nesting budget and requires token progress.
+- A `match` arm's type name is read with `expectUpperIdentifier`, so a lowercase name is rejected (`E1011`). `_` is accepted in the same position and names nothing.
 
 ## Grill Log
 

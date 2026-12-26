@@ -107,6 +107,11 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduLocation.java
                     android/org/pudu/PuduNotify.java
                     android/org/pudu/PuduAlarm.java
+                    android/org/pudu/PuduRefusal.java
+                    android/org/pudu/PuduLater.java
+                    android/org/pudu/PuduFence.java
+                    android/org/pudu/PuduJob.java
+                    android/org/pudu/PuduCapture.java
                     android/org/pudu/PuduAuth.java
                     android/org/pudu/PuduMedia.java
                     android/org/pudu/PuduWeb.java
@@ -122,7 +127,14 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_value.h
                     cbits/vm/pudu_vm_map.h
                     cbits/vm/pudu_vm_ops.h
+                    cbits/vm/pudu_vm_text.h
                     cbits/vm/pudu_vm_frames.h
+                    cbits/vm/pudu_vm_a64.h
+                    cbits/vm/pudu_vm_jit_real.h
+                    cbits/vm/pudu_vm_math.h
+                    cbits/vm/pudu_vm_plan.h
+                    cbits/vm/pudu_vm_jit_slots.h
+                    cbits/vm/pudu_vm_jit_tagged.h
                     cbits/sys/pudu_sys_abi.h
                     cbits/sys/pudu_sys_c23.h
                     cbits/sys/pudu_sys_constants.h
@@ -195,6 +207,7 @@ library
     Pudu.Cli.Live
     Pudu.Cli.Usage
     Pudu.Cli.Watch
+    Pudu.Cli.Watch.Stamps
     Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
@@ -220,6 +233,9 @@ library
     Pudu.Cli.Doctor
     Pudu.Cli.Judge
     Pudu.Cli.Lint
+    Pudu.Cli.Options
+    Pudu.Cli.Replace
+    Pudu.Cli.Prepare
     Pudu.Lint
     Pudu.Lint.Config
     Pudu.Lint.Constants
@@ -236,6 +252,7 @@ library
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle
+    Pudu.Cache.Pack
     Pudu.Cache.Persist
     Pudu.Cache.Location
     Pudu.Backend.Emit
@@ -339,6 +356,7 @@ library
     Pudu.Backend.Runtime.Integer.Convert
     Pudu.Backend.Runtime.Integer.Arithmetic
     Pudu.Backend.Runtime.Integer.Bits
+    Pudu.Backend.Runtime.Share
     Pudu.Backend.Runtime.Text
     Pudu.Backend.Runtime.Text.Case
     Pudu.Backend.Runtime.Text.Number
@@ -365,6 +383,9 @@ library
     Pudu.Compiler.Constants
     Pudu.Compiler.Cache
     Pudu.Compiler.ComptimeDependencies
+    Pudu.Compiler.Image
+    Pudu.Compiler.Reach
+    Pudu.Compiler.Vocabulary
     Pudu.Compiler.Literals
     Pudu.Compiler.Library
     Pudu.Compiler.Lower
@@ -452,6 +473,7 @@ library
     Pudu.Diagnostic.Arithmetic
     Pudu.Diagnostic.Evaluation
     Pudu.Diagnostic.Native
+    Pudu.Diagnostic.Calls
     Pudu.Diagnostic.Render
     Pudu.Eval
     Pudu.Eval.Array
@@ -476,9 +498,14 @@ library
     Pudu.Eval.Call.Argument
     Pudu.Eval.Call.Needs
     Pudu.Eval.Call.Path
+    Pudu.Eval.Call.Enter
     Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
+    Pudu.Eval.Collection
     Pudu.Eval.Concurrent
+    Pudu.Eval.Concurrent.Channel
+    Pudu.Eval.Concurrent.Line
+    Pudu.Eval.Concurrent.Mutex
     Pudu.Eval.Desktop
     Pudu.Eval.AudioDevice
     Pudu.Eval.AudioStream
@@ -494,6 +521,7 @@ library
     Pudu.Eval.DeclaredOwner
     Pudu.Eval.Install
     Pudu.Eval.Env
+    Pudu.Eval.State
     Pudu.Eval.Drop
     Pudu.Eval.Frozen
     Pudu.Eval.Foreign
@@ -508,6 +536,7 @@ library
     Pudu.Eval.Hash
     Pudu.Eval.HashMap
     Pudu.Eval.Io
+    Pudu.Eval.Listener
     Pudu.Eval.Keyed
     Pudu.Eval.Match
     Pudu.Eval.Loop
@@ -527,6 +556,9 @@ library
     Pudu.Eval.Compile
     Pudu.Eval.Compile.Cache
     Pudu.Eval.Compile.Layout
+    Pudu.Eval.Compile.Operation
+    Pudu.Eval.Compile.Site
+    Pudu.Eval.Compile.Walker
     Pudu.Eval.Frame
     Pudu.Eval.Rope
     Pudu.Eval.Sort
@@ -539,6 +571,7 @@ library
     Pudu.Frontend.Expand.ShapeKey
     Pudu.Frontend.Expand.Template
     Pudu.Frontend.Expand.Template.Builtin
+    Pudu.Frontend.Expand.Template.Rest
     Pudu.Frontend.Lexer
     Pudu.Frontend.Lexer.Cursor
     Pudu.Frontend.Lexer.Identifier
@@ -584,6 +617,8 @@ library
     Pudu.Frontend.Syntax.Name
     Pudu.Frontend.Syntax.Pattern
     Pudu.Frontend.Syntax.Stored
+    Pudu.Frontend.Syntax.Compound
+    Pudu.Frontend.Syntax.Dropped
     Pudu.Frontend.Syntax.Inline
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
@@ -618,6 +653,7 @@ library
     Pudu.Lsp.ImportCompletion
     Pudu.Lsp.ModuleCatalog
     Pudu.Lsp.Shapes
+    Pudu.Lsp.Quotation
     Pudu.Lsp.Receiver
     Pudu.Lsp.Analysis
     Pudu.Lsp.RepairCache
@@ -635,13 +671,27 @@ library
     Pudu.Doc.Site
     Pudu.Repl
     Pudu.Repl.Answer
+    Pudu.Repl.Authored
     Pudu.Repl.Options
     Pudu.Repl.Command
+    Pudu.Repl.Context
+    Pudu.Repl.Dispatch
+    Pudu.Repl.Held
+    Pudu.Repl.Listing
+    Pudu.Repl.Lookup
+    Pudu.Repl.Save
+    Pudu.Repl.Script
+    Pudu.Repl.Setting
+    Pudu.Repl.Shell
+    Pudu.Repl.Startup
     Pudu.Repl.Input
     Pudu.Repl.Describe
     Pudu.Repl.Complete
     Pudu.Repl.Outline
+    Pudu.Repl.Place
     Pudu.Repl.Session
+    Pudu.Repl.Suggest
+    Pudu.Repl.Uses
     Pudu.Repl.Evaluation
     Pudu.Semantic
     Pudu.Semantic.Interface
@@ -670,6 +720,9 @@ library
     Pudu.Type.Check.Expression
     Pudu.Type.Check.Expression.Control
     Pudu.Type.Check.Reflection
+    Pudu.Type.Check.Argument
+    Pudu.Type.Check.Deferred
+    Pudu.Type.Check.Hint
     Pudu.Type.Check.Receiver
     Pudu.Type.Check.Prelude
     Pudu.Type.Check.Record
@@ -685,6 +738,7 @@ library
     Pudu.Type.Formation.Order
     Pudu.Type.Formation.Shell
     Pudu.Type.Marker
+    Pudu.Type.Naming
     Pudu.Type.Drop
     Pudu.Ownership
     Pudu.Type.Ownership
@@ -731,6 +785,7 @@ library
     Pudu.Runtime.FloatKernel
     Pudu.FloatKernel
     Pudu.NumericMethod
+    Pudu.TuplePart
     Pudu.Eval.Builtin.NumericMethod
     Pudu.Compiler.Lower.Kernel.Numeric
     Pudu.Backend.Runtime.Host.Numeric
@@ -742,25 +797,37 @@ library
     Pudu.Runtime.Broadphase
     Pudu.Eval.Builtin.Lanes
     Pudu.Eval.MultiMap
+    Pudu.Eval.Loop.Callback
     Pudu.Eval.Loop.Kernel
     Pudu.Eval.Loop.PlanCache
     Pudu.Eval.Loop.Tier
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
+    Pudu.Eval.Vm.Engine
+    Pudu.Eval.Vm.Memory
     Pudu.Eval.Vm.Tagged
     Pudu.Eval.Vm.Tagged.Aggregate
     Pudu.Eval.Vm.Tagged.Arith
     Pudu.Eval.Vm.Tagged.Branch
     Pudu.Eval.Vm.Tagged.Call
+    Pudu.Eval.Vm.Tagged.Character
+    Pudu.Eval.Vm.Tagged.Numeric
+    Pudu.Eval.Vm.Tagged.Convert
     Pudu.Eval.Vm.Tagged.Emit
     Pudu.Eval.Vm.Tagged.Function
+    Pudu.Eval.Vm.Tagged.Inputs
     Pudu.Eval.Vm.Tagged.Isa
     Pudu.Eval.Vm.Tagged.Kind
     Pudu.Eval.Vm.Tagged.Loops
     Pudu.Eval.Vm.Tagged.Pack
+    Pudu.Eval.Vm.Tagged.Path
+    Pudu.Eval.Vm.Tagged.Qualified
     Pudu.Eval.Vm.Tagged.Reason
+    Pudu.Eval.Vm.Tagged.Reclaim
     Pudu.Eval.Vm.Tagged.Run
+    Pudu.Eval.Vm.Tagged.Text
     Pudu.Eval.Vm.Tagged.State
+    Pudu.Eval.Vm.Tagged.Variant
     Pudu.Eval.WordMap
     Pudu.Runtime.Collection
     Pudu.Runtime.SeriesMap
@@ -779,6 +846,7 @@ library
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
                    cbits/pudu_sys.c
+                   cbits/pudu_collect.c
                    cbits/vm/pudu_vm_core.c
                    cbits/vm/pudu_vm_jit.c
                    cbits/vm/pudu_vm_html.c
@@ -824,6 +892,7 @@ library
                     cbits/pudu_webview_macos_view.m
                     cbits/pudu_webview_macos_window.m
                     cbits/pudu_webview_macos_os.m
+                    cbits/pudu_webview_macos_inspector.m
                     cbits/pudu_webview_macos_native.m
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c
@@ -838,6 +907,7 @@ library
     c-sources:      cbits/pudu_webview_records.c
     cxx-sources:    cbits/pudu_webview_win.cpp
                     cbits/pudu_webview_win_window.cpp
+                    cbits/pudu_webview_win_inspector.cpp
                     cbits/pudu_webview_win_control.cpp
                     cbits/pudu_webview_win_view.cpp
                     cbits/pudu_webview_win_environment.cpp

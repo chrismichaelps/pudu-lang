@@ -2,6 +2,7 @@
 module Pudu.Eval.Operator.Access
   ( arrayMethods
   , builtinMethodNamesFor
+  , isBuiltinMethod
   , declaredOwner
   , mapMethods
   , nominalNameOf
@@ -10,6 +11,7 @@ module Pudu.Eval.Operator.Access
   , readIndex
   , readKeyedMember
   , readMember
+  , readMemberValue
   , readMethod
   , readMethodAmong
   , readStringMember
@@ -51,6 +53,7 @@ import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (PlatformSigned), integerKindName)
 import Pudu.NumericMethod (NumericReceiver (..), numericMethod, numericMethodNames)
 import Pudu.Source (Span)
+import Pudu.TuplePart (tuplePart)
 
 {-| Read one element, or the stretch a range names.
 
@@ -130,6 +133,7 @@ readMember spanValue value member = case value of
       failed at run time. -}
   IntValue PlatformSigned _ | Just method <- numericMethod IntReceiver member -> pure (NumericMethodValue method value)
   FloatValue Float64Width _ | Just method <- numericMethod FloatReceiver member -> pure (NumericMethodValue method value)
+  TupleValue members | Just position <- tuplePart (length members) member -> pure (members !! position)
   _ -> case nominalNameOf value of
     Just owner -> readMethod spanValue value owner member
     Nothing
@@ -138,7 +142,20 @@ readMember spanValue value member = case value of
           abortAt (Just spanValue) "E7001"
             ("cannot read " <> member <> " from a " <> valueKind value) Nothing
 
+{-| A member read as a value. One checking gave to a trait carries the trait in
+    its name and is that trait's, as it is when called. -}
+readMemberValue :: Span -> Value -> Text -> Evaluator Value
+readMemberValue spanValue value member = case nominalNameOf value of
+  Just owner | "::" `Text.isPrefixOf` member -> readMethod spanValue value owner member
+  _ -> readMember spanValue value member
+
+{-| Whether a type answers a member itself. `toText` is left out: a type says
+    how it is shown by implementing it. -}
+isBuiltinMethod :: Text -> Text -> Bool
+isBuiltinMethod owner member = member /= textMember && member `elem` builtinMethodNamesFor owner
+
 {-| Array accessor methods are built into the evaluator: `length`, `get`,
+    `at`, `first`, `last`,
     `indexOf`, `contains`, `push`, `pop`, `insert`, `remove`, `slice`,
     `reverse`, `map`, `filter`, `reduce`. Each is a curried builtin that
     carries the receiver so `arr.push(x)` evaluates as `push(arr, x)`. -}
@@ -263,6 +280,9 @@ arrayMethods =
   [ ("length", ArrayLength)
   , ("isEmpty", ArrayIsEmpty)
   , ("get", ArrayGet)
+  , ("at", ArrayAt)
+  , ("first", ArrayFirst)
+  , ("last", ArrayLast)
   , ("indexOf", ArrayIndexOf)
   , ("contains", ArrayContains)
   , ("push", ArrayPush)

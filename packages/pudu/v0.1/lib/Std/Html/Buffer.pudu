@@ -1,7 +1,6 @@
 @since("0.1.0")
 module Std.Html.Buffer
 
-import Std.Buffer as Buffer
 import Std.Bytes as ByteSeq
 import Std.Option as Option
 
@@ -96,95 +95,34 @@ export fn compileCompact(chunks: &Array[RawChunk]) -> CompactBytePlan {
   CompactBytePlan{parts: parts, totalStaticBytes: staticBytes}
 }
 
-/// Assembles the byte plan and runtime slot values directly into a contiguous unboxed buffer.
-///
-/// Pre-computes exact capacity to perform a single contiguous allocation followed by
-/// vectorized memory block copies (`Buffer.copy`), avoiding string reallocations.
+/// The byte plan with each slot's value in its place, as one run of bytes. A
+/// slot without a value leaves nothing behind.
 export fn renderToBytes(plan: &BytePlan, values: &Map[Str, Bytes]) -> Bytes {
-  var totalLength = plan.totalStaticBytes
+  var parts: Array[Bytes] = []
   for part in plan.parts {
     match part {
-      case Static(_) => {}
+      case Static(bytes) => { parts = parts.push(bytes) }
       case Dynamic(name) => {
-        if let Some(held) = values.get(name) {
-          totalLength = totalLength + held.length()
-        }
+        if let Some(held) = values.get(name) { parts = parts.push(held) }
       }
     }
   }
-
-  if totalLength <= 0 { return ByteSeq.empty() }
-
-  var dst = Buffer.alloc(totalLength)
-  var cursor = 0
-
-  for part in plan.parts {
-    match part {
-      case Static(bytes) => {
-        let len = bytes.length()
-        if len > 0 {
-          let src = Buffer.fromBytes(bytes)
-          dst = Option.unwrapOr(Buffer.copy(&src, 0, &dst, cursor, len), dst)
-          cursor = cursor + len
-        }
-      }
-      case Dynamic(name) => {
-        if let Some(held) = values.get(name) {
-          let len = held.length()
-          if len > 0 {
-            let src = Buffer.fromBytes(held)
-            dst = Option.unwrapOr(Buffer.copy(&src, 0, &dst, cursor, len), dst)
-            cursor = cursor + len
-          }
-        }
-      }
-    }
-  }
-
-  Buffer.toBytes(&dst)
+  ByteSeq.join(&parts)
 }
 
-/// Assembles a compact plan using the static lengths retained at compilation.
+/// The compact plan with each slot's value in its place, as `renderToBytes`.
 @since("0.1.1")
 export fn renderCompactToBytes(plan: &CompactBytePlan, values: &Map[Str, Bytes]) -> Bytes {
-  var totalLength = plan.totalStaticBytes
+  var parts: Array[Bytes] = []
   for part in plan.parts {
     match part {
-      case StaticBlock(_, _) => {}
+      case StaticBlock(bytes, _) => { parts = parts.push(bytes) }
       case DynamicBlock(name) => {
-        if let Some(held) = values.get(name) {
-          totalLength = totalLength + held.length()
-        }
+        if let Some(held) = values.get(name) { parts = parts.push(held) }
       }
     }
   }
-
-  if totalLength <= 0 { return ByteSeq.empty() }
-
-  var dst = Buffer.alloc(totalLength)
-  var cursor = 0
-  for part in plan.parts {
-    match part {
-      case StaticBlock(bytes, len) => {
-        if len > 0 {
-          let src = Buffer.fromBytes(bytes)
-          dst = Option.unwrapOr(Buffer.copy(&src, 0, &dst, cursor, len), dst)
-          cursor = cursor + len
-        }
-      }
-      case DynamicBlock(name) => {
-        if let Some(held) = values.get(name) {
-          let len = held.length()
-          if len > 0 {
-            let src = Buffer.fromBytes(held)
-            dst = Option.unwrapOr(Buffer.copy(&src, 0, &dst, cursor, len), dst)
-            cursor = cursor + len
-          }
-        }
-      }
-    }
-  }
-  Buffer.toBytes(&dst)
+  ByteSeq.join(&parts)
 }
 
 fn checkedLength(total: Int, added: Int) -> Result[Int, AssembleError] {
@@ -285,26 +223,14 @@ fn resolveCompact(
 }
 
 fn writeResolved(plan: Segments) -> Result[Bytes, AssembleError] {
-  if plan.byteLength == 0 { return Ok(ByteSeq.empty()) }
-
-  var dst = Buffer.alloc(plan.byteLength)
   var cursor = 0
   for bytes in plan.parts {
     let length = bytes.length()
-    if length > 0 {
-      let src = Buffer.fromBytes(bytes)
-      match Buffer.copy(&src, 0, &dst, cursor, length) {
-        case None => { return Err(CopyFailed(cursor, length)) }
-        case Some(next) => { dst = next }
-      }
-      cursor = cursor + length
-    }
+    if length > plan.byteLength - cursor { return Err(CopyFailed(cursor, length)) }
+    cursor = cursor + length
   }
-
-  if cursor != plan.byteLength {
-    return Err(LengthMismatch(plan.byteLength, cursor))
-  }
-  Ok(Buffer.toBytes(&dst))
+  if cursor != plan.byteLength { return Err(LengthMismatch(plan.byteLength, cursor)) }
+  Ok(ByteSeq.join(&plan.parts))
 }
 
 /// Resolves a byte plan into validated segments without joining them.

@@ -36,6 +36,8 @@ Tuple Option products cover all four combinations, grouped wildcard rows, nested
 
 - **Q:** How is tuple coverage distinguished from an unsound independent-column union? **A:** Test both a complete correlated matrix and diagonal-only rows. _Rationale:_ both examples cover every individual column but only the first covers every tuple. _Rejected:_ success-only coverage tests (#377).
 
+`testUnsettledCoverage` checks that a match on a literal without a written type reports `E5001` for integers, floats, ranges, alternatives, a guarded binding, a pair, and a match checked against a type; that a wildcard or a binding covers it; and that an unknown constructor is reported once. refs #1433
+
 ## Referenced by
 
 [[Type Exhaust]] · [[Type Check Pattern]] · [[src/Pudu/Type/_MOC]]

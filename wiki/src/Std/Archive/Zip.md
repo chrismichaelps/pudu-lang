@@ -21,6 +21,9 @@ Reads and writes zip archives with stored and deflated entries.
 - `writeArchive(entries)` answers the archive bytes; `readArchive(archive)` answers the entries.
 - `find(entries, path)`, `names(entries)`, `entryLimit()` (256 MiB), `explain(reason)`.
 
+Uses [[Std Compress Codec]] for compression, bounded decompression and the CRC-32. It does not reach
+the HTTP server or any protocol module.
+
 ## Grill Log
 
 - **Q:** Why is the stored flag read back from the archive instead of chosen by the reader?

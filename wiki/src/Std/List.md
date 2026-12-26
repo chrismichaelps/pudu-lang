@@ -32,5 +32,9 @@ first array whole, duplicates included, as documented.
 - **Q:** How does `set` change one element?
   **A:** It copies the array into a local once and assigns the index, rather than removing and inserting,
   which shifted the tail twice.
+## Tuple parts and array items (#1408, #1409)
+
+`minMax` answers the least and the greatest element in one pass. `mismatch` answers the first position at which two arrays differ. `indexOfRun` answers where a run first begins, and `isInfixOf` is written with it (0.1.6, #1408).
+
 ## Referenced by
 [[src/Std/_MOC]] · [[architecture/STDLIB]]

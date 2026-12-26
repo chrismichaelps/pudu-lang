@@ -28,6 +28,7 @@ End-to-end tests for template types, covering the compiler and the language serv
 - the standard types modules import and expand across modules with no diagnostics
 - imported template results compose with `&` and with local templates
 - the server types modules expand component, form, HTML, and route types
+- a `ServerLimits[Server.Server]` value states `connections`
 - the language server gives semantic tokens, completions, and hovers for template declarations with the
   expanded shapes, and shows no synthetic internal names
 - a stress hover over every type in the standard types fixture returns a value for each one, never a leaked

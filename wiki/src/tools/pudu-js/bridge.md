@@ -23,6 +23,11 @@ declarations live in `bridge.d.ts`.
   type to know about channels. A header keeps arguments plain data and gives the program the channel
   as its own typed parameter.
 
+- **Q:** Where does the program's share of a call come from? **A:** From the `Server-Timing` header of the
+  answer, parsed for `pudu;dur=<milliseconds>` into `programMs` on the IPC record. The body is
+  untouched, so the bridge reads the figure without decoding the answer, and a missing or different
+  header leaves `programMs` null.
+
 ## Referenced by
 
 [[Std Desktop Bridge]] · [[Desktop Bridge Generator]]

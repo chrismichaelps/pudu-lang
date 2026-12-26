@@ -99,7 +99,7 @@ frameValue state value = case frameValueShape value of
   FrameRead slot -> slotText slot >>= \text -> uncurry plain (retained (frameSlotType slot) text)
   FrameConstantReady name kind ->
     let (after, index) = constantCell name kind state
-     in Right (after, "pudu_constants_ready[" <> textOfInt index <> "]", Set.empty)
+     in Right (after, "PUDU_KEPT(pudu_constants_ready[" <> textOfInt index <> "])", Set.empty)
   FrameConstantRead name -> do
     member <- maybe (refused "a kept constant without a cell layout") Right (cellMember (frameValueType value))
     let (after, index) = constantCell name (frameValueType value) state
@@ -110,7 +110,7 @@ frameValue state value = case frameValueShape value of
     let (after, index) = constantCell name (frameSlotType source) state
         (code, parts) = retained (frameSlotType source) text
         cell = "pudu_constants[" <> textOfInt index <> "]"
-    Right (after, "(" <> cell <> "." <> cellName (frameSlotType source) <> " = " <> code <> ", pudu_constants_ready[" <> textOfInt index <> "] = 1, pudu_constants_arrange(), 0)", Set.fromList ("memory_failure" : parts))
+    Right (after, "PUDU_KEEP(pudu_constants_ready[" <> textOfInt index <> "], " <> cell <> "." <> cellName (frameSlotType source) <> " = " <> code <> ")", Set.fromList ("memory_failure" : parts))
   FrameAggregate members -> do
     operands <- traverse slotText members
     let kind = frameValueType value
@@ -288,8 +288,8 @@ frameValue state value = case frameValueShape value of
     uncurry plain (memberComparable (frameSlotType slot) source)
   FrameOutputError errors newline slot -> do
     source <- slotText slot
-    plain ("pudu_output_write(" <> (if errors then "2" else "1") <> ", "
-      <> (if newline then "1" else "0") <> ", " <> source <> ")") ["output_error"]
+    plain ("PUDU_HOSTED(pudu_output_write(" <> (if errors then "2" else "1") <> ", "
+      <> (if newline then "1" else "0") <> ", " <> source <> "))") ["output_error"]
   FrameDisplay slot
     | isDynamicBox (frameSlotType slot) -> slotText slot >>= uncurry plain . memberDisplay (frameSlotType slot)
     | otherwise -> rendered slot

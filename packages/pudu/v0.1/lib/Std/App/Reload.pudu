@@ -6,20 +6,49 @@ import Std.Env as Env
 import Std.Http as Http
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Route as Route
+import Std.Io as Io
 import Std.Mime as Mime
 import Std.Option as Option
 import Std.Random as Random
+import Std.Result as Result
 import Std.Text as Text
 
 const REVISION_PATH: Str = "/_pudu/reload"
 const SCRIPT_PATH: Str = "/_pudu/reload.js"
-const CLIENT: Str = "(() => \{ const revision = document.currentScript.dataset.puduRevision; "
+const PROBLEM_VARIABLE: Str = "PUDU_WATCH_PROBLEM"
+
+// The answer's first line is the revision and the rest is what keeps the next
+// one from starting. It is shown as text, never as markup.
+const CLIENT: Str = "(() => \{ const revision = document.currentScript.dataset.puduRevision; let panel = null; let shown = ''; "
+  + "function report(problem) \{ if (problem === shown) return; shown = problem; "
+  + "if (panel) \{ panel.remove(); panel = null; \} if (!problem) return; "
+  + "panel = document.createElement('pre'); panel.setAttribute('role', 'alert'); panel.textContent = problem; "
+  + "Object.assign(panel.style, \{position: 'fixed', inset: '0', margin: '0', padding: '24px', overflow: 'auto', "
+  + "zIndex: '2147483647', background: '#1b1b1f', color: '#f4f4f5', font: '14px/1.5 ui-monospace, monospace', "
+  + "whiteSpace: 'pre-wrap', textAlign: 'left'\}); document.body.append(panel); \} "
   + "async function poll() \{ if (document.hidden) \{ setTimeout(poll, 400); return; \} "
   + "const controller = new AbortController(); const alarm = setTimeout(() => controller.abort(), 1500); "
   + "try \{ const response = await fetch('/_pudu/reload', \{cache: 'no-store', signal: controller.signal\}); "
-  + "if (response.ok) \{ const next = (await response.text()).trim(); "
-  + "if (/^[A-Za-z0-9_-]\{1,128\}$/.test(next) && next !== revision) \{ location.reload(); return; \} \} "
+  + "if (response.ok) \{ const answer = await response.text(); const end = answer.indexOf('\\n'); "
+  + "const next = (end < 0 ? answer : answer.slice(0, end)).trim(); "
+  + "if (/^[A-Za-z0-9_-]\{1,128\}$/.test(next)) \{ if (next !== revision) \{ location.reload(); return; \} "
+  + "report(end < 0 ? '' : answer.slice(end + 1)); \} \} "
   + "\} catch (_) \{ \} finally \{ clearTimeout(alarm); \} setTimeout(poll, 400); \} poll(); \})();"
+
+/// What keeps the sources as they are now from starting, as the compiler says
+/// it, when `pudu run --watch` runs this program. It is empty when they compile
+/// and when nothing watches.
+@since("0.1.6")
+export fn problem() -> Str {
+  let path = Env.variableOr(PROBLEM_VARIABLE, "")
+  if path.isEmpty() { return "" }
+  Result.unwrapOr(Io.read(path), "")
+}
+
+fn answered(revision: Str) -> Str {
+  let found = problem()
+  if found.isEmpty() { revision } else { revision + "\n" + found }
+}
 
 /// Resolve development steps before any application resource opens.
 export fn watched() -> Result[Array[Route.Middleware], Str] {
@@ -52,7 +81,7 @@ export fn middleware(revision: Str) -> Result[Route.Middleware, Str] {
           let refused = Reply.text(405, "that method is not allowed here")
           return Http.Response{..refused, headers: refused.headers.push(("Allow", "GET, HEAD")).push(("cache-control", "no-store"))}
         }
-        let answer = if request.path == REVISION_PATH { Reply.text(200, revision) } else {
+        let answer = if request.path == REVISION_PATH { Reply.text(200, answered(revision)) } else {
           Http.Response{..Reply.text(200, CLIENT), headers: [
               ("content-type", Mime.fromExtension("js") + "; charset=utf-8"), ("content-length", show(CLIENT.toBytes().length()))
             ] }

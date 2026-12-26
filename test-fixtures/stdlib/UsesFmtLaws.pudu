@@ -1,0 +1,62 @@
+module UsesFmtLaws
+
+import Std.Fmt {Align, Centre, Left, Right, Shaping}
+import Std.Fmt as Fmt
+
+const BODIES: Array[Str] = ["", "a", "ab", "-42", "12345", "a longer body"]
+const PLACES: Array[Align] = [Left, Right, Centre]
+const LEAST: Int = -9223372036854775807 - 1
+const NUMBERS: Array[Int] = [0, 7, -7, 999, 1000, -1000, 1234567, 9223372036854775807, LEAST]
+const WIDEST: Int = 14
+
+fn placing(least: Int, place: Align) -> Fmt.Spec {
+  Fmt.spec().width(least).filledWith('.').aligned(place)
+}
+
+fn larger(a: Int, b: Int) -> Int { if a > b { a } else { b } }
+
+/// How many laws of placement a body breaks at two widths.
+fn brokenPlacements(body: Str, place: Align, w: Int, v: Int) -> Int {
+  let once = Fmt.text(&placing(w, place), body)
+  let twice = Fmt.text(&placing(v, place), once)
+  let direct = Fmt.text(&placing(larger(w, v), place), body)
+  var broken = 0
+  // Width: the larger of the least width and the length of the body.
+  if once.length() != larger(w, body.length()) { broken = broken + 1 }
+  // Preservation: only fills stand around the body.
+  if !once.contains(body) || once.replace(".", "") != body { broken = broken + 1 }
+  // Idempotence.
+  if Fmt.text(&placing(w, place), once) != once { broken = broken + 1 }
+  // Composition, which centring does not have.
+  if place != Centre && twice != direct { broken = broken + 1 }
+  broken
+}
+
+/// How many laws of numerals a number breaks.
+fn brokenNumerals(n: Int) -> Int {
+  let plain = Fmt.spec()
+  var broken = 0
+  if Fmt.int(&plain, n) != "{n}" { broken = broken + 1 }
+  if Fmt.int(&plain.grouped(","), n).replace(",", "") != "{n}" { broken = broken + 1 }
+  if Fmt.zeroPadded(&plain.width(30), n).toInt() != Some(n) { broken = broken + 1 }
+  for base in [2, 8, 10, 16] {
+    if Fmt.radix(&plain, n, base).toIntRadix(base) != Some(n) { broken = broken + 1 }
+  }
+  broken
+}
+
+/// Answers how many times a law did not hold.
+export fn main() -> Int {
+  var broken = 0
+  for body in BODIES {
+    if Fmt.text(&Fmt.spec(), body) != body { broken = broken + 1 }
+    for place in PLACES {
+      for w in 0..=WIDEST {
+        for v in 0..=WIDEST { broken = broken + brokenPlacements(body, place, w, v) }
+      }
+    }
+  }
+  for n in NUMBERS { broken = broken + brokenNumerals(n) }
+  if Fmt.hex(&Fmt.spec(), LEAST) != "-8000000000000000" { broken = broken + 1 }
+  broken
+}

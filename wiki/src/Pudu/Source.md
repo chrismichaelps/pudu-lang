@@ -180,3 +180,7 @@ delimited form ask for it here instead of doing offset arithmetic.
 ## Data instance (#976)
 
 `Span` has an opaque `Data` instance, so the core IR, which derives `Data`, can be traversed generically by [[Pudu Backend Permissions]]. The constructor stays hidden; the traversal sees a span as one leaf and never reads its offsets.
+
+## Origin rebinding (#1349)
+
+- `withOrigin :: (Span, Span, Int) -> Span -> Span` gives a span the origin another span had, keeping the span's own bounds. It is used when a stored span with a generated origin is read back.

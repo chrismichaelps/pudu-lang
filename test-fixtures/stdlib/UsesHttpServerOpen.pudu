@@ -1,0 +1,117 @@
+module UsesHttpServerOpen
+
+import Std.Bytes as ByteSeq
+import Std.Concurrent as Concurrent
+import Std.Http as Http
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Net as Net
+import Std.Result as Result
+import Std.Time as Time
+
+/// How many clients stay connected without asking anything: more than the
+/// workers a server starts with.
+const IDLE_CLIENTS: Int = 40
+
+/// How soon the next client must be answered. A server that waited for a quiet
+/// connection would take its whole read deadline.
+const PROMPT_NANOS: Int = 5000000000
+
+const ASK_ONE: Str = "GET /one HTTP/1.1\r\nHost: x\r\n\r\n"
+const ASK_ONE_LAST: Str = "GET /one HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+
+/// Connections kept open, requests sent together, and how each answer is
+/// framed, over a real socket. Answers how many of the checks held.
+export fn main() -> Int {
+  let routes = Route.routing(&[
+      Route.get("/one", fn(_request: Route.Request) -> Http.Response { Reply.text(200, "first") }),
+      Route.get("/none", fn(_request: Route.Request) -> Http.Response { Reply.text(204, "ignored") }),
+      Route.get("/broken", fn(_request: Route.Request) -> Http.Response { Reply.withEtag(&Reply.text(200, "x"), "a\r\nX-Bad: b") }),
+      Route.post("/echo", fn(request: Route.Request) -> Http.Response { Reply.text(200, request.message.body) })
+    ])
+  let target = Server.server(&routes)
+  let Ok(running) = Server.start("127.0.0.1", 0) else { return 0 }
+  let worker = Concurrent.start(fn() -> () { let _served = Server.run(&target, &running, 0) })
+  let port = Server.portOf(&running)
+  var held = 0
+
+  // Three requests in one write are answered in order on one connection.
+  let together = exchange(port, [ASK_ONE + "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\n\r\nbody" + ASK_ONE_LAST])
+  if count(together, "HTTP/1.1 200 OK") == 3 { held = held + 1 }
+  if together.indexOf("first") < together.indexOf("body") { held = held + 1 }
+  if count(together, "Connection: close") == 1 { held = held + 1 }
+
+  // A second request split across writes is joined to what came before.
+  let split = exchange(port, [ASK_ONE + "GET /one HTTP/1.1\r\nHo", "st: x\r\nConnection: close\r\n\r\n"])
+  if count(split, "HTTP/1.1 200 OK") == 2 { held = held + 1 }
+
+  // A malformed request after a good one is refused and ends the connection.
+  let refused = exchange(port, [ASK_ONE + "NONSENSE\r\n\r\n" + ASK_ONE])
+  if count(refused, "HTTP/1.1 200 OK") == 1 && count(refused, "HTTP/1.1 400") == 1 { held = held + 1 }
+
+  // An answer that has no body states no length and sends none.
+  let bare = exchange(port, ["GET /none HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"])
+  if bare.contains("204") && !bare.contains("Content-Length") && !bare.contains("ignored") { held = held + 1 }
+
+  // HEAD states the length of what it leaves out.
+  let headed = exchange(port, ["HEAD /one HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"])
+  if headed.contains("Content-Length: 5") && !headed.contains("first") { held = held + 1 }
+
+  // A method the path does not answer is told which ones it does.
+  let unasked = exchange(port, ["DELETE /one HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"])
+  if unasked.contains("HTTP/1.1 405") && unasked.contains("Allow: GET, HEAD") { held = held + 1 }
+
+  // A version that closes by default is told when it is kept, and only then.
+  let older = exchange(port, ["GET /one HTTP/1.0\r\nConnection: Keep-Alive\r\n\r\nGET /one HTTP/1.0\r\n\r\n"])
+  if count(older, "first") == 2 && count(older, "Connection: keep-alive") == 1 && count(older, "Connection: close") == 1 {
+    held = held + 1
+  }
+  if !together.contains("Connection: keep-alive") { held = held + 1 }
+
+  // A header that would begin another is replaced by a failure.
+  let broken = exchange(port, ["GET /broken HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"])
+  if broken.contains("HTTP/1.1 500") && !broken.contains("X-Bad") { held = held + 1 }
+
+  // Quiet connections hold nobody up, and are still served afterwards.
+  var quiet: Array[Net.Connection] = []
+  for _ in 0..IDLE_CLIENTS {
+    if let Ok(connection) = Net.connect("127.0.0.1", port) {
+      let _asked = Net.sendText(&connection, ASK_ONE)
+      let _answered = Net.receive(&connection, 4096)
+      quiet = quiet.push(connection)
+    }
+  }
+  if quiet.length() == IDLE_CLIENTS { held = held + 1 }
+  let asked = Time.monotonicNanos()
+  let next = exchange(port, [ASK_ONE_LAST])
+  if next.contains("first") && Time.monotonicNanos() - asked < PROMPT_NANOS { held = held + 1 }
+  var again = 0
+  for connection in quiet {
+    let _asked = Net.sendText(&connection, ASK_ONE_LAST)
+    let answer = Result.unwrapOr(Net.receiveAll(&connection), ByteSeq.empty())
+    if Result.unwrapOr(ByteSeq.toText(&answer), "").contains("first") { again = again + 1 }
+    let _closed = Net.close(&connection)
+  }
+  if again == IDLE_CLIENTS { held = held + 1 }
+
+  let _stopped = Server.stop(&running)
+  if let Ok(started) = worker { let _joined = Concurrent.join(&started) }
+  held
+}
+
+/// How many times a piece of text appears.
+fn count(whole: Str, piece: Str) -> Int { whole.split(piece).length() - 1 }
+
+/// Send each write in turn on one connection and read until it closes.
+fn exchange(port: Int, writes: Array[Str]) -> Str {
+  let outcome = Net.withConnection("127.0.0.1", port, fn(connection: Net.Connection) -> Result[Str, Net.NetError] {
+      for written in writes {
+        Net.sendText(&connection, written)?
+        let _paused = Concurrent.sleep(20)
+      }
+      let whole = Net.receiveAll(&connection)?
+      Ok(Result.unwrapOr(ByteSeq.toText(&whole), ""))
+    })
+  Result.unwrapOr(outcome, "")
+}

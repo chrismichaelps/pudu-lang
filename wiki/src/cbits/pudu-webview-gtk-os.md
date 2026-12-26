@@ -25,6 +25,11 @@ Exports (declared in `pudu_webview_gtk.h`):
 
 - **Q:** Why keep GTK OS integrations in a separate C unit? **A:** Matches the macOS (`pudu_webview_macos_os.m`) and Windows (`pudu_webview_win_os.cpp`) decomposition and keeps every translation unit well under 500 lines.
 - **Q:** Check the stock exec action? **A:** No: it is commonly `auth_admin_keep`, so a cached administrator authorization (or running as root) answers without challenging anyone. _Rejected:_ `org.freedesktop.policykit.exec`.
+- **Q:** Can a title that starts with a dash become an option of the notifier? **A:** No: the argument vector places `--` before the title and body, so both are read as text.
+
+## Notification text
+
+The `notify-send` argument vector is fixed: the program name, `--`, the title, then the body. The text is passed as separate `g_spawn_async` arguments and never reaches a shell, so nothing in it is interpreted. The `--` ends the notifier's options, so a title that begins with a dash is shown. The spawn is non-blocking and its failure is ignored.
 
 ## OS user verification (#833)
 

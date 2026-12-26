@@ -1,0 +1,57 @@
+@since("0.1.6")
+/// Compression and its checksum over plain bytes, below every protocol that carries them.
+module Std.Compress.Codec
+
+import Std.Checksum as Checksum
+import Std.Option as Option
+
+/// The level that trades size for time evenly.
+export const BALANCED: Int = 6
+
+/// The largest compressed block, in bytes.
+export const LARGEST_BLOCK: Int = 65535
+
+/// The most output `decompress` admits: 64 MiB.
+export const OUTPUT_LIMIT: Int = 67108864
+
+/// The bytes a gzip member's header and trailer take, which the shortest one exceeds.
+const SMALLEST_MEMBER: Int = 18
+
+const ENDS_EARLY: Str = "the compressed data ends early"
+const NOT_COMPRESSED: Str = "the data is not gzip"
+const TOO_LARGE: Str = "the decompressed data is larger than allowed"
+const DAMAGED: Str = "the compressed data is damaged"
+
+/// Compress into one gzip member at the balanced level.
+///
+/// ## Examples
+///
+/// ```
+/// Codec.compress(&"hello".toBytes())
+/// ```
+export fn compress(data: &Bytes) -> Result[Bytes, Str] { gzipCompress(*data, BALANCED, LARGEST_BLOCK) }
+
+/// Decode one gzip member, refusing to produce more than `limit` bytes. The
+/// error is a clause that says what is wrong with the data.
+export fn decompressWithin(stream: &Bytes, limit: Int) -> Result[Bytes, Str] {
+  if !startsMember(stream) { return Err(NOT_COMPRESSED) }
+  if stream.length() < SMALLEST_MEMBER { return Err(ENDS_EARLY) }
+  match gzipDecompress(*stream, limit) {
+    case Ok(found) => Ok(found)
+    case Err(problem) => Err(worded(problem))
+  }
+}
+
+/// Decode one gzip member of at most `OUTPUT_LIMIT` bytes of output.
+export fn decompress(stream: &Bytes) -> Result[Bytes, Str] { decompressWithin(stream, OUTPUT_LIMIT) }
+
+fn startsMember(stream: &Bytes) -> Bool { stream.at(0) == Some(31u8) && stream.at(1) == Some(139u8) }
+
+fn worded(problem: Str) -> Str {
+  if problem.contains("limit exceeded") { TOO_LARGE }
+  else if problem.contains("truncated") || problem.contains("premature end") { ENDS_EARLY }
+  else { DAMAGED }
+}
+
+/// The CRC-32 archives and gzip members store, as an `Int`.
+export fn crc32(data: &Bytes) -> Int { Option.unwrapOr(convertInteger[Int](Checksum.crc32(data)), 0) }

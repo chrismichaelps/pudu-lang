@@ -30,6 +30,7 @@ import Pudu.Eval.Array
   , arraySlice
   )
 import Pudu.Eval.Env (Evaluator (..), abortAt)
+import Pudu.Eval.Loop.Callback (filterWhole, mapWhole, reduceWhole)
 import Pudu.Eval.Sort (sortWith)
 import Pudu.Eval.Value (ArrayMethod (..), Closure (..), Value (..), intOf)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -45,6 +46,13 @@ import Pudu.Source (Span)
 
 foreign import ccall unsafe "pudu_vm_sort_i64"
   c_pudu_vm_sort_i64 :: Ptr Int64 -> Int64 -> Int32 -> IO ()
+
+foreign import ccall safe "pudu_vm_sort_i64"
+  c_pudu_vm_sort_i64_patient :: Ptr Int64 -> Int64 -> Int32 -> IO ()
+
+-- | Elements past which a sort runs in a call other threads do not wait for.
+longSort :: Int
+longSort = 65536
 
 type Apply = Span -> Value -> [Value] -> Evaluator Value
 
@@ -74,6 +82,15 @@ callArrayMethod apply spanValue method receiver arguments = case method of
       Just value -> pure value
       Nothing -> abortAt (Just spanValue) "E7004" "index out of range" Nothing
     _ -> wrongArity "get" 1
+  ArrayAt -> case arguments of
+    [IntValue _ index] -> pure (itemAt index)
+    _ -> wrongArity "at" 1
+  ArrayFirst -> case arguments of
+    [] -> pure (itemAt 0)
+    _ -> wrongArity "first" 0
+  ArrayLast -> case arguments of
+    [] -> pure (itemAt (toInteger (maybe 0 id (arrayLength receiver)) - 1))
+    _ -> wrongArity "last" 0
   ArrayIndexOf -> case arguments of
     [target] -> pure (intOf (fromIntegral (arrayIndexOf receiver target)))
     _ -> wrongArity "indexOf" 1
@@ -117,19 +134,20 @@ callArrayMethod apply spanValue method receiver arguments = case method of
   ArrayMap -> case arguments of
     [closureValue] -> case receiver of
       ArrayValue elements ->
-        ArrayValue <$> traverse (apply spanValue closureValue . (: [])) elements
+        whole (mapWhole spanValue closureValue receiver)
+          (ArrayValue <$> traverse (apply spanValue closureValue . (: [])) elements)
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "map" 1
   ArrayFilter -> case arguments of
     [closureValue] -> case receiver of
-      ArrayValue elements -> do
+      ArrayValue elements -> whole (filterWhole spanValue closureValue receiver) $ do
         kept <- foldM (keepAccepted closureValue) Seq.empty elements
         pure (ArrayValue kept)
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "filter" 1
   ArrayReduce -> case arguments of
     [closureValue, initial] -> case receiver of
-      ArrayValue elements ->
+      ArrayValue elements -> whole (reduceWhole spanValue closureValue initial receiver) $
         foldM (\acc element -> apply spanValue closureValue [acc, element]) initial elements
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "reduce" 2
@@ -143,6 +161,13 @@ callArrayMethod apply spanValue method receiver arguments = case method of
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "sortBy" 1
  where
+  itemAt index = case arrayLength receiver of
+    Just size | index >= 0, index < toInteger size, Just value <- arrayIndex receiver (fromInteger index) ->
+      VariantValue "Some" [value]
+    _ -> VariantValue "None" []
+
+  whole attempt callEach = attempt >>= maybe callEach pure
+
   fastSortPlatformInts :: Value -> Seq.Seq Value -> Maybe (Seq.Seq Value)
   fastSortPlatformInts (FunctionValue closure) elements = do
     desc <- directIntComparator closure
@@ -155,7 +180,7 @@ callArrayMethod apply spanValue method receiver arguments = case method of
           if not ok
             then pure Nothing
             else do
-              c_pudu_vm_sort_i64 ptr (fromIntegral n) (if desc then 1 else 0)
+              (if n > longSort then c_pudu_vm_sort_i64_patient else c_pudu_vm_sort_i64) ptr (fromIntegral n) (if desc then 1 else 0)
               vals <- peekArray n ptr
               pure (Just (Seq.fromList (map (IntValue PlatformSigned . toInteger) vals)))
   fastSortPlatformInts _ _ = Nothing

@@ -31,6 +31,10 @@ Exports `testPlaces`.
 - **Q:** Why is an exclusive borrow not allowed in a binding, field, or closure? **A:** A borrow that outlives the call it was lent to could alias a later write. Restricting it to the parameter's own call keeps the exclusive reference unique at every point where it is written.
 - **Q:** Why are two fields of one record lendable together while the whole record and one field are not? **A:** Distinct fields name disjoint storage, so lending both cannot alias. The whole record overlaps every field, so it is refused beside any part of itself.
 
+## Tuple parts and array items (#1408, #1409)
+
+Adds three laws: assigning to a part of a tuple is `E3077`, a missing part of a pair is `E3005`, and `second` of a tuple of one is `E3005` (#1408).
+
 ## Referenced by
 
 [[00-INDEX]]

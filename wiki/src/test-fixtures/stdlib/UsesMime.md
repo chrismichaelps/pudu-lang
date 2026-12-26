@@ -12,7 +12,8 @@ aliases: [Uses Mime]
 
 ## Purpose and interface
 
-Executable fixture for the UsesMime surface of the standard library.
+Executable fixture for the UsesMime surface of the standard library. It also covers `sniff`: known forms
+answer their media type, and text, pages and vector images answer `None`.
 
 Imports:
 

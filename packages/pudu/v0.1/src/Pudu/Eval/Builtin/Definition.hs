@@ -100,6 +100,7 @@ data Builtin
   | TlsPeerBuiltin
   | SpawnThreadBuiltin
   | AttemptActionBuiltin
+  | AttemptTracedBuiltin
   | JoinThreadBuiltin
   | SleepBuiltin
   | ChannelOpenBuiltin
@@ -202,6 +203,8 @@ data Builtin
   | BufferWriteU64Builtin
   | BufferScanU64Builtin
   | BufferCopyBuiltin
+  | BytesXorBuiltin
+  | BytesJoinBuiltin
   | BufferSizeBuiltin
   | TextByteSizeBuiltin
   | TextByteSliceBuiltin
@@ -378,6 +381,7 @@ builtinName value = case value of
   TlsPeerBuiltin -> "tlsPeer"
   SpawnThreadBuiltin -> "spawnThread"
   AttemptActionBuiltin -> "attemptAction"
+  AttemptTracedBuiltin -> "attemptTracedAction"
   JoinThreadBuiltin -> "joinThread"
   SleepBuiltin -> "sleepMillis"
   ChannelOpenBuiltin -> "channelOpen"
@@ -501,6 +505,8 @@ builtinName value = case value of
   BufferWriteU64Builtin -> "bufferWriteU64"
   BufferScanU64Builtin -> "bufferScanU64"
   BufferCopyBuiltin -> "bufferCopy"
+  BytesXorBuiltin -> "bytesXor"
+  BytesJoinBuiltin -> "bytesJoin"
   BufferSizeBuiltin -> "bufferSize"
   TextByteAtBuiltin -> "textByteAt"
   TextByteSizeBuiltin -> "textByteSize"

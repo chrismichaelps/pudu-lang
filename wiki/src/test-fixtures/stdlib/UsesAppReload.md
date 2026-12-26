@@ -13,6 +13,8 @@ Exact assertions cover enabled refresh resources, method refusal, fresh revision
 generations, invalid revision refusal, successful HTML transformation, UTF-8 lengths, removed
 validators and preserved protective headers. Unrelated, unsuccessful, binary, compressed, ranged
 and HEAD answers remain exact. Assert script polling and timeout behavior without a live socket.
+With no watcher the problem is empty. The script assigns a problem to the panel as text and never
+as markup.
 The protocol suite executes this fixture through both evaluators.
 
 ## Grill Log

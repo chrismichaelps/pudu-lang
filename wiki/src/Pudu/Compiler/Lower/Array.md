@@ -79,6 +79,10 @@ An array literal with no array type recorded by the checker at its span falls ba
 
 Resolved Grill Log: Why not record the key array's type in the checker? A one-index array key shares the index's own span, which already holds the index's type; the members are each unified with the key's element type, so their common type is the checked one.
 
+## Tuple parts and array items (#1408, #1409)
+
+`at`, `first` and `last` lower through `itemRead`: a `Some` of the item when the position is inside the array, and `None` otherwise. `first` and `last` take no position, and `last` reads the position one before the length (#1408).
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Compiler Lower For]] · [[Native Arrays]]

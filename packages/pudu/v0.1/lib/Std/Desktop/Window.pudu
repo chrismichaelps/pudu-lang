@@ -46,6 +46,7 @@ const ACTIONS: Map[Str, ActionFactory] = mapOf([
     ("minimizable", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] { flagged(window, "minimizable", values) }),
     ("maximizable", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] { flagged(window, "maximizable", values) }),
     ("content-protected", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] { flagged(window, "content-protected", values) }),
+    ("keep-active", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] { flagged(window, "keep-active", values) }),
     ("titlebar", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] {
         if values.length() == 1 && values[0] in TITLE_BARS { Some(["window", "{window}", "titlebar", values[0]]) } else { None }
       }),
@@ -177,6 +178,11 @@ export fn setBadge(window: Int, label: Str) -> Array[Str] { ["window", "{window}
 
 /// Keep the window's content out of screenshots and screen sharing.
 export fn setContentProtected(window: Int, wanted: Bool) -> Array[Str] { ["window", "{window}", "content-protected", flag(wanted)] }
+
+/// Keep the window's pages running at full speed while it is hidden or minimized, as a player needs.
+/// Without it a page nobody can see idles: its timers slow down and its animation stops.
+@since("0.1.6")
+export fn setKeepActive(window: Int, wanted: Bool) -> Array[Str] { ["window", "{window}", "keep-active", flag(wanted)] }
 
 /// Report the window's state, scale and theme as events.
 export fn queryState(window: Int) -> Array[Str] { ["window", "{window}", "state"] }

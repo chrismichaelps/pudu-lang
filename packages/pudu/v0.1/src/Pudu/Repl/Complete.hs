@@ -2,7 +2,6 @@
 module Pudu.Repl.Complete
   ( CompletionSource (..)
   , completionsFor
-  , memberContext
   , isNameCharacter
   , keywordNames
   , wantsFilename
@@ -10,10 +9,12 @@ module Pudu.Repl.Complete
 
 import Data.Char (isAlphaNum)
 import Data.List (nub, sort)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Frontend.Token (Keyword, keywordText)
-import Pudu.Repl.Command (commandNames)
+import Pudu.Repl.Command (commandNamed, commandNames)
 import Pudu.Semantic.Prelude (preludeTypeNames, preludeValueNames, wiredInTypeNames)
 
 {-| @Repl.Complete.Source — what a session can offer as completions.
@@ -33,93 +34,42 @@ data CompletionSource = CompletionSource
 completionsFor :: CompletionSource -> Text -> Text -> [Text]
 completionsFor source before word
   | isCommandPosition before word = map (":" <>) (matching (Text.drop 1 word) commandNames)
-  | wantsShowTopic before = matching word showTopics
-  | wantsSettingFlag before = matching word settingFlags
-  | wantsBrowseModule before = matching word (stdModuleNames <> sourceSessionNames source)
+  | Just choices <- commandArgument before = matching word (choices source)
   | otherwise = matching word (namePool source)
 
 isCommandPosition :: Text -> Text -> Bool
 isCommandPosition before word =
   Text.null (Text.strip before) && Text.isPrefixOf ":" word
 
-wantsShowTopic :: Text -> Bool
-wantsShowTopic before = case Text.words (Text.strip before) of
-  [cmd] -> cmd `elem` [":show", ":s"] && Text.isSuffixOf " " before
-  _ -> False
+{-| What the command written before the word completes its argument with. -}
+commandArgument :: Text -> Maybe (CompletionSource -> [Text])
+commandArgument before = case Text.words before of
+  [command] | Text.isSuffixOf " " before ->
+    Text.stripPrefix ":" command >>= commandNamed >>= (`Map.lookup` argumentChoices)
+  _ -> Nothing
 
-showTopics :: [Text]
-showTopics = ["bindings", "declarations", "imports", "settings"]
-
-wantsSettingFlag :: Text -> Bool
-wantsSettingFlag before = case Text.words (Text.strip before) of
-  [cmd] -> cmd `elem` [":set", ":unset"] && Text.isSuffixOf " " before
-  _ -> False
-
-settingFlags :: [Text]
-settingFlags = ["+t", "+s", "+trunc"]
-
-wantsBrowseModule :: Text -> Bool
-wantsBrowseModule before = case Text.words (Text.strip before) of
-  [cmd] -> cmd `elem` [":browse", ":b"] && Text.isSuffixOf " " before
-  _ -> False
-
-stdModuleNames :: [Text]
-stdModuleNames =
-  [ "Std.BitSet"
-  , "Std.BitVector"
-  , "Std.BloomFilter"
-  , "Std.Buffer"
-  , "Std.Bytes"
-  , "Std.Crypto"
-  , "Std.Crypto.Crc32"
-  , "Std.Db"
-  , "Std.Diff"
-  , "Std.Env"
-  , "Std.FlatMap"
-  , "Std.Hash"
-  , "Std.HashMap"
-  , "Std.Html"
-  , "Std.Http"
-  , "Std.Http.Client"
-  , "Std.Http.Safe"
-  , "Std.Http.Server"
-  , "Std.IntMap"
-  , "Std.IntSet"
-  , "Std.Io"
-  , "Std.Iter"
-  , "Std.Json"
-  , "Std.List"
-  , "Std.Log"
-  , "Std.Math"
-  , "Std.Math.Float"
-  , "Std.Mime"
-  , "Std.Net"
-  , "Std.Option"
-  , "Std.Path"
-  , "Std.Process"
-  , "Std.Random"
-  , "Std.Regex"
-  , "Std.Result"
-  , "Std.Set"
-  , "Std.Test"
-  , "Std.Text"
-  , "Std.Time"
-  , "Std.Uuid"
+{-| The arguments of each command that takes something narrower than an
+    expression, by the command's full name. A keyword is a choice for none. -}
+argumentChoices :: Map Text (CompletionSource -> [Text])
+argumentChoices = Map.fromList
+  [ ("list", sourceSessionNames)
+  , ("uses", describedNames)
+  , ("doc", describedNames)
+  , ("info", describedNames)
+  , ("search", describedNames)
+  , ("instances", typeNames)
+  , ("kind", typeNames)
+  , ("show", const ["bindings", "declarations", "imports", "settings"])
+  , ("set", const settingFlags)
+  , ("unset", const settingFlags)
   ]
 
-{-| Where the cursor is completing a member of something, and what that
-    something is.
+settingFlags :: [Text]
+settingFlags = ["+t", "+s", "+trunc", "prompt", "continuation", "editor", "args"]
 
-    Returns the text of the receiver and the part of the member name already
-    typed. `[1, 2].` gives `("[1, 2]", "")` and `"hello".le` gives
-    `("\"hello\"", "le")`, so the caller can ask what the receiver is and offer
-    the methods that type carries. -}
-memberContext :: Text -> Text -> Maybe (Text, Text)
-memberContext before word
-  | Text.isPrefixOf "." word = case Text.strip before of
-      receiver | not (Text.null receiver) -> Just (receiver, Text.drop 1 word)
-      _ -> Nothing
-  | otherwise = Nothing
+{-| The commands whose argument is a path. -}
+pathCommands :: [Text]
+pathCommands = ["load", "edit", "save", "script", "cd"]
 
 {-| A filename is wanted after a command that takes one, once its name is
     complete and a space has been typed. -}
@@ -129,8 +79,7 @@ wantsFilename before = case Text.words (Text.strip before) of
   [] -> False
  where
   isFileCommand typed =
-    not (Text.null typed)
-      && (Text.isPrefixOf typed "load" || Text.isPrefixOf typed "edit")
+    maybe False (`elem` pathCommands) (commandNamed typed)
       && Text.isSuffixOf " " before
 
 matching :: Text -> [Text] -> [Text]
@@ -139,12 +88,14 @@ matching word candidates = sort (nub (filter (Text.isPrefixOf word) candidates))
 {-| Every name a reader can type: the closed keyword vocabulary, the wired-in
     types, the implicit prelude, and whatever the session declared. -}
 namePool :: CompletionSource -> [Text]
-namePool source =
-  keywordNames
-    <> wiredInTypeNames
-    <> preludeTypeNames
-    <> preludeValueNames
-    <> sourceSessionNames source
+namePool source = keywordNames <> describedNames source
+
+{-| The names a declaration stands behind. -}
+describedNames :: CompletionSource -> [Text]
+describedNames source = preludeValueNames <> typeNames source
+
+typeNames :: CompletionSource -> [Text]
+typeNames source = wiredInTypeNames <> preludeTypeNames <> sourceSessionNames source
 
 keywordNames :: [Text]
 keywordNames = map keywordText allKeywords

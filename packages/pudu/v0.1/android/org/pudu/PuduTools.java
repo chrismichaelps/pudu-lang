@@ -1,6 +1,5 @@
 package org.pudu;
 
-import android.app.job.JobScheduler;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -25,10 +24,10 @@ import java.util.Locale;
 import java.util.UUID;
 
 /** Native image editing, video thumbnails, compass heading, geocoding,
- *  background jobs, settings intents, and rich clipboard inspection. */
+ *  settings intents, and rich clipboard inspection. */
 final class PuduTools {
   static final int IMAGE_EDITED = 86, THUMBNAIL_READY = 87, HEADING = 88,
-      GEOCODED = 89, BG_TASK_FIRED = 90, INTENT_RESULT = 91, CLIP_STATE = 92;
+      GEOCODED = 89, INTENT_RESULT = 91, CLIP_STATE = 92;
 
   private static final String[] SETTINGS_ACTIONS = {
     null,
@@ -161,15 +160,6 @@ final class PuduTools {
       final int d = ok ? 1 : 0;
       PuduBridge.activity.runOnUiThread(() -> PuduBridge.event(GEOCODED, tag, p, d, null));
     }).start();
-  }
-
-  static void bgTask(int tag, int minIntervalSec, int flags, String taskId) {
-    JobScheduler js = (JobScheduler) PuduBridge.activity.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-    if (js == null) return;
-    int jobId = Math.abs(taskId.hashCode());
-    if (minIntervalSec == 0) {
-      js.cancel(jobId);
-    }
   }
 
   static void launchIntent(int tag, int targetCode, String action, String uri) {

@@ -5,6 +5,7 @@ module Pudu.Compiler.Program.CacheSpec
   , testCacheInvalidation
   , testFoldedConstants
   , testImportedConstants
+  , testMisplacedEntries
   , testProductPublication
   ) where
 
@@ -282,4 +283,32 @@ testImportedConstants = withSystemTempDirectory "pudu-imported-constants" $ \roo
         (codes refused === ["E7009"])
     , counterexample "an effectful initializer never produces an executable module"
         (case rootCompileResult refused >>= compileModule of Nothing -> True; Just _ -> False)
+    ]
+
+{-| A whole entry standing under another entry's name is not the product that
+    name asks for. The store holds two versions of one program, and every
+    entry is given the bytes of the next. -}
+testMisplacedEntries :: IO Property
+testMisplacedEntries = withSystemTempDirectory "pudu-cache-names" $ \root -> do
+  let entry = root </> "Main.pudu"
+      store = root </> "cache"
+      version answer = "module Main\nexport fn main() -> Int { " <> answer <> " }\n"
+      stored = openProductCacheAt store >>= (`compileProgramCached` entry) >>= observed
+  TextIO.writeFile entry (version "1")
+  _ <- stored
+  TextIO.writeFile entry (version "2")
+  _ <- stored
+  directories <- listDirectory store
+  moved <- mapM (\directory -> do
+    files <- map ((store </> directory) </>) <$> listDirectory (store </> directory)
+    contents <- mapM ByteString.readFile files
+    mapM_ (uncurry ByteString.writeFile) (zip files (drop 1 contents <> take 1 contents))
+    pure (length files)) directories
+  fresh <- compileProgramCached disabledCache entry >>= observed
+  misplaced <- stored
+  repaired <- stored
+  pure $ conjoin
+    [ counterexample "the store held entries to exchange" (property (sum moved > 1))
+    , counterexample "a misplaced entry is compiled again" (misplaced === fresh)
+    , counterexample "and is replaced by one that reads" (repaired === fresh)
     ]

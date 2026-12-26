@@ -173,7 +173,12 @@ static void pudu_do_bg_task(pudu_reader *reader) {
   }];
   BGAppRefreshTaskRequest *req = [[BGAppRefreshTaskRequest alloc] initWithIdentifier:taskId];
   req.earliestBeginDate = [NSDate dateWithTimeIntervalSinceNow:(NSTimeInterval)interval];
-  [BGTaskScheduler.sharedScheduler submitTaskRequest:req error:nil];
+  NSError *problem = nil;
+  if (![BGTaskScheduler.sharedScheduler submitTaskRequest:req error:&problem]) {
+    uint32_t reason = problem.code == BGTaskSchedulerErrorCodeUnavailable ? PUDU_REFUSED_UNSUPPORTED
+        : problem.code == BGTaskSchedulerErrorCodeNotPermitted ? PUDU_REFUSED_NOT_ALLOWED : PUDU_REFUSED_DECLINED;
+    pudu_refuse(@"background-task", tag, taskId, reason);
+  }
 }
 
 /* LAUNCH_INTENT: reported, targetCode, action, uri. */

@@ -15,6 +15,7 @@ import Pudu.Core
 import Pudu.Compiler.Lower.Dynamic (hasRuntimeChoice, isDynamic, joinRuntimeArms, mapRuntimeChoice, missingRuntimeMember, preserveRuntimeResult, projectRuntimeValue, recordWithFields, storageCarrier, widen)
 import Pudu.Frontend.Syntax (Expression (..), FieldInit (..), Located (..))
 import Pudu.Source (Span)
+import Pudu.TuplePart (tuplePart)
 
 type LowerExpression = LowerState -> Located Expression -> (LowerState, Maybe (CoreExpression, CoreType))
 
@@ -142,6 +143,9 @@ lowerField lower state at receiver member = case lower state receiver of
     | Just selected <- mapRuntimeChoice current at CoreNeverType core select = fmap (fmap fst) selected
     | Just fieldKind <- recordFields types kind >>= lookup plain =
         (current, Just (CoreExpression at fieldKind (CoreField plain core)))
+    | CoreTupleType members <- kind
+    , Just position <- tuplePart (length members) plain =
+        (current, Just (CoreExpression at (members !! position) (CoreTupleIndex position core)))
     | CoreSumType owner _ <- kind, Just variants <- sumVariants types kind =
         let (bound, saved) = bindLocal current "" kind
             held = reading saved

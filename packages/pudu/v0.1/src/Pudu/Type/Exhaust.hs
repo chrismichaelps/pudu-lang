@@ -35,7 +35,7 @@ checkExhaustive declared spanValue subjectType arms = do
   reportUnreachable declared isTest arms
   case resolved of
     ErrorType -> pure ()
-    VariableType _ -> pure ()
+    VariableType _ -> checkUnsettled isTest spanValue arms
     NominalType "Bool" [] -> checkClosed isTest spanValue "Bool" [] ["true", "false"] arms
     NominalType owner arguments -> do
       variants <- lookupOwnerVariants owner
@@ -202,6 +202,24 @@ checkOpen isTest spanValue resolved arms
       report "E5001" spanValue
         ("match on " <> renderType resolved <> " does not cover every value")
         (Just "add a wildcard case for the values the arms do not name")
+
+{-| A subject whose type is not settled, such as a literal without a written
+    type, is covered only by an irrefutable arm. Arms that name a structure are
+    not judged: one would have settled the type, so its own error stands. -}
+checkUnsettled :: (Span -> Bool) -> Span -> [Located MatchArm] -> Checker ()
+checkUnsettled isTest spanValue arms
+  | null arms || any (irrefutableArm isTest) arms = pure ()
+  | all (all namesNoStructure . branches . armPattern . locatedValue) arms =
+      report "E5001" spanValue "match does not cover every value"
+        (Just "add a wildcard case for the values the arms do not name")
+  | otherwise = pure ()
+ where
+  namesNoStructure (Located _ pattern') = case pattern' of
+    WildcardPattern -> True
+    BindingPattern _ -> True
+    LiteralPattern _ -> True
+    RangePattern{} -> True
+    _ -> False
 
 irrefutableArm :: (Span -> Bool) -> Located MatchArm -> Bool
 irrefutableArm isTest (Located _ arm) =

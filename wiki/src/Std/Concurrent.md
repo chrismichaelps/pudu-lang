@@ -77,6 +77,13 @@ puts caller code behind this boundary, so a crash can neither leave a future uns
 lock or a permit. The private task registration is forgotten after joining, on success and failure.
 Resolved Grill Log: containment owns its task and retains the join result before releasing it.
 
+## Contained attempts with a place (#1336, since 0.1.6)
+
+`attemptTraced(action)` runs an action as `attempt` does and answers `Result[(), Failure]`. `Failure`
+is a record of `reason`, the `ConcurrentError` that `attempt` answers, and `place`, a text. The place
+names where the failure happened and the calls it passed through, as lines for a log. It is empty
+when the run does not know them, as in a native program. `attempt` itself is unchanged.
+
 ## Cancellation and deadlines
 
 Threads cannot be interrupted: the runtime has no primitive that stops a running or blocked thread.
@@ -91,3 +98,10 @@ Resolved Grill Log:
   what the runtime and library do. _Rejected:_ documenting unimplemented contracts.
 - **Q:** Why a thread per contained action? **A:** A crash is only visible to whoever joins the
   thread it happened on. _Rejected:_ running caller code on the thread that must report its outcome.
+- **Q:** Why a second builtin, `attemptTracedAction`, and why is the place text rather than a span?
+  **A:** Programs compare and print the message that `attempt` answers, so changing its payload would
+  break them. `attemptTracedAction` answers the message with the place beside it, and `attemptTraced`
+  maps that pair into a `Failure`. The place is text because the program only reports it. A span would
+  need the sources, which only the runner holds, so the runner resolves the position and hands the
+  program a finished line. _Rationale:_ the existing answer stays as it is, and the program never
+  needs the sources. _Rejected:_ changing `attempt` to answer a record; a span carried into the program.

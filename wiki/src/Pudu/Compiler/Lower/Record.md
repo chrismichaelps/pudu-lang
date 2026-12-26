@@ -39,6 +39,10 @@ layout; [[Compiler Lower Types]] forms them from [[Type Boundary]]'s
 
 Pattern update only: `CoreRecordType` has an argument list; behavior is unchanged.
 
+## Tuple parts and array items (#1408, #1409)
+
+A tuple part name lowers to a tuple index at that part's position, and a part that is not present is not a field (#1408).
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[src/_MOC]]

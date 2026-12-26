@@ -7,7 +7,7 @@ on:
       - 'test/desktop-presentation.mjs'
       - '.github/workflows/desktop-presentation.yml'
   push:
-    branches: [dev, 'feature/**']
+    branches: [dev]
     paths:
       - 'packages/pudu/v0.1/cbits/pudu_desktop*'
       - 'test/native/Desktop*.m'

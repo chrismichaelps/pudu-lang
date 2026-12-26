@@ -79,6 +79,10 @@ Consumed only by [[Eval Loop]].
 - **Q:** Mutation of collection values? **A:** No; only lexical variable slots are
   written, as in the existing compiled frame. Collection updates stay persistent.
 
+## Tuple parts and array items (#1408, #1409)
+
+A member read in a loop goes through `readMemberValue`, so the loop engine follows the member name the evaluator follows: a member carrying a trait is that trait's method, and a plain built-in name is the built-in (#1409).
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop]] · [[Eval MultiMap]] · [[Eval Loop Unboxed]]
@@ -313,3 +317,20 @@ Resolved 2026-12-14, refs #1212.
 `pureWhileLet` runs a `while let` as the `loop` it means. It builds the desugared block with `whileLetBody`
 from [[Eval Vm Tagged Loops]] and passes it to `pureInfiniteLoop`, so the unboxed and tagged tiers apply in
 the same order as for `loop`. [[Eval Loop]] calls it only for an unlabelled `while let` when no drop is active.
+
+## Lowered call trace (#1336)
+
+`called name span stopped` turns a stop that leaves a function planned into its caller into a call record, so a body lowered in place still names the function it came from in the trace. The loop step that runs the planned body passes its stop through `called`.
+
+## Carried sums (#1351)
+
+- The kernel accepts a loop over a declared sum when every variant is carried, so the loop runs on the tagged register engine and its tag tests are branches on the slot.
+
+## Names read once (#1363)
+
+- [[Eval Loop Kernel]] takes the names a loop reads from the list the enclosing function was compiled with, and does not work them out at each entry. See [[Eval Loop]].
+- The kernel offers a region to the tagged engine with the same inputs as before. The kept inputs of [[Eval Vm Tagged Inputs]] are used only for an input the region never writes.
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why does the kernel not scan the body at each entry? **A:** The body is the same at each entry, so the scan returns the same names. Once per function removes the scan from the path that runs on every entry of a hot loop.

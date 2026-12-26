@@ -19,4 +19,8 @@ Bit-at-a-time steps, as the interpreter's; no tables to keep in step.
 
 ## Referenced by
 
-[[Native Kernel Runtime]] · [[Native Builtin Kernels]]
+[[Native Kernel Runtime]] · [[Native Builtin Kernels]] · [[Native Share Counts]]
+
+## Parallel programs (#1292)
+
+The checksum tables are constant data written by the compiler, not built at first use, so no thread can observe a table being filled. See [[Native Share Counts]].

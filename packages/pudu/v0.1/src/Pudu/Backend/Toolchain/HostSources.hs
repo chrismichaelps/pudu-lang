@@ -145,7 +145,8 @@ androidJavaSources = $(do
               , "PuduGestures.java", "PuduMoment.java", "PuduPages.java", "PuduWell.java", "PuduTests.java", "PuduNavigator.java", "PuduChrome.java"
               , "PuduRefresh.java", "PuduFetch.java", "PuduImage.java", "PuduSystem.java", "PuduSecure.java", "PuduEssentials.java"
               , "PuduPlatform.java", "PuduPermission.java", "PuduTabs.java", "PuduStore.java", "PuduDevice.java", "PuduLocation.java"
-              , "PuduNotify.java", "PuduAlarm.java", "PuduAuth.java", "PuduMedia.java", "PuduWeb.java", "PuduPick.java"
+              , "PuduNotify.java", "PuduAlarm.java", "PuduRefusal.java", "PuduLater.java", "PuduFence.java", "PuduJob.java", "PuduCapture.java"
+              , "PuduAuth.java", "PuduMedia.java", "PuduWeb.java", "PuduPick.java"
               , "PuduCompose.java", "PuduFiles.java", "PuduScan.java", "PuduSurface.java", "PuduExtended.java"
               , "PuduTools.java", "PuduHardware.java", "PuduCommerce.java", "PuduWave6.java", "PuduServices.java", "PuduPlugin.java" ]
   paths <- traverse (makeRelativeToProject . (("android" </> "org" </> "pudu") </>)) files

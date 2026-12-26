@@ -17,7 +17,7 @@ import Data.Int (Int32, Int64)
 import Data.Word (Word16, Word32, Word64, Word8)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
 import Foreign.Marshal.Array (peekArray, pokeArray, withArray)
-import Foreign.Ptr (Ptr, castPtr, plusPtr)
+import Foreign.Ptr (Ptr, castPtr, nullPtr, plusPtr)
 import Foreign.Storable (peek, peekElemOff, poke, pokeElemOff)
 import GHC.Float (castDoubleToWord64)
 import Test.QuickCheck
@@ -37,22 +37,22 @@ foreign import ccall unsafe "pudu_vm_verify_chunk"
   c_verify :: Ptr Word64 -> Word32 -> Word32 -> Word32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_exec"
-  c_exec_jit :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> IO Int32
+  c_exec_jit :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> Ptr Int32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_exec_interp"
-  c_exec_interp :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> IO Int32
+  c_exec_interp :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> Ptr Int32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_exec_tagged"
-  c_tagged_jit :: Ptr Word64 -> Ptr Word8 -> Word32 -> Ptr Word8 -> Word64 -> Int64 -> Ptr Int32 -> IO Int32
+  c_tagged_jit :: Ptr Word64 -> Ptr Word8 -> Word32 -> Ptr Word8 -> Word64 -> Int64 -> Ptr Int32 -> Ptr Int32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_exec_tagged_interp"
-  c_tagged_interp :: Ptr Word64 -> Ptr Word8 -> Word32 -> Ptr Word8 -> Word64 -> Int64 -> Ptr Int32 -> IO Int32
+  c_tagged_interp :: Ptr Word64 -> Ptr Word8 -> Word32 -> Ptr Word8 -> Word64 -> Int64 -> Ptr Int32 -> Ptr Int32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_exec_call"
-  c_call_jit :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Word32 -> Ptr Int32 -> IO Int32
+  c_call_jit :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Word32 -> Int64 -> Ptr Int32 -> Ptr Int32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_exec_call_interp"
-  c_call_interp :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Word32 -> Ptr Int32 -> IO Int32
+  c_call_interp :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Word32 -> Int64 -> Ptr Int32 -> Ptr Int32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_html_escape"
   c_html_escape :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64
@@ -102,7 +102,7 @@ testVmIntDifferential = pure $ forAll genIntProgram $ \(code, initRegs) -> ioPro
       withArray regs $ \rp ->
         alloca $ \fp -> do
           poke fp (-1)
-          f <- fn cp rp 10000 fp
+          f <- fn cp rp 10000 nullPtr fp
           pc <- peek fp
           out <- peekArray (length regs) rp
           pure (f, pc, out)
@@ -146,7 +146,7 @@ testVmFloatDifferential = pure $ forAll genFloatProgram $ \(code, floats) -> ioP
               poke (castPtr s :: Ptr Word32) 1
               poke (castPtr (s `plusPtr` 4) :: Ptr Word32) 0
               poke (castPtr (s `plusPtr` 8) :: Ptr Int64) 0) [6, 7]
-            f <- fn cp vp 8 ap 64 10000 fp
+            f <- fn cp vp 8 ap 64 10000 nullPtr fp
             fbits <- mapM (\i -> castDoubleToWord64 <$> peek (castPtr (vp `plusPtr` (i * 16 + 8)) :: Ptr Double)) [0 .. 5]
             bbits <- mapM (\i -> peek (castPtr (vp `plusPtr` (i * 16 + 8)) :: Ptr Int64)) [6, 7]
             pure (f, (fbits, map fromIntegral bbits :: [Word64]))
@@ -185,7 +185,7 @@ testVmCallDifferential = pure $ forAll (choose (0 :: Int64, 45)) $ \n -> ioPrope
       allocaBytes (cap * 8) $ \rp ->
         alloca $ \fp -> do
           pokeArray (castPtr rp :: Ptr Int64) (n : replicate (cap - 1) 0)
-          f <- fn cp (castPtr rp) (fromIntegral cap) (fromIntegral maxD) 1 fp
+          f <- fn cp (castPtr rp) (fromIntegral cap) (fromIntegral maxD) 1 (-1) nullPtr fp
           rv <- peek (castPtr rp :: Ptr Int64)
           pure (f, rv)
 
@@ -279,7 +279,7 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
                     pokeIntVal vp 5 idx
                     pokeStrVal vp 8 pA lA
                     pokeStrVal vp 9 pB lB
-                    f <- fn cp vp 14 arena 64 (-1) fp
+                    f <- fn cp vp 14 arena 64 (-1) nullPtr fp
                     fpc <- peek fp
                     r2 <- peek (castPtr (vp `plusPtr` (2 * 16 + 8)) :: Ptr Int64)
                     r3 <- peek (castPtr (vp `plusPtr` (3 * 16 + 8)) :: Ptr Int64)

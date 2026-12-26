@@ -56,7 +56,7 @@ runRepl :: ReplOptions -> IO ()
   compiling or evaluating synthetic unit expressions, preventing unintended `()` printing.
 - Diagnostics are reported against the line the reader typed, never against the generated preamble, using [[Diagnostic Render]]'s interactive configuration.
 - Colour is a caller decision passed in from the entry point; the session never inspects the terminal itself.
-- The line reader provides editing, history, and completion. History is kept in `.puduci_history` in the reader's home directory, and Tab completion is answered by [[Repl Complete]] from a snapshot of the session's names refreshed after each accepted entry.
+- The line reader provides editing, history, and completion. History is kept in `.puduci_history` in the reader's home directory. Tab completion of commands, topics, flags and filenames is answered by [[Repl Complete]] from a snapshot of the session's names refreshed after each accepted entry. Completion of program text is answered by [[Repl Suggest]], which places the unfinished entry in the session's buffer and asks the language server's completion engine what may be written at the cursor.
 - Ctrl-C abandons the line being typed and returns to the prompt with the session untouched, so an interrupt costs a line rather than a session. End of input leaves cleanly.
 - The session value stays pure and threaded through the loop; a reference to it exists only so completion can read what the session declared, and completion never writes to it.
 - A failed entry changes nothing. The session advances only on acceptance, so a mistake cannot leave a half-defined context behind.
@@ -73,7 +73,7 @@ runRepl :: ReplOptions -> IO ()
 
 ### Linkage
 
-- **Requires:** [[Repl Session]], [[Repl Answer]], [[Repl Command]], [[Repl Complete]], [[Repl Outline]], [[Diagnostic Render]], [[Eval Value]], [[Lexer Facade]], [[Parser Block]], [[Parser State]], [[Eval Context]], [[Pudu Version]].
+- **Requires:** [[Repl Session]], [[Repl Answer]], [[Repl Command]], [[Repl Complete]], [[Repl Suggest]], [[Repl Outline]], [[Diagnostic Render]], [[Eval Value]], [[Lexer Facade]], [[Parser Block]], [[Parser State]], [[Eval Context]], [[Pudu Version]], [[Repl Context]], [[Repl Held]], [[Repl Script]], [[Repl Shell]], [[Repl Startup]], [[Repl Listing]], [[Repl Dispatch]].
 - **Consumed by:** the `pudu` executable.
 
 ## Algorithm
@@ -91,7 +91,9 @@ Print the banner, optionally load a file, then loop: read a line, continue it wh
 - End of input at the prompt or inside a continuation leaves cleanly rather than hanging or discarding the session without a word.
 - `:load` on a file with errors reports them and keeps the previous context, so a broken edit never empties a working session.
 - `:edit` launches `$VISUAL` or `$EDITOR` on the loaded file or target path, and automatically reloads on successful exit.
-- Inspection commands without arguments (`:info`, `:kind`, `:instances`, `:type`, `:tokens`, `:ast`, `:doc`, `:search`) report their own contextual usage rather than falling back to generic placeholders.
+- Inspection commands without arguments (`:info`, `:kind`, `:instances`, `:type`, `:tokens`, `:ast`, `:doc`, `:search`, `:uses`) report their own contextual usage rather than falling back to generic placeholders.
+- `:uses <name>` lists the lines of the loaded file and of the entered text that read a name. See [[Repl Uses]].
+- `:set` with no argument shows the settings, and `:unset` with none prints its usage.
 - An unknown command names itself and points at `:?`.
 
 ## Depth

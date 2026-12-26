@@ -150,11 +150,15 @@ static LRESULT CALLBACK pudu_window_proc(HWND hwnd, UINT message, WPARAM wparam,
         return 0;
       case WM_SIZE:
         pudu_fit_views(owner->id);
+        pudu_rest_views(owner);
         pudu_event({"resized", id, std::to_string(LOWORD(lparam)), std::to_string(HIWORD(lparam))});
         pudu_window_report(owner, false);
         break;
       case WM_WINDOWPOSCHANGED:
-        if (reinterpret_cast<WINDOWPOS *>(lparam)->flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) pudu_window_report(owner, false);
+        if (reinterpret_cast<WINDOWPOS *>(lparam)->flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) {
+          pudu_rest_views(owner);
+          pudu_window_report(owner, false);
+        }
         break;
       case WM_DPICHANGED:
         pudu_window_report(owner, false);
