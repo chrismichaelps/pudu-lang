@@ -167,10 +167,13 @@ type Place = {
   remaining: Array[Int]
 }
 
-/// The routes of a router with their patterns taken apart once.
+/// The routes of a router with their patterns taken apart once, and the routes
+/// that take each path a pattern writes out in full.
 type Arranged = {
   places: Array[Place],
+  written: Map[Str, Array[Int]],
   patterns: Array[Array[Str]],
+  capturing: Array[Bool],
   routes: Array[Route],
   fallback: Handler
 }
@@ -185,7 +188,29 @@ fn arranged(target: &Router) -> Arranged {
     places = placed(places, &pieces, patterns.length())
     patterns = patterns.push(pieces)
   }
-  Arranged{places: places, patterns: patterns, routes: target.routes, fallback: target.fallback}
+  var written: Array[(Str, Array[Int])] = []
+  var capturing: Array[Bool] = []
+  for pieces in patterns {
+    let takes = captures(&pieces)
+    capturing = capturing.push(takes)
+    if !takes { written = written.push(("/" + pieces.join("/"), matching(&places, &pieces))) }
+  }
+  Arranged {
+    places: places,
+    written: mapOf(written),
+    patterns: patterns,
+    capturing: capturing,
+    routes: target.routes,
+    fallback: target.fallback
+  }
+}
+
+/// Whether a pattern takes any piece from the path.
+fn captures(pattern: &Array[Str]) -> Bool {
+  for piece in pattern {
+    if piece.startsWith(":") || piece.startsWith("*") { return true }
+  }
+  false
 }
 
 /// The tree with one more route in it. What a pattern holds after `*rest` is
@@ -199,12 +224,12 @@ fn placed(tree: Array[Place], pieces: &Array[Str], route: Int) -> Array[Place] {
       places[at] = Place{..here, remaining: here.remaining.push(route)}
       return places
     }
-    let captures = piece.startsWith(":")
-    match if captures { here.capture } else { here.literals.get(piece) } {
+    let capturing = piece.startsWith(":")
+    match if capturing { here.capture } else { here.literals.get(piece) } {
       case Some(next) => { at = next }
       case None => {
         let next = places.length()
-        places[at] = if captures {
+        places[at] = if capturing {
           Place{..here, capture: Some(next)}
         } else {
           Place{..here, literals: here.literals.insert(piece, next)}
@@ -304,18 +329,41 @@ export fn dispatching(target: &Router) -> Handler {
   fn(request: Request) -> Http.Response => answered(&held, request)
 }
 
+/// A route written for `HEAD` answers it; otherwise the route for `GET` does,
+/// since a client may ask for the head of anything it may get, and the server
+/// leaves the body out of what it sends.
 fn answered(held: &Arranged, request: Request) -> Http.Response {
-  let given = piecesOf(request.path)
-  let found = matching(&held.places, &given)
-  var first = held.routes.length()
-  for index in found {
-    if index < first && held.routes[index].method == request.message.method { first = index }
+  let (found, given) = match held.written.get(request.path) {
+    case Some(routes) => (routes, [])
+    case None => {
+      let pieces = piecesOf(request.path)
+      (matching(&held.places, &pieces), pieces)
+    }
   }
-  if first < held.routes.length() {
-    let params = capturedBy(&held.patterns[first], &given)
+  let method = request.message.method
+  var chosen = firstFor(held, &found, &method)
+  if Option.isNone(&chosen) && method == Http.Head { chosen = firstFor(held, &found, &Http.Get) }
+  if let Some(first) = chosen {
+    // A path written out in full was not taken apart to find its routes.
+    let params = if !held.capturing[first] {
+      mapOf([])
+    } else if given.isEmpty() {
+      capturedBy(&held.patterns[first], &piecesOf(request.path))
+    } else {
+      capturedBy(&held.patterns[first], &given)
+    }
     return held.routes[first].handler(withParams(&request, params))
   }
-  if found.length() > 0 { methodNotAllowed() } else { held.fallback(request) }
+  if found.length() > 0 { methodNotAllowed(held, &found) } else { held.fallback(request) }
+}
+
+/// The earliest of the matching routes written for a method.
+fn firstFor(held: &Arranged, found: &Array[Int], method: &Http.Method) -> Option[Int] {
+  var first = held.routes.length()
+  for index in found {
+    if index < first && held.routes[index].method == *method { first = index }
+  }
+  if first < held.routes.length() { Some(first) } else { None }
 }
 
 fn withParams(request: &Request, params: Map[Str, Str]) -> Request {
@@ -333,7 +381,18 @@ export fn notFoundHandler(request: Request) -> Http.Response {
   text(404, "no route for " + request.path)
 }
 
-fn methodNotAllowed() -> Http.Response { text(405, "that method is not allowed here") }
+/// A refusal naming the methods the path does answer.
+fn methodNotAllowed(held: &Arranged, found: &Array[Int]) -> Http.Response {
+  var names: Array[Str] = []
+  for index in found {
+    let method = held.routes[index].method
+    let name = Http.methodName(&method)
+    if !names.contains(name) { names = names.push(name) }
+    if method == Http.Get && !names.contains("HEAD") { names = names.push("HEAD") }
+  }
+  let answer = text(405, "that method is not allowed here")
+  Http.Response{..answer, headers: answer.headers.push(("Allow", names.join(", ")))}
+}
 
 /// A captured piece of the path, or nothing when the pattern captured none.
 export fn param(request: &Request, name: Str) -> Option[Str] { request.params.get(name) }

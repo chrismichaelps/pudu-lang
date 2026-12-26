@@ -24,6 +24,10 @@ detection, and documentation lookup. The spec checks that:
 - an unfinished line (trailing operator, open block comment, doc comment awaiting its declaration) asks for more input
 - completion offers commands only at the start of a line, keywords, wired-in types, prelude names, session
   declarations, filenames after load and edit, show topics, setting flags, and standard module names
+- an abbreviated command completes its argument as the command it resolves to does: `:sho ` offers the show topics,
+  `:s ` offers no topic (it resolves to `:search`, which takes names), and a command that takes names offers no keyword
+- a misspelt command names the one command it is one slip from, and a spelling shorter than three letters or with
+  no near command names none
 - member completion takes the receiver before the dot and types it; a receiver that does not type offers nothing
 - each standard collection carries the methods dispatch knows, and every table includes the shared conversion;
   `Int` carries its numeric methods, and a type with no table (`Bool`) offers only `toText`
@@ -39,6 +43,7 @@ Exports the listed test functions and `commandProperties`.
 - **Q:** Why is a prefix of a command resolved to the first match? **A:** Command names are chosen so the
   shortest useful abbreviation is unambiguous, and the order of the table decides the rest. The test pins the
   order so a reordering shows up as a failure.
+- **Q:** Why does `:s ` offer no `:show` topic? **A:** `:s` is an abbreviation of `:search`, and the prompt runs the command an abbreviation resolves to. _Rationale:_ the test pins that an abbreviation completes like its full command, so a reordering of the vocabulary shows up as a failure.
 - **Q:** Which type stands for one with no method table of its own? **A:** `Bool`. `Int` and `Float64` carry
   the built-in numeric methods, so they no longer serve as the empty case.
 

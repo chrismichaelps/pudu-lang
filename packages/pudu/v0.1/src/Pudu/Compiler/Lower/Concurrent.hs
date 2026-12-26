@@ -18,7 +18,7 @@ type Lowered = (LowerState, Maybe (CoreExpression, CoreType))
 
 concurrentPrimitive :: Text -> Bool
 concurrentPrimitive name =
-  name `elem` ["cellOpen", "cellGet", "cellSwap", "channelPush", "channelPull", "channelPullWithin", "spawnThread", "attemptAction"]
+  name `elem` ["cellOpen", "cellGet", "cellSwap", "channelPush", "channelPull", "channelPullWithin", "spawnThread", "attemptAction", "attemptTracedAction"]
 
 {-| A direct call: operands run once in source order, and one that never
     returns ends the call before later operands run. -}
@@ -73,12 +73,21 @@ concurrentCallable name signature = case (name, signature) of
     | token == intType -> Just $ \state at operands ->
         (state, Just (ok at result (CoreExpression at intType (CoreKernel (KernelHost "thread_spawn") [] operands)), result))
   ("attemptAction", CoreFunctionType [CoreFunctionType [] CoreUnitType] result@(CoreSumType "Result" [CoreUnitType, CoreTextType])) ->
-    Just $ \state at operands ->
-      let (after, local) = bindLocal state "" CoreBoolType
-          ran = CoreExpression at CoreBoolType (CoreKernel (KernelHost "thread_attempt") [] operands)
-          unit = CoreExpression at CoreUnitType (CoreBlockValue (CoreBlock [] Nothing))
-       in finished after at result [CoreStatement at (CoreDeclare local ran)] (ok at result unit)
+    Just (attempted result id)
+  {-| A native failure has no place to answer yet, which is the empty text. -}
+  ("attemptTracedAction", CoreFunctionType [CoreFunctionType [] CoreUnitType] result@(CoreSumType "Result" [CoreUnitType, problem@(CoreTupleType [CoreTextType, CoreTextType])])) ->
+    Just $ \state at -> attempted result
+      (\message -> CoreExpression at problem (CoreTuple [message, CoreExpression at CoreTextType (CoreTextLiteral "")])) state at
   _ -> Nothing
+
+{-| An action run on the calling thread, with its failure made from what it
+    said. -}
+attempted :: CoreType -> (CoreExpression -> CoreExpression) -> LowerState -> Span -> [CoreExpression] -> Lowered
+attempted result problem state at operands =
+  let (after, local) = bindLocal state "" CoreBoolType
+      ran = CoreExpression at CoreBoolType (CoreKernel (KernelHost "thread_attempt") [] operands)
+      unit = CoreExpression at CoreUnitType (CoreBlockValue (CoreBlock [] Nothing))
+   in finishedWith problem after at result [CoreStatement at (CoreDeclare local ran)] (ok at result unit)
 
 {-| A value as the box of one member the runtime holds. -}
 boxed :: Span -> CoreType -> CoreExpression -> CoreExpression
@@ -106,8 +115,12 @@ answered state at result held name operands build =
 
 {-| The failure when the host refused, else the value. -}
 finished :: LowerState -> Span -> CoreType -> [CoreStatement] -> CoreExpression -> Lowered
-finished state at result statements value =
-  let failure = CoreExpression at result (CoreConstruct "Err" [("0", CoreExpression at CoreTextType (CoreKernel KernelHostMessage [] []))])
+finished = finishedWith id
+
+{-| The same, with the failure's payload made from the host's message. -}
+finishedWith :: (CoreExpression -> CoreExpression) -> LowerState -> Span -> CoreType -> [CoreStatement] -> CoreExpression -> Lowered
+finishedWith problem state at result statements value =
+  let failure = CoreExpression at result (CoreConstruct "Err" [("0", problem (CoreExpression at CoreTextType (CoreKernel KernelHostMessage [] [])))])
       chosen = CoreExpression at result (CoreIfValue (stateIs at 1) (CoreBlock [] (Just failure)) value)
    in (state, Just (CoreExpression at result (CoreBlockValue (CoreBlock statements (Just chosen))), result))
 

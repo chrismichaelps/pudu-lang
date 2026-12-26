@@ -86,3 +86,7 @@ Add separate tree_word_predicate, tree_word_count and tree_word_members parts. P
 Resolved Grill Log: project existing checked semantics; no inference, fallback, unsafe cell reinterpretation or frame ABI change. Reuse granular runtime dependencies and existing numeric/array ownership kernels.
 
 Standalone query callables select tree walking without construction. Keep the height helper in tree_node, beside its first consumer, so query-only programs do not emit an unused static function. Resolved Grill Log: builtin-entry conformance must compile warning-free without suppressing warnings.
+
+## Parallel programs (#1292)
+
+Opening a tree node that other holders share takes references to its parts before the node's own reference is given up, so a node cannot be freed under a reader that is still walking it. See [[Native Share Counts]].

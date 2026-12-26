@@ -16,7 +16,7 @@ arrayHelpers :: CoreType -> CoreType -> [(Text, ([Text], [Text]))]
 arrayHelpers kind element =
   [ helper "drop" (["array"] <> [aggregateNeed "drop" element | isAggregate element])
       ([ "static void " <> name "drop" <> "(pudu_box *box) {"
-      , "  if (box == NULL || --box->count != 0) return;"
+      , "  if (box == NULL || !pudu_unshare(box->count)) return;"
       ]
       <> (if ownedType element then
         [ "  pudu_items *items = box->fields[0].items;"
@@ -204,5 +204,5 @@ arrayHelpers kind element =
   equalNeeds = snd (memberEqual element "" "")
   renderNeeds = snd (memberRender element "")
   -- The box itself when it has one owner, made big enough; a copy otherwise.
-  owned extra = "(box->count == 1 ? (pudu_array_reserve(box, pudu_array_length(box) + " <> extra
+  owned extra = "(pudu_sole(box->count) ? (pudu_array_reserve(box, pudu_array_length(box) + " <> extra
     <> "), pudu_box_retain(box)) : " <> name "copy" <> "(box, " <> extra <> "))"

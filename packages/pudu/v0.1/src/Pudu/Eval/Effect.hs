@@ -265,6 +265,7 @@ effectBuiltins =
   , TlsPeerBuiltin
   , SpawnThreadBuiltin
   , AttemptActionBuiltin
+  , AttemptTracedBuiltin
   , JoinThreadBuiltin
   , SleepBuiltin
   , ChannelOpenBuiltin

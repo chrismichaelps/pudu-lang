@@ -17,7 +17,7 @@ Own the dependency record tying calls back to expression, block and body executi
 
 `CallNeeds` carries `callEvaluate :: Located Expression -> Evaluator Value`,
 `callBlock :: Located Block -> Evaluator Value`, and
-`callCompile :: [Text] -> FunctionBody -> Evaluator (Evaluator Value)`.
+`callCompile :: Closure -> FunctionBody -> Evaluator Prepared`, which answers the body's `Prepared` value (layout, arity, and code).
 It contains no implementation behavior; [[Evaluator]] supplies the callbacks.
 
 ## Dependencies and consumers
@@ -40,3 +40,9 @@ No new capability, reference representation, arity rule or effect policy is adde
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Call]]
+
+## Entry through the record (#1369)
+
+[[Eval Call Enter]] is reached from [[Eval Call]]. No field of this record is added or changed by this change.
+
+Resolved 2026-12-25, refs #1369.

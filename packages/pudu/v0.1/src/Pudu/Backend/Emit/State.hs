@@ -238,8 +238,8 @@ constantCell name kind state = case List.elemIndex name (map fst oldest) of
 
 {-| The kept constants' cells and whether each is built. A cell holds one
     reference until the program ends, so its value is never held once and an
-    update in place copies it first. Threads take turns through the run gate,
-    so a cell is written once and never raced. -}
+    update in place copies it first. A cell is written once, by whichever
+    thread finishes the constant first. -}
 renderConstantCells :: [(Text, CoreType)] -> [Text]
 renderConstantCells [] = []
 renderConstantCells cells =

@@ -242,6 +242,16 @@ test('devtools IPC inspector records telemetry and notifies listeners', async ()
   assert.equal(bridge.devtools.ipcHistory().length, 0);
 });
 
+test('an IPC record tells the program time from the whole call', async () => {
+  const answers = [reply(200, '1'), reply(200, '1')];
+  const plain = answers[0].headers.get.bind(answers[0].headers);
+  answers[0].headers.get = (name) => (name === 'Server-Timing' ? 'pudu;dur=1.25' : plain(name));
+  const { bridge } = page({ key: 'k', label: 'main', dev: true }, () => answers.shift());
+  await bridge.invoke('timed');
+  await bridge.invoke('untimed');
+  assert.deepEqual(Array.from(bridge.devtools.ipcHistory(), (record) => record.programMs), [1.25, null]);
+});
+
 test('os api invokes pudu:os with capability-gated payloads', async () => {
   const sent = [];
   const { bridge } = page({ key: 'k', label: 'main', dev: false }, (url, init) => {

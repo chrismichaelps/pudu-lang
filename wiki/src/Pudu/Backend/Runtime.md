@@ -200,6 +200,10 @@ bytes as before for every existing failure.
 
 The thread-local report capture hook runs before unwind. A foreign loan arms it only after native code returns. Replaying the owned report re-enters ordinary callback, thread, or process failure handling.
 
+## Share helpers (revision 26)
+
+The runtime part `share` is registered from `Pudu.Backend.Runtime.Share`, and the runtime revision advances to 26. Counts are changed through the sharing helpers described in [[Native Share Counts]].
+
 ## Referenced by
 
 [[src/Pudu/Backend/_MOC]] · [[src/Pudu/_MOC]] · [[Backend Emit]] ·
@@ -392,3 +396,7 @@ pick up the generated allocator change.
 Resolved Grill Log: generated entries can use proven fixed frame storage.
 Short decimal text and coalesced views keep their existing byte and
 ownership contracts. The runtime revision advances with the emission.
+
+## Variant parts (revision 27)
+
+The VM instruction set gained GET_VARIANT_FIELD (76), so `runtimeRevision` advances to 27. See [[pudu-vm-isa]] and [[Eval Vm Tagged Isa]].

@@ -105,6 +105,7 @@ const TRANSFER_PROGRESS: UInt64 = 107u64
 const TRANSFER_DONE: UInt64 = 108u64
 const REMINDERS_LIST: UInt64 = 109u64
 const PLUGIN_EVENT: UInt64 = 110u64
+const UNAVAILABLE: UInt64 = 111u64
 
 fn isDetailedKind(k: UInt64) -> Bool {
   k == REACHED || k == CHOSE || k == LIFECYCLE || k == PICKED || k == ACTED || k == POPPED
@@ -131,7 +132,7 @@ export fn carriesText(raw: UInt64) -> Bool {
     || k == QUICK_ACTION || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
     || k == IAP_PRODUCTS || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
     || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
-    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT || k == UNAVAILABLE
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
@@ -144,7 +145,7 @@ export fn carriesDetail(raw: UInt64) -> Bool {
     || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
     || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
     || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
-    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT || k == UNAVAILABLE
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
@@ -271,6 +272,7 @@ export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[I
   if k == NET_DETAILS_EVENT { return View.NetDetails(reported, detail, text) }
   if k == TRANSFER_DONE { return View.TransferDone(reported, detail == 1u32, text) }
   if k == PLUGIN_EVENT { return View.PluginEvent(reported, detail == 1u32, text) }
+  if k == UNAVAILABLE { return View.Unavailable(reported, detail, text) }
   if k == KEYCHAIN_VALUE { return if detail > 1u32 { View.Stopped } else { View.KeychainValue(reported, text, detail == 1u32) } }
   if k == MEDIA_PICKED { return if detail > 1u32 { View.Stopped } else { View.MediaPicked(reported, text, detail == 1u32) } }
   if k == STORED { return stored(reported, detail, text) }

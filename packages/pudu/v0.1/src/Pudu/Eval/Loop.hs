@@ -10,6 +10,7 @@ module Pudu.Eval.Loop
   , evaluateWhile
   , evaluateWhileLet
   , firstBound
+  , forReads
   , receiverOwner
   , receiverOwners
   , sequenceMethods
@@ -32,10 +33,9 @@ import Pudu.Eval.Env
   , releaseTemporary
   , unwind
   , Unwind (..)
-  , withFrame
   )
 import Pudu.Eval.Keyed (mapEntries, setMembers)
-import Pudu.Eval.Loop.Kernel (pureForArray, pureForRange, pureInfiniteLoop, pureLoop, pureWhileLet)
+import Pudu.Eval.Loop.Kernel (forReads, pureForArray, pureForRange, pureInfiniteLoop, pureLoop, pureWhileLet)
 import Pudu.Eval.Loop.Tier (LoopTier (TreeWalker), ranOn)
 import Pudu.Eval.Match (matchPattern)
 import Pudu.Eval.DeclaredOwner (declaredOwner)
@@ -64,16 +64,21 @@ data LoopNeeds = LoopNeeds
   { loopEvaluate :: Located Expression -> Evaluator Value
   , loopBlock :: Located Block -> Evaluator Value
   , loopClosure :: Closure -> [Value] -> Maybe Span -> Evaluator Value
+  {-| Run one turn with what the loop's pattern bound: in a frame of its own,
+      or in the slots a compiled body keeps its locals in. -}
+  , loopTurn :: [(Text, Value)] -> Evaluator (Either Unwind Value) -> Evaluator (Either Unwind Value)
   }
 
 evaluateWhile :: LoopNeeds -> Span -> Maybe Text -> Located Expression -> Located Block -> Evaluator Value
 evaluateWhile needs spanValue label condition body = do
   -- A region keeps its locals out of every scope, so none runs while drops do.
   releasing <- dropping
-  kernel <- if releasing then pure Nothing else pureLoop spanValue condition body
+  kernel <- if releasing then pure Nothing else planned
   ran <- maybe (pure Nothing) id kernel
   maybe (ranOn TreeWalker >> loop (0 :: Int)) pure ran
  where
+  -- Shared by every entry, with what planning learns from the source alone.
+  planned = pureLoop spanValue condition body
   loop iterations = do
     stop <- exceededStepLimit iterations
     if stop
@@ -119,7 +124,7 @@ evaluateWhileLet needs spanValue label pattern' subject body = do
         case matchPattern pattern' value of
           Nothing -> releaseTemporary (locatedSpan subject) value >> pure UnitValue
           Just bindings -> do
-            outcome <- withFrame bindings (adoptNames (patternBindings pattern') >> catchUnwind (loopBlock needs body))
+            outcome <- loopTurn needs bindings (adoptNames (patternBindings pattern') >> catchUnwind (loopBlock needs body))
             case transferFor label outcome of
               Stop _ -> pure UnitValue
               Again -> loop (iterations + 1)
@@ -159,21 +164,23 @@ evaluateLoop needs spanValue label body = do
     state to start from and `advance` answers the next item and the state after
     it, so an iterator is an ordinary value in a language whose values are
     ordinary. -}
-evaluateFor :: LoopNeeds -> Span -> Maybe Text -> Located Pattern -> Value -> Located Block -> Evaluator Value
-evaluateFor needs spanValue label binder iterated body = do
+{-| `outer` are the names the body reads from outside its turn, `forReads` of
+    the same binder and body. -}
+evaluateFor :: LoopNeeds -> [Text] -> Span -> Maybe Text -> Located Pattern -> Value -> Located Block -> Evaluator Value
+evaluateFor needs outer spanValue label binder iterated body = do
   fast <- case (iterated, locatedValue binder) of
     (RangeValue (Just low) inclusive (Just high), BindingPattern (Located _ name)) | label == Nothing -> do
       releasing <- dropping
-      if releasing then pure Nothing else pureForRange spanValue (Just name) low high inclusive body
+      if releasing then pure Nothing else pureForRange outer spanValue (Just name) low high inclusive body
     (RangeValue (Just low) inclusive (Just high), WildcardPattern) | label == Nothing -> do
       releasing <- dropping
-      if releasing then pure Nothing else pureForRange spanValue Nothing low high inclusive body
+      if releasing then pure Nothing else pureForRange outer spanValue Nothing low high inclusive body
     (ArrayValue _, BindingPattern (Located _ name)) | label == Nothing -> do
       releasing <- dropping
-      if releasing then pure Nothing else pureForArray spanValue (Just name) iterated body
+      if releasing then pure Nothing else pureForArray outer spanValue (Just name) iterated body
     (ArrayValue _, WildcardPattern) | label == Nothing -> do
       releasing <- dropping
-      if releasing then pure Nothing else pureForArray spanValue Nothing iterated body
+      if releasing then pure Nothing else pureForArray outer spanValue Nothing iterated body
     _ -> pure Nothing
   ran <- maybe (pure Nothing) id fast
   case ran of
@@ -219,7 +226,7 @@ evaluateFor needs spanValue label binder iterated body = do
             case matchPattern binder item of
               Nothing -> walk advance nextState (iterations + 1)
               Just bindings -> do
-                outcome <- withFrame bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
+                outcome <- loopTurn needs bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
                 case transferFor label outcome of
                   Stop _ -> pure UnitValue
                   Again -> walk advance nextState (iterations + 1)
@@ -257,7 +264,7 @@ evaluateFor needs spanValue label binder iterated body = do
     value : rest -> case matchPattern binder value of
       Nothing -> step rest
       Just bindings -> do
-        outcome <- withFrame bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
+        outcome <- loopTurn needs bindings (adoptNames (patternBindings binder) >> catchUnwind (loopBlock needs body))
         case transferFor label outcome of
           Stop _ -> pure UnitValue
           Again -> step rest

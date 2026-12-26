@@ -57,6 +57,7 @@ effectSignatures           :: [(Text, Scheme)]
 Resolved Grill Log: the checker binds `urlEncodeComponent` (issue #1007) as a function from Str to Str with no effect.
 
 `regexFindAllSlots` takes six operands and answers an `Array[Int]` holding the slots of every match.
+- **Q:** What types do the two builtins have? **A:** `bytesJoin` takes an array of `Bytes`, and `bytesXor` takes two `Bytes` and answers `Bytes`. (2026-12-25, refs #1365).
 
 ## Cryptographic primitive signatures
 

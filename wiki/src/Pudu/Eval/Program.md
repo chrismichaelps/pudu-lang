@@ -24,6 +24,9 @@ Run a program, fold a module's constants, and link what either depends on.
 ```haskell
 evaluateEntryPoint     :: Map Span Text -> Text -> Module -> IO EvalOutcome
 evaluateProgramEntry   :: Map Span Text -> [(Text, Module)] -> Text -> Module -> IO EvalOutcome
+evaluateProgramEntryPlaced
+  :: (Diagnostic -> Text) -> Map Text (Map Text Frozen) -> Map Span Text -> [(Text, Module)]
+  -> Text -> Module -> IO EvalOutcome
 evaluateProgramTallied :: Map Span Text -> [(Text, Module)] -> Text -> Module -> IO (EvalOutcome, Map Text Int)
 evaluateModule         :: Map Span Text -> Module -> IO EvalOutcome
 foldModule :: Map Span Text -> Module -> IO (EvalOutcome, Map Text Frozen)
@@ -39,6 +42,9 @@ evaluateInteractiveBlock :: Bool -> Map Span Text -> [(Text, Module)] -> Module 
   denied and answers with its diagnostics and every constant that froze ([[Eval Frozen]]).
   `evaluateProgramEntryFolded` and `evaluateProgramTalliedFolded` link with those values, by module
   path, bound in place of evaluating the initializers again.
+- **A placed entry names failures.** `evaluateProgramEntryPlaced` takes the function that says where a
+  failure happened and sets it in the environment before linking, so a contained action can answer its
+  place with its message. `evaluateProgramEntryFolded` is the same with a function that answers nothing.
 - **One entry action, two runners.** Linking, scoping the root, and calling (and awaiting) the entry
   point are one action. An ordinary run executes it with no counters, so no tally site does more
   than a comparison; only the tallied entry allocates counters and reads them back.
@@ -118,6 +124,8 @@ find.
 
 - **Q:** Do linking frames need slots? **A:** No. _Rationale:_ linking runs before any compiled body,
   so every frame it reads and replaces is a name map, wrapped and unwrapped at its boundary.
+Resolved Grill Log (#1277): an entry that stops at `?` on a failure reports the failure it met; other early exits keep their message. _Rationale:_ the reader needs the value that ended the entry, while other exits have no function to leave. _Rejected:_ one message for every early exit.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Compiler Pipeline]]

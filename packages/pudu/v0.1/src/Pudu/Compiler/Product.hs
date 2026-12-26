@@ -1,18 +1,22 @@
+{-# LANGUAGE TupleSections #-}
 {-| @Program.Compiler.Product — admits caches and bounds published product lifetime. -}
 module Pudu.Compiler.Product
-  ( ProductUse (..)
+  ( ProductPlace (..)
+  , ProductUse (..)
   , checkedFor
   , frontendFor
   , publishProduct
+  , reusedResult
   ) where
 
-import Data.ByteString (ByteString)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import Pudu.Cache.Persist (Sources)
 import Pudu.Compiler (CompileResult (..), FrontendResult (..), runFrontend)
 import Pudu.Compiler.Cache
   ( CheckedProduct (..), ProductCache, lookupChecked, lookupFrontend
-  , storeChecked, storeFrontend )
+  , recordWords, storeChecked, storeFrontend )
+import Pudu.Compiler.Vocabulary (wordsOf)
 import Pudu.Source (Source)
 
 {-| Analysis keeps editor facts; execution publishes the same products whether
@@ -40,42 +44,53 @@ frontendFor ExecutionProducts cache source = do
     Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty Set.empty)
     Nothing -> do
       let frontend = runFrontend source
+          held = wordsOf (frontendTokens frontend)
+      recordWords cache source held
       case frontendModule frontend of
         Just parsed
           | null (frontendDiagnostics frontend)
               && Map.null (frontendTemplates frontend)
               && Set.null (frontendRefinements frontend) ->
-          storeFrontend cache source parsed
+          storeFrontend cache source held parsed
         _ -> pure ()
       pure frontend{frontendTokens = []}
 
-checkedFor :: ProductUse -> ProductCache -> ByteString -> Source -> FrontendResult -> IO CompileResult -> IO CompileResult
-checkedFor AnalysisProducts _ _ _ _ compile = compile
-checkedFor ExecutionProducts cache graph source frontend compile = do
-  stored <- lookupChecked cache graph source
-  compiled <- case stored of
-    Just reused ->
-      pure CompileResult
-        { compileTokens = frontendTokens frontend
-        , compileModule = Just (checkedModule reused)
-        , compileSyntax = Just (checkedModule reused)
-        , compileResolution = Nothing
-        , compileTypes = Nothing
-        , compileIntegerKinds = checkedIntegerKinds reused
-        , compileDocs = Nothing
-        , compileDiagnostics = []
-        , compileMethods = []
-        , compileSchemes = []
-        , compileFolded = checkedFolded reused
-        , compileShapes = Nothing
-        , compileDynamicWidenings = []
-        }
+{-| Where a module's checked product is kept. -}
+data ProductPlace = ProductPlace
+  { placeName :: !String
+  , placeSources :: !Sources
+  }
+
+{-| A module's result, reused when it is stored, and whether it is stored now. -}
+checkedFor :: ProductUse -> ProductCache -> Maybe ProductPlace -> IO CompileResult -> IO (CompileResult, Bool)
+checkedFor ExecutionProducts cache (Just place) compile = do
+  stored <- lookupChecked cache (placeName place) (placeSources place)
+  case stored of
+    Just reused -> pure (reusedResult reused, True)
     Nothing -> do
       fresh <- compile
-      case compileModule fresh of
+      kept <- case compileModule fresh of
         Just checked | null (compileDiagnostics fresh) ->
-          storeChecked cache graph source
+          storeChecked cache (placeName place) (placeSources place)
             (CheckedProduct checked (compileIntegerKinds fresh) (compileFolded fresh))
-        _ -> pure ()
-      pure fresh
-  pure (publishProduct ExecutionProducts compiled)
+        _ -> pure False
+      pure (publishProduct ExecutionProducts fresh, kept)
+checkedFor products _ _ compile = (, False) . publishProduct products <$> compile
+
+{-| A stored product as the result a run reads. -}
+reusedResult :: CheckedProduct -> CompileResult
+reusedResult reused = CompileResult
+  { compileTokens = []
+  , compileModule = Just (checkedModule reused)
+  , compileSyntax = Just (checkedModule reused)
+  , compileResolution = Nothing
+  , compileTypes = Nothing
+  , compileIntegerKinds = checkedIntegerKinds reused
+  , compileDocs = Nothing
+  , compileDiagnostics = []
+  , compileMethods = []
+  , compileSchemes = []
+  , compileFolded = checkedFolded reused
+  , compileShapes = Nothing
+  , compileDynamicWidenings = []
+  }

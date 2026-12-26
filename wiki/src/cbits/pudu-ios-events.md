@@ -87,3 +87,21 @@ Resolved Grill Log: a program that reads one event for a link handles it in one 
 ## State restoration (#1098)
 
 - `PUDU_UI_RESTORED` is 76. [[pudu-ios-host]] queues it once at launch when the system restores a kept text. The text travels on the text channel; the event has no detail and no words.
+
+## Refusals
+
+- `PUDU_UI_UNAVAILABLE` is 111. The event answers a request the host cannot serve, so the program
+  does not wait for an answer that never comes. Its tag is the request's tag, or 0 for a request
+  without one. Its detail word is the reason. Its text is the request's wire name, a tab, and the
+  subject. [[Std Mobile Unavailable]] decodes it.
+- The reason codes are `PUDU_REFUSED_UNSUPPORTED` (1), `PUDU_REFUSED_NOT_ALLOWED` (2) and
+  `PUDU_REFUSED_DECLINED` (3). They match the reasons of [[Std Mobile Unavailable]].
+- `pudu_refuse(request, tag, subject, reason)` queues the event. `request` is the wire name,
+  `subject` is the subject (an empty string when nil), and `reason` is one of the three codes.
+  The callers are the [[iOS Hardware Header]] and the [[iOS Tools Header]].
+
+Resolved Grill Log:
+
+- **Q:** Why one refusal event rather than a status word on each request? **A:** The program
+  already matches on one event per request. A refusal keeps the request's own tag, so the program
+  finds the request it sent without a second lookup.

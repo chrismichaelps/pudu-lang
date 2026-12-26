@@ -60,13 +60,14 @@ parseComptimeFor :: ExpressionParsers -> BlockParser -> Parser (Located Expressi
   as a scrutinee like a `for` iterable, and the bounds reuse the ordinary `where` clause.
 - `match` requires at least one arm (`E1051`). A match with none is a scrutinee evaluated for
   nothing, and admitting it would make the exhaustiveness checker's job undefined.
+- The taken value of an `if` or `if let` without `else` is dropped, and so is the body of `while`, `while let`, `loop`, `for`, and `comptime for`. The parser wraps each such block with `droppedResult` from [[Syntax Dropped]]. An `if` with `else` is dropped only where it stands in statement position, which [[Parser Block]] decides.
 - Arm iteration is bounded by required token progress and stops on an exhausted budget, so a hostile
   arm list neither loops nor cascades.
 
 ### Linkage
 
 - **Requires:** [[Parser State]], [[Parser Pattern]], [[Parser Expression Recovery]],
-  [[Syntax Tree]], [[Token]].
+  [[Syntax Tree]], [[Token]], [[Syntax Dropped]].
 - **Consumed by:** [[Parser Expression]].
 
 ## Algorithm

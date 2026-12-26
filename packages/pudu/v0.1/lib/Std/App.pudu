@@ -77,6 +77,7 @@ const DEFAULT_SETTINGS: Array[(Str, Str)] = [
   ("server.readMillis", "30000"),
   ("server.writeMillis", "30000"),
   ("server.workers", "16"),
+  ("server.openConnections", "1024"),
   ("server.queueCapacity", "64"),
   ("server.drainMillis", "10000")
 ]
@@ -325,6 +326,8 @@ export fn run(target: &App) -> Result[Int, AppError] {
   let queueCapacity = serverNumber(&target.config, "server.queueCapacity", 64)?
   if workers < 1 || workers > 1024 { return Err(Configuration("server.workers must be in 1..1024")) }
   if queueCapacity < 1 || queueCapacity > 65536 { return Err(Configuration("server.queueCapacity must be in 1..65536")) }
+  let openConnections = serverNumber(&target.config, "server.openConnections", 1024)?
+  if openConnections < 1 || openConnections > 65536 { return Err(Configuration("server.openConnections must be in 1..65536")) }
   let writeMillis = serverNumber(&target.config, "server.writeMillis", 30000)?
   if writeMillis < 1 || writeMillis > 86400000 { return Err(Configuration("server.writeMillis must be in 1..86400000")) }
   let readMillis = serverNumber(&target.config, "server.readMillis", 30000)?
@@ -348,7 +351,7 @@ export fn run(target: &App) -> Result[Int, AppError] {
   listening = listening.withReadDeadline(readMillis)
   listening = listening.withWriteDeadline(writeMillis)
   listening = listening.withDrainDeadline(drainMillis)
-  listening = listening.withWorkers(workers, queueCapacity)
+  listening = listening.withWorkers(workers, queueCapacity).withConnections(openConnections)
   for step in target.steps { listening = listening.using(step) }
   for step in refresh { listening = listening.using(step) }
   let served = Server.listenAndServe(&listening, host, port, limit)

@@ -91,7 +91,7 @@ static int32_t pudu_gtk_notify(pudu_field *fields, int count) {
   (void)count;
   g_autofree char *title = pudu_gtk_field_dup(fields[3]);
   g_autofree char *body = pudu_gtk_field_dup(fields[4]);
-  char *argv[] = {"notify-send", title, body, NULL};
+  char *argv[] = {"notify-send", "--", title, body, NULL};
   g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
   return PUDU_WEBVIEW_DONE;
 }

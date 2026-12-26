@@ -13,7 +13,7 @@ import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target (NativeTarget, TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Backend.Toolchain (ToolchainFailure (..))
 import Pudu.Backend.Toolchain.Android (packageLinkFlags, packageManifest)
-import Pudu.Backend.Toolchain.HostSources (sqliteSourceMarker, sysSourceMarker)
+import Pudu.Backend.Toolchain.HostSources (androidJavaSources, sqliteSourceMarker, sysSourceMarker)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
 import Pudu.Compiler.Frame (lowerFrames)
 import Pudu.Compiler.Lower (LowerResult (..), lowerProgram, programNativeModules)
@@ -22,7 +22,7 @@ import Pudu.Version (versionText)
 import System.Directory (findExecutable, getPermissions, listDirectory, setOwnerExecutable, setPermissions)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
+import System.FilePath (takeBaseName, (</>))
 import System.Info (arch, os)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (readProcessWithExitCode)
@@ -37,8 +37,30 @@ backendTargetProperties =
   , ("mobile TLS requests each target provider before publishing", once <$> missingTlsProvider)
   , ("mobile Apple SDK builds export only the host entry on both slices", once <$> appleArchives)
   , ("mobile libraries carry the shims their program selects and no other", once <$> shimArchives)
+  , ("Android components the manifest names are packaged and closed to other applications", pure (once androidComponents))
   , ("Android release packages are neither debuggable nor marked for self-tests", pure (once androidTestBuilds))
   ]
+
+{-| A component the system starts by name fails only on a device when its
+    class is not packaged, so each one named here must have its source. -}
+androidComponents :: Property
+androidComponents = conjoin
+  [ counterexample "the alarm, region, job and file components are declared"
+      (declared === ["PuduAlarm", "PuduFence", "PuduJob", "PuduFiles"])
+  , conjoin [counterexample (Text.unpack name) (property (name `elem` packaged)) | name <- declared]
+  , conjoin [counterexample (Text.unpack part) (property ("android:exported=\"false\"" `Text.isInfixOf` part)) | part <- components]
+  , counterexample "only the system may start a job"
+      (property (any ("android.permission.BIND_JOB_SERVICE" `Text.isInfixOf`) (filter ("PuduJob" `Text.isInfixOf`) components)))
+  ]
+ where
+  manifest = packageManifest False "Counter" (defaultIdentity "Counter" "org.pudu.Counter") []
+  components =
+    [ Text.takeWhile (/= '>') part
+    | part <- drop 1 (Text.splitOn "<" manifest)
+    , any (`Text.isPrefixOf` part) ["receiver ", "service ", "provider "]
+    ]
+  declared = [Text.takeWhile (/= '"') (snd (Text.breakOnEnd "android:name=\"org.pudu." part)) | part <- components]
+  packaged = [Text.pack (takeBaseName file) | (file, _) <- androidJavaSources]
 
 androidTestBuilds :: Property
 androidTestBuilds = conjoin

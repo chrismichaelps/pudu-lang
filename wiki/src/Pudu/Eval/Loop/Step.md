@@ -63,3 +63,7 @@ dispatch allocation, not a new language runtime or machine-code generator.
 
 [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]] · [[Eval Binding Flow Tests]] ·
 [[Pudu Cabal Manifest]] · [[handoffs/2026-10-01-derive-integration]]
+
+## Lowered call trace (#1336)
+
+`stoppedStep` changes what a step that stopped answers, and the trace uses it to attach the calls around a stop without altering the state the step carries.

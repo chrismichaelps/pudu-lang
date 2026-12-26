@@ -24,6 +24,10 @@ Operands run once in source order and stop on Never before later ones. A
 direct call and a callable body share one builder per builtin. Only an exact
 checked signature is admitted; anything else refuses where it is written.
 
+`attemptAction` and `attemptTracedAction` share one builder. A native
+`attemptTracedAction` answers an empty place for now, so its failure carries the
+host's message and the empty text.
+
 ## Grill Log
 
 - **Q:** Why does a held value cross the runtime boundary as a box of one member?

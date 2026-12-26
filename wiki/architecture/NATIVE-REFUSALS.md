@@ -172,7 +172,7 @@ drift.
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Array.hs | lowering | 1 | an array method without an array receiver |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Array.hs | lowering | 1 | an array projection with incompatible element layouts |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Array.hs | lowering | 1 | an array reduction with incompatible accumulator layouts |
-| packages/pudu/v0.1/src/Pudu/Compiler/Lower/Array.hs | lowering | 1 | an array without a native element type |
+| packages/pudu/v0.1/src/Pudu/Compiler/Lower/Array.hs | lowering | 2 | an array without a native element type |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Array.hs | lowering | 1 | the method ' |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/ArrayLoop.hs | lowering | 3 | a call to |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/ArrayLoop.hs | lowering | 1 | a call to join with these arguments |
@@ -201,6 +201,7 @@ drift.
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Control.hs | lowering | 1 | a condition without a settled payload layout |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Convert.hs | lowering | 1 | this charFromCode call |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Convert.hs | lowering | 1 | this convertInteger call |
+| packages/pudu/v0.1/src/Pudu/Compiler/Lower/Convert.hs | lowering | 1 | this convertInteger unwrap |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Decimal.hs | lowering | 1 | a call to |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Default.hs | lowering | 1 | a default of type |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Drop.hs | lowering | 1 | a generic drop method without settled type arguments |
@@ -307,7 +308,7 @@ drift.
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Swiss.hs | lowering | 1 | a flat-table builtin without its operands |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Text.hs | lowering | 1 | a text-view primitive without its checked operand layout |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Text.hs | lowering | 1 | a text-view primitive without its text operand |
-| packages/pudu/v0.1/src/Pudu/Compiler/Lower/Text.hs | lowering | 1 | the method ' |
+| packages/pudu/v0.1/src/Pudu/Compiler/Lower/Text.hs | lowering | 2 | the method ' |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Try.hs | lowering | 1 | ? on a |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Try.hs | lowering | 1 | ? on a Result[(), Str] value |
 | packages/pudu/v0.1/src/Pudu/Compiler/Lower/Try.hs | lowering | 1 | a propagated failure with an incompatible return layout |

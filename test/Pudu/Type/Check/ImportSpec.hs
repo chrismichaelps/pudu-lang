@@ -52,8 +52,8 @@ testImportedGenericDefault = do
   rejected <- checked [library] (consumer "Box, Holds" ["fn run(b: Box) -> (Str, Str) { b.twice() }"])
   pure $ conjoin
     [ counterexample "the default is typed at the implementation's argument" (accepted === [])
-    , counterexample "and is still checked against it, once per member"
-        (rejected === ["E3001", "E3001"])
+    , counterexample "and is still checked against it, and one place reported once"
+        (rejected === ["E3001"])
     ]
  where
   library = Text.unlines

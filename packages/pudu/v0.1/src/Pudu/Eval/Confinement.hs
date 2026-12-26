@@ -62,6 +62,7 @@ keptWhenConfined builtin = case builtin of
   SignalStopRequestedBuiltin -> True
   SpawnThreadBuiltin -> True
   AttemptActionBuiltin -> True
+  AttemptTracedBuiltin -> True
   JoinThreadBuiltin -> True
   SleepBuiltin -> True
   ChannelOpenBuiltin -> True

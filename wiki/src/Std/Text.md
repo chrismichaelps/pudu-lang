@@ -50,4 +50,4 @@ Integer reading (`wholeOf`, `countOf`) delegates to `Std.Num.parseInt` with this
 - **Q:** Build results by appending characters to text? **A:** No. _Rationale:_ each append copies the
   text built so far. _Accepted:_ gathered pieces joined once.
 ## Referenced by
-[[src/Std/_MOC]] · [[Std Text Builder]] · [[Std Text Parse]] · [[architecture/STDLIB]]
+[[src/Std/_MOC]] · [[Std Text Builder]] · [[Std Text Grapheme]] · [[Std Text Parse]] · [[architecture/STDLIB]]

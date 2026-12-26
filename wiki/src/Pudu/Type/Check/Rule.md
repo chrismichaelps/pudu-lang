@@ -142,6 +142,7 @@ DEPTH 0.50 (MEDIUM). It isolates the closed rules from the walk that applies the
 
 ## Grill Log
 
+- **Q:** Why not search the program's methods at run time? **A:** Because the answer would depend on modules the reader never imported and could differ from the checked type. _Rationale:_ checking records which trait answers and the engines read that name, so each engine computes what was checked. _Rejected:_ a run-time lookup of every method the program declares under a built-in name.
 - **Q:** How does `namespaceMemberType` find `Shape.Dot`? **A:** By the written key, and failing that by the canonical key of the type the qualifier names in this module, which is where variants are bound (#536).
 
 - **Q:** Type membership by calling `Set.contains`? **A:** No. _Rationale:_ surface operators are
@@ -179,6 +180,14 @@ already typed `Option[T]` makes the result `Option[_]` and yields `T`; any other
 the `Result` default. A declared result still decides alone. Grill Log — **Q:** Add bidirectional
 checking for literals instead? **A:** That is a larger checker change; reading an already-known
 operand carrier removes a case that could only fail, and changes no program that checked before.
+
+## Tuple parts and array items (#1408, #1409)
+
+A tuple's `first` and `second` are checked as its parts, and a missing part is `E3005` (#1408). `first` and `last` join the built-in method names, and `at`, `first` and `last` on an array are typed as answering `Option` of the element (#1408).
+
+A method a trait declares for a built-in type, under a built-in method name, is checked by `declaredOnBuiltin`: it asks whether the program declares `Type.member` for a built-in nominal type with a provider in scope, and if so the call is typed by `methodType`. `methodType` records the provider with `recordProvider`, so checking writes the trait into the member's name. Where no such trait is in scope, the plain built-in name keeps its built-in type (#1409).
+
+Resolved Grill Log (#1277): a call's arguments carry the place each is written, and `?` in a prompt entry uses a fresh carrier when the function result is the entry's. _Rationale:_ a mismatch belongs to the argument that does not fit, and each entry stands alone. _Rejected:_ marking the whole call; one carrier shared across entries.
 
 ## Referenced by
 
@@ -247,3 +256,11 @@ and can give the same export diagnostic for empty and populated namespaces.
 ## Numeric method typing (#1218)
 
 `memberType` types a member of Int or Float64 from the method table through its signature, so arguments and answers are checked the same way for both receivers. `builtinMethodNames` lists the Int and Float64 method names from the table.
+
+## Member typing on open receivers and joined elements (#1255, #1256)
+
+`memberType` queues a member of an open variable through `addMemberWait` instead of answering an unchecked fresh variable. `join` requires `Str` or `dynamic` elements: an open element type becomes `Str`, a `dynamic` element is accepted because it may hold text that only the running program knows (`join` stops with `E7001` when a member does not hold text), and any other element type is refused with `E3121`, whose help is to turn each element into text with `.map(fn(each) => each.toText())`.
+
+Resolved Grill Log. Typing `join` from its separator alone accepted arrays that stop the program when it runs.
+
+Resolved Grill Log. Q: Why are `dynamic` elements accepted? A: A `dynamic` element that holds text joins today, and refusing it would reject a working program.

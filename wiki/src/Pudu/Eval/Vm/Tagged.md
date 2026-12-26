@@ -44,12 +44,20 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Kind]] | 0 | `TaggedKind`, `intSpecs`, classification, `joinKind` |
 | [[Eval Vm Tagged State]] | 1 | planner state, registers, jump patching, region record, `Emitter` |
 | [[Eval Vm Tagged Pack]] | 1 | packing values into slots and writeback |
+| [[Eval Vm Tagged Inputs]] | 2 | arrays kept between entries of a run: the packed items of the last 8 arrays of 32 or more items (#1363) |
 | [[Eval Vm Tagged Arith]] | 2 | operators per kind, checked and unsigned arithmetic, shift checks |
 | [[Eval Vm Tagged Run]] | 2 | execution, arena growth, fault diagnostics |
+| [[Eval Vm Tagged Reclaim]] | 2 | whether a loop turn gives back its arena memory: `Turn`, `openTurn`, `closeTurn` (#1360) |
 | [[Eval Vm Tagged Call]] | 3 | inlined function and method calls |
 | [[Eval Vm Tagged Branch]] | 3 | `if`, `if let`, `match` |
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
+| [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text or a character, lowered to STR_OF; text joined to a shown value (#1360, #1413, #1414) |
+| [[Eval Vm Tagged Character]] | 3 | `code()` of a character, and `charFromCode(value)` as an option of a character (#1413) |
+| [[Eval Vm Tagged Numeric]] | 4 | float functions and the built-in methods of numbers, lowered by table (#1418) |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
+| [[Eval Vm Tagged Path]] | 4 | writes into an array or record inside another, and the push or pop of such an array |
+| [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |
+| [[Eval Vm Tagged Qualified]] | 1 | `Owner.name` paths: a module's or type's functions and scalar constants (#1358) |
 | [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |
 | [[Eval Vm Tagged Function]] | 5 | a whole function that calls itself, planned as one region with frames of one width (#1212) |
 | [[Eval Vm Tagged Reason]] | 5 | syntactic scan for the `vm fallback` reason |
@@ -92,8 +100,10 @@ The C side is [[pudu-vm-isa]], [[pudu-vm-value]], [[pudu-vm-core]], [[pudu-vm-ji
 - Assignment to an aggregate name must be `a = a.push(e)`, `a = a.set(...)`, or `m = m.insert(k, v)` on the
   same name. a `let` of an aggregate shares the register and marks both names borrowed, so neither is mutated in place, unless the value is a freshly built record. See [[Eval Vm Tagged Aggregate]].
 - Execution enters `pudu_vm_exec_tagged`, which dispatches eligible loops to the ARM64 JIT in
-  `cbits/vm/pudu_vm_jit.c` and otherwise to the computed-goto engine in `cbits/vm/pudu_vm_core.c`. The JIT
-  declines regions that contain an opcode it does not compile. See [[pudu-vm-jit]].
+  `cbits/vm/pudu_vm_jit.c` and otherwise to the computed-goto engine in `cbits/vm/pudu_vm_core.c`. On ARM64 an
+  instruction without machine code is a call into the interpreter's step for that instruction, so the rest of the
+  region still runs as machine code. The planner refuses a region that holds CALL, TAILCALL or RET, and the engine runs
+  it. See [[pudu-vm-jit]] and [[pudu_vm_plan]].
 - Checked 64-bit integer overflow, divide-by-zero, range, shift, and constant step-limit faults map back to the
   exact `E7002`, `E7004`, `E7005` diagnostic and source span. See [[Eval Vm Tagged Run]].
 
@@ -147,5 +157,45 @@ region only through this module, as it reaches a loop region.
 
 ## Referenced by
 
-[[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]
+[[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]] · [[Test Eval Loop Return]]
+
+
+## Carried sums (#1351)
+
+- Loops over a declared sum run on the tagged register engine when the sum is carried. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged State]].
+
+## Text and reclaim (#1360)
+
+- `display` and `show` of an integer or a `Bool` lower to STR_OF (72), and `display` of a text is the text itself. `display` of a character lowers to STR_OF in the character form (#1413). A shown value joined to a text is one STR_PUT instruction (#1414). See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Character]].
+- `Str.length()` lowers to STR_SCALARS (73). See [[Eval Vm Tagged Aggregate]].
+- A loop turn whose body writes no container the turn did not make, and touches no map, may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
+- Regions that allocate take their arena from [[Eval Vm Memory]], which keeps up to 16 blocks of 4 MB or less between runs (#1424).
+- The four opcodes run in the VM's own dispatch loop. The generated-code path does not take them.
+
+## Kept inputs and smaller arena (#1363)
+
+- A loop entered many times over one array packs that array once. [[Eval Vm Tagged Inputs]] keeps the last 8 arrays of 32 or more items, found by identity, and answers a region's inputs from them. Only an input the region never writes may use kept items.
+- The arena starts at 32 KiB and grows eightfold when a run falls short. See [[Eval Vm Tagged Run]].
+- The names a loop reads are worked out once, when the enclosing function is compiled. See [[Eval Loop]].
+
+## Loops that return (#1406)
+
+A `return` or a `?` inside a loop that the planner lowers runs in the loop engine instead of leaving the loop to the
+evaluator. The value of the return goes to an answer register that the plan allocates before the loop is lowered
+(`entering`), and the kind of that register is joined over every return of the loop. `?` takes the same path, through
+the return lowering in [[Eval Vm Tagged Branch]].
+
+The loop has two ways out of its body: the normal exit and a return. The normal exit sets a flag register to false and
+skips the return path. A return sets the flag to true and falls into the same path. Both reach the single halt of the
+region, which is the last instruction, because the native translation takes a program to its end at the last
+instruction. [[Eval Vm Tagged Run]] then reads the written names and, when the flag is true, the answer with its kind.
+[[Eval Loop Tier]] stores the names first and then returns the value from the function.
+
+A bare `return` is lowered only for the loop itself: not inside a called body (the `tWithin` calls are empty) and not in a
+function that calls itself. A bare return answers unit. A return whose value is a map, or whose kind is still pending,
+keeps the loop on the evaluator. The write into the answer register is followed by a jump out of the loop, so
+[[Eval Vm Tagged Reclaim]] does not count it as a write that stops a turn's memory being given back.
+
+See [[Eval Vm Tagged State]] for the fields that carry the answer, [[Eval Vm Tagged Emit]] for the lowering of the
+statement, and [[Test Eval Loop Return]] for the agreement with the evaluator.
 

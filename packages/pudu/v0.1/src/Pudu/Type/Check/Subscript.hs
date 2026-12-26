@@ -1,8 +1,9 @@
 {-| @Type.Check.Subscript — `[]` on declared types through `Std.Index`, and the refusal of several indices on a built-in -}
 module Pudu.Type.Check.Subscript
-  ( builtinMultiIndex
-  , copiedElement
+  ( copiedElement
   , indexedByMember
+  , indexedType
+  , multiIndexedType
   , readThroughIndex
   , subscriptAssignment
   , subscriptType
@@ -12,13 +13,14 @@ module Pudu.Type.Check.Subscript
 import qualified Data.Text as Text
 import Pudu.Semantic.Prelude (wiredInTypeNames)
 import Pudu.Source (Span)
+import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method (methodScheme)
-import Pudu.Type.Check.Rule (elementType, instantiate)
+import Pudu.Type.Check.Rule (elementType, instantiate, sliceType)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Expression (..))
-import Pudu.Type.Env (Checker, SubscriptKey (..), lookupRecordedExpression, recordSubscript, report)
+import Pudu.Type.Env (Checker, SubscriptKey (..), WaitKind (..), addWait, lookupRecordedExpression, recordSubscript, report)
 import Pudu.Type.Unify (unify, zonk)
-import Pudu.Type.Value (NominalId (..), Type (..), renderType)
+import Pudu.Type.Value (NominalId (..), Type (..), integerType, renderType)
 
 {-| Whether `[]` on a value of this type calls the type's `index` member: a
     declared type or a type parameter. A built-in keeps its own indexing. -}
@@ -29,6 +31,32 @@ indexedByMember typeValue = case typeValue of
   NominalType _ _ -> True
   RigidType _ -> True
   _ -> False
+
+{-| `target[index]`: through `index` on a type that declares it, a stretch when
+    the index is a range, and one element otherwise. An open target is queued,
+    because what the index must be depends on it. -}
+indexedType :: Span -> Type -> (Span, Type) -> Maybe Integer -> Checker Type
+indexedType spanValue target index@(indexSpan, indexValue) position = do
+  resolved <- knownType spanValue target
+  case throughReference resolved of
+    open@(VariableType _) -> addWait (IndexWait [index] position) spanValue open
+    _ | indexedByMember resolved -> subscriptType spanValue resolved [index]
+    _ -> do
+      wanted <- zonk indexValue
+      case wanted of
+        NominalType "Range" _ -> sliceType spanValue resolved
+        _ -> do
+          _ <- unify indexSpan integerType indexValue
+          elementType spanValue position resolved
+
+{-| `target[i, j, ...]`. -}
+multiIndexedType :: Span -> Type -> [(Span, Type)] -> Checker Type
+multiIndexedType spanValue target indices = do
+  resolved <- knownType spanValue target
+  case throughReference resolved of
+    open@(VariableType _) -> addWait (IndexWait indices Nothing) spanValue open
+    _ | indexedByMember resolved -> subscriptType spanValue resolved indices
+    _ -> builtinMultiIndex spanValue resolved (length indices)
 
 throughReference :: Type -> Type
 throughReference typeValue = case typeValue of
@@ -63,7 +91,6 @@ builtinMultiIndex spanValue target count = do
   resolved <- zonk target
   case throughReference resolved of
     ErrorType -> pure ErrorType
-    VariableType _ -> pure ErrorType
     held -> do
       report "E3115" spanValue
         (described held <> " takes one index, and this gives it " <> Text.pack (show count))

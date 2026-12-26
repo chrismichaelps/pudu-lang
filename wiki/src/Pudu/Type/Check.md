@@ -204,6 +204,8 @@ Use judgements from [[Lifecycle Use]] are raised after the module is checked. A 
 
 - Runtime linking, scheduling, cancellation, and specialization join later slices; each extends the rules rather than reshaping the walk.
 
+Resolved Grill Log (#1277): the checked unit names the prompt's entry function from the import context, and that function records its result type when its body is checked. _Rationale:_ only the entry function may open its result for each entry. _Rejected:_ a separate prompt checking pass.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Boundary]] · [[Type Env]] · [[Type Unify]] · [[Type Check Coherence]] · [[architecture/SEMANTICS]]
@@ -309,3 +311,11 @@ continues to answer the same types and diagnostics.
 After `finalizeIntegerLiterals` and `dischargeObligations`, `checkUnit` runs `checkOwnership` for the whole module and records its `(moves, owned)` pair with the other detailed products. The diagnostics-only entry point keeps its types and diagnostics contract.
 
 Resolved Grill Log: ownership is checked once, over the whole module, after every expression's type and every selected receiver is settled. A body is never walked on partial facts.
+
+## Member settling order (#1255, #1256)
+
+Members are settled before and after integer literals are finalized, then required at each top-level declaration. A member waiting after the last settling is reported there rather than at its use.
+
+Resolved Grill Log. Settling runs on both sides of literal finalization because a literal's type can be what gives a receiver its type, and the requirement waits for the whole declaration so that a later argument can still settle it.
+
+A module binding without a written type is checked against the type its signature was given, so a use in an earlier declaration and the value agree.

@@ -26,6 +26,10 @@ Functions over two-member tuples.
   **A:** A single function can only transform both members when they have the same type. Pairs of
   different types use `mapFirst` and `mapSecond` instead.
 
+## Tuple parts and array items (#1408, #1409)
+
+`first` and `second` are the functions that `pair.first` and `pair.second` read. `toArray` answers the two members of a pair of one type as an array, and `fromArray` answers `Some` of the pair for an array of exactly two elements (0.1.6, #1408).
+
 ## Referenced by
 
 [[Standard Library]]

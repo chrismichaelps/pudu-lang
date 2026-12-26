@@ -111,3 +111,7 @@ staging directory is created only for a marker the target's platform accepts.
 directory, so a translation unit includes its headers by the same relative names the
 packaged list gives them. Each file's bytes are written unchanged. The shim objects of
 [[Backend Toolchain Shims]] are staged this way before their compile.
+
+## Refusal and deferred request sources (#1301)
+
+The Android sources add these Java classes to the platform list: `PuduRefusal.java`, which sends the unavailable event; `PuduLater.java`, which keeps events that arrive with no activity; `PuduFence.java`, the geofence receiver; `PuduJob.java`, the job service; and `PuduCapture.java`, the screenshot observation. The receiver and the job service are declared in the application manifest. See [[PuduRefusal]], [[PuduLater]], [[PuduFence]], [[PuduJob]] and [[PuduCapture]].

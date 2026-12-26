@@ -2,7 +2,7 @@
 module Std.Archive.Zip
 
 import Std.Bytes as ByteSeq
-import Std.Compress.Gzip as Gzip
+import Std.Compress.Codec as Codec
 
 /// One file in an archive.
 ///
@@ -67,7 +67,7 @@ export fn writeArchive(entries: &Array[Entry]) -> Result[Bytes, ZipError] {
     let entry = entries[index]
     let nameBytes = entry.path.toBytes().toArray()
     let raw = entry.data.toArray()
-    let checksum = Gzip.crc32(&entry.data)
+    let checksum = Codec.crc32(&entry.data)
     let compressed = if entry.stored {
       raw
     } else {
@@ -212,7 +212,7 @@ export fn readArchive(archive: &Bytes) -> Result[Array[Entry], ZipError] {
       return Err(UnsupportedMethod(method))
     }
 
-    if Gzip.crc32(&content) != checksum {
+    if Codec.crc32(&content) != checksum {
       return Err(BadChecksum(name))
     }
     entries = entries.push(Entry{path: name, data: content, stored: method == 0})

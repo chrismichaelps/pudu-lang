@@ -45,6 +45,10 @@ The native conformance harness supplies each byte stream to both engines.
 
 Instants of magnitude 2^64 or more, from epoch seconds or a sixteen-digit year, refuse alike in both engines; zero-padded fields and long fractions read alike (#846).
 
+The attempt cases read the traced builtin's answer as a pair. A failure answers its message with an
+empty place, which is the answer of a run given no sources and of a native program; a finished action
+answers `Ok`.
+
 ## Grill Log
 
 - **Q:** Why are stream endpoints and standard input read with stop requests? **A:** A stop request must end the read cleanly, so the programs check that a stopped read returns rather than hangs.

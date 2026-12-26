@@ -6,26 +6,34 @@ module Pudu.Eval.Vm.Tagged.Reason
   ( aliasedNames
   , assignedNames
   , expressionAssigns
+  , convertName
+  , convertedTo
   , fallbackReason
   , patternBinders
   , readsOf
+  , rootName
   , readsOfBlock
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (listToMaybe, mapMaybe)
+import Data.Maybe (isJust, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Declaration (..), Expression (..), FieldInit (..), FieldPattern (..), MatchArm (..)
-  , Pattern (..), Statement (..) )
+  , Pattern (..), Statement (..), TypeSyntax (..) )
+import Pudu.FloatKernel (FloatKernel (KernelFma), floatKernelName, floatKernels)
+import Pudu.IntegerLiteral (IntegerKind, integerKindOf)
+import Pudu.NumericMethod (NumericMethod (..), numericMethodName)
 
 readsOf :: Located Expression -> Set Text
 readsOf (Located _ expression) = case expression of
   NameExpression (name :| []) -> Set.singleton name
   UnaryExpression _ operand -> readsOf operand
+  TryExpression value -> readsOf value
   BinaryExpression left _ right -> readsOf left <> readsOf right
   CallExpression callee arguments ->
     let receiver = case callee of
@@ -71,6 +79,8 @@ readsOfBlock (Located _ block) =
     ReturnStatement (Just expression) -> (acc <> Set.difference (readsOf expression) bound, bound)
     DeclarationStatement (Located _ (BindingDeclaration _ _ (Located _ name) _ rhs _)) ->
       (acc <> Set.difference (readsOf rhs) bound, Set.insert name bound)
+    LetPatternStatement _ pattern _ rhs ->
+      (acc <> Set.difference (readsOf rhs) bound, patternBinders pattern <> bound)
     _ -> (acc, bound)
 
 -- | Every name a pattern binds.
@@ -129,14 +139,15 @@ walkBlock visit (Located _ block) =
     ExpressionStatement expression -> walkExpression visit expression
     ReturnStatement (Just expression) -> walkExpression visit expression
     DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ rhs _)) -> onBinding visit rhs <> walkExpression visit rhs
+    LetPatternStatement _ _ _ rhs -> onBinding visit rhs <> walkExpression visit rhs
     _ -> mempty
 
 walkExpression :: Monoid m => Visit m -> Located Expression -> m
 walkExpression visit (Located _ expression) = case expression of
-  BinaryExpression target operator right
-    | operator `elem` assignmentOperators -> onAssign visit target operator right <> go right
+  BinaryExpression target operator@"=" right -> onAssign visit target operator right <> go right
   BinaryExpression left _ right -> go left <> go right
   UnaryExpression _ operand -> go operand
+  TryExpression value -> go value
   CallExpression callee arguments -> foldMap go (callee : arguments)
   MemberExpression target _ -> go target
   IndexExpression target index -> go target <> go index
@@ -158,7 +169,6 @@ walkExpression visit (Located _ expression) = case expression of
  where
   go = walkExpression visit
   block = walkBlock visit
-  assignmentOperators = ["=", "+=", "-=", "*=", "/=", "%="] :: [Text]
 
 rootName :: Located Expression -> Maybe Text
 rootName (Located _ expression) = case expression of
@@ -166,6 +176,17 @@ rootName (Located _ expression) = case expression of
   MemberExpression target _ -> rootName target
   IndexExpression target _ -> rootName target
   _ -> Nothing
+
+-- | The kind a callee written `convertInteger[T]` converts to.
+convertedTo :: Expression -> Maybe IntegerKind
+convertedTo callee = case callee of
+  TypeApplication (Located _ (NameExpression name)) [Located _ (NamedType (ModuleName (target :| [])) [])]
+    | name == convertName :| [] -> integerKindOf target
+  _ -> Nothing
+
+-- | The name the built-in conversion is bound to.
+convertName :: Text
+convertName = "convertInteger"
 
 {-| Why a region stays off the VM: the first binding whose value it does not
     carry, else the first construct in the body it does not lower. -}
@@ -181,7 +202,7 @@ blockReason (Located _ block) =
   statementReason (Located _ statement) = case statement of
     ExpressionStatement expression -> expressionReason expression
     DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ rhs _)) -> expressionReason rhs
-    ReturnStatement _ -> Just "return from the enclosing function"
+    ReturnStatement answer -> answer >>= expressionReason
     BreakStatement (Just _) _ -> Just "labelled break"
     BreakStatement _ (Just _) -> Just "break with a value"
     ContinueStatement (Just _) -> Just "labelled continue"
@@ -192,7 +213,7 @@ blockReason (Located _ block) =
 expressionReason :: Located Expression -> Maybe Text
 expressionReason (Located _ expression) = case expression of
   CallExpression (Located _ (NameExpression (name :| []))) arguments
-    | name /= "Some" -> firstOf arguments `orElse` Just ("call to " <> name)
+    | name `Set.notMember` loweredNames -> firstOf arguments `orElse` Just ("call to " <> name)
     | otherwise -> firstOf arguments
   CallExpression (Located _ (MemberExpression target (Located _ method))) arguments ->
     case firstOf (target : arguments) of
@@ -201,10 +222,12 @@ expressionReason (Located _ expression) = case expression of
         | method `elem` loweredMethods -> Nothing
         | otherwise -> Just ("method " <> method)
   CallExpression (Located _ (RecordExpression _ [])) arguments -> firstOf arguments
-  CallExpression _ _ -> Just "call through a computed callee"
+  CallExpression (Located _ callee) arguments
+    | isJust (convertedTo callee) -> firstOf arguments
+    | otherwise -> Just "call through a computed callee"
   MacroCall (Located _ name) _ -> Just ("macro " <> name <> "!")
   LambdaExpression _ -> Just "closure"
-  TryExpression _ -> Just "the ? operator"
+  TryExpression value -> expressionReason value
   AwaitExpression _ -> Just "await"
   RecordUpdateExpression {} -> Just "record update"
   SetExpression _ -> Just "set literal"
@@ -233,7 +256,9 @@ expressionReason (Located _ expression) = case expression of
   _ -> Nothing
  where
   firstOf = listToMaybe . mapMaybe expressionReason
-  loweredMethods = ["length", "isEmpty", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set"] :: [Text]
+  loweredNames = Set.fromList (["Some", "charFromCode"] <> map floatKernelName (filter (/= KernelFma) floatKernels))
+  loweredNumbers = map numericMethodName (filter (`notElem` [IntPow, IntToTextRadix, FloatToTextFixed]) [minBound .. maxBound])
+  loweredMethods = loweredNumbers <> ["length", "isEmpty", "at", "first", "last", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt", "code"] :: [Text]
 
 orElse :: Maybe a -> Maybe a -> Maybe a
 orElse first second = maybe second Just first

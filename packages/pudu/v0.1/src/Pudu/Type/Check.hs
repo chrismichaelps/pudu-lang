@@ -43,6 +43,8 @@ import Pudu.Type.Env
   , bindConstructorName
   , aliasName
   , finalizeIntegerLiterals
+  , noteEntryResult
+  , setEntryFunction
   , inTypeScope
   , enterUnsafe
   , leaveUnsafe
@@ -95,6 +97,7 @@ import Pudu.Type.Check.Propagation (markBodyResult)
 import Pudu.Type.Check.Rule
   ( selfName
   )
+import Pudu.Type.Check.Deferred (finishWaits, settleWaits)
 import Pudu.Type.Check.Method
   ( declareBounds
   , declareBoundsWith
@@ -208,6 +211,7 @@ lifecycleExports home imported declarations = Map.fromList
 
 checkUnit :: CheckingScope -> ImportTypes -> Module -> Checker ()
 checkUnit scope imported moduleValue = do
+  setEntryFunction (importedEntry imported)
   dependencyDeclared <- collectImportedDeclared imported
   declared <- collectDeclaredFrom dependencyDeclared
     (locatedValue (moduleName moduleValue))
@@ -241,14 +245,15 @@ checkUnit scope imported moduleValue = do
       (Map.fromList [(moduleNameText (interfaceModule interface), interfaceLifecycle interface) | interface <- importedInterfaces imported])
       own (moduleImports moduleValue) (moduleDeclarations moduleValue)
       <> missingSince (importedLifecycle imported) own (moduleDeclarations moduleValue))
-  {-| A function literal's unwritten parameter types are settled once the
-      declaration holding it is, so they are judged declaration by declaration. -}
   mapM_
     (\declaration -> do
       admitted <- checkDeclarationBounds declared declaration
-      when admitted (checkDeclaration declared layouts declaration >> requireWrittenExclusive))
+      when admitted (checkDeclaration declared layouts declaration >> settleWaits))
     (selectedDeclarations (moduleDeclarations moduleValue))
-  finalizeIntegerLiterals
+  {-| A later declaration may settle an unwritten type of an earlier one, so
+      what is still open is judged once all of them are checked. -}
+  finishWaits
+  requireWrittenExclusive
   dischargeObligations
   when (scope == WholeModule) (checkOwnership moduleValue >>= recordMoves)
  where
@@ -344,7 +349,12 @@ checkDeclaration declared layouts (Located _ declaration) = case declaration of
       report "E3010" (locatedSpan name)
         ("exported binding " <> locatedValue name <> " needs a type annotation")
         (Just "annotate the exported binding so importers can check it without its body")
-    expected <- formOptionalType declared [] annotation
+    {-| An earlier declaration may already have read the name, so an unwritten
+        type is the one its signature was given. -}
+    signature <- lookupName (locatedValue name)
+    expected <- case (annotation, signature) of
+      (Nothing, Just scheme) -> pure (schemeType scheme)
+      _ -> formOptionalType declared [] annotation
     actual <- checkExpression declared [] value
     unified <- expect (locatedSpan value) expected actual
     requireConcreteSetLiteral (locatedSpan value) (locatedValue value) unified
@@ -413,6 +423,7 @@ checkFunctionWith role declared enclosing enclosingBounds selfBound value = do
     inputs <- mapM (bindParameter declared rigid) (functionParameters value)
     checkParameterTypes value
     result <- formOptionalType declared rigid (functionReturn value)
+    noteEntryResult (locatedValue (functionName value)) result
     bindName selfName (monotype (FunctionTypeValue (functionAsync value) inputs result))
     {-| Tie the signature the module was given to the one this body is checked
         against. Without this the two hold separate variables for every
@@ -442,7 +453,9 @@ checkFunctionWith role declared enclosing enclosingBounds selfBound value = do
         _ <- expect bodySpan result actual
         pure ()
     checkAnswer value result
+    settleWaits
     finalizeIntegerLiterals
+    settleWaits
     dischargeObligations
 
 bindParameter :: DeclaredTypes -> [(Text, Int)] -> Located Parameter -> Checker Type

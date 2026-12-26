@@ -13,18 +13,23 @@ aliases: [Live Reload Constants]
 ## Purpose
 
 Name the values the development live-reload page uses: the state path it polls, the polling
-and retry intervals, the stylesheet extension that allows an in-place swap, and the query
-parameter that forces a fresh stylesheet address.
+and retry intervals, the stylesheet extension that allows an in-place swap, the query
+parameter that forces a fresh stylesheet address, and the inline style of the panel that shows
+a source which does not compile.
 
 ## Interface
 
-```javascript
+```
 export const STATE_PATH = "/__pudu/reload";
 export const POLL_MS = 250;
 export const RETRY_MS = 150;
 export const STYLE_EXTENSION = ".css";
 export const RELOAD_PARAMETER = "reload";
+export const PROBLEM_STYLE = { position: "fixed", inset: "0", overflow: "auto", whiteSpace: "pre-wrap", /* and the rest */ };
 ```
+
+`PROBLEM_STYLE` fixes the panel over the whole page, lets it scroll, and keeps line breaks, so a long
+compiler message reads as written.
 
 ## Grill Log
 

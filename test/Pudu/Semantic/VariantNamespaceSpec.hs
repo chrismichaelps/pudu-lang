@@ -37,7 +37,7 @@ admission = do
     "type Two = One | Chosen(Int)", "fn pick() -> One { One }"]
   source <- newSource (SourceName "scoped-variant") "Chosen"
   let at = emptySpan source
-      shadow = runResolver $ do
+      shadow = runResolver Nothing $ do
         recordVariantSymbol "One" (Located at "Chosen")
         recordVariantSymbol "Two" (Located at "Chosen")
         inScope $ do
@@ -84,7 +84,7 @@ imported = do
   cases <- sequence [importedCase reversed qualified | reversed <- [False, True], qualified <- [False, True]]
   source <- newSource (SourceName "import-shadow") "Chosen"
   let at = emptySpan source
-      shadow = runResolver $ do
+      shadow = runResolver Nothing $ do
         declareNamed ValueSpace ImportOrigin Private False (Located at "Chosen")
         recordImportedVariants "Chosen" (Map.singleton [] (ImportedVariant [at, at] False))
         inScope $ do

@@ -370,17 +370,19 @@ static int32_t pudu_sys_power_watch(PuduWebHost *host, pudu_field *fields, int c
   return PUDU_WEBVIEW_DONE;
 }
 
+/* The text travels as arguments, so nothing in it is read as script. */
+static NSArray<NSString *> *pudu_notify_arguments(NSString *title, NSString *body, NSString *subtitle, BOOL sound) {
+  NSString *show = @"display notification (item 1 of argv) with title (item 2 of argv) subtitle (item 3 of argv)";
+  if (sound) show = [show stringByAppendingString:@" sound name \"default\""];
+  return @[ @"-e", @"on run argv", @"-e", show, @"-e", @"end run", @"--", body, title, subtitle ];
+}
+
 static int32_t pudu_sys_notify(PuduWebHost *host, pudu_field *fields, int count) {
   (void)host; (void)count;
-  NSString *title = [pudu_field_string(fields[3]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
-  NSString *body = [pudu_field_string(fields[4]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
-  NSString *subtitle = [pudu_field_string(fields[5]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
-  BOOL sound = pudu_field_is(fields[6], "1");
-  NSString *script = [NSString stringWithFormat:@"display notification \"%@\" with title \"%@\" subtitle \"%@\"%@",
-                      body, title, subtitle, sound ? @" sound name \"default\"" : @""];
   NSTask *task = [[NSTask alloc] init];
   task.launchPath = @"/usr/bin/osascript";
-  task.arguments = @[ @"-e", script ];
+  task.arguments = pudu_notify_arguments(pudu_field_string(fields[3]) ?: @"", pudu_field_string(fields[4]) ?: @"",
+                                         pudu_field_string(fields[5]) ?: @"", pudu_field_is(fields[6], "1"));
   @try { [task launch]; } @catch (NSException *ignored) { (void)ignored; }
   return PUDU_WEBVIEW_DONE;
 }

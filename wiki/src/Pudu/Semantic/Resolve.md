@@ -214,3 +214,9 @@ Resolve each member signature as a type. The foreign checker owns the member seg
 ## Resolved Grill Log for Objective-C delegates
 
 Delegate names are published as values through `foreignValueNames`, the same route foreign functions take. The interface carries the handle type and the constructor so importing modules can construct a delegate without seeing the block's declarations.
+
+## Prompt rebinding (#1260)
+
+The compile context names one function whose own statements may bind a name an earlier statement of that function bound. Inside one statement a repeated name is still E2001, and every other function and block keeps E2001. A `:save`d module opens a nested block where a name is bound again, so the saved file compiles.
+
+Resolved Grill Log: rebinding is admitted only in the prompt's function. _Rationale:_ the admission is a property of where the statement sits, so ordinary programs keep the diagnostic. _Rejected:_ a global relaxation of E2001.

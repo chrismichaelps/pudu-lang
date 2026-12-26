@@ -1,5 +1,5 @@
 {-| @Derive.Graph — admits definition-scoped generated evidence before body checking. -}
-module Pudu.Derive.Graph (elaborateGraph) where
+module Pudu.Derive.Graph (Guests (..), elaborateGraph) where
 
 import Data.List (nub)
 import Data.Map.Strict (Map)
@@ -46,21 +46,45 @@ data Generated = Generated
   , generatedBounds :: !Bounds
   }
 
-elaborateGraph :: Map ModuleName Module -> (Map ModuleName Module, Findings)
+{-| The implementations a module was given because other modules asked for
+    them, and which modules those are. -}
+data Guests = Guests
+  { guestRequesters :: !(Set.Set ModuleName)
+  , guestDeclarations :: ![Located Declaration]
+  }
+
+instance Semigroup Guests where
+  Guests asked given <> Guests asked' given' = Guests (asked <> asked') (given <> given')
+
+{-| The modules with every requested implementation added, the findings, and
+    the guests of each module that was given one another module asked for. An
+    implementation belongs to the module of its strategy, so what such a module
+    holds depends on the program and not on its text alone. -}
+elaborateGraph :: Map ModuleName Module -> (Map ModuleName Module, Findings, Map ModuleName Guests)
 elaborateGraph modules
-  | not (any containsDerive (Map.elems modules)) = (modules, Map.empty)
-  | failed expansionErrors = (expanded, expansionErrors)
-  | failed definitionErrors = (expanded, combine expansionErrors definitionErrors)
-  | hasErrors catalogueErrors = (expanded, combine expansionErrors (partitionFindings expanded catalogueErrors))
-  | failed ownershipErrors = (expanded, combine expansionErrors ownershipErrors)
+  | not (any containsDerive (Map.elems modules)) = unchanged modules Map.empty
+  | failed expansionErrors = unchanged expanded expansionErrors
+  | failed definitionErrors = unchanged expanded (combine expansionErrors definitionErrors)
+  | hasErrors catalogueErrors = unchanged expanded (combine expansionErrors (partitionFindings expanded catalogueErrors))
+  | failed ownershipErrors = unchanged expanded (combine expansionErrors ownershipErrors)
   | otherwise = case buildAll Map.empty of
-      Left errors -> (expanded, combine expansionErrors errors)
+      Left errors -> unchanged expanded (combine expansionErrors errors)
       Right initial
-        | failed (coherence initial) -> (expanded, combine expansionErrors (coherence initial))
+        | failed (coherence initial) -> unchanged expanded (combine expansionErrors (coherence initial))
         | otherwise -> case settle 0 iterationLimit Map.empty initial of
-            Left errors -> (expanded, combine expansionErrors errors)
-            Right settled -> (publish settled, combine expansionErrors definitionErrors)
+            Left errors -> unchanged expanded (combine expansionErrors errors)
+            Right settled -> (publish settled, combine expansionErrors definitionErrors, hosts settled)
  where
+  unchanged held findings = (held, findings, Map.empty)
+  {-| Every implementation of such a module is among its guests, its own
+      requests included: their bounds were settled together. -}
+  hosts generated = Map.filter (not . Set.null . guestRequesters) $ Map.fromListWith (flip (<>))
+    [ (owner, Guests asked [generatedDeclaration value])
+    | value <- generated
+    , let owner = generatedOwner value
+          request = generatedRequest value
+          asked = Set.delete owner (Set.fromList [requestModule request, requestDeclarationModule request])
+    ]
   products = Map.map expandModule modules
   expanded = Map.map fst products
   expansionErrors = Map.map snd products

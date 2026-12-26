@@ -107,6 +107,18 @@ kernelSuccessPrograms =
         , "}"
         ]
       , "0x000000000000000000000000000000000000000000000000 24 0x\n0xffffffffffffffff000000000000000000000000000000000xfffffffffffffffffeffffffffffffff00000000000000000xfffffffffffffffffeffffffffffffff00286bee000000000xfffffffffffffffffeffffffffffffff000000000000f83f0x000000000000000000000000000000000000000000000000\nSome(18446744073709551615)Some(-2)Some(4000000000)Some(1.5)\nNoneNoneSome(0)NoneNoneNone\nSome(0x0000ababab00000000000000000000000000000000000000)NoneSome(0x000000000000000000000000000000000000000000000000)None\nSome(1)Some(-1)Some(0)NoneSome(0)\nSome(0x00000000ffffffffffffffff000000000000000000000000)NoneNone\nSome(1)Some(0)NoneSome(0)None\nNoneNoneNoneNoneNoneNone\n<builtin bufferAlloc>0x0000Some(18446744073709551615)24<builtin bufferReadU64>\n" )
+  , ( "bytes joined in one run and combined with a repeating key"
+      , program
+        [ "fn main() -> Int {"
+        , "  let key = bytesOf([1u8, 2u8, 255u8])"
+        , "  let long = bytesOf([0u8, 1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8, 8u8, 9u8, 10u8])"
+        , "  let none: Array[UInt8] = []"
+        , "  print(show(bytesXor(long, key)) + \" \" + show(bytesXor(bytesXor(long, key), key) == long) + \" \" + show(bytesXor(key, long)))"
+        , "  print(show(bytesXor(long, bytesOf(none))) + \" \" + show(bytesXor(bytesOf(none), key)))"
+        , "  print(show(bytesJoin([key, bytesOf(none), long, key])) + \" \" + show(bytesJoin([bytesOf(none)])) + \" \" + show(bytesJoin([])))"
+        , "  0"
+        , "}" ]
+      , "0x0103fd0206fa0705f70808 true 0x0103fd\n0x000102030405060708090a 0x\n0x0102ff000102030405060708090a0102ff 0x 0x\n" )
   , ( "column kernels over unsigned and float rows, NaN and signed zero included"
       , program
         [ "fn put(buffer: Bytes, row: Int, value: UInt64) -> Bytes {"

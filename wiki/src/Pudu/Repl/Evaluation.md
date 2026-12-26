@@ -38,6 +38,8 @@ evaluateEntry
   -> (EvalOutcome -> IO ())
   -> IO (Maybe EvalOutcome)
 
+bindEntry :: EvaluationContext -> CompileResult -> Text -> Value -> (EvalOutcome -> IO ()) -> IO (Maybe EvalOutcome)
+
 retainedTypes :: CompileResult -> Maybe TypeInfo
 
 declarationUpdateAllowed :: Int -> Int -> CompileResult -> Bool
@@ -49,6 +51,8 @@ dependency syntax, the `CompileResult`, and an outcome publication callback.
 individual local AST statements, excluding the synthetic enclosing `__session` function.
 `declarationUpdateAllowed` ensures that only allowed top-level declarations (function
 or binding declarations) within the specified region can be updated dynamically.
+
+`bindEntry` binds a name to a value already produced, as a statement that produced it would have. Nothing is evaluated; the outcome is published through the callback.
 
 ### Governance
 
@@ -89,6 +93,8 @@ or binding declarations) within the specified region can be updated dynamically.
   **A:** `retainedTypes` captures inferred types of earlier statements. If an entry alters an earlier
   binding's inferred type or mutates external dependencies incompatibly, it is rejected with `E7001`
   before execution, requiring `:reset` or `:load`.
+
+Resolved Grill Log (#1277): the located block of an entry takes the span of the region it occupies in the compiled text, when one is found. _Rationale:_ diagnostics raised while evaluating an entry point at the text the reader wrote. _Rejected:_ the buffer's own location.
 
 ## Referenced by
 

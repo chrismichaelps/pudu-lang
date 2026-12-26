@@ -19,7 +19,8 @@ aliases: [Repl Describe]
 
 Answer what the session knows about a name: how it was declared (`:info`), the constructor shape
 of each type parameter it takes (`:kind`), which traits are implemented for it (`:instances`), and
-what the session contains at all (`:show declarations`, `:show imports`).
+what the session contains at all (`:show declarations`, `:show imports`). [[Repl Lookup]] renders
+the declarations and implementations it reports through the same functions, across every loaded module.
 
 ## Interface
 
@@ -57,7 +58,7 @@ importSummary :: Module -> [Text]
 ### Linkage
 
 - **Requires:** [[Syntax Tree]], [[Syntax Name]].
-- **Consumed by:** [[Pudu REPL]], [[Repl Session]].
+- **Consumed by:** [[Pudu REPL]], [[Repl Session]], [[Repl Lookup]].
 
 ## Algorithm
 
@@ -111,4 +112,4 @@ Describe shows an attribute declaration as `attribute @name(...)` with its param
 
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Command]] · [[2026-09-01-higher-kinded-repl-inspection]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Command]] · [[Repl Lookup]] · [[2026-09-01-higher-kinded-repl-inspection]]

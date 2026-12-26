@@ -20,12 +20,11 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Data.Word (Word8, Word16, Word32, Word64)
+import Data.Word (Word8, Word16, Word64)
 import Foreign.Marshal.Alloc (alloca)
 import Foreign.Marshal.Array (allocaArray, peekArray, pokeArray, withArray)
-import Foreign.Ptr (Ptr)
 import Foreign.Storable (peek, pokeElemOff)
-import Pudu.Comptime.Limits (iterationLimit)
+import Pudu.Diagnostic (Call (..))
 import Pudu.Diagnostic.Evaluation (callDepthCode, callDepthHelp, callDepthMessage)
 import Pudu.Diagnostic.Arithmetic
   ( CheckedOperation (..)
@@ -36,9 +35,11 @@ import Pudu.Diagnostic.Arithmetic
   , overflowMessage
   )
 import Pudu.Eval.Env
-  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName )
+  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName, withCaptured, within, envTally
+  )
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
+import Pudu.Eval.Vm.Engine (Allowance (..), runCalls, runLoop, startingAllowance, stepLimitFault)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( BindingKind (..)
@@ -53,12 +54,6 @@ import Pudu.Frontend.Syntax.Tree
 import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
-
-foreign import ccall unsafe "pudu_vm_exec"
-  c_pudu_vm_exec :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> IO Int32
-
-foreign import ccall unsafe "pudu_vm_exec_call"
-  c_pudu_vm_exec_call :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Word32 -> Ptr Int32 -> IO Int32
 
 -- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
 opHalt, opLoadImm, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
@@ -104,7 +99,9 @@ data VmState = VmState
   { vmRevCode :: ![Word64]
   , vmPc :: !Int
   , vmNextReg :: !Int
-  , vmSpans :: !(Map Int Span)
+  , vmSpans :: !(Map Int (Span, [Call]))
+  , vmWithin :: ![Call]
+  -- ^ The calls whose bodies are being lowered in place, innermost first.
   , vmWrites :: !(Set Text)
   , vmConsts :: !(Map Int64 Word16)
   , vmBreaks :: ![Int]
@@ -114,7 +111,7 @@ data VmState = VmState
 data Region = Region
   { regionCode :: ![Word64]
   , regionRegCount :: !Int
-  , regionSpans :: !(Map Int Span)
+  , regionSpans :: !(Map Int (Span, [Call]))
   , regionWritten :: ![(Int, Text)]
   , regionConsts :: ![(Int, Int64)]
   , regionSpan :: !Span
@@ -139,7 +136,7 @@ allocReg st
 emitAt :: Maybe Span -> Word8 -> Word16 -> Word16 -> Word16 -> VmState -> VmState
 emitAt mSpan op dst src1 src2 st =
   let pc = vmPc st
-      spans' = maybe (vmSpans st) (\sp -> Map.insert pc sp (vmSpans st)) mSpan
+      spans' = maybe (vmSpans st) (\sp -> Map.insert pc (sp, vmWithin st) (vmSpans st)) mSpan
    in st{vmRevCode = encodeInsn op dst src1 src2 : vmRevCode st, vmPc = pc + 1, vmSpans = spans'}
 
 allocConst :: Int64 -> VmState -> Maybe (Word16, VmState)
@@ -166,7 +163,7 @@ planRegion :: Span -> Map Text Int -> Located Expression -> Located Block -> Eva
 planRegion spanValue layout condition body = do
   let outerKeys = Map.keysSet layout
       baseRegs = Map.size layout
-      initSt = VmState [] 0 baseRegs Map.empty Set.empty Map.empty [] []
+      initSt = VmState [] 0 baseRegs Map.empty [] Set.empty Map.empty [] []
   condRes <- emitBool maxInlineDepth outerKeys layout condition initSt
   case condRes of
     Nothing -> pure Nothing
@@ -206,7 +203,7 @@ planInfiniteLoop :: Span -> Map Text Int -> Located Block -> Evaluator (Maybe Re
 planInfiniteLoop spanValue layout body = do
   let outerKeys = Map.keysSet layout
       baseRegs = Map.size layout
-      initSt = VmState [] 0 baseRegs Map.empty Set.empty Map.empty [] []
+      initSt = VmState [] 0 baseRegs Map.empty [] Set.empty Map.empty [] []
   bodyRes <- emitBlock maxInlineDepth True outerKeys layout body initSt
   pure $ case bodyRes of
     Nothing -> Nothing
@@ -248,7 +245,7 @@ planForRange spanValue outerLayout mVar startVal endVal inclusive body
   | otherwise = do
       let outerKeys = Map.keysSet outerLayout
           baseRegs = Map.size outerLayout
-          initSt0 = VmState [] 0 baseRegs Map.empty Set.empty Map.empty [] []
+          initSt0 = VmState [] 0 baseRegs Map.empty [] Set.empty Map.empty [] []
       case do
         (rVar, st1) <- allocReg initSt0
         (rEnd, st2) <- allocConst endVal st1
@@ -465,13 +462,13 @@ emitInt depth outerKeys layout (Located spanValue expression) st = case expressi
             _ -> pure Nothing
   CallExpression (Located _ (NameExpression (fnName :| []))) args
     | depth > 0, not (Map.member fnName layout) ->
-        emitInlinedCall (depth - 1) outerKeys layout fnName args st
+        emitInlinedCall (depth - 1) outerKeys layout spanValue fnName args st
   _ -> pure Nothing
 
 emitInlinedCall
-  :: Int -> Set Text -> Map Text Int -> Text -> [Located Expression] -> VmState
+  :: Int -> Set Text -> Map Text Int -> Span -> Text -> [Located Expression] -> VmState
   -> Evaluator (Maybe (Word16, VmState))
-emitInlinedCall depth outerKeys layout fnName args st = do
+emitInlinedCall depth outerKeys layout callSpan fnName args st = do
   currentDepth <- Evaluator (\env -> pure (Done (envDepth env) env))
   if currentDepth >= callLimit
     then pure Nothing
@@ -493,13 +490,15 @@ emitInlinedCall depth outerKeys layout fnName args st = do
                 Just (argRegs, st1) -> do
                   let paramNames = map (locatedValue . parameterName) params
                       innerLayout = Map.fromList (zip paramNames (map fromIntegral argRegs))
-                  case body of
-                    ExpressionBody expr -> emitInt depth Set.empty innerLayout expr st1
+                      inside = st1{vmWithin = Call (closureName closure) (Just callSpan) : vmWithin st1}
+                      outside (reg, after) = (reg, after{vmWithin = vmWithin st1})
+                  withCaptured (closureCaptured closure) $ case body of
+                    ExpressionBody expr -> fmap outside <$> emitInt depth Set.empty innerLayout expr inside
                     BlockBody blk -> do
-                      res <- emitBlock depth False Set.empty innerLayout blk st1
+                      res <- emitBlock depth False Set.empty innerLayout blk inside
                       pure $ do
                         (Just rVal, st2) <- res
-                        pure (rVal, st2)
+                        pure (outside (rVal, st2))
         _ -> pure Nothing
  where
   emitArgs cur [] = pure (Just ([], cur))
@@ -613,10 +612,12 @@ executeRegion region env initial limited =
   withArray (regionCode region) $ \codePtr ->
     allocaArray regCount $ \regPtr ->
       alloca $ \faultPcPtr -> do
-        pokeArray regPtr (map fromInteger initial <> replicate (regCount - length initial) 0)
-        mapM_ (\(pos, imm) -> pokeElemOff regPtr pos imm) (regionConsts region)
-        let limit = if limited then fromIntegral iterationLimit else (-1 :: Int64)
-        fault <- c_pudu_vm_exec codePtr regPtr limit faultPcPtr
+        let attempt allowance = do
+              pokeArray regPtr (map fromInteger initial <> replicate (regCount - length initial) 0)
+              mapM_ (\(pos, imm) -> pokeElemOff regPtr pos imm) (regionConsts region)
+              runLoop allowance codePtr regPtr faultPcPtr
+        first <- attempt (startingAllowance limited [])
+        fault <- if first == stepLimitFault && not limited then attempt UntilStopped else pure first
         case fault of
           0 -> do
             vals <- peekArray regCount regPtr
@@ -627,15 +628,15 @@ executeRegion region env initial limited =
             pure (Right finals)
           code -> do
             fpc <- fromIntegral <$> peek faultPcPtr
-            let sp = Map.findWithDefault (regionSpan region) fpc (regionSpans region)
-            stopped <- faultToEval env sp code
+            let (sp, calls) = Map.findWithDefault (regionSpan region, []) fpc (regionSpans region)
+            stopped <- faultToEval env sp calls code
             pure (Left stopped)
  where
   regCount = max 1 (max (length initial) (regionRegCount region))
 
-faultToEval :: Env -> Span -> Int32 -> IO (Eval Value)
-faultToEval env sp code =
-  let Evaluator action = case code of
+faultToEval :: Env -> Span -> [Call] -> Int32 -> IO (Eval Value)
+faultToEval env sp calls code =
+  let Evaluator action = within calls $ case code of
         1 -> abortAt (Just sp) divideByZeroCode divideByZeroMessage Nothing
         2 -> overflow CheckedAdd
         3 -> overflow CheckedSubtract
@@ -660,6 +661,7 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
     else case (closureSelf closure, closureWitnesses closure, functionAsync fn, functionBody fn, traverse (platformIntValue . snd) bindings) of
       (Nothing, [], False, Just (Located bodySpan body), Just argInts)
         | length params == length argInts
+        , closureCallsItself closure
         , hasSelfCall fnName body -> do
             let paramNames = map (locatedValue . parameterName) params
                 layout = Map.fromList (zip paramNames [0 ..])
@@ -681,8 +683,11 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
                         outcome <- withArray code $ \codePtr ->
                           allocaArray regCap $ \regPtr ->
                             alloca $ \faultPcPtr -> do
-                              pokeArray regPtr (map fromInteger argInts)
-                              fault <- c_pudu_vm_exec_call codePtr regPtr (fromIntegral regCap) (fromIntegral maxD) (fromIntegral (length paramNames)) faultPcPtr
+                              let attempt allowance = do
+                                    pokeArray regPtr (map fromInteger argInts)
+                                    runCalls allowance codePtr regPtr (fromIntegral regCap) (fromIntegral maxD) (fromIntegral (length paramNames)) faultPcPtr
+                              first <- attempt (startingAllowance False [])
+                              fault <- if first == stepLimitFault then attempt UntilStopped else pure first
                               case fault of
                                 0 -> do
                                   rv <- peek regPtr
@@ -690,7 +695,7 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
                                 fcode -> do
                                   fpc <- fromIntegral <$> peek faultPcPtr
                                   let sp = Map.findWithDefault bodySpan fpc (recSpans st2)
-                                  stopped <- faultToEval env1 sp fcode
+                                  stopped <- faultToEval env1 sp [] fcode
                                   pure (Left (Just stopped))
                         case outcome of
                           Right val -> pure (Done (Just val) env1)

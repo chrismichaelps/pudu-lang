@@ -35,6 +35,7 @@ usageSections =
       , UsageRow ["build"] "pudu build <file> --native --target <platform>" "static library for an iOS host application"
       , UsageRow ["build"] "pudu build <file> --runtime <path>" "attach to another runtime of the same version"
       , UsageRow ["doctor"] "pudu doctor --native" "report the native toolchain against the platform ledger"
+      , UsageRow ["prepare"] "pudu prepare [<program>...]" "check the library ahead of the programs using it"
       , UsageRow ["test"] "pudu test [path]..." "discover and execute test fixtures"
       , UsageRow ["explain"] "pudu explain <file>" "run a program and report execution cost"
       ])

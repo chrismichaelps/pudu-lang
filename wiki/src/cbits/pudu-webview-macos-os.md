@@ -15,7 +15,7 @@ macOS native OS integration unit for the `pudu_webview.h` record channel:
 - Clipboard (`system clipboard-read|clipboard-write|clipboard-write-html|clipboard-clear`) backed by `NSPasteboard.generalPasteboard`.
 - Multi-monitor screen queries (`system displays <ticket>`) backed by `NSScreen.screens` (frame, visibleFrame, backingScaleFactor, maximumFramesPerSecond, primary).
 - Power & sleep monitoring (`system power-watch 0|1`) backed by `NSWorkspace.sharedWorkspace.notificationCenter` (`NSWorkspaceWillSleepNotification`, `NSWorkspaceDidWakeNotification`, `NSWorkspaceScreensDidSleepNotification`, `NSWorkspaceScreensDidWakeNotification`).
-- Native notifications (`system notify <ticket> <title> <body> <subtitle> <sound>`) dispatched via AppleScript/NSUserNotificationCenter bridge without requiring a signed bundle identifier in dev mode.
+- Native notifications (`system notify <ticket> <title> <body> <subtitle> <sound>`) dispatched via AppleScript/NSUserNotificationCenter bridge without requiring a signed bundle identifier in dev mode. The text is passed as `osascript` arguments; see Notification text.
 - Deep links (`deep-link <url>`): registers an `NSAppleEventManager` handler for `kInternetEventClass`/`kAEGetURL` on initialization so custom URL scheme launches emit `["deep-link", url]` into the host event queue.
 
 Command handlers in `pudu_webview_macos_os.m`, dispatched by the `pudu_webview_os_command` entry point:
@@ -34,6 +34,11 @@ Command handlers in `pudu_webview_macos_os.m`, dispatched by the `pudu_webview_o
 ## Grill Log
 
 - **Q:** Why keep OS integrations in their own `pudu_webview_macos_os.m` translation unit? **A:** `pudu_webview_macos.m` is already 498 lines (at the 500-line limit). Isolating tray, shortcuts, clipboard, displays, power, notifications, and vibrancy keeps every unit well under 500 lines with clear responsibility boundaries.
+- **Q:** Can a quote or a shell command in notification text reach the script? **A:** No: the text is an argument, the script is fixed, and the notify record cannot change what runs.
+
+## Notification text
+
+`pudu_notify_arguments` builds the `osascript` argument vector. The script is a fixed `on run argv` handler that reads the body, title and subtitle as `argv` items 1 to 3; the sound suffix is the only part that varies, and it is chosen by the flag. The text is never concatenated into script source, so a quote, a backslash or a command substitution in it is displayed as written. Arguments follow a `--` separator so a leading dash is not read as an option. The record answers before the notifier finishes; a failed launch is ignored.
 
 ## OS user verification (#833)
 

@@ -23,8 +23,14 @@
 static void pudu_do_torch(pudu_reader *reader) {
   uint32_t on = pudu_word(reader), level = pudu_word(reader);
   AVCaptureDevice *device = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
-  if (device == nil || !device.hasTorch) return;
-  if (![device lockForConfiguration:nil]) return;
+  if (device == nil || !device.hasTorch) {
+    if (on != 0) pudu_refuse(@"torch", 0, nil, PUDU_REFUSED_UNSUPPORTED);
+    return;
+  }
+  if (![device lockForConfiguration:nil]) {
+    if (on != 0) pudu_refuse(@"torch", 0, nil, PUDU_REFUSED_DECLINED);
+    return;
+  }
   if (on == 0 || level == 0) {
     device.torchMode = AVCaptureTorchModeOff;
   } else {
@@ -130,6 +136,11 @@ static void pudu_do_speech_listen(pudu_reader *reader) {
   (void)manager;
   pudu_queue(PUDU_UI_GEOFENCE_EVENT, 0, region.identifier ?: @"", 2);
 }
+- (void)locationManager:(CLLocationManager *)manager monitoringDidFailForRegion:(CLRegion *)region withError:(NSError *)error {
+  (void)manager;
+  BOOL denied = error.code == kCLErrorDenied || error.code == kCLErrorRegionMonitoringDenied;
+  pudu_refuse(@"geofence", 0, region.identifier, denied ? PUDU_REFUSED_NOT_ALLOWED : PUDU_REFUSED_DECLINED);
+}
 @end
 
 static CLLocationManager *pudu_fence_manager;
@@ -151,6 +162,15 @@ static void pudu_do_geofence(pudu_reader *reader) {
     }
   }
   if (radius == 0 || regionId.length == 0) return;
+  if (![CLLocationManager isMonitoringAvailableForClass:CLCircularRegion.class]) {
+    pudu_refuse(@"geofence", 0, regionId, PUDU_REFUSED_UNSUPPORTED);
+    return;
+  }
+  CLAuthorizationStatus allowed = pudu_fence_manager.authorizationStatus;
+  if (allowed != kCLAuthorizationStatusAuthorizedAlways && allowed != kCLAuthorizationStatusAuthorizedWhenInUse) {
+    pudu_refuse(@"geofence", 0, regionId, PUDU_REFUSED_NOT_ALLOWED);
+    return;
+  }
   CLLocationCoordinate2D center = CLLocationCoordinate2DMake((double)lat / 1e6, (double)lon / 1e6);
   CLCircularRegion *region = [[CLCircularRegion alloc] initWithCenter:center radius:(CLLocationDistance)radius identifier:regionId];
   region.notifyOnEntry = (flags & 1u) != 0;
@@ -162,13 +182,28 @@ static void pudu_do_geofence(pudu_reader *reader) {
 @property (strong, nonatomic) CBCentralManager *central;
 @property (strong, nonatomic) NSArray<CBUUID *> *filter;
 @property (nonatomic, assign) BOOL wantScan;
+- (void)scan;
 @end
 
 @implementation PuduBleScanner
-- (void)centralManagerDidUpdateState:(CBCentralManager *)central {
-  if (central.state == CBManagerStatePoweredOn && self.wantScan) {
-    [central scanForPeripheralsWithServices:self.filter options:@{ CBCentralManagerScanOptionAllowDuplicatesKey : @NO }];
+/* Starts the wanted scan, or says why it cannot start; a state still being
+   found is reported again by the delegate call below. */
+- (void)scan {
+  if (!self.wantScan) return;
+  NSString *service = self.filter.firstObject.UUIDString;
+  switch (self.central.state) {
+    case CBManagerStatePoweredOn:
+      [self.central scanForPeripheralsWithServices:self.filter options:@{ CBCentralManagerScanOptionAllowDuplicatesKey : @NO }];
+      break;
+    case CBManagerStateUnsupported: pudu_refuse(@"bluetooth", 0, service, PUDU_REFUSED_UNSUPPORTED); break;
+    case CBManagerStateUnauthorized: pudu_refuse(@"bluetooth", 0, service, PUDU_REFUSED_NOT_ALLOWED); break;
+    case CBManagerStatePoweredOff: pudu_refuse(@"bluetooth", 0, service, PUDU_REFUSED_DECLINED); break;
+    default: break;
   }
+}
+- (void)centralManagerDidUpdateState:(CBCentralManager *)central {
+  (void)central;
+  [self scan];
 }
 - (void)centralManager:(CBCentralManager *)central didDiscoverPeripheral:(CBPeripheral *)peripheral
      advertisementData:(NSDictionary<NSString *, id> *)data RSSI:(NSNumber *)rssi {
@@ -192,17 +227,23 @@ static void pudu_do_ble_scan(pudu_reader *reader) {
     }
     return;
   }
+  NSArray<CBUUID *> *filter = nil;
+  if (uuidStr.length > 0) {
+    @try {
+      filter = @[ [CBUUID UUIDWithString:uuidStr] ];
+    } @catch (NSException *malformed) {
+      pudu_refuse(@"bluetooth", 0, uuidStr, PUDU_REFUSED_DECLINED);
+      return;
+    }
+  }
   if (pudu_ble_scanner == nil) {
     pudu_ble_scanner = [PuduBleScanner new];
     pudu_ble_scanner.central = [[CBCentralManager alloc] initWithDelegate:pudu_ble_scanner queue:dispatch_get_main_queue()
                                                                   options:@{ CBCentralManagerOptionShowPowerAlertKey : @NO }];
   }
-  pudu_ble_scanner.filter = uuidStr.length > 0 ? @[ [CBUUID UUIDWithString:uuidStr] ] : nil;
+  pudu_ble_scanner.filter = filter;
   pudu_ble_scanner.wantScan = YES;
-  if (pudu_ble_scanner.central.state == CBManagerStatePoweredOn) {
-    [pudu_ble_scanner.central scanForPeripheralsWithServices:pudu_ble_scanner.filter
-                                                     options:@{ CBCentralManagerScanOptionAllowDuplicatesKey : @NO }];
-  }
+  [pudu_ble_scanner scan];
 }
 
 #if PUDU_HAS_CORENFC

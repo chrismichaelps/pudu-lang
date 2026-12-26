@@ -13,7 +13,7 @@ first-class value as well as a direct call.
 
 | Family | Native surface |
 | --- | --- |
-| Buffers | `bufferAlloc`, the fixed-width reads and writes, `bufferFill`, `bufferCompare`, `bufferCopy`, `bufferScanU64`, `bufferSize` |
+| Buffers | `bufferAlloc`, the fixed-width reads and writes, `bufferFill`, `bufferCompare`, `bufferCopy`, `bufferScanU64`, `bufferSize`, `bytesJoin`, `bytesXor` |
 | Columns | sums, extremes, threshold filters, projection, addition, bitmaps, sort indices, binary search, gather |
 | Flat table | `swissTableEmpty`, `swissTableLookup`, `swissTableInsert`, `swissTableDelete`, `swissTableEntries`, `swissTableSize` |
 | Digests | SHA-2, SHA-3, BLAKE2b, HMAC over SHA-256 and SHA-512, PBKDF2 |

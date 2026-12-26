@@ -7,6 +7,7 @@ import Std.Http.Server.Route as Route
 import Std.Io as Io
 import Std.Json as Json
 import Std.List as List
+import Std.Result as Result
 
 /// A page that shows the site as it is on disk, for as long as someone is
 /// editing it.
@@ -21,6 +22,9 @@ import Std.List as List
 
 /// Where a watched page asks which start is serving it.
 const STATE_PATH: Str = "/__pudu/reload"
+
+/// Names the file holding what keeps the site as it is on disk from starting.
+const PROBLEM_VARIABLE: Str = "PUDU_WATCH_PROBLEM"
 
 /// Where the script a watched page runs is served from, and read from. It is
 /// not under `website/public`, which is what a deployment copies.
@@ -47,18 +51,25 @@ export fn fromEnvironment() -> Option[Watch] {
 export fn middleware(watch: &Watch) -> Route.Middleware {
   let held = *watch
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
-    if request.path == STATE_PATH { return fresh(&Reply.jsonValue(200, stateOf(&held))) }
+    if request.path == STATE_PATH { return fresh(&Reply.jsonValue(200, stateOf(&held, problem()))) }
     if request.path.startsWith(SCRIPT_PREFIX) { return fresh(&script(request.path.drop(SCRIPT_PREFIX.length()))) }
     let answered = next(request)
     if isPage(&answered) { fresh(&withScript(&answered, &held)) } else { fresh(&answered) }
   }
 }
 
-/// What a page asks: which start is serving, and what changed before it.
-export fn stateOf(watch: &Watch) -> Json.Json {
+/// What the compiler says of a source that does not compile, or nothing.
+fn problem() -> Str {
+  let path = Env.variableOr(PROBLEM_VARIABLE, "")
+  if path.isEmpty() { "" } else { Result.unwrapOr(Io.read(path), "") }
+}
+
+/// What a page asks: which start is serving, what changed before it, and what
+/// keeps the next one from starting.
+export fn stateOf(watch: &Watch, found: Str) -> Json.Json {
   var changed: Array[Json.Json] = []
   for path in watch.changed { changed = changed.push(Json.Text(path)) }
-  Json.object(&[("start", Json.Text(watch.start)), ("changed", Json.List(changed))])
+  Json.object(&[("start", Json.Text(watch.start)), ("changed", Json.List(changed)), ("problem", Json.Text(found))])
 }
 
 /// A page with the script that follows the watch, placed last in its body so

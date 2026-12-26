@@ -1,7 +1,7 @@
 module Std.Desktop.Protocol
 
 import Std.Archive.Tar as Tar
-import Std.Compress.Gzip as Gzip
+import Std.Compress.Codec as Codec
 import Std.Desktop.Webview as Webview
 import Std.Io as Io
 import Std.Json as Json
@@ -23,6 +23,10 @@ export const DEFAULT_CSP: Str = "default-src 'self' pudu:; script-src 'self'; st
 
 /// The path prefix the bridge calls the program through.
 export const IPC_PREFIX: Str = "/.pudu/ipc/"
+
+/// How the bridge spells a command's URL. A name after it that holds no query, fragment
+/// or further path is the whole command, so the URL needs no parsing.
+const BRIDGE_PREFIX: Str = "pudu://app/.pudu/ipc/"
 
 /// Media types that are text and are served with a character set.
 const TEXT_TYPES: Set[Str] = #{"text/html", "text/css", "text/javascript", "application/json", "text/plain", "image/svg+xml", "application/xml", "text/markdown"}
@@ -54,6 +58,10 @@ export fn resolveAsset(urlPath: Str) -> Result[Str, AssetError] {
 
 /// The command named by a bridge call's URL, when the URL is one.
 export fn ipcCommand(url: Str) -> Option[Str] {
+  if url.startsWith(BRIDGE_PREFIX) {
+    let name = url.drop(BRIDGE_PREFIX.length())
+    if !name.contains("?") && !name.contains("#") && !name.contains("/") { return Some(if name.contains("%") { Url.decodeComponent(name) } else { name }) }
+  }
   match Url.parse(url) {
     case Ok(parsed) if parsed.path.startsWith(IPC_PREFIX) => Some(Url.decodeComponent(parsed.path.drop(IPC_PREFIX.length())))
     case _ => None
@@ -145,14 +153,17 @@ export fn pack(root: Str, keepMaps: Bool) -> Result[Bytes, AssetError] {
       case Err(why) => { return Err(Unreadable(path, show(why))) }
     }
   }
-  Ok(Gzip.compress(&Tar.writeArchive(entries), &Gzip.config()))
+  match Codec.compress(&Tar.writeArchive(entries)) {
+    case Ok(archive) => Ok(archive)
+    case Err(why) => Err(Unreadable(root, why))
+  }
 }
 
 /// Assets held in memory from an archive `pack` wrote.
 export fn unpack(archive: &Bytes) -> Result[Assets, AssetError] {
-  let plain = match Gzip.decompress(archive) {
+  let plain = match Codec.decompress(archive) {
     case Ok(found) => found
-    case Err(why) => { return Err(NotArchive(show(why))) }
+    case Err(why) => { return Err(NotArchive(why)) }
   }
   let entries = match Tar.readArchive(&plain) {
     case Ok(found) => found
