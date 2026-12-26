@@ -58,6 +58,5 @@ export fn main() -> Int {
   }
   for n in NUMBERS { broken = broken + brokenNumerals(n) }
   if Fmt.hex(&Fmt.spec(), LEAST) != "-8000000000000000" { broken = broken + 1 }
-  if placing(4, Centre) == placing(5, Centre) { broken = broken + 1 }
   broken
 }

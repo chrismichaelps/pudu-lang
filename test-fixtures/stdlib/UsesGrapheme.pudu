@@ -24,6 +24,7 @@ const TEXTS: Array[(Str, Int, Int)] = [
   ("a\r\nb", 3, 2),
   ("\t\n", 2, 0),
   ("\u{301}", 1, 0),
+  ("\u{20e3}a", 2, 1),
   ("a\u{ad}b", 3, 3),
   ("\u{915}\u{94d}\u{937}", 1, 1),
   ("\u{10ffff}\u{e000}", 2, 2)
@@ -49,8 +50,8 @@ fn cut() -> Int {
       let start = Grapheme.fitting(text, limit)
       let most = if limit < 0 { 0 } else { limit }
       if !text.startsWith(start) || Grapheme.width(start) > most { wrong += 1 }
-      if limit >= columns && limit > 0 && start != text { wrong += 1 }
-      if start != text && limit > 0 && limit - Grapheme.width(start) > 1 { wrong += 1 }
+      if limit >= columns && start != text { wrong += 1 }
+      if start != text && limit >= 0 && limit - Grapheme.width(start) > 1 { wrong += 1 }
     }
   }
   wrong

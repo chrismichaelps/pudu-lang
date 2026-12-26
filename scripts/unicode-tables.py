@@ -106,13 +106,13 @@ JOINED_AFTER = {
 }
 
 
-def begin(kind, fresh=True):
+def begin(kind):
   """The state after a character with nothing before it: its break property,
   whether it is an unpaired flag letter, how far an emoji sequence and a
   conjunct have come, the columns so far, whether a selector widens it, and
   whether a cluster began."""
   break_of, conjunct, pictographic, widens, columns, _ = kind
-  return (break_of, break_of == FLAG, int(pictographic), int(conjunct == "Consonant"), columns, widens, fresh)
+  return (break_of, break_of == FLAG, int(pictographic), int(conjunct == "Consonant"), columns, widens, True)
 
 
 def joins(state, kind):

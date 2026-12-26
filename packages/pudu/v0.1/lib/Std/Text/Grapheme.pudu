@@ -61,7 +61,9 @@ export fn clusters(text: Str) -> Array[Str] {
 /// The longest start of `text` that takes at most `columns` columns.
 ///
 /// A cluster is kept whole or left out, so the answer may be one column short
-/// of the limit.
+/// of the limit. A cluster of no columns, such as a mark with nothing under
+/// it, fits in any limit from zero on, so `fitting(text, width(text))` is
+/// always `text`.
 ///
 /// ## Examples
 ///
@@ -69,7 +71,7 @@ export fn clusters(text: Str) -> Array[Str] {
 /// Grapheme.fitting("日本語", 5)  // "日本"
 /// ```
 export fn fitting(text: Str, columns: Int) -> Str {
-  if columns <= 0 { return "" }
+  if columns < 0 { return "" }
   if isPlain(text) { return text.take(columns) }
   text.take(measured(&text.toBytes(), columns, &Table.BLOCKS, &Table.CLASSES, &Table.STEPS, &Table.COLUMNS).characters)
 }
