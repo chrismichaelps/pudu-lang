@@ -689,6 +689,7 @@ library
     Pudu.Repl.Place
     Pudu.Repl.Session
     Pudu.Repl.Suggest
+    Pudu.Repl.Uses
     Pudu.Repl.Evaluation
     Pudu.Semantic
     Pudu.Semantic.Interface

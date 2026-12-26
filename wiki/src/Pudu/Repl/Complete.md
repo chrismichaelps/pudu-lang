@@ -41,6 +41,9 @@ keywordNames :: [Text]
 - Topics are completed after `:show` (`bindings`, `declarations`, `imports`, `settings`), and flags after `:set` and `:unset`: `+t`, `+s`, `+trunc`, and the setting names `prompt`, `continuation`, `editor` and `args`.
 - After `:list` and a space, the session's own names are offered and no keyword is. `:list` shows a declaration
   of the session, so a keyword is never an answer there.
+- The argument of a command is chosen by the command the typed name resolves to, through one table keyed by full command name. An abbreviation completes for the command it resolves to: `:s ` completes for `:search`, so it offers the names `:search` takes and not the topics of `:show`; `:sho ` completes the topics.
+- The table: `:list` offers the session's names; `:uses`, `:doc`, `:info` and `:search` offer the names a declaration stands behind (the implicit prelude's values, the wired-in and prelude types, and the session's names); `:kind` and `:instances` offer the types; `:show` offers its topics; `:set` and `:unset` offer the flags. No keyword is offered by any of these commands, since none of them answers a keyword.
+- A command with no entry in the table completes from the whole name pool after its space. The path commands are the exception, since the caller answers their filenames.
 - `:browse` completes no module here. The module names an import or `:browse` can reach are answered by
   [[Repl Suggest]] from the module catalog, so no hand-written list of standard modules is kept in this module.
 - Program entries are not completed here. Their members, imported names and module names are answered by [[Repl Suggest]].
@@ -81,6 +84,7 @@ DEPTH 0.40 (MEDIUM). It hides cursor classification and pool assembly behind one
   completion follows what the command reads, so `:sa ` offers files as `:save ` does. _Rejected:_ matching the
   typed command as a raw prefix of `load` and `edit`, which missed `save`, `script` and `cd` and offered
   nothing for `:sc` or `:c`. (refs #1296)
+- **Q:** Why is the argument chosen from the resolved command rather than from the typed word? **A:** `:s` resolves to `:search`, which takes names, and `:show` takes topics. _Rationale:_ the candidates for an argument are those of the command the prompt would run, so an abbreviation offers what its full command offers. Before, `:s ` offered the `:show` topics, which `:search` does not take. _Rejected:_ matching the typed word against the `:show` spelling, which took `:s` for `:show`.
 - **Q:** Why does `:list` offer only session names? **A:** `:list` answers a declaration the session holds, so
   a keyword such as `fn` is not an answer there. _Rationale:_ the candidates are what the command can show.
   _Rejected:_ the whole name pool, which offered keywords that `:list` cannot print. (refs #1296)

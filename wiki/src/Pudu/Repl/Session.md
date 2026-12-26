@@ -64,6 +64,7 @@ entryBuffer :: Session -> Text -> IO (Maybe (Text, Int))
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
 inspectContext :: Session -> IO (Maybe Resolution, Maybe Module, [Diagnostic])
 inspectDocs :: Session -> IO (Maybe DocIndex)
+inspectBuffer :: Session -> IO (Text, Maybe Resolution)
 inspectWorld :: Session -> IO SessionWorld
 loadModule :: FilePath -> Text -> IO (Session -> Session, [Diagnostic], Maybe Resolution)
 contextSummary :: Session -> [Text]
@@ -106,6 +107,7 @@ sessionFunction :: Text
   probe for `:type`-style answers: compiler errors and entries without an
   expression type both become `Nothing` because no answer is safer than names
   that do not apply.
+- `inspectBuffer` returns the session's assembled buffer, with an empty statement entry, and the resolution of the same compile as `inspectContext`. [[Repl Uses]] reads the references of that resolution and the lines of the buffer, so a line number it reports is a position in this text. It runs nothing and never changes the session.
 - `inspectSession`, `inspectContext`, and `inspectDocs` compile the session through
   the program compiler whenever imports are present, so inspecting documentation or
   context in an imported session resolves external module symbols identically to submission.
@@ -120,7 +122,7 @@ sessionFunction :: Text
 ### Linkage
 
 - **Requires:** [[Compiler Pipeline]], [[Compiler Program]], [[Compiler Program Kept]], [[Evaluator]], [[Lexer Facade]], [[Token]], [[Syntax Tree]], [[Name Resolution]], [[Source]], [[Parser Expression Recovery]], [[Repl Evaluation]], [[Eval Context]].
-- **Consumed by:** [[Pudu REPL]], [[Repl Suggest]].
+- **Consumed by:** [[Pudu REPL]], [[Repl Suggest]], [[Repl Uses]].
 
 ## Algorithm
 
@@ -177,7 +179,7 @@ Resolved Grill Log (#1277): an entry's reports are placed by `placeReports`, an 
 
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Repl Suggest]] · [[Repl Lookup]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Evaluation]] · [[Repl Suggest]] · [[Repl Lookup]] · [[Repl Uses]] · [[Compiler Pipeline]] · [[Evaluator]] · [[2026-08-31-static-repl-inspection]]
 
 
 

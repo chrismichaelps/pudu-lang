@@ -9,6 +9,8 @@ module Pudu.Repl.Complete
 
 import Data.Char (isAlphaNum)
 import Data.List (nub, sort)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Frontend.Token (Keyword, keywordText)
@@ -32,34 +34,35 @@ data CompletionSource = CompletionSource
 completionsFor :: CompletionSource -> Text -> Text -> [Text]
 completionsFor source before word
   | isCommandPosition before word = map (":" <>) (matching (Text.drop 1 word) commandNames)
-  | wantsDeclaration before = matching word (sourceSessionNames source)
-  | wantsShowTopic before = matching word showTopics
-  | wantsSettingFlag before = matching word settingFlags
+  | Just choices <- commandArgument before = matching word (choices source)
   | otherwise = matching word (namePool source)
 
 isCommandPosition :: Text -> Text -> Bool
 isCommandPosition before word =
   Text.null (Text.strip before) && Text.isPrefixOf ":" word
 
-{-| `:list` shows a declaration of the session, so a keyword is no answer. -}
-wantsDeclaration :: Text -> Bool
-wantsDeclaration before = case Text.words (Text.strip before) of
-  [command] | Just typed <- Text.stripPrefix ":" command ->
-    commandNamed typed == Just "list" && Text.isSuffixOf " " before
-  _ -> False
+{-| What the command written before the word completes its argument with. -}
+commandArgument :: Text -> Maybe (CompletionSource -> [Text])
+commandArgument before = case Text.words before of
+  [command] | Text.isSuffixOf " " before ->
+    Text.stripPrefix ":" command >>= commandNamed >>= (`Map.lookup` argumentChoices)
+  _ -> Nothing
 
-wantsShowTopic :: Text -> Bool
-wantsShowTopic before = case Text.words (Text.strip before) of
-  [cmd] -> cmd `elem` [":show", ":s"] && Text.isSuffixOf " " before
-  _ -> False
-
-showTopics :: [Text]
-showTopics = ["bindings", "declarations", "imports", "settings"]
-
-wantsSettingFlag :: Text -> Bool
-wantsSettingFlag before = case Text.words (Text.strip before) of
-  [cmd] -> cmd `elem` [":set", ":unset"] && Text.isSuffixOf " " before
-  _ -> False
+{-| The arguments of each command that takes something narrower than an
+    expression, by the command's full name. A keyword is a choice for none. -}
+argumentChoices :: Map Text (CompletionSource -> [Text])
+argumentChoices = Map.fromList
+  [ ("list", sourceSessionNames)
+  , ("uses", describedNames)
+  , ("doc", describedNames)
+  , ("info", describedNames)
+  , ("search", describedNames)
+  , ("instances", typeNames)
+  , ("kind", typeNames)
+  , ("show", const ["bindings", "declarations", "imports", "settings"])
+  , ("set", const settingFlags)
+  , ("unset", const settingFlags)
+  ]
 
 settingFlags :: [Text]
 settingFlags = ["+t", "+s", "+trunc", "prompt", "continuation", "editor", "args"]
@@ -85,12 +88,14 @@ matching word candidates = sort (nub (filter (Text.isPrefixOf word) candidates))
 {-| Every name a reader can type: the closed keyword vocabulary, the wired-in
     types, the implicit prelude, and whatever the session declared. -}
 namePool :: CompletionSource -> [Text]
-namePool source =
-  keywordNames
-    <> wiredInTypeNames
-    <> preludeTypeNames
-    <> preludeValueNames
-    <> sourceSessionNames source
+namePool source = keywordNames <> describedNames source
+
+{-| The names a declaration stands behind. -}
+describedNames :: CompletionSource -> [Text]
+describedNames source = preludeValueNames <> typeNames source
+
+typeNames :: CompletionSource -> [Text]
+typeNames source = wiredInTypeNames <> preludeTypeNames <> sourceSessionNames source
 
 keywordNames :: [Text]
 keywordNames = map keywordText allKeywords

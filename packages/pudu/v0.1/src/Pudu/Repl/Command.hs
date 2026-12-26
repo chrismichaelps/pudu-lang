@@ -5,9 +5,11 @@ module Pudu.Repl.Command
   , commandHelp
   , commandNames
   , commandNamed
+  , commandNear
   , parseEntry
   ) where
 
+import Data.List (find)
 import Data.Text (Text)
 import qualified Data.Text as Text
 
@@ -45,6 +47,7 @@ data Command
   | RunProduced !Text
   | RunMain !Text
   | ListSource !Text
+  | ShowUses !Text
   | TrustDirectory
   | UntrustDirectory
   | RepeatLast
@@ -126,6 +129,7 @@ build canonical argument = case canonical of
   "cmd" -> RunProduced argument
   "main" -> RunMain argument
   "list" -> ListSource argument
+  "uses" -> ShowUses argument
   "trust" -> TrustDirectory
   "untrust" -> UntrustDirectory
   _ -> Unknown canonical
@@ -142,6 +146,27 @@ commandNamed typed
       first : _ -> Just first
       [] -> Nothing
 
+{-| The command one slip away from a spelling that names none: a letter wrong,
+    missing or added, or two neighbours exchanged. -}
+commandNear :: Text -> Maybe Text
+commandNear typed
+  | Text.length typed < shortestSlip = Nothing
+  | otherwise = find (oneSlipApart typed) commandNames
+
+{-| A shorter spelling is one slip from too many commands to name one. -}
+shortestSlip :: Int
+shortestSlip = 3
+
+oneSlipApart :: Text -> Text -> Bool
+oneSlipApart left right = case (Text.unpack leftMiddle, Text.unpack rightMiddle) of
+  ([a, b], [c, d]) -> a == d && b == c
+  (a, b) -> length a <= 1 && length b <= 1
+ where
+  (leftRest, rightRest) = maybe (left, right) (\(_, a, b) -> (a, b)) (Text.commonPrefixes left right)
+  (leftMiddle, rightMiddle) = case Text.commonPrefixes (Text.reverse leftRest) (Text.reverse rightRest) of
+    Just (_, a, b) -> (Text.reverse a, Text.reverse b)
+    Nothing -> (leftRest, rightRest)
+
 {-| Order is priority: the first command an abbreviation prefixes wins. -}
 commandNames :: [Text]
 commandNames =
@@ -151,7 +176,7 @@ commandNames =
   , "tokens", "ast", "browse", "context", "edit", "env", "exit"
   , "clear", "undo", "save", "time", "history"
   , "show", "set", "unset"
-  , "list", "main", "script", "cd", "cmd", "def", "undef", "trust", "untrust"
+  , "list", "uses", "main", "script", "cd", "cmd", "def", "undef", "trust", "untrust"
   ]
 
 commandHelp :: [(Text, Text)]
@@ -176,6 +201,7 @@ commandHelp =
   , (":set +t", "print the type after each result; :unset +t stops")
   , (":set +s", "print how long each entry took; :unset +s stops")
   , (":set +trunc", "truncate large collections; :unset +trunc shows full")
+  , (":set", "show the settings and what they hold")
   , (":set prompt <text>", "change the prompt; continuation, editor and args are set the same way")
   , (":show <topic>", "bindings, declarations, imports, or settings")
   , (":doc <name>", "show a name's documentation and inferred type")
@@ -183,6 +209,7 @@ commandHelp =
   , (":tokens <text>", "show the token stream for one line")
   , (":ast <text>", "show the parsed structure of one line")
   , (":list [name|line]", "show the source of a declaration, or around a line")
+  , (":uses <name>", "list the lines of the file and the session that use a name")
   , (":main [args]", "run the program's main with these arguments")
   , (":script <file>", "read a file's lines as if they were typed here")
   , (":cmd <expr>", "evaluate a text and read its lines as if they were typed here")

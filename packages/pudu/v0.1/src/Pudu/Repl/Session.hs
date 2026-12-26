@@ -10,6 +10,7 @@ module Pudu.Repl.Session
   , emptySession
   , entryBuffer
   , insertStatement
+  , inspectBuffer
   , inspectContext
   , inspectDocs
   , inspectWorld
@@ -507,6 +508,12 @@ inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
 inspectSession session = do
   (resolution, _, diagnostics) <- inspectContext session
   pure (resolution, diagnostics)
+
+{-| The text the session stands for and what its names refer to. -}
+inspectBuffer :: Session -> IO (Text, Maybe Resolution)
+inspectBuffer session = do
+  (resolution, _, _) <- inspectContext session
+  pure (fst (renderBuffer session StatementEntry Text.empty), resolution)
 
 {-| Compile the session as it stands and return its resolution, module, and diagnostics. -}
 inspectContext :: Session -> IO (Maybe Resolution, Maybe Module, [Diagnostic])

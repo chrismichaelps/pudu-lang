@@ -38,6 +38,9 @@ The module is called by [[Pudu REPL]] for each colon entry.
 - Commands that read another source, such as `:script`, `:cmd` and `:` (repeat), enqueue lines through [[Repl Script]] and return; the loop reads them as entries.
 - `readNext` reports `stopped: more than 64 scripts were reading one another` when [[Repl Script]] refuses the lines, and the waiting lines are dropped.
 - An entry that ends the process ends only itself: the status it ended with is reported and the session continues.
+- `:uses <name>` prints the lines of the loaded file and of the entered text that read the name, from [[Repl Uses]]. Without a name it prints its usage. A name the session does not hold is reported as not in scope, and a name held but read nowhere is reported as `nothing uses 'name'`.
+- `:set` with no argument shows the settings, as `:show settings` does. `:unset` with no argument prints its usage and changes nothing.
+- An unknown command names the one command it is one slip from, when there is one (see [[Repl Command]]), and otherwise points at `:?`. The session is returned unchanged.
 - `:main` runs the program's `main` with the arguments given, or with the `args` setting when none are given. It awaits `main` when it answers a task.
 - `:save` reports how many statements were left out when the session declares its own `main`, which the saved module keeps. See [[Repl Save]].
 - `:def` keeps a function from `Str` to `Str` under a name that runs no command, whole or abbreviated. A name
@@ -51,7 +54,7 @@ The module is called by [[Pudu REPL]] for each colon entry.
 
 ### Linkage
 
-- **Requires:** [[Repl Context]], [[Repl Command]], [[Repl Script]], [[Repl Shell]], [[Repl Startup]], [[Repl Listing]], [[Repl Held]], [[Repl Options]], [[Repl Answer]], [[Repl Lookup]].
+- **Requires:** [[Repl Context]], [[Repl Command]], [[Repl Script]], [[Repl Shell]], [[Repl Startup]], [[Repl Listing]], [[Repl Held]], [[Repl Options]], [[Repl Answer]], [[Repl Lookup]], [[Repl Uses]].
 - **Consumed by:** [[Pudu REPL]].
 
 ## Algorithm
@@ -75,8 +78,9 @@ DEPTH 0.5 (MEDIUM). One table of handlers over the context; the value is in keep
 
 ## Grill Log
 
+- **Q:** Why does `:set` alone show the settings rather than print usage? **A:** The settings are what a bare `:set` asks about, and `:show settings` already prints them. _Rationale:_ one answer for the same question. _Rejected:_ a usage message, which the reader would have to answer by typing `:show settings`. `:unset` alone has no such answer, since clearing a setting needs its name.
 - **Q:** Why move dispatch out of the loop? **A:** The loop should only read and submit; the commands are many and change often. _Rationale:_ a loop that also holds every command grows with each new one, and the commands can then be tested without the terminal. _Rejected:_ keeping every command in the loop.
 
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Uses]]
