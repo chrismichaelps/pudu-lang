@@ -60,6 +60,10 @@ tags: [moc, module, stdlib]
 - [[Std Text Encoding]] — UTF-8, UTF-16, Windows-1252 and Latin-1 read and written, marks, strict and lossy decoding, guess.
 - [[Std Text Grapheme]] — text measured in columns and in the characters a reader sees, cut between those characters at a column count.
 - [[Std Text Grapheme Table]] — the generated character tables that [[Std Text Grapheme]] reads, version 16.0.0.
+- [[Std Text Normal]] — the four normal forms, case folding, and comparison of texts by both (#1386).
+- [[Std Text Normal Table]] — the generated normalization and case folding tables that [[Std Text Normal]] reads, version 16.0.0.
+- [[Std Text Normal]] — the four normal forms, case folding, and comparison of texts by both (#1386).
+- [[Std Text Normal Table]] — the generated normalization and case folding tables that [[Std Text Normal]] reads, version 16.0.0.
 
 - [[Std Random]] — deterministic generators and OS-backed secure bytes.
 - [[Std Order]] — equality, ordering, and hashing contracts.

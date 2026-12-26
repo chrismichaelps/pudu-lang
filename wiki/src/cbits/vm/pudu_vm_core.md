@@ -58,7 +58,7 @@ Resolved 2026-12-24, refs #1325.
 
 ## Text opcodes (#1360)
 
-The dispatch loop handles STR_OF (72), STR_SCALARS (73), ARENA_MARK (74), and ARENA_RESET (75). The generated-code path does not take them. See [[pudu-vm-text]] and [[Eval Vm Tagged Reclaim]].
+The dispatch loop handles STR_OF (72), STR_SCALARS (73), ARENA_MARK (74), and ARENA_RESET (75). The generated-code path does not take them. See [[pudu_vm_text]] and [[Eval Vm Tagged Reclaim]].
 
 ## Variant part read (opcode 76)
 
@@ -71,7 +71,7 @@ value is copied to an arena cell of its own, and the answer points at it. An all
 `MAP_INSERT`, `MAP_CONTAINS` and `MAP_REMOVE` pass the key by pointer, so a text key is read where it lies.
 
 STR_TO_INT (77) calls `pudu_val_whole` on the text. The tagged dispatch table covers opcodes 76 and 77 with the extended
-handler. See [[pudu-vm-text]].
+handler. See [[pudu_vm_text]].
 
 ## Nested place handlers
 
@@ -87,3 +87,54 @@ from two slots. A record keeps its length as its capacity, since a record does n
 Resolved 2026-12-25. Separation clears the marks in both copies, not only the copy: the original slot's items are still
 reached from the register that keeps the old storage, so a mark left there would let a write through one copy reach the
 other.
+
+## Joins to text (#1414)
+
+STR_CONCAT answers the right string as it is when the left string is empty, and otherwise calls `pudu_val_append`
+([[pudu_vm_text]]). The STR_PUT instructions (86 to 89) convert the scalar with `pudu_scalar_text` and call
+`pudu_val_append` on the text and the converted bytes. The dispatch table has an entry for every opcode up to 89, and
+the static assertion on its size is unchanged. See [[Eval Vm Tagged Text]].
+
+Resolved 2026-12-25, refs #1414.
+
+- **Q:** Why does the empty-left check sit in STR_CONCAT and not in the shared helper? **A:** The check returns the right
+  register as it is, which needs the register, and the helper writes a string into an output. The STR_PUT instructions
+  always write bytes, so they do not take that path.
+
+## Guarded copy (opcode 90, #1415)
+
+ARRAY_OWN (90) is handled in the extended group of the tagged engine. Its handler returns OK at once when the guard, the second
+operand, is nonzero. Otherwise it checks that the register is an array or a record, separates it with the routine ARRAY_COPY
+uses, and on success stores one in the guard. The dispatch table has an entry for every opcode up to 90, and its size is checked
+against the opcode count of 91. See [[Eval Vm Tagged Isa]].
+
+Resolved 2026-12-26, refs #1415.
+
+- **Q:** Why does a nonzero guard return before the kind check? **A:** The guard is set only after a separation of a checked
+  register, so the check has already passed for that register. Rejected: a copy at every write.
+
+## Single-instruction step and shared push (#1416)
+
+`pudu_vm_tagged_step(insn, slots, arena)` runs one instruction of a tagged region on the region's slots. Generated code
+calls it for each instruction it does not compile, and for an exit to the interpreter. It answers the status of the
+instruction as the dispatch loop would. ARRAY_PUSH and MAKE_RECORD are handled in the step itself, and every other
+instruction goes to the shared handler `pudu_tagged_extended`.
+
+`pudu_val_push` is the push used by both the dispatch loop (the ARRAY_PUSH label and the extended case) and the step. An
+array is extended in place when it lies in the arena, its length is at least 8, and the length is not a power of two.
+Otherwise the new storage is an arena block of 8 items, or of twice the length, and the items are copied into it.
+Failure answers out of memory, or a bad operation when the register is not an array.
+
+`pudu_vm_exec_tagged` now builds its arena from the buffer it was given before it calls the code. The arena is passed to
+`pudu_vm_jit_exec_tagged`, so the generated code and the step share one bump pointer. The generated code is run only
+when the planner accepts the region; a refused region runs in the dispatch loop, as before. See [[pudu_vm_jit]] and
+[[pudu_vm_jit_slots]].
+
+Resolved 2026-12-26, refs #1416.
+
+- **Q:** Why share `pudu_val_push` and not keep the push in each engine? **A:** The push had two copies, one in the dispatch
+  loop and one in the extended handler, and the generated code's slow path needs the same rule. One function keeps the
+  three paths to one growth rule.
+- **Q:** Why pass the arena to the code? **A:** The code's push and mark read the arena's used count and capacity directly, so
+  the arena has to be the same structure the step uses.
+

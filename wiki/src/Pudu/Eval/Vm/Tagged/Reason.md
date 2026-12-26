@@ -131,6 +131,18 @@ reason scan name the same calls (see [[Eval Vm Tagged Convert]]).
 expression. [[Eval Vm Tagged Aggregate]] uses it to tell whether a read starts from a name in the layout, and the
 assignment scan of this module uses it for the holder of each assignment.
 
+## Characters (#1413)
+
+A call to a function named `charFromCode` is not a fallback reason of its own. Only its argument is scanned. The check is
+by name, so it applies whatever the name is bound to. The method name `code` joins the lowered method names, so a
+`.code()` call is not a reason whatever its receiver is.
+
+## Characters (#1413)
+
+A call to a function named `charFromCode` is not a fallback reason of its own. Only its argument is scanned. The check is
+by name, so it applies whatever the name is bound to. The method name `code` joins the lowered method names, so a
+`.code()` call is not a reason whatever its receiver is; [[Eval Vm Tagged Aggregate]] lowers it only for a character.
+
 ## Returns and `?` in loops (#1406)
 
 A `return` is no longer a fallback reason of its own. `ReturnStatement answer` gives the reason of its answer expression,

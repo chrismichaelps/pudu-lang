@@ -122,6 +122,20 @@ Resolved 2026-12-25, refs #1358.
 
 A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.
 
+A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
+[[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
+in an inlined body is not inlined; it gets `Nothing` and falls back.
+
+A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
+[[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
+in an inlined body is not inlined; it gets `Nothing` and falls back.
+
+## Joins to text (#1414)
+
+A `+` whose left operand is a text is passed to `emitTextAfter` in [[Eval Vm Tagged Text]] before the general binary arm.
+The right operand is written after the left text, so a shown value is one STR_PUT instruction and a right-side join is
+written part by part. Any other `+` keeps the general arm.
+
 ## Variant parts
 
 - `value?` lowers through `emitTry` in [[Eval Vm Tagged Branch]], and a `let` with a pattern lowers through `emitLetPattern`. If either does not lower, the block is refused.

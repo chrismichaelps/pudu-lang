@@ -332,6 +332,8 @@ resource-lifetime audit, mirror review, and delivery split recorded in
 | `Std.Text.Case` | 7 | word splitting, and camel, Pascal, snake, kebab, constant and title joins |
 | `Std.Text.Encoding` | 8 | UTF-8, UTF-16, Windows-1252 and Latin-1 both ways, marks, strict and lossy decoding, guessing |
 | `Std.Text.Grapheme` | 4 | text measured in columns and in the characters a reader sees, and cut between those characters at a column count |
+| `Std.Text.Normal` | 6 | the four normal forms, case folding, and comparison of texts by both |
+| `Std.Text.Normal` | 6 | the four normal forms, case folding, and comparison of texts by both |
 | `Std.MessagePack` | 12 | shortest-form values, checked decoding with a depth limit, map fields, timestamp extensions |
 | `Std.Concurrent.Flight` | 7 | single flight: one run and one answer per key among concurrent callers, nothing kept |
 | `Std.Crypto` | 59 | SHA-2, SHA-3, BLAKE2b, HMAC, constant-time comparison, derivation, sealing, fresh key material |

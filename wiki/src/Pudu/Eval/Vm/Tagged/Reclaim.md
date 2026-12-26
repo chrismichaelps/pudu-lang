@@ -111,3 +111,14 @@ Resolved 2026-12-25.
 A write into the answer register of a loop that returns is harmless to reclaim, as a write into a register that is not
 a container is. The write is followed by a jump out of the loop, which goes past the turn's reset, so the answer is not
 given back before the loop finishes. `closeTurn` takes the answer register from the state's return destination.
+
+## Array own in the sharing set (#1415)
+
+ARRAY_OWN (90) is in the sharing set beside ARRAY_COPY (69). A turn that contains it is refused reclaim for the same reason as a
+turn that contains ARRAY_COPY: the instruction gives an array or record storage of its own, and the turn's memory may be the
+storage that the write reaches.
+
+Resolved 2026-12-26, refs #1415.
+
+- **Q:** Why list ARRAY_OWN with ARRAY_COPY? **A:** Both write an array or record in place, so a turn that contains either is
+  refused reclaim. The check reads the instructions of the body and does not read the guard.
