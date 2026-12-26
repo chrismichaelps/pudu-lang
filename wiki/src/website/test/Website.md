@@ -80,6 +80,7 @@ that the pudu's drawing is present in the news section.
 
 - **Q:** How many documentation pages are required? **A:** All 29 pages, in order, with the derives page seventeenth.
 - **Q:** Are the compact and full catalogues compared? **A:** Yes; ranked results from both must match.
+- **Q:** Why does a failed preparation answer `-1`? **A:** `pudu test` reads a positive answer as the number of checks that held, so any positive status would report a suite that checked nothing as passing.
 
 ## Referenced by
 

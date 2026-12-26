@@ -208,7 +208,7 @@ fn refusalReason(outcome: &Result[Play.Submission, Str]) -> Str {
 export fn main() -> Int {
   let examples = match Examples.load("website/playground/examples") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let limits = Play.defaultLimits()
   let small = Play.Limits{sourceBytes: 64, runMillis: 3000, outputBytes: 8}

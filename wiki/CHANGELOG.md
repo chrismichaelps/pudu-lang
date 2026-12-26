@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A website suite that cannot prepare its data fails (#1436)
+
+- The website suites answer `-1` when their data cannot be loaded. They answered `1`, which `pudu test` reads as one check held, so a suite that checked nothing was reported as passing. refs #1436
+
 ## Unreleased — Parts of a value are read by name (#1408)
 
 - `pair.first` and `pair.second` read the parts of a tuple, for any tuple long enough. A part is not a place, so assigning to it is `E3077`, and a missing part is `E3005`. The names are one table, [[Pudu Tuple Part]], read by the checker, the evaluator, the loop engine, the native lowering and completion. See [[Type Check Rule]] and [[Eval Operator Access]]. refs #1408
