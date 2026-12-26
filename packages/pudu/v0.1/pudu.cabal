@@ -794,6 +794,7 @@ library
     Pudu.Eval.Vm.Tagged.Arith
     Pudu.Eval.Vm.Tagged.Branch
     Pudu.Eval.Vm.Tagged.Call
+    Pudu.Eval.Vm.Tagged.Character
     Pudu.Eval.Vm.Tagged.Convert
     Pudu.Eval.Vm.Tagged.Emit
     Pudu.Eval.Vm.Tagged.Function

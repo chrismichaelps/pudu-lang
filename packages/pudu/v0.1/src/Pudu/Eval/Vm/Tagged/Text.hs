@@ -7,7 +7,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Eval.Env (Evaluator, lookupName)
 import Pudu.Eval.Value (Builtin (..), Value (..))
-import Pudu.Eval.Vm.Tagged.Isa (opStrOf, textBool, textSigned, textUnsigned)
+import Pudu.Eval.Vm.Tagged.Isa (opStrOf, textBool, textCharacter, textSigned, textUnsigned)
 import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), intSpec)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located)
@@ -19,8 +19,8 @@ shownNames :: Set Text
 shownNames = Set.fromList ["display", "show"]
 
 {-| `name(argument)` when `name` is still the built-in `display` or `show`.
-    The two write an integer and a Bool alike; only `display` leaves text as
-    it is. Every other kind is left to the evaluator. -}
+    The two write an integer and a Bool alike; only `display` leaves text and
+    a character as they are. Every other kind is left to the evaluator. -}
 emitShown :: Emitter -> Layout -> Span -> Text -> Located Expression -> TState -> Evaluator (Maybe Emitted)
 emitShown em layout sp name argument st = do
   found <- lookupName name
@@ -33,6 +33,7 @@ emitShown em layout sp name argument st = do
   shown keepsText emitted@(r, kind, st1) = case kind of
     KindStr | keepsText -> Just emitted
     KindBool -> written r textBool st1
+    KindChar | keepsText -> written r textCharacter st1
     KindInt intKind -> do
       spec <- intSpec intKind
       written r (if specSigned spec then textSigned else textUnsigned) st1

@@ -14,6 +14,22 @@
 /* The longest 64-bit integer: twenty digits, or nineteen and a sign. */
 #define PUDU_INT_TEXT_MAX 20U
 
+/* Writes a code point as UTF-8 ending at `at`, answering where it begins. A
+   word that is no character is written as the replacement character. */
+static inline size_t pudu_character_text(uint8_t *text, size_t at, uint32_t code) {
+  if (code > 0x10FFFFU || (code >= 0xD800U && code <= 0xDFFFU)) code = 0xFFFDU;
+  if (code < 0x80U) { text[--at] = (uint8_t)code; return at; }
+  uint32_t lead = 0x3FU, mark = 0x80U;
+  do {
+    text[--at] = (uint8_t)(0x80U | (code & 0x3FU));
+    code >>= 6;
+    lead >>= 1;
+    mark = 0x80U | (mark >> 1);
+  } while (code > lead);
+  text[--at] = (uint8_t)(mark | code);
+  return at;
+}
+
 static inline pudu_vm_fault_t pudu_val_text_of(pudu_arena_t *arena, int64_t word, uint16_t form, pudu_val_t *out) {
   uint8_t text[PUDU_INT_TEXT_MAX];
   size_t at = sizeof text;
@@ -22,6 +38,8 @@ static inline pudu_vm_fault_t pudu_val_text_of(pudu_arena_t *arena, int64_t word
     size_t n = word != 0 ? 4U : 5U;
     at -= n;
     memcpy(text + at, name, n);
+  } else if (form == PUDU_TEXT_CHARACTER) {
+    at = pudu_character_text(text, at, (uint32_t)word);
   } else {
     int negative = form == PUDU_TEXT_SIGNED && word < 0;
     uint64_t rest = negative ? 0U - (uint64_t)word : (uint64_t)word;

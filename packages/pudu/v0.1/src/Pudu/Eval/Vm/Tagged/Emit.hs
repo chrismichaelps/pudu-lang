@@ -19,6 +19,7 @@ import Pudu.Eval.Vm.Tagged.Aggregate
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
+import Pudu.Eval.Vm.Tagged.Character (charFromCodeName, emitCharFromCode)
 import Pudu.Eval.Vm.Tagged.Convert (emitConvert)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, isNested, joinKind)
@@ -122,6 +123,8 @@ emitExpr layout located@(Located sp expr) st = case expr of
   CallExpression (Located _ (NameExpression (fnName :| []))) args
     | [argument] <- args, Set.member fnName shownNames, not (Map.member fnName layout) ->
         emitShown emitter layout sp fnName argument st
+    | [argument] <- args, fnName == charFromCodeName, not (Map.member fnName layout) ->
+        emitCharFromCode emitter layout sp argument st
     | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout sp fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st
   TupleExpression items | not (null items) -> emitTuple emitter layout sp items st

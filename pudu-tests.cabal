@@ -251,6 +251,7 @@ test-suite pudu-test
     Pudu.Eval.CompoundAssignmentSpec
     Pudu.Eval.IntegerConversionSpec
     Pudu.Eval.MemberReadSpec
+    Pudu.Eval.CharacterLoopSpec
     Pudu.Eval.LateKindSpec
     Pudu.Eval.LoopReturnSpec
     Pudu.Eval.NestedWritesSpec

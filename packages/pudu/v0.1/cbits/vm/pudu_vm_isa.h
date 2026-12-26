@@ -172,7 +172,7 @@ typedef enum {
 } pudu_vm_opcode_t;
 
 /* What the word STR_OF writes stands for. */
-typedef enum { PUDU_TEXT_SIGNED = 0, PUDU_TEXT_UNSIGNED = 1, PUDU_TEXT_BOOL = 2 } pudu_text_form_t;
+typedef enum { PUDU_TEXT_SIGNED = 0, PUDU_TEXT_UNSIGNED = 1, PUDU_TEXT_BOOL = 2, PUDU_TEXT_CHARACTER = 3 } pudu_text_form_t;
 
 /* Range codes of CHECK_RANGE and WRAP, indexing pudu_range_table. */
 typedef enum {

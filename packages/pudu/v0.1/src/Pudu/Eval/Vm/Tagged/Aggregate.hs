@@ -147,6 +147,7 @@ emitMethodCall em layout sp target method args st = do
           _ -> Nothing
       (KindStr, "toInt", []) -> pure (alloc1 (KindOption platformInt) (\d -> tEmit Nothing opStrToInt d r 0) st1)
       (KindStr, "length", []) -> pure (measure opStrScalars r st1)
+      (KindChar, "code", []) -> pure (Just (r, platformInt, st1))
       (KindBytes, "length", []) -> pure (measure opStrLen r st1)
       (KindMap _ _, "size", []) -> pure (measure opMapSize r st1)
       (KindArray _, "isEmpty", []) -> pure (empty opArrayLen r st1)

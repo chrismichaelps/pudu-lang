@@ -16,7 +16,7 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
   , opArrayCopy, opArrayPop, opBytesAt, opStrConcat, opVariantEq
   , opStrOf, opStrScalars, opStrToInt, opArenaMark, opArenaReset
-  , textSigned, textUnsigned, textBool
+  , textSigned, textUnsigned, textBool, textCharacter
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
   , faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory
@@ -188,10 +188,11 @@ plainReads :: Map Word8 Word8
 plainReads = Map.fromList [(opViewItem, opArrayGet), (opKeepItem, opArrayGet), (opViewField, opGetField), (opKeepField, opGetField)]
 
 -- | What the word `opStrOf` writes stands for.
-textSigned, textUnsigned, textBool :: Word16
+textSigned, textUnsigned, textBool, textCharacter :: Word16
 textSigned = 0
 textUnsigned = 1
 textBool = 2
+textCharacter = 3
 
 -- | Instructions that may take memory from the region's arena.
 allocatingOps :: Set Word8
