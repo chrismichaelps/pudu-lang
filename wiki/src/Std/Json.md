@@ -17,6 +17,9 @@ Exports `Json`, `JsonError`, compact/pretty encoding, field/index/path lookup, t
 `foldLines(file, seed, step)` folds a JSON Lines file one value to a line, skipping blank lines, and
 answers `JsonLinesError`: `Unreadable(IoError)` or `Malformed(line, JsonError)` with the line counted
 from one.
+
+Addresses into a value are in [[Std Json Pointer]]; patches, merge patches and the difference between
+two values are in [[Std Json Patch]].
 ## Governance and algorithm
 `decode` first asks the runtime's `jsonDecode` ([[Eval Json]]), which reads the text's bytes in one
 pass and builds these same values. It answers only text it reads exactly as the reader below does and
@@ -123,4 +126,4 @@ Declares `export attribute json(Str)` and `export attribute default(Str)`.
 - **Q:** How is a default written? **A:** As JSON text; text that is not JSON is the string itself, so `@default("guest")` and `@default(0)` both work.
 
 ## Referenced by
-[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Json]]
+[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Json]] · [[Std Json Pointer]] · [[Std Json Patch]]

@@ -132,6 +132,35 @@ static int inspector_settles(pudu_buffer *commands, const char *wanted) {
 }
 #endif
 
+#ifdef __APPLE__
+#include <unistd.h>
+
+/* A notification only shows its text: a body written to leave its quotes and
+   make a file must make none within the time the notifier takes. */
+static int notification_is_text(pudu_buffer *commands) {
+  char marker[] = "/tmp/pudu-notification-XXXXXX", command[64], body[512];
+  int held = mkstemp(marker);
+  if (held < 0) return 0;
+  close(held);
+  unlink(marker);
+  snprintf(command, sizeof command, "touch %s", marker);
+  int length = snprintf(body, sizeof body, "\\\" & (do shell script (string id {%d", command[0]);
+  for (const char *at = command + 1; *at != 0; at++) length += snprintf(body + length, sizeof body - (size_t)length, ", %d", *at);
+  snprintf(body + length, sizeof body - (size_t)length, "})) --");
+  const char *notify[] = {"system", "notify", "harness", "Harness", body, "", "0"};
+  record(commands, notify, 7);
+  if (send_all(commands) != PUDU_WEBVIEW_DONE) return 0;
+  int made = 0;
+  for (int turn = 0; turn < 30 && !made; turn++) {
+    pudu_webview_pump(100);
+    usleep(100000);
+    made = access(marker, F_OK) == 0;
+  }
+  unlink(marker);
+  return !made;
+}
+#endif
+
 #ifdef __linux__
 #include <pthread.h>
 #include "pudu_webview_gtk.h"
@@ -507,6 +536,11 @@ int main(void) {
     authority_probe(&commands, "2", bridge_key, "pudu://app", 1) && wait_maximized(&commands, 0);
   printf("native-authority=%d\n", authority);
   if (!authority) return 1;
+#endif
+#ifdef __APPLE__
+  int plain = notification_is_text(&commands);
+  printf("notification-text=%d\n", plain);
+  if (!plain) return 1;
 #endif
   const char *close[] = {"window", "1", "close"};
   record(&commands, close, 3);

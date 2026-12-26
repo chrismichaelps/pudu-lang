@@ -39,8 +39,8 @@ module Pudu.Eval.Concurrent
   , rwLockDispose
   ) where
 
-import Control.Concurrent (ThreadId, forkIO, killThread, myThreadId, threadDelay)
-import Control.Exception (bracket, mask_)
+import Control.Concurrent (ThreadId, killThread, myThreadId, threadDelay)
+import Control.Exception (mask_)
 import Data.Int (Int64)
 import Control.Concurrent.MVar
   ( MVar
@@ -48,22 +48,22 @@ import Control.Concurrent.MVar
   , tryReadMVar
   )
 import Control.Concurrent.STM
-  ( STM
-  , TVar
+  ( TVar
   , atomically
   , newTVarIO
   , readTVar
-  , readTVarIO
   , retry
   , writeTVar
   )
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
-import Data.Sequence (Seq, ViewL (..), (|>))
-import qualified Data.Sequence as Seq
 import Data.Text (Text)
 import Pudu.Eval.Collection (shareCollection)
+import Pudu.Eval.Concurrent.Channel
+  (Channel, closeChannel, newChannel, pendingIn, receiveFrom, receiveFromWithin, sendTo)
+import Pudu.Eval.Concurrent.Mutex
+  (Mutex, closeMutex, disposeMutex, lockMutex, lockMutexWithin, newMutex, unlockMutex)
 import Pudu.Eval.Io (IoOutcome (..), trySynchronous)
 import Pudu.Eval.Value (Value)
 
@@ -77,28 +77,6 @@ import Pudu.Eval.Value (Value)
 data Running = Running
   { runningThread :: !ThreadId
   , runningOutcome :: !(MVar (Maybe Text))
-  }
-
-{-| @Eval.Concurrent.Channel — a queue with a bound.
-
-    Held in a `TVar` rather than an `MVar` because both ends have to wait on a
-    condition rather than on a value: a sender waits for room and a receiver
-    waits for an item, and neither can be expressed by taking a value out.
-
-    The bound is what makes a channel apply back-pressure. A queue that grew
-    without limit would let a fast producer turn a slow consumer into unbounded
-    memory, which is the failure a channel exists to prevent rather than to
-    postpone. -}
-data Channel = Channel
-  { channelItems :: !(TVar (Seq Value))
-  , channelLimit :: !Int
-  , channelClosed :: !(TVar Bool)
-  }
-
-data MutexState = Available | HeldBy !ThreadId | Closing !ThreadId | Retired
-
-newtype Mutex = Mutex
-  { mutexOwner :: TVar MutexState
   }
 
 data RwLockState = RwLockState
@@ -175,43 +153,20 @@ threadForget store token = mask_ $ do
         Just _ -> atomicModifyIORef' (threadTable store) $ \table ->
           (IntMap.delete token table, if IntMap.member token table then IoDone () else IoFailed "no such thread")
 
-{-| A channel holding at most the given count of items.
-
-    A bound of zero or less is taken as one rather than as none: a channel with
-    no room could never be sent to, and a caller writing zero meant the
-    smallest useful channel rather than one that deadlocks. -}
+{-| A channel holding at most the given count of items, and never fewer than one. -}
 channelNew :: ConcurrentStore -> Int -> IO Int
 channelNew store limit = do
-  items <- newTVarIO Seq.empty
-  closed <- newTVarIO False
+  channel <- newChannel limit
   token <- freshToken store
-  let channel =
-        Channel
-          { channelItems = items
-          , channelLimit = if limit < 1 then 1 else limit
-          , channelClosed = closed
-          }
   atomicModifyIORef' (channelTable store) (\table -> (IntMap.insert token channel table, ()))
   pure token
 
 {-| Put an item in, waiting while the channel is full.
 
-    Sending to a closed channel is refused rather than ignored. A sender whose
-    items were being dropped would have no way to find out, and a producer that
-    kept producing into nothing is exactly the failure worth reporting. -}
+    Sending to a closed channel is refused rather than ignored, so a producer
+    learns that nothing will read what it sends. -}
 channelSend :: ConcurrentStore -> Int -> Value -> IO (IoOutcome ())
-channelSend store token value = withChannel store token $ \channel ->
-  atomically $ do
-    closed <- readTVar (channelClosed channel)
-    if closed
-      then pure (IoFailed "the channel is closed")
-      else do
-        items <- readTVar (channelItems channel)
-        if length items >= channelLimit channel
-          then retry
-          else do
-            writeTVar (channelItems channel) (items |> value)
-            pure (IoDone ())
+channelSend store token value = withChannel store token (`sendTo` value)
 
 {-| Take the next item, waiting while the channel is empty.
 
@@ -219,8 +174,7 @@ channelSend store token value = withChannel store token $ \channel ->
     receiver's loop. A closed channel still hands out what it already holds:
     closing says no more will arrive, not that what arrived is discarded. -}
 channelReceive :: ConcurrentStore -> Int -> IO (IoOutcome (Maybe Value))
-channelReceive store token = withChannel store token $ \channel ->
-  IoDone <$> atomically (pollChannel channel >>= maybe retry pure)
+channelReceive store token = withChannel store token (fmap IoDone . receiveFrom)
 
 {-| Expiry and dequeue share one atomic decision; a timeout never consumes an item. -}
 channelReceiveWithin :: ConcurrentStore -> Integer -> Integer -> IO (IoOutcome (Maybe (Maybe Value)))
@@ -228,53 +182,15 @@ channelReceiveWithin store token millis
   | millis < 0 || millis > toInteger (maxBound :: Int) `div` 1000 =
       pure (IoFailed "invalid channel wait")
   | token < 1 || token > toInteger (maxBound :: Int) = pure (IoFailed "no such channel")
-  | otherwise = withChannel store (fromInteger token) $ \channel -> do
-      IoDone <$> waitWithin millis (pollChannel channel)
-
--- Admission and expiry share a transaction; only contended positive waits own timers.
-waitWithin :: Integer -> STM (Maybe a) -> IO (Maybe a)
-waitWithin millis probe = do
-  ready <- atomically probe
-  case ready of
-    Just _ -> pure ready
-    Nothing | millis == 0 -> pure Nothing
-    Nothing -> do
-      expired <- newTVarIO False
-      let timer = delay (millis * 1000) >> atomically (writeTVar expired True)
-      bracket (forkIO timer) killThread (\_ -> atomically $ do
-        available <- probe
-        case available of
-          Just _ -> pure available
-          Nothing -> do
-            elapsed <- readTVar expired
-            if elapsed then pure Nothing else retry)
- where
-  delay remaining
-    | remaining <= 0 = pure ()
-    | otherwise = do
-        let chunk = min remaining (toInteger (maxBound :: Int))
-        threadDelay (fromInteger chunk)
-        delay (remaining - chunk)
-
-pollChannel :: Channel -> STM (Maybe (Maybe Value))
-pollChannel channel = do
-  items <- readTVar (channelItems channel)
-  case Seq.viewl items of
-    first :< rest -> writeTVar (channelItems channel) rest >> pure (Just (Just first))
-    EmptyL -> do
-      closed <- readTVar (channelClosed channel)
-      pure (if closed then Just Nothing else Nothing)
+  | otherwise = withChannel store (fromInteger token) (fmap IoDone . receiveFromWithin millis)
 
 {-| How many items are waiting. -}
 channelPending :: ConcurrentStore -> Int -> IO (IoOutcome Int)
-channelPending store token = withChannel store token $ \channel ->
-  IoDone . length <$> readTVarIO (channelItems channel)
+channelPending store token = withChannel store token (fmap IoDone . pendingIn)
 
 {-| Say that nothing more will be sent. -}
 channelClose :: ConcurrentStore -> Int -> IO (IoOutcome ())
-channelClose store token = withChannel store token $ \channel -> do
-  atomically (writeTVar (channelClosed channel) True)
-  pure (IoDone ())
+channelClose store token = withChannel store token (fmap IoDone . closeChannel)
 
 withChannel :: ConcurrentStore -> Int -> (Channel -> IO (IoOutcome a)) -> IO (IoOutcome a)
 withChannel store token action = do
@@ -286,101 +202,49 @@ withChannel store token action = do
 {-| A lock, held by at most one thread at a time. -}
 mutexNew :: ConcurrentStore -> IO Int
 mutexNew store = do
-  lock <- Mutex <$> newTVarIO Available
+  lock <- newMutex
   token <- freshToken store
   atomicModifyIORef' (mutexTable store) (\table -> (IntMap.insert token lock table, ()))
   pure token
 
 {-| Take a lock, waiting until it is free. -}
 mutexLock :: ConcurrentStore -> Int -> IO (IoOutcome ())
-mutexLock store token = withMutex store token $ \lock -> do
-  owner <- myThreadId
-  atomically (pollMutex lock owner >>= maybe retry pure)
+mutexLock store token = withMutex store token lockMutex
 
 {-| Expiry leaves the existing owner intact and never grants a permit. -}
 mutexLockWithin :: ConcurrentStore -> Integer -> Integer -> IO (IoOutcome Bool)
 mutexLockWithin store token millis
   | millis < 0 || millis > 3600000 = pure (IoFailed "invalid mutex wait")
   | token < 1 || token > toInteger (maxBound :: Int) = pure (IoFailed "no such lock")
-  | otherwise = withMutex store (fromInteger token) $ \lock -> do
-      owner <- myThreadId
-      outcome <- waitWithin millis (pollMutex lock owner)
-      pure $ case outcome of
-        Nothing -> IoDone False
-        Just held -> True <$ held
+  | otherwise = withMutex store (fromInteger token) (lockMutexWithin millis)
 
-pollMutex :: Mutex -> ThreadId -> STM (Maybe (IoOutcome ()))
-pollMutex lock owner = do
-  heldBy <- readTVar (mutexOwner lock)
-  case heldBy of
-    Available -> writeTVar (mutexOwner lock) (HeldBy owner) >> pure (Just (IoDone ()))
-    HeldBy current
-      | current == owner -> pure (Just (IoFailed "the lock is already owned by this thread"))
-      | otherwise -> pure Nothing
-    Closing _ -> pure (Just (IoFailed "no such lock"))
-    Retired -> pure (Just (IoFailed "no such lock"))
-
-{-| Release a lock only from the thread that acquired it.
-
-    An ownerless permit would let a double release admit two callers into the
-    critical section. Reporting foreign and repeated releases keeps mutual
-    exclusion intact and exposes the caller's ownership error. -}
+{-| Release a lock only from the thread that acquired it. -}
 mutexUnlock :: ConcurrentStore -> Int -> IO (IoOutcome ())
 mutexUnlock store token = mask_ $ withMutex store token $ \lock -> do
-  owner <- myThreadId
-  outcome <- atomically $ do
-    heldBy <- readTVar (mutexOwner lock)
-    case heldBy of
-      Available -> pure (IoFailed "the lock is not held")
-      Retired -> pure (IoFailed "no such lock")
-      HeldBy current
-        | current == owner -> writeTVar (mutexOwner lock) Available >> pure (IoDone False)
-        | otherwise -> pure (IoFailed "the lock is owned by another thread")
-      Closing current
-        | current == owner -> writeTVar (mutexOwner lock) Retired >> pure (IoDone True)
-        | otherwise -> pure (IoFailed "the lock is owned by another thread")
-  case outcome of
-    IoDone True -> atomicModifyIORef' (mutexTable store) (\table -> (IntMap.delete token table, IoDone ()))
-    IoDone False -> pure (IoDone ())
-    IoFailed problem -> pure (IoFailed problem)
+  released <- unlockMutex lock
+  case released of
+    IoDone True -> forgetMutex store token
+    _ -> pure (() <$ released)
 
 {-| Retire before removal so admitted waiters observe disposal. -}
 mutexDispose :: ConcurrentStore -> Int -> IO (IoOutcome ())
-mutexDispose store token = mask_ $ withMutex store token $ \lock -> do
-  outcome <- atomically $ do
-    state <- readTVar (mutexOwner lock)
-    case state of
-      Available -> writeTVar (mutexOwner lock) Retired >> pure (IoDone ())
-      HeldBy _ -> pure (IoFailed "the lock is still held")
-      Closing _ -> pure (IoFailed "the lock is still held")
-      Retired -> pure (IoFailed "no such lock")
-  case outcome of
-    IoDone () -> atomicModifyIORef' (mutexTable store) (\table -> (IntMap.delete token table, IoDone ()))
-    IoFailed problem -> pure (IoFailed problem)
+mutexDispose store token = mask_ $ withMutex store token $ \lock ->
+  disposeMutex lock >>= forgottenWhenDone store token
 
 {-| Close admission before joining an owner; its release also retires after closer interruption. -}
 mutexClose :: ConcurrentStore -> Integer -> IO (IoOutcome ())
 mutexClose store token
   | token < 1 || token > toInteger (maxBound :: Int) = pure (IoFailed "no such lock")
-  | otherwise = mask_ $ withMutex store (fromInteger token) $ \lock -> do
-      owner <- myThreadId
-      claimed <- atomically $ do
-        state <- readTVar (mutexOwner lock)
-        case state of
-          Available -> writeTVar (mutexOwner lock) Retired >> pure (IoDone False)
-          HeldBy current
-            | current == owner -> pure (IoFailed "cannot close a lock owned by this thread")
-            | otherwise -> writeTVar (mutexOwner lock) (Closing current) >> pure (IoDone True)
-          Closing _ -> pure (IoFailed "no such lock")
-          Retired -> pure (IoFailed "no such lock")
-      case claimed of
-        IoFailed problem -> pure (IoFailed problem)
-        IoDone waiting -> do
-          if waiting then atomically $ do
-            state <- readTVar (mutexOwner lock)
-            case state of { Retired -> pure (); _ -> retry }
-          else pure ()
-          atomicModifyIORef' (mutexTable store) (\table -> (IntMap.delete (fromInteger token) table, IoDone ()))
+  | otherwise = mask_ $ withMutex store (fromInteger token) $ \lock ->
+      closeMutex lock >>= forgottenWhenDone store (fromInteger token)
+
+forgottenWhenDone :: ConcurrentStore -> Int -> IoOutcome () -> IO (IoOutcome ())
+forgottenWhenDone store token outcome = case outcome of
+  IoDone () -> forgetMutex store token
+  IoFailed _ -> pure outcome
+
+forgetMutex :: ConcurrentStore -> Int -> IO (IoOutcome ())
+forgetMutex store token = atomicModifyIORef' (mutexTable store) (\table -> (IntMap.delete token table, IoDone ()))
 
 withMutex :: ConcurrentStore -> Int -> (Mutex -> IO (IoOutcome a)) -> IO (IoOutcome a)
 withMutex store token action = do

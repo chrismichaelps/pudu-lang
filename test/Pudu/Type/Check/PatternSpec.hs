@@ -2,6 +2,7 @@
 module Pudu.Type.Check.PatternSpec
   ( patternProperties
   , testExhaustiveness
+  , testUnsettledCoverage
   , testTupleCoverage
   , testSequenceCoverage
   , testNestedConstructorNamespaces
@@ -26,6 +27,7 @@ patternProperties :: [(String, IO Property)]
 patternProperties =
   [ ("a match reads through a borrow", testMatchThroughBorrow)
   , ("matches are checked for coverage and reachability", testExhaustiveness)
+  , ("a match on a literal without a written type is checked for coverage", testUnsettledCoverage)
   , ("tuple coverage retains correlated Option combinations", testTupleCoverage)
   , ("array coverage follows the lengths sequence patterns name", testSequenceCoverage)
   , ("nested coverage follows canonical constructor owners", testNestedConstructorNamespaces)
@@ -67,6 +69,43 @@ testAlternativeBindings = do
   program kind pattern' result =
     [ "module M", "fn run(value: " <> kind <> ") -> Int {"
     , "  match value { case " <> pattern' <> " => " <> result <> " case _ => 0 }", "}" ]
+
+testUnsettledCoverage :: IO Property
+testUnsettledCoverage = do
+  integer <- run "70" ["case 1 => 0", "case 2 => 5"]
+  float <- run "0.5" ["case 0.0 => 0", "case 1.0 => 5"]
+  range <- run "70" ["case 0..=11 => 0"]
+  alternative <- run "70" ["case 1 | 2..=5 => 0"]
+  guarded <- run "70" ["case n if n > 10 => 0"]
+  pair <- run "(70, 1)" ["case (1, _) => 0", "case (_, 1) => 5"]
+  answered <- codes
+    [ "module M", "fn run() -> Int {", "  let subject = 70"
+    , "  match subject { case 1 => 0 }", "}" ]
+  wildcard <- run "70" ["case 1 => 0", "case _ => 5"]
+  binding <- run "70" ["case 1 => 0", "case n => 5"]
+  misspelled <- run "70" ["case Missing(n) => 0"]
+  let source = Text.unlines (program "70" ["case 1 => 0"])
+  diagnostic <- compile source
+  pure $ conjoin
+    [ counterexample "integer literals leave values" (integer === ["E5001"])
+    , counterexample "float literals leave values" (float === ["E5001"])
+    , counterexample "a range leaves values" (range === ["E5001"])
+    , counterexample "alternatives leave values" (alternative === ["E5001"])
+    , counterexample "a guarded binding does not cover" (guarded === ["E5001"])
+    , counterexample "a pair of literals leaves values" (pair === ["E5001"])
+    , counterexample "a match checked against a type is covered too" (answered === ["E5001"])
+    , counterexample "a wildcard covers the rest" (wildcard === [])
+    , counterexample "a binding covers the rest" (binding === [])
+    , counterexample "an unknown constructor is reported once" (misspelled === ["E2010"])
+    , diagnosticContract source "match subject" "E5001"
+        "match does not cover every value"
+        (Just "add a wildcard case for the values the arms do not name") diagnostic
+    ]
+ where
+  run subject arms = codes (program subject arms)
+  program subject arms =
+    [ "module M", "fn run() -> Int {", "  let subject = " <> subject
+    , "  let answer = match subject {" ] <> arms <> ["  }", "  answer", "}"]
 
 testExhaustiveness :: IO Property
 testExhaustiveness = do

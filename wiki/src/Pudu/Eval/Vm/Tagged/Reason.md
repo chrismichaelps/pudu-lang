@@ -86,9 +86,13 @@ Resolved 2026-12-14, refs #1212.
 
 The lowered array methods list `first` and `last` as well as `at`, so a fallback that names an array read names the same methods the lowering accepts (#1408).
 
+## Float functions (#1418)
+
+A call to a lowered name is not named as a fallback reason, and only its arguments are scanned. The lowered names are the built-in constructors, `charFromCode`, every float kernel except the fused multiply-add, and every numeric method except `IntPow`, `IntToTextRadix` and `FloatToTextFixed`. See [[Eval Vm Tagged Numeric]].
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]] · [[Eval Vm Tagged Numeric]]
 
 ## Resolved Grill Log (#1216)
 
@@ -130,6 +134,18 @@ reason scan name the same calls (see [[Eval Vm Tagged Convert]]).
 `rootName` is exported. It returns the name at the root of a chain of field and element steps, and `Nothing` for any other
 expression. [[Eval Vm Tagged Aggregate]] uses it to tell whether a read starts from a name in the layout, and the
 assignment scan of this module uses it for the holder of each assignment.
+
+## Characters (#1413)
+
+A call to a function named `charFromCode` is not a fallback reason of its own. Only its argument is scanned. The check is
+by name, so it applies whatever the name is bound to. The method name `code` joins the lowered method names, so a
+`.code()` call is not a reason whatever its receiver is.
+
+## Characters (#1413)
+
+A call to a function named `charFromCode` is not a fallback reason of its own. Only its argument is scanned. The check is
+by name, so it applies whatever the name is bound to. The method name `code` joins the lowered method names, so a
+`.code()` call is not a reason whatever its receiver is; [[Eval Vm Tagged Aggregate]] lowers it only for a character.
 
 ## Returns and `?` in loops (#1406)
 

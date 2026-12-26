@@ -35,7 +35,9 @@ import Pudu.Type.Check.ControlFlowSpec
 import Pudu.Type.Check.NeverSpec (neverProperties)
 import Pudu.Type.Check.PatternSpec
   ( testNestedConstructorNamespaces
+  , testSequenceCoverage
   , testTupleCoverage
+  , testUnsettledCoverage
   , testExhaustiveness
   , testMatchThroughBorrow
   , testAlternativeBindings
@@ -90,6 +92,8 @@ typeProperties :: [(String, IO Property)]
 typeProperties =
   [ ("nested constructor coverage follows canonical module identities", testNestedConstructorNamespaces)
   , ("alternative patterns share names at one compatible type", testAlternativeBindings)
+  , ("a match on a literal without a written type is checked for coverage", testUnsettledCoverage)
+  , ("array coverage follows the lengths sequence patterns name", testSequenceCoverage)
   , ("tuple coverage retains correlated Option combinations", testTupleCoverage)
   , ("a generic alias stands for what it names", testGenericAliases)
   , ("a trait bound is satisfied by any implementation in the program", testGlobalImpls)

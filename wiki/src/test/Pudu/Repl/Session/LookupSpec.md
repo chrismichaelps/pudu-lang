@@ -26,6 +26,8 @@ spec answers through [[Repl Answer]]'s `answerNamed` with the [[Repl Lookup]] fu
 - a declaration in the session shadows a provided name in the documentation answer
 - the implementations listed for a provided type carry only the markers the compiler grants it, and an
   implementation from a loaded module is listed with the module it comes from
+- `usesOf` lists each line that reads a name, in the loaded file and in the entered text, and a name local to one
+  function is not listed; a name that is in scope and read nowhere gives an empty list, and a name the session does not hold gives `Nothing`
 
 Exports `lookupProperties`, a list of named properties the spec runner checks.
 
@@ -41,4 +43,4 @@ Exports `lookupProperties`, a list of named properties the spec runner checks.
 
 ## Referenced by
 
-[[src/test/_MOC]] · [[Repl Lookup]] · [[Repl Answer]]
+[[src/test/_MOC]] · [[Repl Lookup]] · [[Repl Answer]] · [[Repl Uses]]

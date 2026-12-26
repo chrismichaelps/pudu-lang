@@ -186,6 +186,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.Eval.DataSpec
     Pudu.Compiler.Program.Eval.LibrarySpec
     Pudu.Compiler.Program.Eval.CompiledSpec
+    Pudu.Compiler.Program.Eval.JsonChangeSpec
     Pudu.Compiler.Program.Eval.ProtocolSpec
     Pudu.Compiler.Program.Eval.ServiceSpec
     Pudu.Compiler.Program.Eval.RuntimeSpec
@@ -243,14 +244,22 @@ test-suite pudu-test
     Pudu.Eval.TextViewSpec
     Pudu.Eval.EnginePauseSpec
     Pudu.Eval.BodyScopeSpec
+    Pudu.Eval.FunctionValueSpec
     Pudu.Eval.VmCoverageSpec
     Pudu.Eval.VmResidencySpec
+    Pudu.Eval.WaitingLineSpec
     Pudu.Eval.WholeSlotSpec
     Pudu.Eval.MapValuesSpec
     Pudu.Eval.NestedValuesSpec
     Pudu.Eval.CompoundAssignmentSpec
     Pudu.Eval.IntegerConversionSpec
     Pudu.Eval.MemberReadSpec
+    Pudu.Eval.CharacterLoopSpec
+    Pudu.Eval.LateKindSpec
+    Pudu.Eval.FloatFunctionSpec
+    Pudu.Eval.MachineCodeSpec
+    Pudu.Eval.SharedArraySpec
+    Pudu.Eval.LoopMemorySpec
     Pudu.Eval.LoopReturnSpec
     Pudu.Eval.NestedWritesSpec
     Pudu.Eval.VariantValuesSpec

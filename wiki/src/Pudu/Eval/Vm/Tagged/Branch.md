@@ -100,3 +100,25 @@ Resolved 2026-12-25.
 A pattern part read out of a record field or a tuple item is read with `keptField`, from [[Eval Vm Tagged State]]. A part
 that shares storage is read with KEEP_FIELD, which clears the mark on its slot, and any other part is read with GET_FIELD.
 A record pattern takes its field positions from the record kind, and the tuple pattern takes its items in order.
+
+## Left-out branches (#1411)
+
+- `orLeftOut layout entered value` keeps a branch's value when its kind is nested. Otherwise the branch is left out: the answer is register 0 with kind `KindPending`, and the state is the one `skipPart` gives.
+- `emitIfValue` applies it to the then arm and to the else arm. `emitMatchValue'` applies it to each arm value. The joined kind of an `if` or a `match` value must be nested, as the branch values are.
+- The other branch then supplies the kind, so the loop is lowered again with it.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why leave out a branch rather than refuse the `if` or `match`? **A:** A refusal keeps the whole loop on the evaluator, including turns that fill the array the branch reads. Leaving the branch out lets the other arm show the kind, and the loop is lowered again with it.
+
+## Named part reads (#1416)
+
+A part of a matched variant or of a record or tuple that a branch reads into its own register is named by the kind of the
+part (`kinds !! at`) through `tNaming`. The same holds for the kept part of a variant in `emitTry`. The instruction then
+says whether the part is one scalar word or a float, as [[Eval Vm Tagged Isa]] describes. The held read is a GET_PAYLOAD
+or a GET_VARIANT_FIELD.
+
+Resolved 2026-12-26, refs #1416.
+
+- **Q:** Why name the held part in the branch and not in the aggregate module? **A:** The branch knows which part it
+  reads and its kind at that point, so the name is added where the read is emitted.

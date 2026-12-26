@@ -91,7 +91,9 @@ Print the banner, optionally load a file, then loop: read a line, continue it wh
 - End of input at the prompt or inside a continuation leaves cleanly rather than hanging or discarding the session without a word.
 - `:load` on a file with errors reports them and keeps the previous context, so a broken edit never empties a working session.
 - `:edit` launches `$VISUAL` or `$EDITOR` on the loaded file or target path, and automatically reloads on successful exit.
-- Inspection commands without arguments (`:info`, `:kind`, `:instances`, `:type`, `:tokens`, `:ast`, `:doc`, `:search`) report their own contextual usage rather than falling back to generic placeholders.
+- Inspection commands without arguments (`:info`, `:kind`, `:instances`, `:type`, `:tokens`, `:ast`, `:doc`, `:search`, `:uses`) report their own contextual usage rather than falling back to generic placeholders.
+- `:uses <name>` lists the lines of the loaded file and of the entered text that read a name. See [[Repl Uses]].
+- `:set` with no argument shows the settings, and `:unset` with none prints its usage.
 - An unknown command names itself and points at `:?`.
 
 ## Depth

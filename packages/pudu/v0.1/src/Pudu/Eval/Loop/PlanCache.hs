@@ -4,7 +4,7 @@
     other planners keep only their refusals: a refusal kept too long costs
     speed, never an answer. The cache belongs to one run: a different run
     replaces it. -}
-module Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused) where
+module Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, refusedAlready, unlessRefused) where
 
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.Map.Strict as Map
@@ -73,20 +73,27 @@ ofRun run current = case current of
   Just (owner, plans) | owner == run -> plans
   _ -> Plans Map.empty Map.empty
 
--- | `plan`'s answer, skipped as `Nothing` once it has refused `body` as often as its planner allows in this run.
-unlessRefused :: Planner -> Span -> Evaluator (Maybe a) -> Evaluator (Maybe a)
-unlessRefused planner body (Evaluator plan) = Evaluator $ \env -> case envVmRun env of
-  Nothing -> plan env
+-- | Whether `planner` has refused `body` as often as it allows in this run.
+refusedAlready :: Planner -> Span -> Evaluator Bool
+refusedAlready planner body = Evaluator $ \env -> case envVmRun env of
+  Nothing -> pure (Done False env)
   Just run -> do
-    let key = (planner, body, envDepth env >= callLimit)
     held <- readIORef store
-    if Map.findWithDefault 0 key (refusals (ofRun run held)) >= Map.findWithDefault 1 planner refusalsKept
-      then pure (Done Nothing env)
-      else do
-        made <- plan env
-        case made of
-          Done Nothing _ ->
-            atomicModifyIORef' store $ \current ->
-              let plans = ofRun run current in (Just (run, plans{refusals = Map.insertWith (+) key 1 (refusals plans)}), ())
-          _ -> pure ()
-        pure made
+    let count = Map.findWithDefault 0 (planner, body, envDepth env >= callLimit) (refusals (ofRun run held))
+    pure (Done (count >= Map.findWithDefault 1 planner refusalsKept) env)
+
+-- | `plan`'s answer, skipped as `Nothing` once `refusedAlready`.
+unlessRefused :: Planner -> Span -> Evaluator (Maybe a) -> Evaluator (Maybe a)
+unlessRefused planner body (Evaluator plan) = refusedAlready planner body >>= \refused ->
+  if refused then pure Nothing else Evaluator $ \env -> case envVmRun env of
+    Nothing -> plan env
+    Just run -> do
+      made <- plan env
+      case made of
+        Done Nothing _ ->
+          atomicModifyIORef' store $ \current ->
+            let plans = ofRun run current
+                key = (planner, body, envDepth env >= callLimit)
+             in (Just (run, plans{refusals = Map.insertWith (+) key 1 (refusals plans)}), ())
+        _ -> pure ()
+      pure made

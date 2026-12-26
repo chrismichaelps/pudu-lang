@@ -5,10 +5,10 @@
     run. -}
 module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 
+import Control.Applicative ((<|>))
 import Data.Char (ord)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
 import Data.Text (Text)
 import GHC.Float (castDoubleToWord64)
 import Pudu.Eval.Env (Evaluator, integerKindAt, lookupName)
@@ -17,16 +17,18 @@ import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Tagged.Aggregate
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
-import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
+import Pudu.Eval.Vm.Tagged.Call (emitCallInto, emitInlinedCall, emitSelfCall)
+import Pudu.Eval.Vm.Tagged.Character (charFromCodeName, emitCharFromCode)
 import Pudu.Eval.Vm.Tagged.Convert (emitConvert)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, isNested, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
+import Pudu.Eval.Vm.Tagged.Numeric (emitKernel, kernelNamed)
 import Pudu.Eval.Vm.Tagged.Path (emitPathAssign, emitPathGrow, isDeep)
 import Pudu.Eval.Vm.Tagged.Reason (convertName, convertedTo)
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
-import Pudu.Eval.Vm.Tagged.Text (emitShown, shownNames)
+import Pudu.Eval.Vm.Tagged.Text (emitShown, emitTextAfter, isShownText)
 import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -84,7 +86,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
       | otherwise -> do
           found <- lookupName nm
           case found of
-            Just (SumValue owner label []) -> emitVariant emitter layout sp owner label [] st
+            Just variant@(SumValue owner label []) -> emitVariant emitter layout sp owner label [] (relying (Held nm variant) st)
             Just value | tScoped st -> pure $ do
               (c, kind) <- scalarConst value
               constant c kind (relying (Held nm value) st)
@@ -119,8 +121,12 @@ emitExpr layout located@(Located sp expr) st = case expr of
     | Just self <- tSelf st, selfName self == fnName, not (Map.member fnName layout) ->
         emitSelfCall emitter layout sp self args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
-    | [argument] <- args, Set.member fnName shownNames, not (Map.member fnName layout) ->
+    | [argument] <- args, isShownText layout fnName ->
         emitShown emitter layout sp fnName argument st
+    | [argument] <- args, fnName == charFromCodeName, not (Map.member fnName layout) ->
+        emitCharFromCode emitter layout sp argument st
+    | Just kernel <- kernelNamed fnName, not (Map.member fnName layout) ->
+        emitKernel emitter layout sp fnName kernel args st
     | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout sp fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st
   TupleExpression items | not (null items) -> emitTuple emitter layout sp items st
@@ -140,6 +146,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
     lhs <- (>>= holdAcross [r]) <$> emitExpr layout l st
     case lhs of
       Nothing -> pure Nothing
+      Just (rL, KindStr, st1) | op == "+" -> emitTextAfter emitter layout sp rL r st1
       Just (rL, kL, st1) -> do
         rhs <- emitExpr layout r st1
         pure $ case rhs of
@@ -158,9 +165,10 @@ emitExpr layout located@(Located sp expr) st = case expr of
         Just (rDst, st2) -> do
           let st3 = tEmit Nothing opMov rDst rL 0 st2
               jumpPc = tPc st3
-          rhs <- emitExpr layout r (tEmit Nothing jumpOp 0 rL 0 st3)
+              entered = tEmit Nothing jumpOp 0 rL 0 st3
+          rhs <- emitExpr layout r entered
           pure $ do
-            (rR, KindBool, st4) <- rhs
+            (rR, KindBool, st4) <- rhs <|> (rL, KindBool,) <$> skipPart layout entered
             let st5 = tEmit Nothing opMov rDst rR 0 st4
             pure (rDst, KindBool, tPatchJump jumpPc jumpOp rL (tPc st5) st5)
       _ -> pure Nothing
@@ -178,21 +186,25 @@ emitBlock :: Layout -> Located Block -> TState -> Evaluator (Maybe (Layout, TSta
 emitBlock layout (Located _ (Block stmts mRes)) st = do
   done <- go layout st stmts
   case (done, mRes) of
-    (Just (lay1, st1), Just e) -> fmap (lay1,) <$> emitStmt lay1 e st1
+    (Just (lay1, st1), Just e) -> do
+      ended <- emitStmt lay1 e st1
+      pure (fmap (lay1,) (ended <|> skipPart lay1 st1))
     _ -> pure done
  where
   go lay cur [] = pure (Just (lay, cur))
-  go lay cur (Located _ stmt : rest) = case stmt of
+  -- What follows a statement left out reads what it would have made.
+  go lay cur (stmt : rest) = one lay cur stmt >>= maybe (pure ((lay,) <$> skipPart lay cur)) (\(lay1, st1) -> go lay1 st1 rest)
+  one lay cur (Located _ stmt) = case stmt of
     ExpressionStatement e -> do
       stepped <- emitStmt lay e cur
-      maybe (pure Nothing) (\st1 -> go lay st1 rest) stepped
+      pure ((lay,) <$> stepped)
     BreakStatement Nothing Nothing | tAllowCtrl cur ->
-      go lay (jumpOut (\st1 pc -> st1{tBreaks = pc : tBreaks st1}) cur) rest
+      stepTo lay (jumpOut (\st1 pc -> st1{tBreaks = pc : tBreaks st1}) cur)
     ContinueStatement Nothing | tAllowCtrl cur ->
-      go lay (jumpOut (\st1 pc -> st1{tContinues = pc : tContinues st1}) cur) rest
+      stepTo lay (jumpOut (\st1 pc -> st1{tContinues = pc : tContinues st1}) cur)
     -- Only the loop itself: a called body that answers nothing is not lowered.
     ReturnStatement Nothing | null (tWithin cur), Nothing <- tSelf cur, Just (_, Nothing) <- tReturnDst cur ->
-      go lay (jumpOut (\st1 pc -> st1{tReturnJumps = pc : tReturnJumps st1}) cur) rest
+      stepTo lay (jumpOut (\st1 pc -> st1{tReturnJumps = pc : tReturnJumps st1}) cur)
     ReturnStatement (Just retExpr)
       | Just (rRet, mPrevKind) <- tReturnDst cur -> do
           res <- emitExpr lay retExpr cur
@@ -203,7 +215,7 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
                   let (_, _, shared) = heldTwice (rVal, kVal, st1)
                       st2 = tEmit Nothing opMov rRet rVal 0 shared
                       st3 = jumpOut (\s pc -> s{tReturnJumps = pc : tReturnJumps s}) st2
-                   in go lay st3{tReturnDst = Just (rRet, Just joined)} rest
+                   in stepTo lay st3{tReturnDst = Just (rRet, Just joined)}
             _ -> pure Nothing
     DeclarationStatement (Located _ (BindingDeclaration _ _ (Located _ nm) _ rhs _)) -> do
       res <- emitExpr lay rhs cur
@@ -212,17 +224,17 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
         Just (rVal, k, st1)
           | isCopiedKind k -> case tAlloc st1 of
               Nothing -> pure Nothing
-              Just (rSlot, st2) -> go (Map.insert nm (fromIntegral rSlot, k) lay) (tEmit Nothing opMov rSlot rVal 0 st2) rest
-          | isFresh rhs -> go (Map.insert nm (fromIntegral rVal, k) lay) st1 rest
+              Just (rSlot, st2) -> stepTo (Map.insert nm (fromIntegral rSlot, k) lay) (tEmit Nothing opMov rSlot rVal 0 st2)
+          | isFresh rhs -> stepTo (Map.insert nm (fromIntegral rVal, k) lay) st1
           | otherwise -> case tAlloc st1 of
               Nothing -> pure Nothing
               Just (rSlot, st2) ->
                 let st3 = borrow [rSlot, rVal] (tEmit Nothing opMov rSlot rVal 0 st2)
-                 in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
-    LetPatternStatement _ pattern _ rhs -> do
-      bound <- emitLetPattern emitter lay pattern rhs cur
-      maybe (pure Nothing) (\(lay1, st1) -> go lay1 st1 rest) bound
+                 in stepTo (Map.insert nm (fromIntegral rSlot, k) lay) st3
+    LetPatternStatement _ pattern _ rhs ->
+      emitLetPattern emitter lay pattern rhs cur
     _ -> pure Nothing
+  stepTo lay cur = pure (Just (lay, cur))
   jumpOut record cur = record (tEmit Nothing opJmp 0 0 0 cur) (tPc cur)
 
 -- | Whether the expression builds a new aggregate every time it runs.
@@ -271,7 +283,11 @@ emitStmt layout located@(Located sp expr) st = case expr of
     KindMap keyKind valueKind -> orWhole (emitMapAssign emitter layout sp nm pos keyKind valueKind rhs st)
     _ -> whole pos kDst rhs
    where
-    orWhole special = special >>= maybe (whole pos kDst rhs) (pure . Just)
+    orWhole special = special >>= maybe (called >>= maybe (whole pos kDst rhs) (pure . Just)) (pure . Just)
+    called = case locatedValue rhs of
+      CallExpression (Located _ (NameExpression (fnName :| []))) args | not (Map.member fnName layout) ->
+        emitCallInto emitter layout (locatedSpan rhs) nm (pos, kDst) fnName args st
+      _ -> pure Nothing
   whole pos kDst rhs = do
     res <- emitExpr layout rhs st
     pure $ do

@@ -1,0 +1,77 @@
+module UsesSlotMapAll
+
+import Std.SlotMap as SlotMap
+
+/// Random insertions, changes and removals beside a plain list of what each key
+/// should find; every key ever given out is asked again after each step.
+fn agrees(steps: Int) -> Bool {
+  var map: SlotMap.SlotMap[Int] = SlotMap.empty()
+  var known: Array[(SlotMap.Key, Option[Int])] = []
+  var seed = 11
+  for step in 0..steps {
+    seed = (seed * 1103515245 + 12345) & 2147483647
+    let choice = (seed >> 8) % 5
+    if choice < 2 || known.isEmpty() {
+      let (more, key) = SlotMap.insert(&map, step)
+      for entry in known { if entry[0] == key { return false } }
+      map = more
+      known = known.push((key, Some(step)))
+    } else {
+      let chosen = (seed >> 12) % known.length()
+      let (key, item) = known[chosen]
+      if choice == 2 {
+        map = SlotMap.update(&map, key, fn(held: Int) -> Int { held + 1000 })
+        known[chosen] = (key, match item {
+            case Some(held) => Some(held + 1000)
+            case None => None
+          })
+      } else {
+        map = SlotMap.remove(&map, key)
+        known[chosen] = (key, None)
+      }
+    }
+    var held = 0
+    for entry in known {
+      if SlotMap.get(&map, entry[0]) != entry[1] { return false }
+      match entry[1] {
+        case Some(_) => { held = held + 1 }
+        case None => ()
+      }
+    }
+    if SlotMap.size(&map) != held || SlotMap.entries(&map).length() != held { return false }
+  }
+  true
+}
+
+fn main() -> Int {
+  let none: SlotMap.SlotMap[Str] = SlotMap.empty()
+  let (one, ada) = SlotMap.insert(&none, "ada")
+  let (two, bob) = SlotMap.insert(&one, "bob")
+  let fewer = SlotMap.remove(&two, ada)
+  let (again, eve) = SlotMap.insert(&fewer, "eve")
+  let checks = [
+    SlotMap.isEmpty(&none),
+    SlotMap.size(&two) == 2,
+    SlotMap.get(&two, ada) == Some("ada"),
+    SlotMap.get(&two, bob) == Some("bob"),
+    SlotMap.get(&fewer, ada) == None,
+    !SlotMap.contains(&fewer, ada),
+    SlotMap.contains(&fewer, bob),
+    eve.slot == ada.slot,
+    eve != ada,
+    SlotMap.get(&again, ada) == None,
+    SlotMap.get(&again, eve) == Some("eve"),
+    SlotMap.size(&SlotMap.remove(&fewer, ada)) == 1,
+    SlotMap.get(&SlotMap.update(&again, ada, fn(name: Str) -> Str { name + "!" }), eve) == Some("eve"),
+    SlotMap.get(&SlotMap.update(&again, eve, fn(name: Str) -> Str { name + "!" }), eve) == Some("eve!"),
+    SlotMap.get(&again, SlotMap.Key{slot: 9, generation: 0}) == None,
+    SlotMap.get(&again, SlotMap.Key{slot: -1, generation: 0}) == None,
+    SlotMap.entries(&again) == [(eve, "eve"), (bob, "bob")],
+    SlotMap.get(&two, ada) == Some("ada"),
+    agrees(300),
+  ]
+  var held = 0
+  for check in checks { if check { held = held + 1 } }
+  print("{held}")
+  held
+}

@@ -32,9 +32,10 @@ import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Eval (..), Evaluator (..), integerKindAt, lookupName, envRecordFields)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
-import Pudu.Eval.Vm.Tagged.Call (emitInlinedMethod)
+import Pudu.Eval.Vm.Tagged.Call (bodySpan, emitInlinedMethod)
 import Pudu.Eval.Vm.Tagged.Isa
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind, sharesStorage)
+import Pudu.Eval.Vm.Tagged.Numeric (emitNumericMethod, numericMethodOf)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns, rootName)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (someWhen)
@@ -82,7 +83,7 @@ tupleAt use sp rTup kinds idx st
 readInner :: Use -> Word8 -> Word8 -> TaggedKind -> (Word8 -> Word16 -> TState -> TState) -> TState -> Maybe Emitted
 readInner use keeping viewing kind instruction st = case use of
   Passing | sharesStorage kind -> alloc1 kind (instruction viewing) st
-  _ -> heldTwice <$> alloc1 kind (instruction keeping) st
+  _ -> heldTwice <$> alloc1 kind (\d -> tNaming kind . instruction keeping d) st
 
 {-| The value a read goes through. A field or element of a name in the layout is
     passed through without counting as held; anything else is evaluated as usual. -}
@@ -147,6 +148,7 @@ emitMethodCall em layout sp target method args st = do
           _ -> Nothing
       (KindStr, "toInt", []) -> pure (alloc1 (KindOption platformInt) (\d -> tEmit Nothing opStrToInt d r 0) st1)
       (KindStr, "length", []) -> pure (measure opStrScalars r st1)
+      (KindChar, "code", []) -> pure (Just (r, platformInt, st1))
       (KindBytes, "length", []) -> pure (measure opStrLen r st1)
       (KindMap _ _, "size", []) -> pure (measure opMapSize r st1)
       (KindArray _, "isEmpty", []) -> pure (empty opArrayLen r st1)
@@ -155,6 +157,7 @@ emitMethodCall em layout sp target method args st = do
       (KindMap _ _, "isEmpty", []) -> pure (empty opMapSize r st1)
       (KindMap keyKind valueKind, "get", [key]) -> lookupKey keyKind key r st1 opMapGet (KindOption valueKind)
       (KindMap keyKind _, "containsKey", [key]) -> lookupKey keyKind key r st1 opMapContains KindBool
+      _ | Just known <- numericMethodOf kind method -> emitNumericMethod em layout sp known (r, kind) args st1
       (KindRecord _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       (KindSum _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       _ -> pure Nothing
@@ -299,7 +302,8 @@ emitArrayAssign em layout sp nm pos element rhs st0
                 , null (closureWitnesses closure)
                 , [p0, p1, p2] <- map (locatedValue . parameterName . locatedValue) (functionParameters fn)
                 , Just (Located _ body) <- functionBody fn
-                , isSetHelperBody p0 p1 p2 body -> lowerSet idx val
+                , isSetHelperBody p0 p1 p2 body ->
+                    emitIndexAssign em layout sp pos element idx val (relying (Inlined (ByName fnName) (bodySpan closure) []) st)
               _ -> pure Nothing
       _ -> pure Nothing
  where
@@ -307,13 +311,15 @@ emitArrayAssign em layout sp nm pos element rhs st0
   lowerSet idx val = emitIndexAssign em layout sp pos element idx val st
 
 {-| An array or record register about to be written in place. A borrowed one is first
-    given storage of its own, so the write reaches no other name; it stays
-    borrowed, since a branch not taken leaves it shared. A pinned register is
-    never handed here. -}
+    given storage of its own, so the write reaches no other name. It stays
+    borrowed, since a branch not taken leaves it shared: in a loop its guard
+    says at each write whether the copy was made. A pinned register is never
+    handed here. -}
 owning :: Word16 -> TState -> TState
 owning pos st
   | isOwned pos st = st
-  | otherwise = tEmit Nothing opArrayCopy pos 0 0 st
+  | Just (guard, _) <- Map.lookup pos (tGuards st) = tEmit Nothing opArrayOwn pos guard 0 st
+  | otherwise = tEmit Nothing opArrayCopy pos 0 0 st{tCopied = Set.insert pos (tCopied st)}
 
 -- | `nm[idx] = val`; a borrowed array is copied first.
 emitIndexAssign

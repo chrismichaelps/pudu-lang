@@ -17,7 +17,8 @@ Its nested optional outcome denotes timeout, closed-empty or a delivered value. 
 avoids allocating a timer for ready, closed or zero-wait calls. Empty positive waits create one
 private timer, bracket its lifetime and atomically select an available value, closure or expiry.
 Queued values and closure precede expiry; timeout performs no dequeue. Interruption releases the
-timer. No timer enters the evaluation's resource registries.
+timer. No timer enters the evaluation's resource registries. The wait, its timer and its waiting line
+are in [[Eval Concurrent Line]]; the queue is in [[Eval Concurrent Channel]].
 Resolved Grill Log: bound multiplication before delay conversion; release timers after every
 outcome; retain ordinary blocking receive and reuse the same atomic queue probe.
 
@@ -36,10 +37,9 @@ Pudu tokens.
 Registers/joins threads; creates and operates channels, mutexes, and cells; sleeps; and closes all
 concurrency resources in that evaluation's store at teardown.
 ## Governance and algorithm
-Tables use never-reused tokens. Channels use a `Seq`, so enqueue, dequeue, and pending-count remain
-constant-time while STM enforces capacity and close conditions. A mutex records the owning host
-thread; only that thread may release it, and an unlocked or foreign release is an `IoOutcome`
-failure. Cell swaps are atomic and joined outcomes are replayable. No public primitive interrupts
+Tables use never-reused tokens. The queue of a channel and the owner of a mutex are held by their own
+modules, described in [[Eval Concurrent Channel]] and [[Eval Concurrent Mutex]]; the parent holds only
+the handles to them. Cell swaps are atomic and joined outcomes are replayable. No public primitive interrupts
 an active thread; explicit forgetting refuses it. Blocking runtime waits are interruptible during
 evaluation teardown, while a call held inside foreign code stops only once it returns. Host exceptions become
 `IoOutcome` failures at the evaluator boundary. Stores are isolated per evaluation, and teardown
@@ -53,7 +53,7 @@ program rather than being absorbed as a failed stop.
 - **Q:** Keep one process-global table? **A:** No. _Rationale:_ an evaluation owns only the workers
   and synchronization objects it created. _Rejected:_ global clearing at program exit.
 ## Referenced by
-[[src/Pudu/Eval/_MOC]] · [[Std Concurrent]] · [[Std Channel]] · [[Std Sync]] · [[Eval System Tests]]
+[[src/Pudu/Eval/_MOC]] · [[Std Concurrent]] · [[Std Channel]] · [[Std Sync]] · [[Eval System Tests]] · [[Eval Concurrent Line]] · [[Eval Concurrent Channel]] · [[Eval Concurrent Mutex]] · [[Test Eval Waiting Line]]
 
 ## Bounded mutex admission (#476)
 
@@ -63,6 +63,24 @@ Resolved Grill Log: recursive ownership is a refusal, never a retry; bound admis
 ## Joined scope retirement (#480)
 
 mutexClose validates the mathematical token, stops admission atomically, and joins an existing foreign owner. Closing retains that owner identity; only its release may complete retirement. Unowned close retires immediately. Self-owned close refuses before state change. New/parked acquisition sees Missing. Owner release masks retirement/removal so a canceled closer cannot retain a completed registration. Disposal continues to refuse held or closing locks. Unknown/repeated close refuses. Resolved Grill Log: close admission before joining; preserve owner-only release; never force-release admitted work.
+
+## Channel and mutex modules
+
+The channel and mutex internals are in three modules under `Pudu/Eval/Concurrent/`. The parent keeps
+the registry of handles: it maps a token to a channel or mutex, forgets a mutex once it is retired,
+and empties both tables at teardown. Its channel operations look a handle up and pass the work to
+the module.
+
+| Module | Holds |
+|---|---|
+| [[Eval Concurrent Line]] | the waiting line: places, wakes, probes and timed waits |
+| [[Eval Concurrent Channel]] | the bounded queue, closing, and the sender and receiver lines |
+| [[Eval Concurrent Mutex]] | the lock's owner state, admission, release, closing and disposal |
+
+The parent keeps threads (registration, joining, forgetting), cells, atomic counters, read-write
+locks, sleeping, the table sizes reported by `concurrentCounts`, and the handle tables for channels
+and mutexes. A channel handle stays registered after it is closed, until the store closes. A mutex
+handle is removed when the lock is retired.
 
 ## Collection on thread start
 

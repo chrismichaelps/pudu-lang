@@ -51,7 +51,9 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Call]] | 3 | inlined function and method calls |
 | [[Eval Vm Tagged Branch]] | 3 | `if`, `if let`, `match` |
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
-| [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text, lowered to STR_OF (#1360) |
+| [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text or a character, lowered to STR_OF; text joined to a shown value (#1360, #1413, #1414) |
+| [[Eval Vm Tagged Character]] | 3 | `code()` of a character, and `charFromCode(value)` as an option of a character (#1413) |
+| [[Eval Vm Tagged Numeric]] | 4 | float functions and the built-in methods of numbers, lowered by table (#1418) |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
 | [[Eval Vm Tagged Path]] | 4 | writes into an array or record inside another, and the push or pop of such an array |
 | [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |
@@ -98,8 +100,10 @@ The C side is [[pudu-vm-isa]], [[pudu-vm-value]], [[pudu-vm-core]], [[pudu-vm-ji
 - Assignment to an aggregate name must be `a = a.push(e)`, `a = a.set(...)`, or `m = m.insert(k, v)` on the
   same name. a `let` of an aggregate shares the register and marks both names borrowed, so neither is mutated in place, unless the value is a freshly built record. See [[Eval Vm Tagged Aggregate]].
 - Execution enters `pudu_vm_exec_tagged`, which dispatches eligible loops to the ARM64 JIT in
-  `cbits/vm/pudu_vm_jit.c` and otherwise to the computed-goto engine in `cbits/vm/pudu_vm_core.c`. The JIT
-  declines regions that contain an opcode it does not compile. See [[pudu-vm-jit]].
+  `cbits/vm/pudu_vm_jit.c` and otherwise to the computed-goto engine in `cbits/vm/pudu_vm_core.c`. On ARM64 an
+  instruction without machine code is a call into the interpreter's step for that instruction, so the rest of the
+  region still runs as machine code. The planner refuses a region that holds CALL, TAILCALL or RET, and the engine runs
+  it. See [[pudu-vm-jit]] and [[pudu_vm_plan]].
 - Checked 64-bit integer overflow, divide-by-zero, range, shift, and constant step-limit faults map back to the
   exact `E7002`, `E7004`, `E7005` diagnostic and source span. See [[Eval Vm Tagged Run]].
 
@@ -162,9 +166,10 @@ region only through this module, as it reaches a loop region.
 
 ## Text and reclaim (#1360)
 
-- `display` and `show` of an integer or a `Bool` lower to STR_OF (72), and `display` of a text is the text itself. See [[Eval Vm Tagged Text]].
+- `display` and `show` of an integer or a `Bool` lower to STR_OF (72), and `display` of a text is the text itself. `display` of a character lowers to STR_OF in the character form (#1413). A shown value joined to a text is one STR_PUT instruction (#1414). See [[Eval Vm Tagged Text]] and [[Eval Vm Tagged Character]].
 - `Str.length()` lowers to STR_SCALARS (73). See [[Eval Vm Tagged Aggregate]].
-- A loop turn whose body writes no container may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
+- A loop turn whose body writes no container the turn did not make, and touches no map, may give back the arena memory it took, with ARENA_MARK (74) and ARENA_RESET (75). See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Tagged Loops]].
+- Regions that allocate take their arena from [[Eval Vm Memory]], which keeps up to 16 blocks of 4 MB or less between runs (#1424).
 - The four opcodes run in the VM's own dispatch loop. The generated-code path does not take them.
 
 ## Kept inputs and smaller arena (#1363)

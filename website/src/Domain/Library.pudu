@@ -19,13 +19,13 @@ export const SECTIONS: Array[Section] = [
       "Std.Math", "Std.Decimal", "Std.Bits", "Std.Random", "Std.Column", "Std.Stats", "Std.Lanes"
     ] },
   Section{id: "collections", title: "Collections", lead: "Arrays, maps, sets, and the specialised structures for when the ordinary ones are not the right shape. Collections never change in place: every operation answers a new value.", modules: [
-      "Std.List", "Std.Map", "Std.Set", "Std.Iter", "Std.NonEmpty", "Std.Deque", "Std.Heap", "Std.HashMap", "Std.SortedMap", "Std.LinkedMap", "Std.FlatMap", "Std.IntMap", "Std.IntSet", "Std.EnumMap", "Std.BiMap", "Std.MultiMap", "Std.MultiKeyMap", "Std.Tree", "Std.PrefixTrie", "Std.Graph", "Std.DisjointSet", "Std.FenwickTree", "Std.IntervalTree", "Std.RingBuffer", "Std.LruCache", "Std.BitSet", "Std.BitVector", "Std.BloomFilter", "Std.RadixSort", "Std.Sort", "Std.Span", "Std.MdSpan", "Std.Memory"
+      "Std.List", "Std.Map", "Std.Set", "Std.Iter", "Std.NonEmpty", "Std.Deque", "Std.Heap", "Std.HashMap", "Std.SortedMap", "Std.LinkedMap", "Std.FlatMap", "Std.IntMap", "Std.IntSet", "Std.EnumMap", "Std.BiMap", "Std.MultiMap", "Std.MultiKeyMap", "Std.Tree", "Std.PrefixTrie", "Std.Graph", "Std.DisjointSet", "Std.FenwickTree", "Std.IntervalTree", "Std.RingBuffer", "Std.SlotMap", "Std.LruCache", "Std.BitSet", "Std.BitVector", "Std.BloomFilter", "Std.RadixSort", "Std.Sort", "Std.Span", "Std.MdSpan", "Std.Memory"
     ] },
   Section{id: "system", title: "Files, processes, and time", lead: "Everything that talks to the machine a program runs on.", modules: [
       "Std.Io", "Std.Fs", "Std.Path", "Std.Env", "Std.Args", "Std.Process", "Std.Signal", "Std.Time", "Std.Log", "Std.Out", "Std.Term", "Std.Cron", "Std.Trace"
     ] },
   Section{id: "formats", title: "Data formats", lead: "Reading and writing the formats programs exchange.", modules: [
-      "Std.Json", "Std.Csv", "Std.Toml", "Std.Yaml", "Std.Xml", "Std.Mime", "Std.Dotenv"
+      "Std.Json", "Std.Json.Pointer", "Std.Json.Patch", "Std.Csv", "Std.Toml", "Std.Yaml", "Std.Xml", "Std.Mime", "Std.Dotenv"
     ] },
   Section{id: "bytes", title: "Bytes, hashing, and compression", lead: "Binary data, encodings, non-cryptographic hashes, and archives.", modules: [
       "Std.Bytes", "Std.Buffer", "Std.ByteOrder", "Std.Hex", "Std.Base32", "Std.Pem", "Std.Varint", "Std.Adler32", "Std.Murmur3", "Std.SipHash", "Std.Checksum", "Std.Compress.Gzip", "Std.Archive.Tar", "Std.Archive.Zip", "Std.Binary"
@@ -115,6 +115,7 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.FenwickTree", "Prefix sums that update in place of a rebuild."),
     ("Std.IntervalTree", "Finding the intervals that overlap a point or range."),
     ("Std.RingBuffer", "Fixed-capacity circular buffers."),
+    ("Std.SlotMap", "Items under keys that never find a later item."),
     ("Std.LruCache", "Caches that discard the least recently used entry."),
     ("Std.BitSet", "Sparse sets of numeric identifiers."),
     ("Std.BitVector", "Dense vectors of bits."),
@@ -131,6 +132,8 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Log", "Structured, levelled logging."),
     ("Std.Out", "Printing values with a chosen layout."),
     ("Std.Json", "JSON documents and JSON Lines."),
+    ("Std.Json.Pointer", "The address of one value in a document."),
+    ("Std.Json.Patch", "Patches, merge patches and differences of documents."),
     ("Std.Csv", "CSV, read one record at a time."),
     ("Std.Toml", "TOML configuration."),
     ("Std.Yaml", "YAML documents."),

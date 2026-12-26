@@ -38,6 +38,8 @@ testProtocolEvaluation = do
   shapingLaws <- runEntry "test-fixtures/stdlib/UsesFmtLaws.pudu"
   graphemes <- runEntry "test-fixtures/stdlib/UsesGrapheme.pudu"
   graphemeCases <- runEntry "test-fixtures/stdlib/UsesGraphemeCases.pudu"
+  normalForms <- runEntry "test-fixtures/stdlib/UsesNormal.pudu"
+  normalCases <- runEntry "test-fixtures/stdlib/UsesNormalCases.pudu"
   byteSequences <- runEntry "test-fixtures/stdlib/UsesBytes.pudu"
   separated <- runEntry "test-fixtures/stdlib/UsesCsv.pudu"
   configured <- runEntry "test-fixtures/stdlib/UsesToml.pudu"
@@ -130,6 +132,8 @@ testProtocolEvaluation = do
     , counterexample "no law of shaping is broken" (shapingLaws === Just "0")
     , counterexample "texts are split, measured and placed by columns" (graphemes === Just "0")
     , counterexample "every published cluster boundary is found" (graphemeCases === Just "0")
+    , counterexample "normal forms keep their laws and stated values" (normalForms === Just "0")
+    , counterexample "every published normal form is reached" (normalCases === Just "0")
     {-| A byte sequence answers for what it holds, and the two formats that
         travel as text answer against their own published vectors rather than
         against each other: a round trip through an encoder and its own decoder

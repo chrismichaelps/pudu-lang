@@ -129,6 +129,12 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_ops.h
                     cbits/vm/pudu_vm_text.h
                     cbits/vm/pudu_vm_frames.h
+                    cbits/vm/pudu_vm_a64.h
+                    cbits/vm/pudu_vm_jit_real.h
+                    cbits/vm/pudu_vm_math.h
+                    cbits/vm/pudu_vm_plan.h
+                    cbits/vm/pudu_vm_jit_slots.h
+                    cbits/vm/pudu_vm_jit_tagged.h
                     cbits/sys/pudu_sys_abi.h
                     cbits/sys/pudu_sys_c23.h
                     cbits/sys/pudu_sys_constants.h
@@ -497,6 +503,9 @@ library
     Pudu.Eval.Clock
     Pudu.Eval.Collection
     Pudu.Eval.Concurrent
+    Pudu.Eval.Concurrent.Channel
+    Pudu.Eval.Concurrent.Line
+    Pudu.Eval.Concurrent.Mutex
     Pudu.Eval.Desktop
     Pudu.Eval.AudioDevice
     Pudu.Eval.AudioStream
@@ -680,6 +689,7 @@ library
     Pudu.Repl.Place
     Pudu.Repl.Session
     Pudu.Repl.Suggest
+    Pudu.Repl.Uses
     Pudu.Repl.Evaluation
     Pudu.Semantic
     Pudu.Semantic.Interface
@@ -792,11 +802,14 @@ library
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
     Pudu.Eval.Vm.Engine
+    Pudu.Eval.Vm.Memory
     Pudu.Eval.Vm.Tagged
     Pudu.Eval.Vm.Tagged.Aggregate
     Pudu.Eval.Vm.Tagged.Arith
     Pudu.Eval.Vm.Tagged.Branch
     Pudu.Eval.Vm.Tagged.Call
+    Pudu.Eval.Vm.Tagged.Character
+    Pudu.Eval.Vm.Tagged.Numeric
     Pudu.Eval.Vm.Tagged.Convert
     Pudu.Eval.Vm.Tagged.Emit
     Pudu.Eval.Vm.Tagged.Function

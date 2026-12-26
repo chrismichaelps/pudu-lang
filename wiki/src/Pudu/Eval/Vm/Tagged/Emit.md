@@ -88,9 +88,13 @@ Resolved 2026-12-25.
 
 - **Q:** Why does an array literal with a computed item get its own register rather than the constant path? **A:** A constant array is loaded as one value. An array built from computed items is built anew on every run, so the planner may change its storage in place without touching any other holder.
 
+## Float functions (#1418)
+
+A call whose name is a float kernel, and which the layout does not hold, is passed to `emitKernel` in [[Eval Vm Tagged Numeric]] before the inlined-call branch is tried. A kernel that declines falls back as before. Its instruction is named by [[Eval Vm Tagged State]] `tNumbered`.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]] · [[Eval Vm Tagged Numeric]]
 
 ## Carried sums (#1351)
 
@@ -122,6 +126,16 @@ Resolved 2026-12-25, refs #1358.
 
 A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.
 
+A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
+[[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
+in an inlined body is not inlined; it gets `Nothing` and falls back.
+
+## Joins to text (#1414)
+
+A `+` whose left operand is a text is passed to `emitTextAfter` in [[Eval Vm Tagged Text]] before the general binary arm.
+The right operand is written after the left text, so a shown value is one STR_PUT instruction and a right-side join is
+written part by part. Any other `+` keeps the general arm.
+
 ## Variant parts
 
 - `value?` lowers through `emitTry` in [[Eval Vm Tagged Branch]], and a `let` with a pattern lowers through `emitLetPattern`. If either does not lower, the block is refused.
@@ -149,3 +163,30 @@ returns `Nothing`, and the statement falls back as any other construct does.
 - `?` on an `Option` or a `Result` is lowered by [[Eval Vm Tagged Branch]] through the same answer register. See
   [[Eval Vm Tagged]].
 
+
+## Left-out parts (#1411)
+
+- `emitBlock` reads each statement through `one`. A statement that does not lower is left out through `skipPart` from [[Eval Vm Tagged State]], and the block goes on with the state the statement began in. The block's result expression is left out in the same way.
+- The right side of `&&` or `||` that does not lower is left out. The value of the expression is then the left operand's register, with kind `KindBool`.
+- A statement left out has no instructions. The state records that it was left out, so the region is refused unless a later lowering fills the gap.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why does a left-out statement let the block go on rather than stop it? **A:** What follows the statement may read the kind it would have made. A later statement that shows the kind lets the loop be lowered again with it, so the rest of the block is planned now and checked on the next lowering.
+
+## Variant read by a name (#1421)
+
+A name read as a variant without parts is recorded as a `Held` entry through `relying` before the variant is emitted. Without the record, a loop that captured a variant by a closure would keep a plan that answers for the variant it first read. See [[Eval Vm Tagged State]] and [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-26, refs #1421.
+
+## Call assigned to its own name (#1424)
+
+An assignment `nm = f(…)` whose right side is a call to a function that is not a local name first tries
+`emitCallInto` in [[Eval Vm Tagged Call]]. When that declines, the assignment is lowered as before. The call is tried only
+after the map and aggregate writes, so their lowering is unchanged.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why try the call only after the special writes? **A:** A map write or an aggregate write has its own lowering that
+  already handles its shape, so the call form is a fallback for the names those do not take.

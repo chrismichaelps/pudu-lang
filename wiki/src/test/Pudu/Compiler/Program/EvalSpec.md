@@ -8,7 +8,7 @@ aliases: [Program Evaluation Tests]
 
 Export evalProperties, programEvaluationProperties, testProgramEvaluation and testLinkedNames. Programs
 with imports are compiled and their entry evaluated: the data, protocol,
-service, runtime and compiled-agreement groups, the import-chain fixture
+service, runtime, compiled-agreement and JSON and slot map change groups, the import-chain fixture
 whose aliases must not be republished, and the default-scope fixture.
 
 ## Default scope (#639)
