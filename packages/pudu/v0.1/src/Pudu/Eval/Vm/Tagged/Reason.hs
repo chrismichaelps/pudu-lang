@@ -254,7 +254,7 @@ expressionReason (Located _ expression) = case expression of
   _ -> Nothing
  where
   firstOf = listToMaybe . mapMaybe expressionReason
-  loweredMethods = ["length", "isEmpty", "at", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt"] :: [Text]
+  loweredMethods = ["length", "isEmpty", "at", "first", "last", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt"] :: [Text]
 
 orElse :: Maybe a -> Maybe a -> Maybe a
 orElse first second = maybe second Just first

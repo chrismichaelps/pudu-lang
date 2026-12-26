@@ -28,7 +28,6 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
-import qualified Data.Text as Text
 import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Eval (..), Evaluator (..), integerKindAt, lookupName, envRecordFields)
 import Pudu.Eval.Match (integerLiteralValue)
@@ -38,6 +37,7 @@ import Pudu.Eval.Vm.Tagged.Isa
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns, rootName)
 import Pudu.Eval.Vm.Tagged.State
+import Pudu.Eval.Vm.Tagged.Variant (someWhen)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree
@@ -45,7 +45,7 @@ import Pudu.Frontend.Syntax.Tree
 import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.Source (Span)
 import Pudu.IntegerLiteral (IntegerKind (..))
-import Text.Read (readMaybe)
+import Pudu.TuplePart (tuplePart)
 
 alloc1 :: TaggedKind -> (Word16 -> TState -> TState) -> TState -> Maybe Emitted
 alloc1 kind emit st = do
@@ -67,7 +67,7 @@ emitMemberFor use em layout sp target field st = do
       (idx, kind) <- Map.lookup field fields
       fieldAt use sp rRec idx kind st1
     Just (rTup, KindTuple kinds, st1) -> do
-      idx <- readMaybe (Text.unpack field)
+      idx <- tuplePart (length kinds) field
       tupleAt use sp rTup kinds idx st1
     _ -> Nothing
 
@@ -121,11 +121,24 @@ emitMethodCall
   :: Emitter -> Layout -> Span -> Located Expression -> Text -> [Located Expression] -> TState
   -> Evaluator (Maybe Emitted)
 emitMethodCall em layout sp target method args st = do
-  base <- (>>= holdAcross args) <$> (if measured then emitPassing else emExpr) em layout target st
+  base <- (>>= holdAcross args) <$> (if measured || method == "at" && settled args then emitPassing else emExpr) em layout target st
   case base of
     Nothing -> pure Nothing
     Just received@(r, kind, st1) -> case (kind, method, args) of
       (KindArray _, "length", []) -> pure (measure opArrayLen r st1)
+      (KindArray element, "at", [index]) | element /= KindPending -> do
+        emitted <- emExpr em layout index st1
+        pure $ case emitted of
+          Just (rIndex, KindInt PlatformSigned, st2) -> itemAt r rIndex element st2
+          _ -> Nothing
+      (KindArray element, "first", []) | element /= KindPending -> pure $ do
+        (rIndex, st2) <- tConst (CInt 0) st1
+        itemAt r rIndex element st2
+      (KindArray element, "last", []) | element /= KindPending -> pure $ do
+        (rLen, _, st2) <- measure opArrayLen r st1
+        (rOne, st3) <- tConst (CInt 1) st2
+        (rIndex, st4) <- tAlloc st3
+        itemAt r rIndex element (tEmit (Just sp) opSub rIndex rLen rOne st4)
       (KindBytes, "at", [index]) -> do
         emitted <- emExpr em layout index st1
         pure $ case emitted of
@@ -146,7 +159,15 @@ emitMethodCall em layout sp target method args st = do
       (KindSum _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       _ -> pure Nothing
  where
-  measured = null args && method `elem` ["length", "isEmpty"]
+  measured = null args && method `elem` ["length", "isEmpty", "first", "last"]
+  itemAt rArr rIndex element cur = do
+    (rZero, cur1) <- tConst (CInt 0) cur
+    (rLen, _, cur2) <- measure opArrayLen rArr cur1
+    (rFrom, cur3) <- tAlloc cur2
+    (rBelow, cur4) <- tAlloc (tEmit Nothing opCmpLe rFrom rZero rIndex cur3)
+    (rInside, cur5) <- tAlloc (tEmit Nothing opCmpLt rBelow rIndex rLen cur4)
+    let reading = readInner Kept (keptItem element) opViewItem element (\op d -> tEmit (Just sp) op d rArr rIndex)
+    someWhen sp rInside reading (tEmit Nothing opBitAnd rInside rFrom rBelow cur5)
   measure opc r = alloc1 platformInt (\d -> tEmit (Just sp) opc d r 0)
   empty opc r cur = do
     (rLen, _, cur1) <- measure opc r cur

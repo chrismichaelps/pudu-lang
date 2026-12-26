@@ -294,6 +294,7 @@ writable access (Located spanValue expression) = case expression of
       Just (ReferenceTypeValue False _) -> refuseShared spanValue
       Just (ReferenceTypeValue True inner) -> fieldOf target inner field
       Just held@(NominalType _ _) -> fieldOf target held field
+      Just held@(TupleTypeValue _) -> fieldOf target held field
       Just other | settled other ->
         notAPlace spanValue ("a " <> renderType other <> " has no field to assign") Nothing
       _ -> pure False
@@ -317,6 +318,10 @@ writable access (Located spanValue expression) = case expression of
           )
       )
  where
+  tupleMember =
+    notAPlace spanValue "a member of a tuple cannot be assigned"
+      (Just "build a new tuple and assign it")
+  fieldOf _ (TupleTypeValue _) _ = tupleMember
   fieldOf target owner field = do
     rooted <- writable Inside target
     if rooted then mutableField spanValue owner field else pure False
@@ -348,9 +353,7 @@ writable access (Located spanValue expression) = case expression of
     NominalType "Str" [] ->
       notAPlace spanValue "a character of text cannot be assigned"
         (Just "text does not change in place; build the new text and assign it")
-    TupleTypeValue _ ->
-      notAPlace spanValue "a member of a tuple cannot be assigned"
-        (Just "build a new tuple and assign it")
+    TupleTypeValue _ -> tupleMember
     NominalType "Map" _ ->
       notAPlace spanValue "an entry of a Map is not a place"
         (Just "insert answers the map with the entry changed: counts = counts.insert(key, value)")

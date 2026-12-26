@@ -770,6 +770,7 @@ library
     Pudu.Runtime.FloatKernel
     Pudu.FloatKernel
     Pudu.NumericMethod
+    Pudu.TuplePart
     Pudu.Eval.Builtin.NumericMethod
     Pudu.Compiler.Lower.Kernel.Numeric
     Pudu.Backend.Runtime.Host.Numeric

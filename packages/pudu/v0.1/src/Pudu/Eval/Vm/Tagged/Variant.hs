@@ -6,6 +6,7 @@ module Pudu.Eval.Vm.Tagged.Variant
   , emitSome
   , emitVariant
   , someOf
+  , someWhen
   , tagCount
   , tagTest
   , variantIn
@@ -48,6 +49,19 @@ emitSome em layout payload st = do
 -- | `Some` of a value already in a register.
 someOf :: Span -> (Word16, TaggedKind) -> TState -> Maybe Emitted
 someOf sp part@(_, kind) = make sp (KindOption kind) someTag [part]
+
+{-| `Some` of what `part` reads when the register `holds` is true, and `None`,
+    with nothing read, when it is false. -}
+someWhen :: Span -> Word16 -> (TState -> Maybe Emitted) -> TState -> Maybe Emitted
+someWhen sp holds part st = do
+  (rNone, _, st1) <- emitNone sp st
+  (rDst, st2) <- tAlloc st1
+  let st3 = tEmit Nothing opMov rDst rNone 0 st2
+      leaving = tPc st3
+  (rPart, kind, st4) <- part (tEmit Nothing opJz 0 holds 0 st3)
+  (rSome, held, st5) <- someOf sp (rPart, kind) st4
+  let st6 = tEmit Nothing opMov rDst rSome 0 st5
+  pure (rDst, held, tPatchJump leaving opJz holds (tPc st6) st6)
 
 emitNone :: Span -> TState -> Maybe Emitted
 emitNone sp = make sp (KindOption KindPending) noneTag []

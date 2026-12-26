@@ -11,6 +11,7 @@ import Pudu.Eval.MapValuesSpec (mapValuesProperties)
 import Pudu.Eval.NestedValuesSpec (nestedValuesProperties)
 import Pudu.Eval.CompoundAssignmentSpec (compoundAssignmentProperties)
 import Pudu.Eval.IntegerConversionSpec (integerConversionProperties)
+import Pudu.Eval.MemberReadSpec (memberReadProperties)
 import Pudu.Eval.LoopReturnSpec (loopReturnProperties)
 import Pudu.Eval.NestedWritesSpec (nestedWritesProperties)
 import Pudu.Eval.VariantValuesSpec (variantValuesProperties)
@@ -225,7 +226,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> nestedValuesProperties <> variantValuesProperties <> mapValuesProperties <> nestedWritesProperties <> integerConversionProperties <> loopReturnProperties <> compoundAssignmentProperties <> droppedBranchProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> bodyScopeProperties <> wholeSlotProperties <> nestedValuesProperties <> variantValuesProperties <> mapValuesProperties <> nestedWritesProperties <> integerConversionProperties <> memberReadProperties <> loopReturnProperties <> compoundAssignmentProperties <> droppedBranchProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties

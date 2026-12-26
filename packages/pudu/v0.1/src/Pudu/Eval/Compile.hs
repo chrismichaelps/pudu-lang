@@ -51,7 +51,7 @@ import Pudu.Eval.Loop (LoopNeeds (..), evaluateFor, evaluateLoop, evaluateWhile,
 import Pudu.Eval.Match (integerLiteralValue, literalValue, matchPattern)
 import Pudu.Eval.MultiMap (multiMapWrapper)
 import Pudu.Eval.ImplementationHead (ImplementationHead (..))
-import Pudu.Eval.Operator (applyUnary, readIndex, readMember, unwrapTry)
+import Pudu.Eval.Operator (applyUnary, readIndex, readMemberValue, unwrapTry)
 import Pudu.Eval.Place (Lent (..), exclusiveParameters, noneLent, plainPlace, storePlace)
 import Pudu.Eval.State (Prepared (..))
 import Pudu.Eval.Value (Captured (..), Closure (..), Value (..))
@@ -118,7 +118,7 @@ compileExpression walker located@(Located spanValue expression) = case expressio
   -- is that local's fields, read in turn.
   NameExpression (first :| rest)
     | Just position <- slotOf walker first ->
-        pure (foldl (\base field -> base >>= \value -> readMember spanValue value field) (readSlot position) rest)
+        pure (foldl (\base field -> base >>= \value -> readMemberValue spanValue value field) (readSlot position) rest)
   NameExpression (first :| rest) -> do
     -- A function bound in module scope does not change once the program is
     -- linked, so it is found once here. A local of the same first name, bound
@@ -177,7 +177,7 @@ compileExpression walker located@(Located spanValue expression) = case expressio
     | Just (first : _) <- flattenPath expression
     , Just _ <- slotOf walker first -> do
         inner <- compileExpression walker target
-        pure (inner >>= \value -> readMember spanValue value (locatedValue member))
+        pure (inner >>= \value -> readMemberValue spanValue value (locatedValue member))
   MemberExpression target member
     | Just (first : _) <- flattenPath expression
     , settledName walker first -> do
@@ -186,7 +186,7 @@ compileExpression walker located@(Located spanValue expression) = case expressio
           Just value -> pure (pure value)
           Nothing -> do
             inner <- compileExpression walker target
-            pure (inner >>= \value -> readMember spanValue value (locatedValue member))
+            pure (inner >>= \value -> readMemberValue spanValue value (locatedValue member))
   MemberExpression target member -> do
     inner <- compileExpression walker target
     pure $ do
@@ -195,7 +195,7 @@ compileExpression walker located@(Located spanValue expression) = case expressio
       linked <- pathValue expression
       case linked of
         Just value -> pure value
-        Nothing -> inner >>= \value -> readMember spanValue value (locatedValue member)
+        Nothing -> inner >>= \value -> readMemberValue spanValue value (locatedValue member)
   MultiIndexExpression _ _ ->
     pure (abortAt (Just spanValue) "E7001" "this indexing was not checked" Nothing)
   IndexExpression target index -> do

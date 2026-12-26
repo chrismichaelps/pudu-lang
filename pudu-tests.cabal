@@ -144,6 +144,7 @@ test-suite pudu-test
     Pudu.Backend.HostPrograms
     Pudu.Backend.HostServicePrograms
     Pudu.Backend.CryptoPrograms
+    Pudu.Backend.MemberPrograms
     Pudu.Backend.ShapePrograms
     Pudu.Backend.RangePrograms
     Pudu.Backend.OutputSpec
@@ -249,6 +250,7 @@ test-suite pudu-test
     Pudu.Eval.NestedValuesSpec
     Pudu.Eval.CompoundAssignmentSpec
     Pudu.Eval.IntegerConversionSpec
+    Pudu.Eval.MemberReadSpec
     Pudu.Eval.LoopReturnSpec
     Pudu.Eval.NestedWritesSpec
     Pudu.Eval.VariantValuesSpec

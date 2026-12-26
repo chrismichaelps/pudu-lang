@@ -8,11 +8,11 @@ module Pudu.Eval.Vm.Tagged.Convert (emitConvert) where
 import Data.Word (Word16)
 import Pudu.Eval.Env (Evaluator, lookupName)
 import Pudu.Eval.Value (Builtin (ConvertIntegerBuiltin), Value (BuiltinValue))
-import Pudu.Eval.Vm.Tagged.Isa (opBitAnd, opCmpLe, opJz, opMov)
+import Pudu.Eval.Vm.Tagged.Isa (opBitAnd, opCmpLe)
 import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), intSpec)
 import Pudu.Eval.Vm.Tagged.Reason (convertName)
 import Pudu.Eval.Vm.Tagged.State
-import Pudu.Eval.Vm.Tagged.Variant (emitNone, someOf)
+import Pudu.Eval.Vm.Tagged.Variant (someOf, someWhen)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Expression)
 import Pudu.IntegerLiteral (IntegerKind)
@@ -33,17 +33,11 @@ emitConvert em layout sp target argument st = do
     KindInt source -> do
       from <- intSpec source
       to <- intSpec target
-      let some = someOf sp (r, KindInt target)
       case testsOf (rangeOf from) (rangeOf to) of
-        [] -> some st1
+        [] -> someOf sp (r, KindInt target) st1
         tests -> do
-          (rNone, _, st2) <- emitNone sp st1
-          (rDst, st3) <- tAlloc st2
-          (rFits, st4) <- fits r tests (tEmit Nothing opMov rDst rNone 0 st3)
-          let leaving = tPc st4
-          (rSome, held, st5) <- some (tEmit Nothing opJz 0 rFits 0 st4)
-          let st6 = tEmit Nothing opMov rDst rSome 0 st5
-          pure (rDst, held, tPatchJump leaving opJz rFits (tPc st6) st6)
+          (rFits, st2) <- fits r tests st1
+          someWhen sp rFits (\cur -> Just (r, KindInt target, cur)) st2
     _ -> Nothing
 
 -- | A bound a value is tested against, as a signed 64-bit comparison.

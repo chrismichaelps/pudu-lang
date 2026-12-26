@@ -45,6 +45,7 @@ import Pudu.NumericMethod (NumericMethod, NumericReceiver (..), Operand (..), nu
 import Pudu.Frontend.Syntax.Tree (Capability (..), Expression)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import Pudu.TuplePart (tuplePart)
 import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
 import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
@@ -390,7 +391,7 @@ builtinMethodNames =
   , "drop", "take", "spanOf", "spanNotOf", "escapeHtml"
   , "slice", "trim", "toUpper", "toLower", "replace", "repeat", "split", "chars"
   , "lines", "reverse", "get", "push", "pop", "insert", "remove", "concat"
-  , "map", "filter", "reduce", "sortBy", "at", "toArray", "toText", "toBytes", "join"
+  , "map", "filter", "reduce", "sortBy", "at", "first", "last", "toArray", "toText", "toBytes", "join"
   , "toInt", "toIntRadix", "toFloat", "toDecimal"
   ]
     <> numericMethodNames IntReceiver
@@ -776,10 +777,15 @@ calledMemberType receiver spanValue targetType member = do
     AppliedType (RigidType name) _ -> do
       rigidMethod spanValue resolved name member
     ReferenceTypeValue _ inner -> calledMemberType receiver spanValue inner member
+    TupleTypeValue members | Just position <- tuplePart (length members) member -> pure (members !! position)
     _ | member == textMember -> pure textMethodType
     _ -> do
-      report "E3005" spanValue ("a " <> renderType resolved <> " has no fields")
-        (Just "read a field from a record value")
+      let (missing, help) = case resolved of
+            TupleTypeValue (_ : _) ->
+              ( " has no part " <> member
+              , "a tuple's parts are first and second, and any part by position, as in value[0]" )
+            _ -> (" has no fields", "read a field from a record value")
+      report "E3005" spanValue ("a " <> renderType resolved <> missing) (Just help)
       pure ErrorType
 
 {-| Built-in map methods, typed exactly.
@@ -1056,6 +1062,9 @@ arrayMethodType spanValue member element = case member of
   "length" -> pure (FunctionTypeValue False [] integerType)
   "isEmpty" -> pure (FunctionTypeValue False [] boolType)
   "get" -> pure (FunctionTypeValue False [integerType] element)
+  "at" -> pure (FunctionTypeValue False [integerType] (optionOf element))
+  "first" -> pure (FunctionTypeValue False [] (optionOf element))
+  "last" -> pure (FunctionTypeValue False [] (optionOf element))
   "indexOf" -> pure (FunctionTypeValue False [element] integerType)
   "contains" -> pure (FunctionTypeValue False [element] boolType)
   "push" -> pure (FunctionTypeValue False [element] arrayType)
@@ -1084,6 +1093,7 @@ arrayMethodType spanValue member element = case member of
  where
   arrayType = NominalType "Array" [element]
   arrayOf t = NominalType "Array" [t]
+  optionOf t = NominalType "Option" [t]
 
 {-| `join` reads its elements as text. An open element type is judged once it
     settles, and is `Str` when nothing settles it. A `dynamic` element may hold text, which only

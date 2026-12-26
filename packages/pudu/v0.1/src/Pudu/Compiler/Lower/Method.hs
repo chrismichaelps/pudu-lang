@@ -220,16 +220,14 @@ bindMemberReceiver held (FunctionTypeRequiring asynchronous inputs required resu
 bindMemberReceiver _ _ = Nothing
 
 declaredMethodKey :: LowerContext -> CoreType -> Text -> Maybe Text
-declaredMethodKey context kind written
-  | member /= "toText", builtinFirst member kind = Nothing
-  | otherwise = do
-      owner <- ownerKeyOf kind
-      case provider of
-        -- A checked trait member stays with that trait: a receiver whose
-        -- type lacks the implementation has no such member.
-        Just trait -> Map.lookup (trait, owner, member) (contextTraitMethods context)
-          <|> Map.lookup (displayName trait, owner, member) (contextTraitMethods context)
-        Nothing -> Map.lookup (owner, member) (contextMethods context)
+declaredMethodKey context kind written = do
+  owner <- ownerKeyOf kind
+  case provider of
+    -- A checked trait member stays with that trait: a receiver whose
+    -- type lacks the implementation has no such member.
+    Just trait -> Map.lookup (trait, owner, member) (contextTraitMethods context)
+      <|> Map.lookup (displayName trait, owner, member) (contextTraitMethods context)
+    Nothing -> Map.lookup (owner, member) (contextMethods context)
  where
   (provider, member) = selectedMember written
 

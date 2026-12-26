@@ -8,6 +8,7 @@ module Pudu.Eval.Operator
   , nominalNameOf
   , readIndex
   , readMember
+  , readMemberValue
   , unwrapTry
   ) where
 
@@ -44,6 +45,7 @@ import Pudu.Eval.Operator.Access
   , nominalNameOf
   , readIndex
   , readMember
+  , readMemberValue
   , unwrapTry
   )
 import Pudu.Eval.Render (valueKind)
