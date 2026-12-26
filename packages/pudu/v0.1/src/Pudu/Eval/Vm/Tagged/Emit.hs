@@ -5,6 +5,7 @@
     run. -}
 module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 
+import Control.Applicative ((<|>))
 import Data.Char (ord)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
@@ -158,9 +159,10 @@ emitExpr layout located@(Located sp expr) st = case expr of
         Just (rDst, st2) -> do
           let st3 = tEmit Nothing opMov rDst rL 0 st2
               jumpPc = tPc st3
-          rhs <- emitExpr layout r (tEmit Nothing jumpOp 0 rL 0 st3)
+              entered = tEmit Nothing jumpOp 0 rL 0 st3
+          rhs <- emitExpr layout r entered
           pure $ do
-            (rR, KindBool, st4) <- rhs
+            (rR, KindBool, st4) <- rhs <|> (rL, KindBool,) <$> skipPart layout entered
             let st5 = tEmit Nothing opMov rDst rR 0 st4
             pure (rDst, KindBool, tPatchJump jumpPc jumpOp rL (tPc st5) st5)
       _ -> pure Nothing
@@ -178,21 +180,25 @@ emitBlock :: Layout -> Located Block -> TState -> Evaluator (Maybe (Layout, TSta
 emitBlock layout (Located _ (Block stmts mRes)) st = do
   done <- go layout st stmts
   case (done, mRes) of
-    (Just (lay1, st1), Just e) -> fmap (lay1,) <$> emitStmt lay1 e st1
+    (Just (lay1, st1), Just e) -> do
+      ended <- emitStmt lay1 e st1
+      pure (fmap (lay1,) (ended <|> skipPart lay1 st1))
     _ -> pure done
  where
   go lay cur [] = pure (Just (lay, cur))
-  go lay cur (Located _ stmt : rest) = case stmt of
+  -- What follows a statement left out reads what it would have made.
+  go lay cur (stmt : rest) = one lay cur stmt >>= maybe (pure ((lay,) <$> skipPart lay cur)) (\(lay1, st1) -> go lay1 st1 rest)
+  one lay cur (Located _ stmt) = case stmt of
     ExpressionStatement e -> do
       stepped <- emitStmt lay e cur
-      maybe (pure Nothing) (\st1 -> go lay st1 rest) stepped
+      pure ((lay,) <$> stepped)
     BreakStatement Nothing Nothing | tAllowCtrl cur ->
-      go lay (jumpOut (\st1 pc -> st1{tBreaks = pc : tBreaks st1}) cur) rest
+      stepTo lay (jumpOut (\st1 pc -> st1{tBreaks = pc : tBreaks st1}) cur)
     ContinueStatement Nothing | tAllowCtrl cur ->
-      go lay (jumpOut (\st1 pc -> st1{tContinues = pc : tContinues st1}) cur) rest
+      stepTo lay (jumpOut (\st1 pc -> st1{tContinues = pc : tContinues st1}) cur)
     -- Only the loop itself: a called body that answers nothing is not lowered.
     ReturnStatement Nothing | null (tWithin cur), Nothing <- tSelf cur, Just (_, Nothing) <- tReturnDst cur ->
-      go lay (jumpOut (\st1 pc -> st1{tReturnJumps = pc : tReturnJumps st1}) cur) rest
+      stepTo lay (jumpOut (\st1 pc -> st1{tReturnJumps = pc : tReturnJumps st1}) cur)
     ReturnStatement (Just retExpr)
       | Just (rRet, mPrevKind) <- tReturnDst cur -> do
           res <- emitExpr lay retExpr cur
@@ -203,7 +209,7 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
                   let (_, _, shared) = heldTwice (rVal, kVal, st1)
                       st2 = tEmit Nothing opMov rRet rVal 0 shared
                       st3 = jumpOut (\s pc -> s{tReturnJumps = pc : tReturnJumps s}) st2
-                   in go lay st3{tReturnDst = Just (rRet, Just joined)} rest
+                   in stepTo lay st3{tReturnDst = Just (rRet, Just joined)}
             _ -> pure Nothing
     DeclarationStatement (Located _ (BindingDeclaration _ _ (Located _ nm) _ rhs _)) -> do
       res <- emitExpr lay rhs cur
@@ -212,17 +218,17 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
         Just (rVal, k, st1)
           | isCopiedKind k -> case tAlloc st1 of
               Nothing -> pure Nothing
-              Just (rSlot, st2) -> go (Map.insert nm (fromIntegral rSlot, k) lay) (tEmit Nothing opMov rSlot rVal 0 st2) rest
-          | isFresh rhs -> go (Map.insert nm (fromIntegral rVal, k) lay) st1 rest
+              Just (rSlot, st2) -> stepTo (Map.insert nm (fromIntegral rSlot, k) lay) (tEmit Nothing opMov rSlot rVal 0 st2)
+          | isFresh rhs -> stepTo (Map.insert nm (fromIntegral rVal, k) lay) st1
           | otherwise -> case tAlloc st1 of
               Nothing -> pure Nothing
               Just (rSlot, st2) ->
                 let st3 = borrow [rSlot, rVal] (tEmit Nothing opMov rSlot rVal 0 st2)
-                 in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
-    LetPatternStatement _ pattern _ rhs -> do
-      bound <- emitLetPattern emitter lay pattern rhs cur
-      maybe (pure Nothing) (\(lay1, st1) -> go lay1 st1 rest) bound
+                 in stepTo (Map.insert nm (fromIntegral rSlot, k) lay) st3
+    LetPatternStatement _ pattern _ rhs ->
+      emitLetPattern emitter lay pattern rhs cur
     _ -> pure Nothing
+  stepTo lay cur = pure (Just (lay, cur))
   jumpOut record cur = record (tEmit Nothing opJmp 0 0 0 cur) (tPc cur)
 
 -- | Whether the expression builds a new aggregate every time it runs.

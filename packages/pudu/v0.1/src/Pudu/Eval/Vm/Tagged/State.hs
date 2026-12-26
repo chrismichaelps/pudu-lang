@@ -16,6 +16,7 @@ module Pudu.Eval.Vm.Tagged.State
   , TaggedRegion (..)
   , borrow
   , finishRegion
+  , skipPart
   , holdAcross
   , initTState
   , isOwned
@@ -59,7 +60,7 @@ import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Value (Value)
 import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov, opArrayGet, opGetField, opKeepField, opKeepItem, withoutOwning)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sharesStorage)
+import Pudu.Eval.Vm.Tagged.Kind (hasPending, TaggedKind (..), isCopiedKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Frontend.Syntax.Located (Located)
 import Pudu.Frontend.Syntax.Tree (Block, Expression)
@@ -118,6 +119,8 @@ data TState = TState
   -- ^ Whether the body being lowered has a declaring scope, whose scalars no loop changes.
   , tSelf :: !(Maybe SelfCall)
   , tCallSites :: ![CallSite]
+  , tSkipped :: !Bool
+  -- ^ Whether a part was left out because what it reads has a pending kind.
   }
 
 {-| A called name a plan lowered in place: the span of the body it found, and
@@ -210,6 +213,7 @@ initTState outer baseRegs =
     , tScoped = False
     , tSelf = Nothing
     , tCallSites = []
+    , tSkipped = False
     }
 
 registerLimit :: Int
@@ -287,6 +291,14 @@ withLoopScope st body = do
 kindOf :: TState -> (Int, TaggedKind) -> TaggedKind
 kindOf st (pos, kind) = Map.findWithDefault kind (fromIntegral pos) (tRefined st)
 
+{-| Goes on without a part that could not be lowered while some name holds a
+    pending kind: what follows may show the kind, and the loop is then lowered
+    again with it. A lowering that left a part out is never the one that runs. -}
+skipPart :: Layout -> TState -> Maybe TState
+skipPart layout st
+  | any (hasPending . kindOf st) (Map.elems layout) = Just st{tSkipped = True}
+  | otherwise = Nothing
+
 refine :: Word16 -> TaggedKind -> TState -> TState
 refine reg kind st = st{tRefined = Map.insert reg kind (tRefined st)}
 
@@ -344,7 +356,7 @@ laidOut count code = ByteString.unsafeCreate (count * sizeOf (0 :: Word64)) $ \t
 
 finishRegion :: Span -> Layout -> TState -> Maybe TaggedRegion
 finishRegion sp layout st
-  | tPc st >= 65535 = Nothing
+  | tPc st >= 65535 || tSkipped st = Nothing
   | otherwise =
       let written =
             [ (pos, nm, kindOf st (pos, k))

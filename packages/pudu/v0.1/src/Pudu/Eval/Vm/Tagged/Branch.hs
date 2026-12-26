@@ -61,9 +61,10 @@ emitIfValue em layout cond thenBlk elseExpr st = do
       Nothing -> pure Nothing
       Just (rDst, st2) -> do
         let jzPc = tPc st2
-        taken <- emBlockVal em layout thenBlk (tEmit Nothing opJz 0 rCond 0 st2)
+        let entered = tEmit Nothing opJz 0 rCond 0 st2
+        taken <- orLeftOut layout entered <$> emBlockVal em layout thenBlk entered
         case taken of
-          Just (rThen, kThen, st3) | isNested kThen -> do
+          Just (rThen, kThen, st3) -> do
             let st4 = answers kThen rThen rDst st3
                 jmpPc = tPc st4
                 st5 = tEmit Nothing opJmp 0 0 0 st4
@@ -72,12 +73,19 @@ emitIfValue em layout cond thenBlk elseExpr st = do
               Located _ (BlockExpression blk) -> emBlockVal em layout blk st6
               _ -> emExpr em layout elseExpr st6
             pure $ do
-              (rElse, kElse, st7) <- other
+              (rElse, kElse, st7) <- orLeftOut layout st6 other
               kind <- joinKind kThen kElse
-              if isNested kElse then Just () else Nothing
+              if isNested kind then Just () else Nothing
               let st8 = answers kElse rElse rDst st7
               pure (rDst, kind, tPatchJump jmpPc opJmp 0 (tPc st8) st8)
           _ -> pure Nothing
+
+{-| A branch's value, or the branch left out: its answer is then pending and
+    the other branches say the kind. -}
+orLeftOut :: Layout -> TState -> Maybe Emitted -> Maybe Emitted
+orLeftOut layout entered value = case value of
+  Just emitted@(_, kind, _) | isNested kind -> Just emitted
+  _ -> (0, KindPending,) <$> skipPart layout entered
 
 -- | A branch's value put where the whole expression's is read; an aggregate is then held twice.
 answers :: TaggedKind -> Word16 -> Word16 -> TState -> TState
@@ -156,13 +164,14 @@ emitMatchValue' em layout sp scrutinee arms st = do
         pure $ do
           (kind, st3) <- ran
           k <- kind
+          if isNested k then Just () else Nothing
           pure (rDst, k, st3)
  where
   valueBody expr lay cur = do
     emitted <- emExpr em lay expr cur
     pure $ do
-      (r, k, cur1) <- emitted
-      if isNested k then Just (Just (r, k), cur1) else Nothing
+      (r, k, cur1) <- orLeftOut lay cur emitted
+      Just (Just (r, k), cur1)
 
 statementBody :: Emitter -> Located Expression -> Body
 statementBody em expr lay cur = fmap (Nothing,) <$> emStmt em lay expr cur
