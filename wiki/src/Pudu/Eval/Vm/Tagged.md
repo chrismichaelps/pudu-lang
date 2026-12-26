@@ -53,6 +53,7 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
 | [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text or a character, lowered to STR_OF; text joined to a shown value (#1360, #1413, #1414) |
 | [[Eval Vm Tagged Character]] | 3 | `code()` of a character, and `charFromCode(value)` as an option of a character (#1413) |
+| [[Eval Vm Tagged Numeric]] | 4 | float functions and the built-in methods of numbers, lowered by table (#1418) |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
 | [[Eval Vm Tagged Path]] | 4 | writes into an array or record inside another, and the push or pop of such an array |
 | [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |

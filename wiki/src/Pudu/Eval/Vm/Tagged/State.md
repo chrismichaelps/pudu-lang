@@ -81,6 +81,10 @@ Resolved 2026-12-25.
 
 - **Q:** Why mark the register a read lands in, and not only the source? **A:** The read register and the source name the same storage, so a write through either name would show in both. Marking the read register as held twice makes a later write copy first, whichever name the write uses.
 
+## Float functions (#1418)
+
+`tNumbered` rewrites the function number of the last emitted instruction, so the instruction names its function. It changes nothing when no instruction has been emitted.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]]

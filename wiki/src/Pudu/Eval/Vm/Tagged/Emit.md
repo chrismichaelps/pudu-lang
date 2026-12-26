@@ -88,9 +88,13 @@ Resolved 2026-12-25.
 
 - **Q:** Why does an array literal with a computed item get its own register rather than the constant path? **A:** A constant array is loaded as one value. An array built from computed items is built anew on every run, so the planner may change its storage in place without touching any other holder.
 
+## Float functions (#1418)
+
+A call whose name is a float kernel, and which the layout does not hold, is passed to `emitKernel` in [[Eval Vm Tagged Numeric]] before the inlined-call branch is tried. A kernel that declines falls back as before. Its instruction is named by [[Eval Vm Tagged State]] `tNumbered`.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]] · [[Eval Vm Tagged Numeric]]
 
 ## Carried sums (#1351)
 

@@ -33,9 +33,13 @@ The file depends on the instruction set, arena, value, operations and frame head
 - **Q:** Why does the memo table use a generation stamp? **A:** A stamp change invalidates every
   entry at once, which is cheaper than clearing the table between runs.
 
+## Float functions (#1418)
+
+The dispatch table has entries for 91 to 96. ROUND and the conversions, and MATH, all call `pudu_vm_math` in [[pudu_vm_math]].
+
 ## Referenced by
 
-[[Backend Runtime]]
+[[Backend Runtime]] · [[pudu_vm_math]]
 
 ## BYTES_AT and VARIANT_EQ (#1354)
 

@@ -34,9 +34,13 @@ The result type `PUDU_VM_OK` is 0; the other fault codes name the failure the en
 - **Q:** Why are overflow checks part of the base layer? **A:** Every engine and the JIT need the same
   checked arithmetic, so it is defined once here.
 
+## Float functions (#1418)
+
+Opcodes 91 to 96 are added, and `PUDU_OP_COUNT` is 97. Two enums name the operands: `pudu_round_t` with five modes, and `pudu_math_t` with 17 functions. See [[pudu_vm_math]].
+
 ## Referenced by
 
-[[Backend Runtime]]
+[[Backend Runtime]] · [[pudu_vm_math]]
 
 ## Opcodes 72 to 75 (#1360)
 

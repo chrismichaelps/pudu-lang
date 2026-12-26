@@ -46,9 +46,13 @@ Resolved 2026-12-25.
 
 - **Q:** Why are the arguments of a self call borrowed after it when the call answers one of them? **A:** The answer may be the argument's own storage. The caller then holds it twice, so an argument the answer may share stays borrowed after the call and a later write copies first.
 
+## Float functions (#1418)
+
+`emitArgs` is now exported. [[Eval Vm Tagged Numeric]] uses it to lower the arguments of a kernel or a method with the same rules as an inlined call.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]] · [[Eval Vm Tagged Numeric]]
 
 ## Recording and revalidating inlined callees (#1212)
 

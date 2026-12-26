@@ -145,9 +145,13 @@ Resolved 2026-12-25.
 
 A tuple's `first` and `second` are read as tuple elements at their positions. `at`, `first` and `last` on an array read the item through a bounds test, and answer `Some` of the item or `None` through `someWhen` in [[Eval Vm Tagged Variant]] (#1408).
 
+## Float functions (#1418)
+
+A method called on a number whose name is a numeric method is passed to `emitNumericMethod` in [[Eval Vm Tagged Numeric]], with the receiver's kind. A method of another kind keeps the existing path.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]] · [[Eval Vm Tagged Numeric]]
 
 ## Pop on owned arrays (#1212)
 

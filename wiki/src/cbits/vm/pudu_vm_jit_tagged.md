@@ -115,6 +115,10 @@ Otherwise the answer is written with CSET into the destination's payload.
 
 Resolved 2026-12-26, refs #1416.
 
+## Float functions (#1418)
+
+The header includes [[pudu_vm_jit_real]]. ROUND, INT_TO_FLOAT, FLOAT_TO_INT, FLOAT_BITS and BITS_FLOAT are emitted by `tag_round`, `tag_to_real` and `tag_to_word`. MATH is not emitted, and the x64 generator refuses the new opcodes, so a region that uses them runs in the interpreter.
+
 ## Referenced by
 
-[[pudu_vm_jit]] · [[pudu_vm_jit_slots]] · [[pudu_vm_plan]] · [[src/cbits/_MOC]]
+[[pudu_vm_jit]] · [[pudu_vm_jit_slots]] · [[pudu_vm_plan]] · [[src/cbits/_MOC]] · [[pudu_vm_jit_real]]

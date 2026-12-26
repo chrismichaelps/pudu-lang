@@ -86,9 +86,13 @@ Resolved 2026-12-14, refs #1212.
 
 The lowered array methods list `first` and `last` as well as `at`, so a fallback that names an array read names the same methods the lowering accepts (#1408).
 
+## Float functions (#1418)
+
+A call to a lowered name is not named as a fallback reason, and only its arguments are scanned. The lowered names are the built-in constructors, `charFromCode`, every float kernel except the fused multiply-add, and every numeric method except `IntPow`, `IntToTextRadix` and `FloatToTextFixed`. See [[Eval Vm Tagged Numeric]].
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]] · [[Eval Vm Tagged Numeric]]
 
 ## Resolved Grill Log (#1216)
 

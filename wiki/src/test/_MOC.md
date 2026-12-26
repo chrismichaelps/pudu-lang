@@ -263,6 +263,7 @@ Compiler, evaluator, and harness test modules.
 - [[Test Eval Late Kind]]
 - [[Test Eval Shared Array]] — loops that write an array or record another name may hold copy it once per loop, and agree with the evaluator (#1415).
 - [[Test Eval Machine Code]] — loops that run as machine code agree with the evaluator for crowded scalars, shared registers, wide arithmetic, faults and arena room (#1416).
+- [[Test Eval Float Function]] — float functions and the methods of numbers in a loop agree with the evaluator at the edges of their ranges (#1418).
 - [[Type Check Dropped Branch Spec]]
 - [[Type Check Function Generic Spec]]
 - [[Type Check Import Spec]]
