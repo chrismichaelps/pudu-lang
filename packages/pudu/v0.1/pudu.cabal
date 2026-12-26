@@ -660,6 +660,7 @@ library
     Pudu.Doc.Site
     Pudu.Repl
     Pudu.Repl.Answer
+    Pudu.Repl.Authored
     Pudu.Repl.Options
     Pudu.Repl.Command
     Pudu.Repl.Context
@@ -676,6 +677,7 @@ library
     Pudu.Repl.Describe
     Pudu.Repl.Complete
     Pudu.Repl.Outline
+    Pudu.Repl.Place
     Pudu.Repl.Session
     Pudu.Repl.Suggest
     Pudu.Repl.Evaluation
@@ -724,6 +726,7 @@ library
     Pudu.Type.Formation.Order
     Pudu.Type.Formation.Shell
     Pudu.Type.Marker
+    Pudu.Type.Naming
     Pudu.Type.Drop
     Pudu.Ownership
     Pudu.Type.Ownership

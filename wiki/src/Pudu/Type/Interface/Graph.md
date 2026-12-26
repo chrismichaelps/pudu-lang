@@ -133,6 +133,8 @@ through the existing interface value path.
 
 `ImportTypes.importedLifecycle :: LifecycleSettings` carries the unstable features the consumer's package accepts and the release it targets, read by [[Lifecycle Settings]]. `importsFor` leaves it as `noSettings`; [[Compiler]] fills it from `contextLifecycle` for each module, so the settings are the same for every module of one program.
 
+Resolved Grill Log (#1277): imports carry the prompt's entry function name, set only when the compile context names one. _Rationale:_ the name reaches the checker through the record that already carries lifecycle settings. _Rejected:_ a separate checker parameter.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Interface]] · [[Type Check Import]] · [[Type Check Install]] ·

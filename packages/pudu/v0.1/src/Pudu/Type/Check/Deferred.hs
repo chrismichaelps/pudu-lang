@@ -155,7 +155,7 @@ compareUse wait member = do
   use <- zonk (waitResult wait)
   case use of
     FunctionTypeValue _ arguments result -> do
-      answer <- callType at member arguments
+      answer <- callType at member (map (at,) arguments)
       () <$ unify at result answer
     _ -> () <$ unify at use member
  where

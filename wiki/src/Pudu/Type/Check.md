@@ -204,6 +204,8 @@ Use judgements from [[Lifecycle Use]] are raised after the module is checked. A 
 
 - Runtime linking, scheduling, cancellation, and specialization join later slices; each extends the rules rather than reshaping the walk.
 
+Resolved Grill Log (#1277): the checked unit names the prompt's entry function from the import context, and that function records its result type when its body is checked. _Rationale:_ only the entry function may open its result for each entry. _Rejected:_ a separate prompt checking pass.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Boundary]] · [[Type Env]] · [[Type Unify]] · [[Type Check Coherence]] · [[architecture/SEMANTICS]]

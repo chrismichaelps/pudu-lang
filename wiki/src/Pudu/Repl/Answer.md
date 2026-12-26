@@ -96,6 +96,8 @@ readSourceFile :: FilePath -> IO (Maybe Text)
 - **Q:** Why format `:set +s` timing with auto-scaling units and heap allocation tracking? **A:** Raw scientific floats like `1.247e-3 secs` are difficult to scan. Scaled units (`µs`, `ms`, `s`) and heap allocation metrics provide immediate profiling insights. _Rationale:_ human-centered interactive metrics. _Rejected:_ unformatted floating point seconds.
 - **Q:** Should `:show bindings` display declarations or imports? **A:** No. _Rationale:_ `:show bindings` is specifically intended for inspecting active variable bindings; `:show declarations` and `:show imports` separately inspect declared symbols and imported modules, while `:context` displays all three together. _Rejected:_ conflating `:show bindings` with `:context`.
 
+Resolved Grill Log (#1277): `:browse` lists templates before declared names, and a type shown at the prompt has its unsolved variables named by `tidyVariables`. _Rationale:_ a template is a name the reader wrote, and a letter reads where a variable number does not. _Rejected:_ showing internal variable numbers.
+
 ## Referenced by
 
 [[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[2026-08-31-static-repl-inspection]]
