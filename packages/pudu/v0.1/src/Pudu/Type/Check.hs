@@ -43,6 +43,8 @@ import Pudu.Type.Env
   , bindConstructorName
   , aliasName
   , finalizeIntegerLiterals
+  , noteEntryResult
+  , setEntryFunction
   , inTypeScope
   , enterUnsafe
   , leaveUnsafe
@@ -209,6 +211,7 @@ lifecycleExports home imported declarations = Map.fromList
 
 checkUnit :: CheckingScope -> ImportTypes -> Module -> Checker ()
 checkUnit scope imported moduleValue = do
+  setEntryFunction (importedEntry imported)
   dependencyDeclared <- collectImportedDeclared imported
   declared <- collectDeclaredFrom dependencyDeclared
     (locatedValue (moduleName moduleValue))
@@ -420,6 +423,7 @@ checkFunctionWith role declared enclosing enclosingBounds selfBound value = do
     inputs <- mapM (bindParameter declared rigid) (functionParameters value)
     checkParameterTypes value
     result <- formOptionalType declared rigid (functionReturn value)
+    noteEntryResult (locatedValue (functionName value)) result
     bindName selfName (monotype (FunctionTypeValue (functionAsync value) inputs result))
     {-| Tie the signature the module was given to the one this body is checked
         against. Without this the two hold separate variables for every

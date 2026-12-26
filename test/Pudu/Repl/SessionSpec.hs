@@ -42,11 +42,12 @@ import Pudu.Repl.Session.EvaluationSpec
   )
 
 import Pudu.Repl.Session.LookupSpec (lookupProperties)
+import Pudu.Repl.Session.PlaceSpec (placeProperties)
 import Pudu.Repl.Session.PromptSpec (promptProperties)
 import Pudu.Repl.Session.SuggestSpec (suggestProperties)
 
 replProperties :: [(String, IO Property)]
-replProperties = suggestProperties <> promptProperties <> lookupProperties <>
+replProperties = suggestProperties <> placeProperties <> promptProperties <> lookupProperties <>
   [ ("commands parse with unambiguous abbreviations", testCommandParsing)
   , ("submissions are classified by their leading token", testClassification)
   , ("bindings and declarations persist across entries", testPersistence)

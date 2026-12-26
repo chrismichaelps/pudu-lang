@@ -16,7 +16,9 @@ import Pudu.Eval.Operator (builtinMethodNamesFor)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
+import Pudu.Repl.Authored (authoredTemplate)
 import Pudu.Repl.Describe (describeInstances, describeName, wiredInArity)
+import Pudu.Source (Source)
 import Pudu.Type (Scheme (..), Type (..), renderType)
 import Pudu.Type.Check.Prelude (declareBuiltinConstructors)
 import Pudu.Type.Env (CheckerProducts (..), evalChecker, runChecker)
@@ -29,6 +31,9 @@ data SessionWorld = SessionWorld
   { worldSession :: !(Maybe Module)
   , worldModules :: ![(Text, Module)]
   , worldDocs :: !DocIndex
+  {-| The text the session stands for, and each imported module's, by name. -}
+  , worldSource :: !Source
+  , worldTexts :: ![(Text, Source)]
   }
 
 {-| What a written name asks about: the module it names, when it names one, and
@@ -80,12 +85,15 @@ documented world written
 {-| `:info`: a declaration and the implementations of it in every loaded
     module, or what the compiler provides under the name. -}
 informed :: SessionWorld -> Text -> [Text]
-informed world written = case concatMap (`describeName` name) searched of
+informed world written = case concatMap (`describeName` name) searched <> templates of
   [] -> provided target
   found -> nub (found <> [line | Nothing <- [owner], line <- provided target])
  where
   target@(Target owner name) = targetOf world written
   own = [value | Nothing <- [owner], value <- maybeToList (worldSession world)]
+  templates = concatMap (`authoredTemplate` name)
+    ([worldSource world | Nothing <- [owner]]
+      <> [source | (named, source) <- worldTexts world, named `elem` reachable world target])
   searched = own <> [value | (named, value) <- worldModules world, named `elem` reachable world target]
 
 {-| `:instances`: every implementation in the loaded modules, and the markers

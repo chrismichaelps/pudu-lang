@@ -61,9 +61,11 @@ import Pudu.Repl.Session
   , loadModule
   , sessionDeclaredNames
   , sessionExports
+  , sessionTemplates
   )
 import Pudu.Source (Source, SourceName (SourceName), newSource)
-import Pudu.Type (renderType)
+import Pudu.Type (Type, renderType)
+import Pudu.Type.Naming (tidyVariables)
 import System.Directory (doesFileExist, getCurrentDirectory)
 
 {-| Answer a question about a name from what the session has loaded. A module
@@ -168,7 +170,7 @@ showType options session expression
       unless (null diagnostics) $
         TextIO.putStrLn (renderDiagnosticsWith config source diagnostics)
       unless (hasErrors diagnostics) $ case found of
-        Just typeValue -> TextIO.putStrLn (Text.strip expression <> " :: " <> renderType typeValue)
+        Just typeValue -> TextIO.putStrLn (Text.strip expression <> " :: " <> shownType typeValue)
         Nothing -> TextIO.putStrLn "no type"
 
 reportEntry :: ReplOptions -> ReplSettings -> EntryResult -> IO ()
@@ -230,8 +232,8 @@ browseSessionContext options session = do
   unless (null diagnostics) (reportContext options diagnostics)
   case resolution of
     Nothing -> TextIO.putStrLn "nothing to browse"
-    Just found -> case sessionExports found of
-      [] -> case sessionDeclaredNames found of
+    Just found -> sessionTemplates session >>= \templates -> case sessionExports found of
+      [] -> case templates <> sessionDeclaredNames found of
         [] -> TextIO.putStrLn "the session context declares nothing"
         declared -> do
           TextIO.putStrLn "nothing is exported; the context declares:"
@@ -336,7 +338,11 @@ emptyAs message entries = if null entries then [message] else entries
     produced one and the value's own kind when it did not, so the answer is
     never less precise than what the session actually knows. -}
 entryTypeText :: EntryResult -> Value -> Text
-entryTypeText result value = maybe (valueKind value) renderType (resultType result)
+entryTypeText result value = maybe (valueKind value) shownType (resultType result)
+
+{-| A type as the prompt shows it, its unsolved variables named from `a`. -}
+shownType :: Type -> Text
+shownType = Text.concat . map renderType . tidyVariables . pure
 
 {-| `:{` reads until `:}`, so a declaration can be pasted or typed across lines
     even when its brackets balance on an early line. -}

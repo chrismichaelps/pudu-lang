@@ -163,6 +163,8 @@ DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 - **Q:** Why record every instantiation rather than only static selections? **A:** Ownership checking must see every type a generic value was used at, however it was reached. _Rationale:_ a function value, a qualified name, or a method's type parameter reaches a generic without a call shape a check could read. _Rejected:_ inspecting call shapes, which misses function values, qualified names and method parameters.
 - **Q:** How are generated record names shown in a type mismatch? **A:** Through [[Readable]], as their fields. Refs #1173.
 
+Resolved Grill Log (#1277): literal variables are recorded in the checker state and a join with one inherits the record; the prompt's entry function and its result are kept for the duration of its body. _Rationale:_ both facts span expressions of one check. _Rejected:_ inferring either from a later binding alone.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Check]]

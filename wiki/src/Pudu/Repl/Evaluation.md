@@ -94,6 +94,8 @@ or binding declarations) within the specified region can be updated dynamically.
   binding's inferred type or mutates external dependencies incompatibly, it is rejected with `E7001`
   before execution, requiring `:reset` or `:load`.
 
+Resolved Grill Log (#1277): the located block of an entry takes the span of the region it occupies in the compiled text, when one is found. _Rationale:_ diagnostics raised while evaluating an entry point at the text the reader wrote. _Rejected:_ the buffer's own location.
+
 ## Referenced by
 
 [[src/Pudu/Repl/_MOC]] · [[Repl Session]] · [[Pudu REPL]] · [[Eval Context]]

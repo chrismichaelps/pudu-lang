@@ -1,11 +1,14 @@
 {-| @Type.Check.Expression.Control — control flow, match arms, and lambda typing for expressions. -}
 module Pudu.Type.Check.Expression.Control
-  ( checkArms
+  ( answerSpan
+  , checkArms
+  , joinTypes
   , lambdaType
   , aroundLoop
   , literalIndex
   ) where
 
+import Control.Monad (foldM)
 import Data.Text (Text)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.IntegerLiteral (ParsedInteger (..), parseIntegerLiteral)
@@ -50,18 +53,15 @@ checkArms
   :: (Located Expression -> Checker Type)
   -> DeclaredTypes
   -> [(Text, Int)]
-  -> Span
   -> Type
   -> [Located MatchArm]
   -> Checker Type
-checkArms checkExpr declared rigid spanValue subjectType arms = case arms of
+checkArms checkExpr declared rigid subjectType arms = case arms of
   [] -> pure ErrorType
   _ -> do
     checkpoint <- integerLiteralCheckpoint
     types <- mapM checkArm arms
-    unified <- case types of
-      [] -> pure ErrorType
-      first : rest -> foldUnify first rest
+    unified <- joinTypes (zip [answerSpan (armBody arm) | Located _ arm <- arms] types)
     validateIntegerLiteralsSince checkpoint
     resolved <- mapM zonk types
     if ErrorType `elem` resolved then pure ErrorType else zonk unified
@@ -80,11 +80,19 @@ checkArms checkExpr declared rigid spanValue subjectType arms = case arms of
       _ <- unify (locatedSpan (armBody arm)) result bodyType
       pure ()
     pure result
-  foldUnify current rest = case rest of
-    [] -> pure current
-    next : remaining -> do
-      unified <- unify spanValue current next
-      foldUnify unified remaining
+
+{-| The one type of several places, each given with where it is written. A place
+    that disagrees with those before it is the one reported. -}
+joinTypes :: [(Span, Type)] -> Checker Type
+joinTypes places = case places of
+  [] -> freshVariable
+  (_, first) : rest -> foldM (\shared (writtenAt, next) -> unify writtenAt shared next) first rest
+
+-- | Where a branch's answer is written: a block's last expression, else all of it.
+answerSpan :: Located Expression -> Span
+answerSpan (Located spanValue expression) = case expression of
+  BlockExpression (Located _ Block{blockResult = Just answer}) -> answerSpan answer
+  _ -> spanValue
 
 {-| Type a function literal.
 

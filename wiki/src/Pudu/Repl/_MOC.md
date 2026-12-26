@@ -9,6 +9,8 @@ tags: [moc, module]
 - [[Pudu REPL]] — the `puduci` loop, prompting, continuation, and command dispatch.
 - [[Repl Answer]] — terminal presentation for inspection commands and submissions.
 - [[Repl Session]] — session state, entry classification, buffer assembly, and compilation.
+- [[Repl Place]] — moves a prompt entry's reports to where the entry ends, keeping the first of the misplaced ones.
+- [[Repl Authored]] — reads templates as written, for `:info` and `:browse`, since checking replaces them.
 - [[Repl Evaluation]] — checked entry block extraction, type compatibility guards, and evaluation in context.
 - [[Repl Command]] — the closed colon-command vocabulary and its abbreviations.
 - [[Repl Options]] — interactive toggles (+t, +s, +trunc) controlling display and profiling.

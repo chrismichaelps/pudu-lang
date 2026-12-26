@@ -87,6 +87,8 @@ DEPTH 0.50 (MEDIUM). Three lookups share one resolution order over the session's
 - **Q:** Should a qualified name fall back to a plain-name search when the alias is unknown? **A:** No. _Rationale:_ the qualifier is the reader's statement of which module the name belongs to; a fallback would answer for a different name in a different module. _Rejected:_ a fallback search in the session module.
 - **Q:** Should a full module path that is not imported be added to the session? **A:** No. _Rationale:_ an answer must not change what later entries compile against. The module is compiled for the answer and then released. _Rejected:_ importing it implicitly, which would alter the session after a question.
 
+Resolved Grill Log (#1277): the session world keeps its own text and each loaded module's text, and `:info` answers a template from those texts. _Rationale:_ a checked template no longer shows what was written. _Rejected:_ reading templates from the checked tree.
+
 ## Referenced by
 
 [[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Describe]] · [[Repl Session]] · [[Repl Dispatch]]

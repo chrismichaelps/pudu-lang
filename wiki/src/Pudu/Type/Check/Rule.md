@@ -187,6 +187,8 @@ A tuple's `first` and `second` are checked as its parts, and a missing part is `
 
 A method a trait declares for a built-in type, under a built-in method name, is checked by `declaredOnBuiltin`: it asks whether the program declares `Type.member` for a built-in nominal type with a provider in scope, and if so the call is typed by `methodType`. `methodType` records the provider with `recordProvider`, so checking writes the trait into the member's name. Where no such trait is in scope, the plain built-in name keeps its built-in type (#1409).
 
+Resolved Grill Log (#1277): a call's arguments carry the place each is written, and `?` in a prompt entry uses a fresh carrier when the function result is the entry's. _Rationale:_ a mismatch belongs to the argument that does not fit, and each entry stands alone. _Rejected:_ marking the whole call; one carrier shared across entries.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Check]]

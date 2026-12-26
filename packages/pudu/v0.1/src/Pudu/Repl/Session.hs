@@ -20,6 +20,7 @@ module Pudu.Repl.Session
   , sessionDeclaredNames
   , sessionExports
   , sessionFunction
+  , sessionTemplates
   , sessionVisibleNames
   , submitEntry
   , submitEntryInContext
@@ -43,6 +44,7 @@ import Pudu.Compiler.Program
   )
 import Pudu.Compiler.Program.Kept (KeptProgram)
 import Pudu.Repl.Lookup (SessionWorld (..))
+import Pudu.Repl.Place (EntryRegion (..), placeReports)
 import System.Directory (getCurrentDirectory, makeAbsolute)
 import Pudu.Diagnostic
   ( Diagnostic
@@ -55,6 +57,7 @@ import Pudu.Diagnostic
 import Pudu.Doc (DocIndex)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Context (EvaluationContext)
+import Pudu.Repl.Authored (authoredTemplateNames)
 import Pudu.Repl.Evaluation
   ( bindEntry
   , declarationUpdateAllowed
@@ -266,7 +269,7 @@ inspectEntryType session entry = do
           entryStart = bufferOffsetOf candidate kind entry
       source <- newSource interactiveName buffer
       result <- bufferResult <$> compileBuffer session candidate source
-      let diagnostics = compileDiagnostics result
+      let diagnostics = placeReports source (EntryRegion entryStart entry (endsBuffer kind)) (compileDiagnostics result)
           found =
             if kind == ExpressionEntry && not (hasErrors diagnostics)
               then compileTypes result >>= entryType entryStart (Text.length entry)
@@ -351,7 +354,7 @@ submitEntryUsing produced runtimeContext publish session entry = do
       buffer <- compileBuffer session candidate source
       let result = bufferResult buffer
           dependencies = bufferDependencies buffer
-          compiled = compileDiagnostics result
+          compiled = placeReports source (EntryRegion entryStart entry (endsBuffer kind)) (compileDiagnostics result)
           staticallyValid = not (hasErrors compiled)
           acceptedSession = case runtimeContext of
             Nothing -> commit session candidate{sessionKept = bufferKept buffer} kind
@@ -490,11 +493,14 @@ inspectWorld session = do
   let (buffer, _) = renderBuffer session StatementEntry Text.empty
   source <- newSource interactiveName buffer
   compiled <- compileBuffer session session source
+  imported <- sequence [(,) name <$> newSource (SourceName name) text | (name, text) <- bufferTexts compiled]
   let result = bufferResult compiled
   pure SessionWorld
     { worldSession = compileModule result *> compileSyntax result
     , worldModules = bufferDependencies compiled
     , worldDocs = bufferDocs compiled
+    , worldSource = source
+    , worldTexts = imported
     }
 
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
@@ -522,12 +528,20 @@ commit previous candidate kind = case kind of
 
 extend :: Session -> EntryKind -> Text -> IO Session
 extend session kind entry = case kind of
-  ImportEntry -> pure session{sessionImports = sessionImports session <> [entry]}
+  ImportEntry
+    | Text.strip entry `elem` map Text.strip (sessionImports session <> loadedLines) -> pure session
+    | otherwise -> pure session{sessionImports = sessionImports session <> [entry]}
   DeclarationEntry -> do
     entries <- replaceOrAppend entry (sessionDeclarations session)
     pure session{sessionDeclarations = entries}
   StatementEntry -> pure session{sessionStatements = sessionStatements session <> [entry]}
   ExpressionEntry -> pure session
+ where
+  loadedLines = foldMap (Text.lines . loadedPrefix) (sessionLoaded session)
+
+{-| Whether an entry of this kind stands last in the text that is compiled. -}
+endsBuffer :: EntryKind -> Bool
+endsBuffer kind = kind `elem` [StatementEntry, ExpressionEntry]
 
 {-| A declaration entered again takes the place of the earlier one. A statement
     never does: it runs after the statements before it and may read what they
@@ -650,6 +664,10 @@ importCut parsed =
 
 sessionExports :: Resolution -> [Text]
 sessionExports = map symbolName . resolutionExports
+
+{-| The templates the session declares. -}
+sessionTemplates :: Session -> IO [Text]
+sessionTemplates session = authoredTemplateNames <$> newSource interactiveName (fst (renderBuffer session StatementEntry Text.empty))
 
 {-| Names the session context declares, with the synthetic entry function
     filtered out: it is an assembly detail, not something the reader wrote. -}

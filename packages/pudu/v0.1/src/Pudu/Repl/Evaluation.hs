@@ -8,7 +8,7 @@ module Pudu.Repl.Evaluation
   , retainedTypes
   ) where
 
-import Data.Maybe (maybeToList)
+import Data.Maybe (fromMaybe, listToMaybe, maybeToList)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Pudu.Compiler (CompileResult (..))
@@ -63,7 +63,7 @@ evaluateEntry context previous contextCompatible executesLocals reuseDeclaration
                                   (compileIntegerKinds result)
                                 else compileIntegerKinds result
                            in evaluateInteractiveBlock reuseDeclarations kinds dependencies parsed
-                                (Located location selected)
+                                (Located (fromMaybe location (listToMaybe (filter (within start width) regions))) selected)
       Just <$> settled position context action publish
 
 {-| Bind a name to a value already produced, as a statement that produced it

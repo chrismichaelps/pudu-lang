@@ -36,6 +36,11 @@ module Pudu.Type.Env
   , freshVariable
   , constrainIntegerLiteral
   , finalizeIntegerLiterals
+  , isEntryResult
+  , joinLiteral
+  , noteEntryResult
+  , setEntryFunction
+  , standsForLiteral
   , finalizeIntegerLiteralsBetween
   , finalizeIntegerLiteralsSince
   , integerLiteralCheckpoint
@@ -133,6 +138,8 @@ module Pudu.Type.Env
 import Data.Bits (finiteBitSize)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
+import Data.IntSet (IntSet)
+import qualified Data.IntSet as IntSet
 import Data.List (partition)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -334,6 +341,12 @@ data CheckerState = CheckerState
       type each literal's call gives them. -}
   , stateInputHints :: ![(Type, Type)]
   , stateIntegerLiterals :: ![IntegerConstraint]
+  {-| Variables that stand for an integer literal, or were joined with one. -}
+  , stateLiteralVariables :: !IntSet
+  {-| The function whose statements are a prompt's entries, and its result
+      once its body is being checked. -}
+  , stateEntryFunction :: !(Maybe Text)
+  , stateEntryResult :: !(Maybe Type)
   , stateIntegerKinds :: ![(Span, Text)]
   , stateRigidBounds :: !(Map Text [Type])
   {-| Uses of names that reach a `var` binding, from the resolver. -}
@@ -536,6 +549,9 @@ initialState =
     , stateWaitsBehind = []
     , stateInputHints = []
     , stateIntegerLiterals = []
+    , stateLiteralVariables = IntSet.empty
+    , stateEntryFunction = Nothing
+    , stateEntryResult = Nothing
     , stateIntegerKinds = []
     , stateRigidBounds = Map.empty
     , stateWritableNames = Set.empty
@@ -651,6 +667,7 @@ constrainIntegerLiteral spanValue value selectedType =
             { stateNext = stateNext state + 1
             , stateSubstitution = substitutions
             , stateIntegerLiterals = constraint : stateIntegerLiterals state
+            , stateLiteralVariables = IntSet.insert (stateNext state) (stateLiteralVariables state)
             }
         )
 
@@ -941,6 +958,32 @@ setVariable :: TypeVar -> Type -> Checker ()
 setVariable (TypeVar identity) typeValue =
   Checker $ \state ->
     ((), state{stateSubstitution = IntMap.insert identity typeValue (stateSubstitution state)})
+
+{-| Whether a variable can only become an integer type. -}
+standsForLiteral :: TypeVar -> Checker Bool
+standsForLiteral (TypeVar identity) =
+  Checker $ \state -> (IntSet.member identity (stateLiteralVariables state), state)
+
+{-| A variable joined with a literal's is held to what the literal is. -}
+joinLiteral :: TypeVar -> TypeVar -> Checker ()
+joinLiteral (TypeVar joined) (TypeVar kept) = Checker $ \state ->
+  ( ()
+  , if IntSet.member joined (stateLiteralVariables state)
+      then state{stateLiteralVariables = IntSet.insert kept (stateLiteralVariables state)}
+      else state
+  )
+
+setEntryFunction :: Maybe Text -> Checker ()
+setEntryFunction name = Checker $ \state -> ((), state{stateEntryFunction = name})
+
+{-| Keep the result of the function being checked when a prompt's entries are
+    its statements. -}
+noteEntryResult :: Text -> Type -> Checker ()
+noteEntryResult name result = Checker $ \state ->
+  ((), if stateEntryFunction state == Just name then state{stateEntryResult = Just result} else state)
+
+isEntryResult :: Type -> Checker Bool
+isEntryResult result = Checker $ \state -> (stateEntryResult state == Just result, state)
 
 bindName :: Text -> Scheme -> Checker ()
 bindName name = bindBinding name . ValueBinding
