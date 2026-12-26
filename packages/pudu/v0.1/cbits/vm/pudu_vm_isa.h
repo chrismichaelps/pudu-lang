@@ -175,7 +175,11 @@ typedef enum {
   PUDU_OP_STR_PUT_BOOL      = 88,
   PUDU_OP_STR_PUT_CHARACTER = 89,
 
-  PUDU_OP_COUNT        = 90
+  /* ARRAY_COPY unless the guard register says it was done and nothing has
+     shared the storage since; sets the guard. */
+  PUDU_OP_ARRAY_OWN    = 90,
+
+  PUDU_OP_COUNT        = 91
 } pudu_vm_opcode_t;
 
 /* What the word STR_OF writes stands for. */

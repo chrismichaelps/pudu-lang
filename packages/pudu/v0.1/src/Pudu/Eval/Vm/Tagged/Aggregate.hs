@@ -308,13 +308,15 @@ emitArrayAssign em layout sp nm pos element rhs st0
   lowerSet idx val = emitIndexAssign em layout sp pos element idx val st
 
 {-| An array or record register about to be written in place. A borrowed one is first
-    given storage of its own, so the write reaches no other name; it stays
-    borrowed, since a branch not taken leaves it shared. A pinned register is
-    never handed here. -}
+    given storage of its own, so the write reaches no other name. It stays
+    borrowed, since a branch not taken leaves it shared: in a loop its guard
+    says at each write whether the copy was made. A pinned register is never
+    handed here. -}
 owning :: Word16 -> TState -> TState
 owning pos st
   | isOwned pos st = st
-  | otherwise = tEmit Nothing opArrayCopy pos 0 0 st
+  | Just (guard, _) <- Map.lookup pos (tGuards st) = tEmit Nothing opArrayOwn pos guard 0 st
+  | otherwise = tEmit Nothing opArrayCopy pos 0 0 st{tCopied = Set.insert pos (tCopied st)}
 
 -- | `nm[idx] = val`; a borrowed array is copied first.
 emitIndexAssign

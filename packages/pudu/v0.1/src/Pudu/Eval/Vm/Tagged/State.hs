@@ -48,6 +48,7 @@ import qualified Data.ByteString.Internal as ByteString
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -113,6 +114,11 @@ data TState = TState
   , tBorrowed :: !(Set Word16)
   , tShared :: !(Set Word16)
   , tPinned :: !(Set Word16)
+  , tGuards :: !(Map Word16 (Word16, Word16))
+  -- ^ For a register that may be shared, the one that is not zero while it has
+  -- storage of its own, and one that holds zero.
+  , tCopied :: !(Set Word16)
+  -- ^ Registers copied before a write for want of a guard.
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
   , tInlined :: ![Inlined]
   , tScoped :: !Bool
@@ -208,6 +214,8 @@ initTState outer baseRegs =
     , tBorrowed = Set.empty
     , tShared = Set.empty
     , tPinned = Set.empty
+    , tGuards = Map.empty
+    , tCopied = Set.empty
     , tChecks = Map.empty
     , tInlined = []
     , tScoped = False
@@ -309,7 +317,18 @@ markWrite reg st
 
 -- | Registers sharing storage with another name from here on.
 borrow :: [Word16] -> TState -> TState
-borrow regs st = lend regs st{tShared = foldr Set.insert (tShared st) regs}
+borrow regs st = foldl unguard (lend regs st{tShared = foldr Set.insert (tShared st) regs}) regs
+ where
+  unguard cur reg = maybe cur (`unset` cur) (Map.lookup reg (tGuards cur))
+  unset (guard, rZero) = tEmit Nothing opMov guard rZero 0
+
+{-| A guard for a register the loop begun in this state writes while it may be
+    shared: it says no copy was made yet, and holds until the loop ends. -}
+guardFor :: TState -> Word16 -> TState
+guardFor st reg = fromMaybe st $ do
+  (guard, st1) <- tAlloc st
+  (rZero, st2) <- tConst (CInt 0) st1
+  pure (tEmit Nothing opMov guard rZero 0 st2){tGuards = Map.insert reg (guard, rZero) (tGuards st2)}
 
 -- | An emitted value that something else holds too, from here on.
 heldTwice :: Emitted -> Emitted
@@ -326,14 +345,16 @@ lend regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
 
 {-| The state a loop's next turn begins in, when it is not the one its body was
     lowered from: `ended` left a register shared that `start` had as owned, or
-    filled a pending part of a kind. `Nothing` when a turn leaves both as it
+    filled a pending part of a kind, or copied a register at every write that
+    a guard would have copied once. `Nothing` when a turn leaves both as it
     found them, so one lowering is right for every turn. -}
 nextTurn :: Layout -> TState -> TState -> Maybe TState
 nextTurn layout start ended
-  | null late && Map.null filled = Nothing
-  | otherwise = Just (borrow late start{tRefined = Map.union filled (tRefined start)})
+  | null late && Map.null filled && Map.size (tGuards guarded) == Map.size (tGuards start) = Nothing
+  | otherwise = Just (borrow late guarded{tRefined = Map.union filled (tRefined start)})
  where
   outlives reg = fromIntegral reg < tNextReg start
+  guarded = foldl guardFor start (filter outlives (Set.toList (Set.difference (tCopied ended) (Map.keysSet (tGuards start)))))
   late = filter outlives (Set.toList (Set.difference (tShared ended) (tBorrowed start)))
   filled = Map.filterWithKey (\reg kind -> outlives reg && Map.lookup reg known /= Just kind) (tRefined ended)
   known = Map.union (tRefined start) (Map.fromList [(fromIntegral pos, kind) | (pos, kind) <- Map.elems layout])

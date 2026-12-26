@@ -14,7 +14,7 @@ module Pudu.Eval.Vm.Tagged.Isa
   , withoutOwning
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
-  , opArrayCopy, opArrayPop, opBytesAt, opStrConcat, opVariantEq
+  , opArrayCopy, opArrayOwn, opArrayPop, opBytesAt, opStrConcat, opVariantEq
   , opStrOf, opStrPut, opStrScalars, opStrToInt, opArenaMark, opArenaReset
   , textSigned, textUnsigned, textBool, textCharacter
   , allocatingOps
@@ -138,6 +138,11 @@ opStrConcat = 68
 opArrayCopy :: Word8
 opArrayCopy = 69
 
+{-| `opArrayCopy` unless the guard in its first operand says the register has
+    had storage of its own since anything last shared it. -}
+opArrayOwn :: Word8
+opArrayOwn = 90
+
 -- | The byte at an index as an Option, and whether two variants are the same.
 opBytesAt, opVariantEq :: Word8
 opBytesAt = 70
@@ -202,7 +207,7 @@ textCharacter = 3
 -- | Instructions that may take memory from the region's arena.
 allocatingOps :: Set Word8
 allocatingOps =
-  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opStrOf, opOwnItem, opOwnField]
+  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opArrayOwn, opStrOf, opOwnItem, opOwnField]
     <> Set.fromList [opStrPut .. opStrPut + fromIntegral textCharacter]
 
 faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply :: Int32

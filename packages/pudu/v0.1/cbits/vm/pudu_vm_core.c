@@ -515,6 +515,13 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
     case PUDU_OP_ARRAY_COPY:
       if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY && fr[dst].kind != PUDU_VAL_RECORD)) return PUDU_VM_BAD_OP;
       return pudu_val_separate(arena, &fr[dst]);
+    case PUDU_OP_ARRAY_OWN: {
+      if (fr[s1].as.i != 0) return PUDU_VM_OK;
+      if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY && fr[dst].kind != PUDU_VAL_RECORD)) return PUDU_VM_BAD_OP;
+      pudu_vm_fault_t st = pudu_val_separate(arena, &fr[dst]);
+      if (st == PUDU_VM_OK) fr[s1] = pudu_val_int(1);
+      return st;
+    }
     case PUDU_OP_VIEW_ITEM:
     case PUDU_OP_KEEP_ITEM:
     case PUDU_OP_OWN_ITEM: {
@@ -663,7 +670,7 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 76..79 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 80..83 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 84..87 */
-    &&t_extended, &&t_extended                              /* 88..89 */
+    &&t_extended, &&t_extended, &&t_extended                /* 88..90 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

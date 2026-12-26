@@ -58,7 +58,7 @@ guardAliases layout body =
 withTurns :: Layout -> Located Block -> TState -> (Turn -> TState -> Evaluator (Maybe (TState, Int, Int))) -> Evaluator (Maybe TState)
 withTurns layout block st body = case openTurn (guardAliases layout block st) of
   Nothing -> pure Nothing
-  Just (turn, st1) -> fmap (\ended -> ended{tSkipped = tSkipped st}) <$> steady turn st1{tSkipped = False}
+  Just (turn, st1) -> fmap (\ended -> ended{tSkipped = tSkipped st, tGuards = tGuards st}) <$> steady turn st1{tSkipped = False}
  where
   steady turn start = do
     lowered <- withLoopScope start (body turn)
