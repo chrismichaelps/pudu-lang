@@ -11,6 +11,7 @@ tags: [changelog]
 - A test reads every standard library module's exported names from its source tokens, so a name missing from either output fails the run without a list being edited. See [[Cli Api]].
 - Template declarations are read by the site and the compiler index with the same header rules: the documentation index keeps each template's authored header, and the site reads an `export template` as its header without the body. Kinds are held in one table on the site, [[website Domain Kinds]], which the `kind:` search filter, the row marks and the source reader all read. Two articles at one address are refused by `Articles.publish`. Catalogue normalization drops a private entry that shares an exported name. The chapter "Types from types" is `29-type-templates.md`, served at `/docs/type-templates`.
 - The compiler's built-in templates are catalogued once, in [[Builtin Templates]]. Twenty of the thirty-nine built-in templates had no template highlighting in an editor before this change. The expander, completion, hover and semantic tokens read that catalogue, and a test checks that each catalogued name is highlighted, completed and documented on hover.
+- The website suites read a catalogue made from the commit under test. That showed two modules without a section, `Std.MessagePack` and `Std.Compress.Codec`, which are now placed in [[website Domain Library]]. refs #1252
 
 ## Unreleased — A match on a literal needs every value covered (#1433)
 

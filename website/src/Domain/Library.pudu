@@ -28,10 +28,10 @@ export const SECTIONS: Array[Section] = [
       "Std.Io", "Std.Fs", "Std.Path", "Std.Env", "Std.Args", "Std.Process", "Std.Signal", "Std.Time", "Std.Log", "Std.Out", "Std.Term", "Std.Cron", "Std.Trace"
     ] },
   Section{id: "formats", title: "Data formats", lead: "Reading and writing the formats programs exchange.", modules: [
-      "Std.Json", "Std.Json.Pointer", "Std.Json.Patch", "Std.Csv", "Std.Toml", "Std.Yaml", "Std.Xml", "Std.Mime", "Std.Dotenv"
+      "Std.Json", "Std.Json.Pointer", "Std.Json.Patch", "Std.Csv", "Std.Toml", "Std.Yaml", "Std.Xml", "Std.MessagePack", "Std.Mime", "Std.Dotenv"
     ] },
   Section{id: "bytes", title: "Bytes, hashing, and compression", lead: "Binary data, encodings, non-cryptographic hashes, and archives.", modules: [
-      "Std.Bytes", "Std.Buffer", "Std.ByteOrder", "Std.Hex", "Std.Base32", "Std.Pem", "Std.Varint", "Std.Adler32", "Std.Murmur3", "Std.SipHash", "Std.Checksum", "Std.Compress.Gzip", "Std.Archive.Tar", "Std.Archive.Zip", "Std.Binary"
+      "Std.Bytes", "Std.Buffer", "Std.ByteOrder", "Std.Hex", "Std.Base32", "Std.Pem", "Std.Varint", "Std.Adler32", "Std.Murmur3", "Std.SipHash", "Std.Checksum", "Std.Compress.Gzip", "Std.Compress.Codec", "Std.Archive.Tar", "Std.Archive.Zip", "Std.Binary"
     ] },
   Section{id: "web", title: "Networking and the web", lead: "Sockets, TLS, HTTP clients and servers, HTML, scripts and styles built as values, and mail.", modules: [
       "Std.Net", "Std.Tls", "Std.Url", "Std.Http", "Std.Html", "Std.Site", "Std.Ip", "Std.Mail", "Std.Web.Script", "Std.Web.Style"
@@ -143,6 +143,7 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Toml", "TOML configuration."),
     ("Std.Yaml", "YAML documents."),
     ("Std.Xml", "XML documents and their attributes."),
+    ("Std.MessagePack", "MessagePack values, read and written as bytes."),
     ("Std.Mime", "Media types and their parameters."),
     ("Std.Bytes", "Byte arrays, slices, hex, and base64."),
     ("Std.Buffer", "Contiguous, fixed-length byte buffers."),
@@ -163,6 +164,7 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Murmur3", "The MurmurHash3 hash."),
     ("Std.SipHash", "The SipHash keyed hash."),
     ("Std.Compress.Gzip", "Gzip compression and decompression."),
+    ("Std.Compress.Codec", "Gzip members read and written as plain bytes, with their checksum."),
     ("Std.Archive.Tar", "Reading and writing tar archives."),
     ("Std.Archive.Zip", "Reading and writing zip archives."),
     ("Std.Net", "TCP sockets: listening, connecting, reading, and writing."),
