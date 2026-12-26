@@ -68,8 +68,9 @@ export fn insert[T](map: &SlotMap[T], item: T) -> (SlotMap[T], Key) {
 /// SlotMap.get(&sessions, key)
 /// ```
 export fn get[T](map: &SlotMap[T], key: Key) -> Option[T] {
-  match map.slots.at(key.slot) {
-    case Some(Held(generation, item)) if generation == key.generation => Some(item)
+  if key.slot < 0 || key.slot >= map.slots.length() { return None }
+  match map.slots[key.slot] {
+    case Held(generation, item) if generation == key.generation => Some(item)
     case _ => None
   }
 }
