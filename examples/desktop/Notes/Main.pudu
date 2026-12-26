@@ -39,8 +39,8 @@ fn reverse(body: Bytes, call: &Ipc.Call) -> Result[Bytes, Ipc.Failure] { Ok(body
 
 /// The frontend's self-test result; under `NOTES_SELF_TEST` the process ends with it.
 fn checkpoint(report: Report, call: &Ipc.Call) -> Result[Bool, Ipc.Failure] {
-  let _ = print("self-test passed {report.passed} failed {report.failed.length()}")
-  for problem in report.failed { let _ = print("  " + problem) }
+  print("self-test passed {report.passed} failed {report.failed.length()}")
+  for problem in report.failed { print("  " + problem) }
   if Env.isSet("NOTES_SELF_TEST") { exit(if report.failed.isEmpty() { 0 } else { 1 }) }
   Ok(report.failed.isEmpty())
 }

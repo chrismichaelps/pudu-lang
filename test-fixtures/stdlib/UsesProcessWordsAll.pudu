@@ -1,0 +1,31 @@
+module UsesProcessWordsAll
+
+import Std.Process.Words as Words
+
+/// Every export of `Std.Process.Words`. The last facts hold the promise the
+/// others serve: words joined into a line divide into the same words.
+export fn main() -> Int {
+  let odd = ["", "it's", "a b", "$HOME", "x\\", "\"q\"", "new\nline", "plain/p.txt", "~", "é", "#c", "a=b", "''"]
+  let facts = [
+    Words.quote("report.txt") == "report.txt",
+    Words.quote("a b") == "'a b'",
+    Words.quote("it's") == "'it'\\''s'",
+    Words.quote("") == "''",
+    Words.join(&["cp", "my file", "/tmp"]) == "cp 'my file' /tmp",
+    Words.split("cp 'my file'\t/tmp\n") == Ok(["cp", "my file", "/tmp"]),
+    Words.split("a\\ b c") == Ok(["a b", "c"]),
+    Words.split("a''b \"\" ''") == Ok(["ab", "", ""]),
+    Words.split("\"a\\$b\\q\"") == Ok(["a$b\\q"]),
+    Words.split("x\\\ny") == Ok(["xy"]),
+    Words.split("") == Ok([]),
+    Words.split(" \t ") == Ok([]),
+    Words.split("$HOME *") == Ok(["$HOME", "*"]),
+    Words.split("say \"hi") == Err(Words.UnclosedQuote('"')),
+    Words.split("it'") == Err(Words.UnclosedQuote('\'')),
+    Words.split("end\\") == Err(Words.EndsInBackslash),
+    Words.explain(&Words.UnclosedQuote('"')) == "the quote \" is never closed",
+    Words.explain(&Words.EndsInBackslash) == "the line ends in a backslash with nothing after it",
+    Words.split(Words.join(&odd)) == Ok(odd)
+  ]
+  facts.filter(|held: Bool| held).length()
+}

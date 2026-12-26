@@ -31,13 +31,14 @@ import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Vm.Tagged.Call (inlinedStill)
 import Pudu.Eval.Vm.Tagged.Emit (emitter)
 import Pudu.Eval.Vm.Tagged.Inputs (inputKind)
-import Pudu.Eval.Vm.Tagged.Isa (opHalt)
+import Pudu.Eval.Vm.Tagged.Isa (opHalt, opJmp, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), platformInt)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Reason (fallbackReason, readsOf, readsOfBlock)
 import Pudu.Eval.Vm.Tagged.Function (planTaggedFunction)
 import Pudu.Eval.Vm.Tagged.Run (executeTaggedFunction, executeTaggedRegion)
-import Pudu.Eval.Vm.Tagged.State (Layout, TState, TaggedRegion (..), finishRegion, initTState, tEmit)
+import Pudu.Eval.Vm.Tagged.State
+  (Layout, Returned (..), TState (..), TaggedConst (..), TaggedRegion (..), finishRegion, initTState, tAlloc, tConst, tEmit, tPatchAll)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block, Expression (..))
 import Pudu.Source (Span)
@@ -49,23 +50,38 @@ taggedResult = trResult
 taggedWrittenNames :: TaggedRegion -> Set Text
 taggedWrittenNames = trWrittenNames
 
--- | Ends a planned loop with the halt its exits jump to.
+{-| Ends a planned loop with the halt its exits jump to. In a loop that
+    returns, both ways out first set a register that tells them apart. The halt
+    is the only one and the last instruction, which is where a program ends for
+    the native translation. -}
 halted :: Span -> Layout -> Maybe TState -> Maybe TaggedRegion
-halted sp layout planned = planned >>= finishRegion sp layout . tEmit Nothing opHalt 0 0 0
+halted sp layout planned = do
+  st <- planned
+  case (tReturnJumps st, tReturnDst st) of
+    (jumps@(_ : _), Just (rValue, kind)) -> do
+      (rDid, st1) <- tAlloc st
+      (rNo, st2) <- tConst (CBool False) st1
+      (rYes, st3) <- tConst (CBool True) st2
+      let over = tPc st3 + 1
+          st4 = tEmit Nothing opJmp 0 0 0 (tEmit Nothing opMov rDid rNo 0 st3)
+          st5 = tEmit Nothing opMov rDid rYes 0 (tPatchAll jumps (tPc st4) st4)
+      region <- finishRegion sp layout (tEmit Nothing opHalt 0 0 0 (tPatchAll [over] (tPc st5) st5))
+      pure region{trReturned = Just (Returned (fromIntegral rDid) (fromIntegral rValue) kind)}
+    _ -> finishRegion sp layout (tEmit Nothing opHalt 0 0 0 st)
 
 planTaggedWhile :: Span -> Layout -> Located Expression -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedWhile sp layout cond body =
-  halted sp layout <$> emitWhile emitter layout sp cond body (fresh layout 0)
+  halted sp layout <$> entering layout 0 (emitWhile emitter layout sp cond body)
 
 planTaggedInfiniteLoop :: Span -> Layout -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedInfiniteLoop sp layout body =
-  halted sp layout <$> emitLoop emitter layout sp body (fresh layout 0)
+  halted sp layout <$> entering layout 0 (emitLoop emitter layout sp body)
 
 {-| The bounds are packed after the outer bindings, under names no program
     can spell, so one plan serves every entry whatever the bounds. -}
 planTaggedForRange :: Span -> Layout -> Maybe Text -> Bool -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedForRange sp layout mVar inclusive body =
-  halted sp layout <$> emitForRange emitter withBounds sp mVar (bound lowName) inclusive (bound highName) body (fresh layout 2)
+  halted sp layout <$> entering layout 2 (emitForRange emitter withBounds sp mVar (bound lowName) inclusive (bound highName) body)
  where
   lowName = "#low"
   highName = "#high"
@@ -77,14 +93,18 @@ planTaggedForRange sp layout mVar inclusive body =
     program can spell, so the nested-loop lowering reads it like any other. -}
 planTaggedForArray :: Span -> Layout -> Maybe Text -> TaggedKind -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedForArray sp layout mVar elemKind body =
-  halted sp layout <$> emitForArray emitter withIterated sp mVar iterated body (fresh layout 1)
+  halted sp layout <$> entering layout 1 (emitForArray emitter withIterated sp mVar iterated body)
  where
   iteratedName = "#iterated"
   withIterated = Map.insert iteratedName (Map.size layout, KindArray elemKind) layout
   iterated = Located sp (NameExpression (iteratedName :| []))
 
-fresh :: Layout -> Int -> TState
-fresh layout extra = initTState (Map.size layout) (Map.size layout + extra)
+{-| Lowers a loop from a state whose first registers are the outer bindings and
+    `extra` values more, with a register for what a `return` answers. -}
+entering :: Layout -> Int -> (TState -> Evaluator (Maybe TState)) -> Evaluator (Maybe TState)
+entering layout extra lower = case tAlloc (initTState (Map.size layout) (Map.size layout + extra)) of
+  Just (rValue, st) -> lower st{tReturnDst = Just (rValue, Nothing)}
+  Nothing -> pure Nothing
 
 -- | Whether a plan kept from an earlier entry still inlines what its called names hold now.
 taggedPlanHolds :: TaggedRegion -> Evaluator Bool

@@ -108,3 +108,19 @@ Resolved 2026-12-15, refs #1216. The opcode is appended, so no earlier code move
 
 `PUDU_OP_BYTES_AT` is code 70 and `PUDU_OP_VARIANT_EQ` is code 71. `PUDU_OP_COUNT` is now 72. Neither opcode
 allocates. The handlers are described in [[pudu_vm_core]], and the ARM64 generator in [[pudu_vm_jit]].
+
+## Nested place opcodes 78 to 85
+
+| Code | Name | Meaning |
+|---|---|---|
+| 78 | VIEW_ITEM | reads an element for a read that ends at once, marks unchanged |
+| 79 | VIEW_FIELD | reads a field for a read that ends at once, marks unchanged |
+| 80 | KEEP_ITEM | reads an element to keep it and clears its mark |
+| 81 | KEEP_FIELD | reads a field to keep it and clears its mark |
+| 82 | OWN_ITEM | gives an element's storage of its own unless marked, then the register holds it |
+| 83 | OWN_FIELD | gives a field's storage of its own unless marked, then the register holds it |
+| 84 | PUT_ITEM | stores a register into an element and marks the slot |
+| 85 | PUT_FIELD | stores a register into a field and marks the slot |
+
+`PUDU_OP_COUNT` is now 86. The verifier and the dispatch table are sized from it. The handlers are in [[pudu-vm-core]], and
+the mark is described in [[pudu-vm-value]]. The planner side is [[Eval Vm Tagged Isa]].

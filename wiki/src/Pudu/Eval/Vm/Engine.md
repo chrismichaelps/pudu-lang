@@ -71,3 +71,9 @@ Resolved 2026-12-24, refs #1325.
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Loop Unboxed]] · [[Eval Vm Tagged Run]] · [[pudu-vm-core]]
+
+## Long texts and bytes (#1406)
+
+The watched call is taken for a heavy input only when the input is an array or a map longer than the threshold.
+Texts and bytes are never copied on entry, so their length does not count toward the threshold. Arrays and maps keep the
+earlier behaviour, since an input packed twice costs more than a watched call on them.

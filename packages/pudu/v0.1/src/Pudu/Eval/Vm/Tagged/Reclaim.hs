@@ -45,9 +45,11 @@ closeTurn layout turn from st
   harmless word
     | Set.member op sharingOps = False
     | Set.member op registerFree = True
-    | otherwise = target word >= turnOwn turn || Set.member (target word) copied
+    | otherwise = target word >= turnOwn turn || Set.member (target word) copied || Just (target word) == answer
    where
     op = operation word
+  -- A write of the answer is followed by the jump that leaves the loop.
+  answer = fst <$> tReturnDst st
   -- The named registers a write fills whole, with nothing behind them.
   copied = Set.fromList [fromIntegral pos | entry@(pos, _) <- Map.elems layout, isCopiedKind (kindOf st entry)]
 
@@ -62,7 +64,8 @@ target word = fromIntegral ((word `shiftR` 8) .&. 0xFFFF)
     turn, and calls, whose instructions are not the body's. -}
 sharingOps :: Set Word8
 sharingOps = Set.fromList
-  [opSetField, opArraySet, opArrayPush, opArrayCopy, opMapGet, opMapContains, opMapInsert, opMapRemove, opCall]
+  [opSetField, opArraySet, opArrayPush, opArrayCopy, opMapGet, opMapContains, opMapInsert, opMapRemove, opCall
+  , opOwnItem, opOwnField, opPutItem, opPutField]
 
 -- | Instructions whose first operand is not a register they write.
 registerFree :: Set Word8

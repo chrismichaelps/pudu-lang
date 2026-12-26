@@ -8,6 +8,7 @@ module Pudu.Compiler.Program.EvalSpec
 
 import Pudu.Compiler.Program.Eval.CompiledSpec (testCompiledAgreement)
 import Pudu.Compiler.Program.Eval.DataSpec (testDataEvaluation)
+import Pudu.Compiler.Program.Eval.LibrarySpec (testLibraryEvaluation)
 import Pudu.Compiler.Program.Eval.ProtocolSpec (testProtocolEvaluation)
 import Pudu.Compiler.Program.Eval.RuntimeSpec (testRuntimeEvaluation)
 import Pudu.Compiler.Program.Eval.ServiceSpec (testServiceEvaluation)
@@ -32,6 +33,7 @@ programEvaluationProperties =
   , ("an imported module is linked into evaluation: protocol programs", testProtocolEvaluation)
   , ("an imported module is linked into evaluation: service programs", testServiceEvaluation)
   , ("an imported module is linked into evaluation: runtime programs", testRuntimeEvaluation)
+  , ("an imported module is linked into evaluation: library programs", testLibraryEvaluation)
   , ("an imported module is linked into evaluation: compiled agreement", testCompiledAgreement)
   ]
 
@@ -41,12 +43,13 @@ testProgramEvaluation = do
   protocolProp <- testProtocolEvaluation
   serviceProp <- testServiceEvaluation
   runtimeProp <- testRuntimeEvaluation
+  libraryProp <- testLibraryEvaluation
   compiledProp <- testCompiledAgreement
   -- A default names what its own module declares, even when the caller's
   -- module declares something by the same name.
   defaulted <- runEntry "test-fixtures/defaultscope/Main.pudu"
   let defaultProp = counterexample "a default reads its declaring module" (defaulted === Just "\"ab.cd!\"")
-  pure (conjoin [dataProp, protocolProp, serviceProp, runtimeProp, compiledProp, defaultProp])
+  pure (conjoin [dataProp, protocolProp, serviceProp, runtimeProp, libraryProp, compiledProp, defaultProp])
 
 {-| A module is published under its path with its own declarations only.
 

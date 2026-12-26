@@ -294,11 +294,13 @@ static inline uint32_t a64_str_x_hdr_x19_t(uint8_t rt, uint16_t vreg) {
   uint32_t uimm = (uint32_t)vreg * 2U;
   return 0xF9000260U | ((uimm & 0xFFFU) << 10) | (rt & 31U);
 }
-static inline uint32_t a64_ldr_x_off0(uint8_t rt, uint8_t rn) {
-  return 0xF9400000U | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+static inline uint32_t a64_ldr_x_item_hdr(uint8_t rt, uint8_t rn, uint16_t idx) {
+  uint32_t uimm = (uint32_t)idx * 2U;
+  return 0xF9400000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
 }
-static inline uint32_t a64_str_x_off0(uint8_t rt, uint8_t rn) {
-  return 0xF9000000U | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+static inline uint32_t a64_str_x_item_hdr(uint8_t rt, uint8_t rn, uint16_t idx) {
+  uint32_t uimm = (uint32_t)idx * 2U;
+  return 0xF9000000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
 }
 static inline uint32_t a64_ldr_x_field(uint8_t rt, uint8_t rn, uint16_t idx) {
   uint32_t uimm = (uint32_t)idx * 2U + 1U;
@@ -1185,6 +1187,22 @@ static inline void commit_d_t(jit_emit_t *e, const uint8_t *dmap, uint16_t vreg,
   if (vreg >= 64U || dmap[vreg] == 0xFFU) emit32(e, a64_str_d_x19_t(hw, vreg));
 }
 
+/* Whole-slot copies, header and payload, between a register's slot and item
+   `idx` of the block `base` points at. Both use x28. */
+static inline void emit_slot_from_item(jit_emit_t *e, uint16_t vreg, uint8_t base, uint16_t idx) {
+  emit32(e, a64_ldr_x_item_hdr(28, base, idx));
+  emit32(e, a64_str_x_hdr_x19_t(28, vreg));
+  emit32(e, a64_ldr_x_field(28, base, idx));
+  emit32(e, a64_str_x_x19_t(28, vreg));
+}
+
+static inline void emit_item_from_slot(jit_emit_t *e, uint8_t base, uint16_t idx, uint16_t vreg) {
+  emit32(e, a64_ldr_x_hdr_x19_t(28, vreg));
+  emit32(e, a64_str_x_item_hdr(28, base, idx));
+  emit32(e, a64_ldr_x_x19_t(28, vreg));
+  emit32(e, a64_str_x_field(28, base, idx));
+}
+
 static void assign_hot_hw(uint64_t candidates, const uint16_t *weight, uint8_t *map_out) {
   memset(map_out, 0xFF, 64);
   for (uint8_t hw = 0; hw < 16U; hw++) {
@@ -1249,7 +1267,7 @@ static int32_t jit_generate_tagged(
       if (s2 < 64U) read_count[s2]++; use_weight[s2]++;
       continue;
     }
-    if (op == PUDU_OP_GET_FIELD) {
+    if (op == PUDU_OP_GET_FIELD || op == PUDU_OP_GET_VARIANT_FIELD) {
       if (d >= 2047U || s1 >= 1024U || s2 >= 2047U) return -1;
       if (s1 < 64U) agg_mask |= (1ULL << s1);
       if (d < 64U)  { written_mask |= (1ULL << d); used_mask |= (1ULL << d); }
@@ -1420,7 +1438,10 @@ static int32_t jit_generate_tagged(
   used_mask &= ~agg_mask;
   if ((float_mask & int_mask) != 0ULL || (agg_mask & (float_mask | int_mask)) != 0ULL) return -1;
   uint8_t xmap[64], dmap[64];
-  assign_hot_hw(used_mask & ~float_mask & ~agg_mask, use_weight, xmap);
+  /* A hardware register holds a payload word alone, so only a register some
+     instruction shows to be a scalar gets one. One that is only moved, read or
+     stored may be an aggregate, whose length or tag is in its slot's header. */
+  assign_hot_hw(used_mask & int_mask, use_weight, xmap);
   assign_hot_hw(used_mask & float_mask, use_weight, dmap);
 
   uint64_t hash = at->hash;
@@ -1713,17 +1734,20 @@ static int32_t jit_generate_tagged(
         pc++;
         break;
       }
-      case PUDU_OP_GET_FIELD: {
-        emit32(&e, a64_ldr_w_len_x19_t(16, s1));
-        emit32(&e, a64_cmp_imm(16, s2));
-        JIT_SKIP_IF(0x8 /* HI */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
+      case PUDU_OP_GET_FIELD:
+      case PUDU_OP_GET_VARIANT_FIELD: {
+        if (op == PUDU_OP_GET_FIELD) {
+          emit32(&e, a64_ldr_w_len_x19_t(16, s1));
+          emit32(&e, a64_cmp_imm(16, s2));
+          JIT_SKIP_IF(0x8 /* HI */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
+        }
         emit32(&e, a64_ldr_x_x19_t(16, s1));
         if (dst < 64U && dmap[dst] != 0xFFU) {
           emit32(&e, a64_ldr_d_field(hw_dreg(dmap[dst]), 16, s2));
+        } else if (dst < 64U && xmap[dst] != 0xFFU) {
+          emit32(&e, a64_ldr_x_field(xmap[dst], 16, s2));
         } else {
-          uint8_t rd = dst_x_t(xmap, dst, 28);
-          emit32(&e, a64_ldr_x_field(rd, 16, s2));
-          commit_x_t(&e, xmap, dst, rd);
+          emit_slot_from_item(&e, dst, 16, s2);
         }
         pc++;
         break;
@@ -1735,20 +1759,12 @@ static int32_t jit_generate_tagged(
         JIT_SKIP_IF(0x3 /* LO */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
         emit32(&e, a64_ldr_x_x19_t(17, s1));
         emit32(&e, a64_add_lsl4(17, 17, rIdx));
-        if (dst < 64U && (agg_mask & (1ULL << dst))) {
-          emit32(&e, a64_ldr_x_off0(28, 17));
-          emit32(&e, a64_str_x_hdr_x19_t(28, dst));
-          emit32(&e, a64_ldr_x_field(28, 17, 0));
-          emit32(&e, a64_str_x_x19_t(28, dst));
-        } else if (dst < 64U && dmap[dst] != 0xFFU) {
+        if (dst < 64U && dmap[dst] != 0xFFU) {
           emit32(&e, a64_ldr_d_field(hw_dreg(dmap[dst]), 17, 0));
         } else if (dst < 64U && xmap[dst] != 0xFFU) {
           emit32(&e, a64_ldr_x_field(xmap[dst], 17, 0));
         } else {
-          emit32(&e, a64_ldr_x_off0(28, 17));
-          emit32(&e, a64_str_x_hdr_x19_t(28, dst));
-          emit32(&e, a64_ldr_x_field(28, 17, 0));
-          emit32(&e, a64_str_x_x19_t(28, dst));
+          emit_slot_from_item(&e, dst, 17, 0);
         }
         pc++;
         break;
@@ -1806,21 +1822,12 @@ static int32_t jit_generate_tagged(
         JIT_SKIP_IF(0x3 /* LO */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
         emit32(&e, a64_ldr_x_x19_t(17, dst));
         emit32(&e, a64_add_lsl4(17, 17, rIdx));
-        if (s2 < 64U && (agg_mask & (1ULL << s2))) {
-          emit32(&e, a64_ldr_x_hdr_x19_t(28, s2));
-          emit32(&e, a64_str_x_off0(28, 17));
-          emit32(&e, a64_ldr_x_x19_t(28, s2));
-          emit32(&e, a64_str_x_field(28, 17, 0));
-        } else if (s2 < 64U && dmap[s2] != 0xFFU) {
+        if (s2 < 64U && dmap[s2] != 0xFFU) {
           emit32(&e, a64_str_d_field(hw_dreg(dmap[s2]), 17, 0));
         } else if (s2 < 64U && xmap[s2] != 0xFFU) {
           emit32(&e, a64_str_x_field(xmap[s2], 17, 0));
         } else {
-          emit32(&e, a64_ldr_x_hdr_x19_t(28, s2));
-          emit32(&e, a64_cmp_imm(28, 4));
-          JIT_SKIP_IF(0x3 /* LO */, { emit32(&e, a64_str_x_off0(28, 17)); });
-          emit32(&e, a64_ldr_x_x19_t(28, s2));
-          emit32(&e, a64_str_x_field(28, 17, 0));
+          emit_item_from_slot(&e, 17, 0, s2);
         }
         pc++;
         break;
@@ -1835,8 +1842,7 @@ static int32_t jit_generate_tagged(
         } else if (s2 < 64U && xmap[s2] != 0xFFU) {
           emit32(&e, a64_str_x_field(xmap[s2], 17, s1));
         } else {
-          emit32(&e, a64_ldr_x_x19_t(28, s2));
-          emit32(&e, a64_str_x_field(28, 17, s1));
+          emit_item_from_slot(&e, 17, s1, s2);
         }
         pc++;
         break;

@@ -7,6 +7,7 @@ module Pudu.Frontend.Parser.Expression
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Frontend.Parser.Declaration.Generic (parseWhereClause)
@@ -67,6 +68,8 @@ import Pudu.Frontend.Parser.State
   )
 import Pudu.Frontend.Parser.Name (expectValueIdentifier)
 import Pudu.Frontend.Parser.Type (parseTypeSyntax)
+import Pudu.Frontend.Syntax.Compound (compoundAssignment)
+import Pudu.Frontend.Syntax.Dropped (droppedBody)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Expression (..)
@@ -85,6 +88,7 @@ import Pudu.Frontend.Token
   , SymbolKind (..)
   , Token (..)
   , TokenKind (..)
+  , compoundOperators
   , symbolText
   )
 import Pudu.Source (Span, enclosingSpan)
@@ -255,8 +259,23 @@ templatePiece blockParser wholeSpan part = case part of
     itself the way any malformed expression does. -}
 parseHole :: BlockParser -> Span -> [Token] -> Parser (Located Expression)
 parseHole blockParser holeSpan tokens =
-  withTokens tokens (parseDelimitedExpression blockParser)
+  withTokens tokens (parseDelimitedExpression blockParser >>= wholeHole)
     >>= \parsed -> pure (Located holeSpan (locatedValue parsed))
+
+{-| A hole holds one expression. What follows it is reported, unless the
+    expression itself was already malformed. -}
+wholeHole :: Located Expression -> Parser (Located Expression)
+wholeHole parsed = do
+  following <- peekToken
+  case tokenKind following of
+    EndOfFile -> pure ()
+    _ | locatedValue parsed == InvalidExpression -> pure ()
+    kind -> emitParseError "E1080" (tokenSpan following)
+      "an interpolation holds one expression"
+      (Just (if kind == Symbol SymColon
+        then "shape the value before placing it, as in {Fmt.int(&Fmt.spec().width(8), total)} with Std.Fmt"
+        else "close the interpolation after the expression, or join the parts with an operator"))
+  pure parsed
 
 {-| The name a hole's value is rendered through.
 
@@ -317,7 +336,7 @@ parseLambda recovery blockParser = do
               , functionParameters = parameters
               , functionReturn = returnType
               , functionConstraints = constraints
-              , functionBody = body
+              , functionBody = droppedBody returnType <$> body
               , functionAttributes = []
               }
         )
@@ -400,7 +419,7 @@ parseShortLambda asynchronous recovery blockParser = do
               , functionParameters = parameters
               , functionReturn = returnType
               , functionConstraints = constraints
-              , functionBody = Just (Located (locatedSpan body) (ExpressionBody body))
+              , functionBody = Just (droppedBody returnType (Located (locatedSpan body) (ExpressionBody body)))
               , functionAttributes = []
               }
         )
@@ -660,39 +679,21 @@ parseOperatorTail recovery blockParser minimumPrecedence mayReportAmbiguity cros
       _ <- parseExpressionTracked recovery blockParser 0 False
       pure (Located (mergedOrLeft (locatedSpan left) (tokenSpan arrow)) InvalidExpression, crossedLeading)
     else case unsupportedInfix kind (tokenKind nextToken) (null (tokenLeadingTrivia nextToken)) of
-      Just (message, help, consumesRhs) | not newLine -> do
+      Just (message, help) | not newLine -> do
         first <- advanceToken
         second <- advanceToken
         emitParseError "E1040" (mergedOrLeft (tokenSpan first) (tokenSpan second)) message (Just help)
-        if consumesRhs
-          then do
-            _ <- parseExpressionTracked recovery blockParser 0 False
-            pure (Located (mergedOrLeft (locatedSpan left) (tokenSpan second)) InvalidExpression, crossedLeading)
-          else pure (Located (mergedOrLeft (locatedSpan left) (tokenSpan second)) InvalidExpression, crossedLeading)
+        pure (Located (mergedOrLeft (locatedSpan left) (tokenSpan second)) InvalidExpression, crossedLeading)
       _ -> parseBinaryOperator recovery blockParser minimumPrecedence mayReportAmbiguity crossedLeading left kind newLine
 
-unsupportedInfix :: TokenKind -> TokenKind -> Bool -> Maybe (Text, Text, Bool)
+unsupportedInfix :: TokenKind -> TokenKind -> Bool -> Maybe (Text, Text)
 unsupportedInfix first second adjacent
   | not adjacent = Nothing
-  | Symbol sym <- first
-  , sym `elem` compoundAssignmentBases
-  , second == Symbol SymAssign =
-      let op = symbolText sym
-       in Just
-            ( "compound assignment '" <> op <> "=' is not supported"
-            , "write the update explicitly, as in x = x " <> op <> " value"
-            , True
-            )
   | first == Symbol SymPlus, second == Symbol SymPlus =
-      Just ("postfix '++' is not supported", "write the update explicitly, as in x = x + 1", False)
+      Just ("postfix '++' is not supported", "write the update explicitly, as in x += 1")
   | first == Symbol SymMinus, second == Symbol SymMinus =
-      Just ("postfix '--' is not supported", "write the update explicitly, as in x = x - 1", False)
+      Just ("postfix '--' is not supported", "write the update explicitly, as in x -= 1")
   | otherwise = Nothing
- where
-  compoundAssignmentBases =
-    [ SymPlus, SymMinus, SymStar, SymSlash, SymPercent
-    , SymAmpersand, SymPipe, SymCaret, SymLeftShift, SymRightShift
-    ]
 
 parseBinaryOperator
   :: AmbiguityRecovery
@@ -710,12 +711,15 @@ parseBinaryOperator recovery blockParser minimumPrecedence mayReportAmbiguity cr
       | precedence >= minimumPrecedence
       , not newLine || continuesAcrossLineBreak kind -> do
       bounded <- withRecursionBudget $ do
-        _ <- advanceToken
+        operatorToken <- advanceToken
         let rightMinimum = if rightAssociative then precedence else precedence + 1
         (right, rightCrossedLeading) <-
           parseExpressionTracked recovery blockParser rightMinimum False
-        let combined = Located (mergedOrLeft (locatedSpan left) (locatedSpan right))
-              (BinaryExpression left operator right)
+        let whole = mergedOrLeft (locatedSpan left) (locatedSpan right)
+            combined = Located whole $ case compoundOperator kind of
+              Just base -> compoundAssignment whole
+                (mergedOrLeft (tokenSpan operatorToken) (locatedSpan right)) left base right
+              Nothing -> BinaryExpression left operator right
             crossed = crossedLeading || newLine || rightCrossedLeading
         refuseChainedComparison precedence
         parseBinaryTail recovery blockParser minimumPrecedence mayReportAmbiguity crossed combined
@@ -771,8 +775,14 @@ binaryInfo kind = case kind of
   Keyword KwIn -> Just ("in", orderingPrecedence, False)
   _ -> Nothing
 
+compoundOperator :: TokenKind -> Maybe Text
+compoundOperator kind = case kind of
+  Symbol symbol -> symbolText <$> Map.lookup symbol compoundOperators
+  _ -> Nothing
+
 operatorInfo :: SymbolKind -> Maybe (Text, Int, Bool)
 operatorInfo symbol = case symbol of
+  _ | Map.member symbol compoundOperators -> binary 0 True
   SymAssign -> binary 0 True
   SymLogicalOr -> binary 1 False
   SymLogicalAnd -> binary 2 False

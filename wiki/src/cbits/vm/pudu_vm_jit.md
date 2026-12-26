@@ -30,7 +30,11 @@ Features, as the file states them:
   call, and the mode is part of the cache key (#1325).
 
 A tagged loop engine assigns the hottest integer and boolean registers to integer registers and the
-hottest floating point registers to floating point registers.
+hottest floating point registers to floating point registers. A register gets an integer register only when
+an instruction shows it to be an integer, a Bool or a float, because a hardware register holds the payload
+word alone. Every other register stays in its slot. A move, element read, element store, field read or field
+store of such a register copies the header and the payload together, through `emit_slot_from_item` (slot to
+item) and `emit_item_from_slot` (item to slot). A value moved in a loop therefore keeps its length or tag.
 
 The encoders for each instruction are static inline functions grouped by kind.
 
@@ -43,6 +47,11 @@ The encoders for each instruction are static inline functions grouped by kind.
 
 Resolved 2026-12-24, refs #1325: the code cache key includes the mode. Code compiled to watch the stop word
 must not serve a run that has no stop word, and the reverse.
+
+- **Q:** Which registers may be kept in hardware? **A:** Only those an instruction shows to be scalars. Lack
+  of evidence means the whole slot is copied, which costs one more load and store and is right for every kind.
+
+Resolved 2026-12-25.
 
 ## BYTES_AT and VARIANT_EQ (#1354)
 
@@ -64,3 +73,7 @@ Resolved 2026-12-25, refs #1363.
 
 - **Q:** Why look up the code before analysing the region? **A:** Analysis reads every instruction. A cached region already has its code, so the lookup answers first and the analysis runs only for a region that is new.
 - **Q:** Why remember refusals by hash and not by region? **A:** The instructions identify a region the same way the code cache does, so one key serves both tables. A refusal is kept per thread, so no lock is needed to read it.
+
+## Variant part read (opcode 76)
+
+The ARM64 generator emits GET_VARIANT_FIELD with the load GET_FIELD uses, and omits the length comparison. The region's read and write masks count it as a field read, so a register it reads is kept out of the live set. See [[pudu-vm-isa]].

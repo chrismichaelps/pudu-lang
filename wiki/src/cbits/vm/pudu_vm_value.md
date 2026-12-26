@@ -31,3 +31,13 @@ The header depends only on the instruction set header.
 ## Referenced by
 
 [[Backend Runtime]]
+
+## Sole-owner mark
+
+The kind word of a slot carries `PUDU_VAL_SOLE`, the high bit of the word. An array or record slot is marked while nothing
+else points at the storage it points at. A register never carries the bit, and the factory builds no value with it set.
+Every reader that compares or copies a kind must clear the bit first. Separation of an array or record clears the marks of
+its items; see [[pudu-vm-core]].
+
+Resolved 2026-12-25. The mark sits in the slot's own kind word, so a store, a copy and a separation change the one place the
+fact is kept. See [[Eval Vm Tagged State]].

@@ -82,6 +82,15 @@ callArrayMethod apply spanValue method receiver arguments = case method of
       Just value -> pure value
       Nothing -> abortAt (Just spanValue) "E7004" "index out of range" Nothing
     _ -> wrongArity "get" 1
+  ArrayAt -> case arguments of
+    [IntValue _ index] -> pure (itemAt index)
+    _ -> wrongArity "at" 1
+  ArrayFirst -> case arguments of
+    [] -> pure (itemAt 0)
+    _ -> wrongArity "first" 0
+  ArrayLast -> case arguments of
+    [] -> pure (itemAt (toInteger (maybe 0 id (arrayLength receiver)) - 1))
+    _ -> wrongArity "last" 0
   ArrayIndexOf -> case arguments of
     [target] -> pure (intOf (fromIntegral (arrayIndexOf receiver target)))
     _ -> wrongArity "indexOf" 1
@@ -152,6 +161,11 @@ callArrayMethod apply spanValue method receiver arguments = case method of
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "sortBy" 1
  where
+  itemAt index = case arrayLength receiver of
+    Just size | index >= 0, index < toInteger size, Just value <- arrayIndex receiver (fromInteger index) ->
+      VariantValue "Some" [value]
+    _ -> VariantValue "None" []
+
   whole attempt callEach = attempt >>= maybe callEach pure
 
   fastSortPlatformInts :: Value -> Seq.Seq Value -> Maybe (Seq.Seq Value)

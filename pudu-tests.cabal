@@ -144,6 +144,7 @@ test-suite pudu-test
     Pudu.Backend.HostPrograms
     Pudu.Backend.HostServicePrograms
     Pudu.Backend.CryptoPrograms
+    Pudu.Backend.MemberPrograms
     Pudu.Backend.ShapePrograms
     Pudu.Backend.RangePrograms
     Pudu.Backend.OutputSpec
@@ -183,6 +184,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.ReuseSpec
     Pudu.Compiler.Program.EvalSpec
     Pudu.Compiler.Program.Eval.DataSpec
+    Pudu.Compiler.Program.Eval.LibrarySpec
     Pudu.Compiler.Program.Eval.CompiledSpec
     Pudu.Compiler.Program.Eval.ProtocolSpec
     Pudu.Compiler.Program.Eval.ServiceSpec
@@ -243,6 +245,16 @@ test-suite pudu-test
     Pudu.Eval.BodyScopeSpec
     Pudu.Eval.VmCoverageSpec
     Pudu.Eval.VmResidencySpec
+    Pudu.Eval.WholeSlotSpec
+    Pudu.Eval.MapValuesSpec
+    Pudu.Eval.NestedValuesSpec
+    Pudu.Eval.CompoundAssignmentSpec
+    Pudu.Eval.IntegerConversionSpec
+    Pudu.Eval.MemberReadSpec
+    Pudu.Eval.LoopReturnSpec
+    Pudu.Eval.NestedWritesSpec
+    Pudu.Eval.VariantValuesSpec
+    Pudu.Eval.SharedStorageSpec
     Pudu.Eval.VmDifferentialSpec
     Pudu.Eval.SystemsApiSpec
     Pudu.DocSpec
@@ -269,6 +281,7 @@ test-suite pudu-test
     Pudu.Type.Check.DataSpec
     Pudu.Type.Check.DeriveSpec
     Pudu.Type.Check.DiscardSpec
+    Pudu.Type.Check.DroppedBranchSpec
     Pudu.Type.Check.ControlFlowSpec
     Pudu.Type.Check.NeverSpec
     Pudu.Type.Check.PatternSpec

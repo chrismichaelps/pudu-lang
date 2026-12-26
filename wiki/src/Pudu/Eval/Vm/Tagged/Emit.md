@@ -45,13 +45,21 @@ call is never inlined into its own body. Other calls keep the order described ab
 Resolved 2026-12-15, refs #1212: the self-call case comes first so that a recursive call becomes a new frame
 of the region, not a copy of the body inlined into it.
 
+## Conversion calls (#1405)
+
+A call with one argument whose callee `convertedTo` reads as `convertInteger[T]`, and whose name is not in the layout,
+lowers through `emitConvert` in [[Eval Vm Tagged Convert]]. The case runs before the self-call case. A call that
+the conversion lowering declines is not retried as an inlined call, so it falls back as a whole.
+
 ## Assignment
 
 An assignment to a record-kinded name joins the assigned kind with the name's kind. Record assignment is
 accepted when the joined kind is a record.
 
-`isFresh` marks a record literal and a tuple literal as fresh aggregates. A `let` or an assignment of a fresh
-aggregate takes its register without a borrow mark, because the value is built anew on every run.
+`isFresh` marks a record literal, a tuple literal, and an array that is `[]` or has a computed item as fresh aggregates.
+A `let` or an assignment of a fresh aggregate takes its register without a borrow mark, because the value is built anew
+on every run. An array literal whose items are all constants lowers as a constant. Any other array literal lowers through
+`emitArray` in [[Eval Vm Tagged Aggregate]]. A `return` of a nested kind is held twice before it moves into the result register.
 
 ## Invariants
 
@@ -62,8 +70,8 @@ aggregate takes its register without a borrow mark, because the value is built a
 ## Dependencies and consumers
 
 Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Call]],
-[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], and [[Eval Vm Tagged Kind]]. Consumed by
-[[Eval Vm Tagged]].
+[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Path]], [[Eval Vm Tagged Convert]], and [[Eval Vm Tagged Kind]].
+Consumed by [[Eval Vm Tagged]].
 
 ## Resolved Grill Log
 
@@ -75,6 +83,10 @@ it enforces is recorded in [[Eval Vm Tagged Aggregate]].
   a `let` shared writes. The copy gives each name a register, and both are borrowed so neither writes in place.
   Loop bodies borrow the same pairs for the whole body (see [[Eval Vm Tagged Loops]]).
   **Status:** resolved, refs #1216.
+
+Resolved 2026-12-25.
+
+- **Q:** Why does an array literal with a computed item get its own register rather than the constant path? **A:** A constant array is loaded as one value. An array built from computed items is built anew on every run, so the planner may change its storage in place without touching any other holder.
 
 ## Referenced by
 
@@ -109,3 +121,31 @@ Resolved 2026-12-25, refs #1358.
 ## display and show (#1360)
 
 A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.
+
+## Variant parts
+
+- `value?` lowers through `emitTry` in [[Eval Vm Tagged Branch]], and a `let` with a pattern lowers through `emitLetPattern`. If either does not lower, the block is refused.
+- A `Char` literal is an integer constant of kind `KindChar`.
+- `None`, `Some(e)`, and a declared sum's constructors, with or without parts, are built by [[Eval Vm Tagged Variant]].
+
+## Writes into a nested place
+
+An `=` whose target is a chain of fields and elements is handled first. When the target is two or more steps from its
+name, `emitPathGrow` is tried for a push or pop of the same place, then `emitPathAssign` for a plain store, both from
+[[Eval Vm Tagged Path]]. A one-step field or element target tries `emitPathGrow` first and falls back to the one-step
+writes of [[Eval Vm Tagged Aggregate]]. A compound assignment never reaches this module: the parser has already written it as a plain `=` ([[Syntax Compound]]), so only the plain form is planned here.
+
+Indexes of a nested place are evaluated before the value, as in [[Eval Vm Tagged Path]]. A write the planner declines
+returns `Nothing`, and the statement falls back as any other construct does.
+
+## Returns in loops (#1406)
+
+- A bare `return` is recorded as a jump out of the loop when the state has no `tWithin` calls and no `tSelf`, and no
+  answer kind has been recorded yet. A bare return inside a called body, inside a self-calling function, or after a valued
+  return is not lowered and falls back as a whole.
+- A `return e` copies the value of `e` into the answer register and records a jump out. The kind of the value is joined
+  with the kind of the earlier returns. The lowering declines when the value's kind is a map or is still pending: the test that admits a
+  returned kind is false for those two kinds and true for every other kind, scalars included.
+- `?` on an `Option` or a `Result` is lowered by [[Eval Vm Tagged Branch]] through the same answer register. See
+  [[Eval Vm Tagged]].
+

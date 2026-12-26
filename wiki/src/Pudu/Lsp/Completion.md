@@ -133,6 +133,10 @@ source root; the catalog is run only when the cursor is at an import site.
 - **Q:** Let the syntax context decide impl bodies? **A:** No; a body at member level holds only members, and the context classifier reads `Type {` as a record or type position.
 - **Q:** Offer `derive`/`derives` though they are not keywords? **A:** Yes; a declaration is where they begin.
 
+## Tuple parts and array items (#1408, #1409)
+
+Completion offers `first` and `second` for a tuple, with the type of each part, and offers no part for a tuple shorter than the name (#1408).
+
 ## Referenced by
 
 [[src/Pudu/Lsp/_MOC]] · [[Lsp Server]] · [[Lsp Import Completion]]

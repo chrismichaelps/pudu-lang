@@ -23,7 +23,7 @@ import qualified Pudu.Eval.Loop.Unboxed as Unboxed
 import qualified Pudu.Eval.Vm.Tagged as Tagged
 import Pudu.Eval.Match (integerLiteralValue, literalValue)
 import Pudu.Eval.MultiMap (callMultiMapAdd, callMultiMapContains, multiMapWrapper)
-import Pudu.Eval.Operator (applyUnary, checkedResult, combine, readIndex, readMember)
+import Pudu.Eval.Operator (applyUnary, checkedResult, combine, readIndex, readMemberValue)
 import Pudu.Eval.Place (exclusiveParameters)
 import Pudu.IntegerLiteral (IntegerKind (PlatformSigned), integerKindMeet)
 import Pudu.Eval.Record (recordConstructor)
@@ -252,7 +252,7 @@ planExpression region layout (Located spanValue expression) = case expression of
     pure $ do
       inner@(Plan code _ _ _ _) <- planned
       let access slots env = bindResult (code slots env)
-            (\value -> action env (readMember spanValue value (locatedValue member)))
+            (\value -> action env (readMemberValue spanValue value (locatedValue member)))
       pure (joined access [inner])
   RecordExpression path fields | region == ClosedRegion -> do
     planned <- traverse planField fields

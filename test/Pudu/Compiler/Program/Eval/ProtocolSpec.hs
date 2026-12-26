@@ -35,6 +35,9 @@ testProtocolEvaluation = do
   lookupTables <- runEntry "test-fixtures/stdlib/UsesLookupTables.pudu"
   printers <- runEntry "test-fixtures/stdlib/UsesOut.pudu"
   shaping <- runEntry "test-fixtures/stdlib/UsesFmt.pudu"
+  shapingLaws <- runEntry "test-fixtures/stdlib/UsesFmtLaws.pudu"
+  graphemes <- runEntry "test-fixtures/stdlib/UsesGrapheme.pudu"
+  graphemeCases <- runEntry "test-fixtures/stdlib/UsesGraphemeCases.pudu"
   byteSequences <- runEntry "test-fixtures/stdlib/UsesBytes.pudu"
   separated <- runEntry "test-fixtures/stdlib/UsesCsv.pudu"
   configured <- runEntry "test-fixtures/stdlib/UsesToml.pudu"
@@ -123,6 +126,10 @@ testProtocolEvaluation = do
     , counterexample
         "a spec carries its width, fill, alignment, sign, and grouping"
         (shaping === Just "47")
+    -- Placement and numerals keep their laws over bodies, widths and the ends of the range.
+    , counterexample "no law of shaping is broken" (shapingLaws === Just "0")
+    , counterexample "texts are split, measured and placed by columns" (graphemes === Just "0")
+    , counterexample "every published cluster boundary is found" (graphemeCases === Just "0")
     {-| A byte sequence answers for what it holds, and the two formats that
         travel as text answer against their own published vectors rather than
         against each other: a round trip through an encoder and its own decoder
@@ -252,7 +259,7 @@ testProtocolEvaluation = do
         (diffOps === Just "14")
     , counterexample
         "Mime parses media types, parameters, 60+ extensions, and negotiates HTTP Accept headers"
-        (mimeType === Just "15")
+        (mimeType === Just "28")
     , counterexample
         "BitVector dense 64-bit word packed bitwise AND/OR/XOR/NOT, popcount, and trailing-zero scan"
         (bitVector === Just "10")

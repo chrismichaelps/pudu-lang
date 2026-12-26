@@ -41,6 +41,7 @@ parseFunctionValue :: Visibility -> Bool -> Parser (Located Function)
 - `parseFunctionValue` exposes the same signature grammar with a body-required flag, which is how [[Parser Trait]] admits a bodiless trait member without a second grammar.
 - A latched budget stops body parsing silently, so one `E1099` never cascades into a missing-body report.
 - A missing body emits `E1032` and yields an `InvalidExpression` body, keeping the declaration node complete for later phases.
+- A body declared `-> ()` is passed through [[Syntax Dropped]]'s `droppedBody`. The final call, `await`, conditional or match of that body is dropped; any other final expression stays and must still have type `()`. Function literals and short lambdas take the same rule.
 - Default expressions, the body, and every nested construct are charged to [[Parser State]]'s shared budget, while parameter iteration itself is guarded by required token progress rather than by depth, matching [[Parser Block]]: a long parameter list is ordinary input, but a malformed one cannot loop.
 
 ### Linkage
@@ -72,6 +73,8 @@ DEPTH 0.68 (MEDIUM). It composes five grammar modules behind one entry point and
 - **Q:** Should this module consume `export`? **A:** No; it accepts the visibility the orchestrator resolved. _Rationale:_ the same rule that keeps illegal module `let` unrepresentable in [[Parser Binding]] keeps public API ownership in one place. _Rejected:_ parsing `export` in each declaration module.
 - **Q:** How are type parameters and `where` clauses represented? **A:** As `TypeParam` and `Constraint` lists on the function node, parsed by the shared [[Parser Generic]]. _Rationale:_ generic syntax is identical across functions, types, traits, and impls, so one parser keeps them from drifting. _Rejected:_ a per-declaration copy; diagnosing them as reserved, which was the previous slice's temporary position.
 - **Q:** Is a body optional for a declaration-only form? **A:** Only when the caller says so. A module or impl function without a body is `E1032`; a trait member may omit it. _Rationale:_ one flag admits the single legitimate bodiless position without letting module scope acquire it. _Rejected:_ admitting bodiless functions everywhere; a duplicate signature grammar for traits.
+
+- **Q:** Does a `-> ()` body drop its final value? **A:** Only a call, an `await`, a conditional, or a match. _Rationale:_ those are the forms whose answer a unit body commonly discards, and any other final expression, such as `3`, still disagrees with the declared type. _Rejected:_ dropping every final expression, which would hide the mismatch. Resolved 2026-12-25.
 
 ## Referenced by
 

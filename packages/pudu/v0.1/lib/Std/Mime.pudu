@@ -285,3 +285,93 @@ fn specificityOf(pattern: Str) -> Int {
   let base = if lowered.indexOf(";") >= 0 { lowered.take(lowered.indexOf(";")).trim() } else { lowered }
   if base == "*/*" || base == "*" { 0 } else if base.endsWith("/*") { 1 } else { 2 }
 }
+
+/// Bytes that must stand at given places for contents to be of a media type.
+type Signature = { mediaType: Str, parts: Array[(Int, Bytes)] }
+
+/// Read in order; a form inside a shared container stands before the form it
+/// refines. Forms whose fixed bytes could open ordinary text name more of them.
+const SIGNATURES: Array[Signature] = [
+  Signature{mediaType: "image/png", parts: [(0, bytesOf([0x89u8, 0x50u8, 0x4Eu8, 0x47u8, 0x0Du8, 0x0Au8, 0x1Au8, 0x0Au8]))]},
+  Signature{mediaType: "image/jpeg", parts: [(0, bytesOf([0xFFu8, 0xD8u8, 0xFFu8]))]},
+  Signature{mediaType: "image/gif", parts: [(0, "GIF87a".toBytes())]},
+  Signature{mediaType: "image/gif", parts: [(0, "GIF89a".toBytes())]},
+  Signature{mediaType: "image/webp", parts: [(0, "RIFF".toBytes()), (8, "WEBPVP".toBytes())]},
+  Signature{mediaType: "audio/wav", parts: [(0, "RIFF".toBytes()), (8, "WAVE".toBytes())]},
+  Signature{mediaType: "image/avif", parts: [(4, "ftypavif".toBytes())]},
+  Signature{mediaType: "image/avif", parts: [(4, "ftypavis".toBytes())]},
+  Signature{mediaType: "video/quicktime", parts: [(4, "ftypqt  ".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypisom".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypiso2".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypiso5".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypiso6".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypmp41".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypmp42".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypavc1".toBytes())]},
+  Signature{mediaType: "video/mp4", parts: [(4, "ftypM4V ".toBytes())]},
+  Signature{mediaType: "image/x-icon", parts: [(0, bytesOf([0u8, 0u8, 1u8, 0u8]))]},
+  Signature{mediaType: "image/bmp", parts: [(0, "BM".toBytes()), (6, bytesOf([0u8, 0u8, 0u8, 0u8]))]},
+  Signature{mediaType: "image/tiff", parts: [(0, bytesOf([0x49u8, 0x49u8, 0x2Au8, 0u8]))]},
+  Signature{mediaType: "image/tiff", parts: [(0, bytesOf([0x4Du8, 0x4Du8, 0u8, 0x2Au8]))]},
+  Signature{mediaType: "audio/mpeg", parts: [(0, bytesOf([0x49u8, 0x44u8, 0x33u8, 2u8]))]},
+  Signature{mediaType: "audio/mpeg", parts: [(0, bytesOf([0x49u8, 0x44u8, 0x33u8, 3u8]))]},
+  Signature{mediaType: "audio/mpeg", parts: [(0, bytesOf([0x49u8, 0x44u8, 0x33u8, 4u8]))]},
+  Signature{mediaType: "audio/ogg", parts: [(0, bytesOf([0x4Fu8, 0x67u8, 0x67u8, 0x53u8, 0u8]))]},
+  Signature{mediaType: "audio/flac", parts: [(0, bytesOf([0x66u8, 0x4Cu8, 0x61u8, 0x43u8, 0u8, 0u8, 0u8, 0x22u8]))]},
+  Signature{mediaType: "font/woff2", parts: [(0, bytesOf([0x77u8, 0x4Fu8, 0x46u8, 0x32u8, 0u8]))]},
+  Signature{mediaType: "font/woff2", parts: [(0, bytesOf([0x77u8, 0x4Fu8, 0x46u8, 0x32u8, 0x4Fu8, 0x54u8, 0x54u8, 0x4Fu8]))]},
+  Signature{mediaType: "font/woff", parts: [(0, bytesOf([0x77u8, 0x4Fu8, 0x46u8, 0x46u8, 0u8]))]},
+  Signature{mediaType: "font/woff", parts: [(0, bytesOf([0x77u8, 0x4Fu8, 0x46u8, 0x46u8, 0x4Fu8, 0x54u8, 0x54u8, 0x4Fu8]))]},
+  Signature{mediaType: "font/ttf", parts: [(0, bytesOf([0u8, 1u8, 0u8, 0u8, 0u8]))]},
+  Signature{mediaType: "font/otf", parts: [(0, bytesOf([0x4Fu8, 0x54u8, 0x54u8, 0x4Fu8, 0u8]))]},
+  Signature{mediaType: "application/pdf", parts: [(0, "%PDF-".toBytes())]},
+  Signature{mediaType: "application/wasm", parts: [(0, bytesOf([0u8, 0x61u8, 0x73u8, 0x6Du8]))]},
+  Signature{mediaType: "application/zip", parts: [(0, bytesOf([0x50u8, 0x4Bu8, 3u8, 4u8]))]},
+  Signature{mediaType: "application/zip", parts: [(0, bytesOf([0x50u8, 0x4Bu8, 5u8, 6u8]))]},
+  Signature{mediaType: "application/gzip", parts: [(0, bytesOf([0x1Fu8, 0x8Bu8, 8u8]))]},
+  Signature{mediaType: "application/x-7z-compressed", parts: [(0, bytesOf([0x37u8, 0x7Au8, 0xBCu8, 0xAFu8, 0x27u8, 0x1Cu8]))]},
+  Signature{mediaType: "application/vnd.rar", parts: [(0, bytesOf([0x52u8, 0x61u8, 0x72u8, 0x21u8, 0x1Au8, 7u8]))]},
+  Signature{mediaType: "application/x-tar", parts: [(257, "ustar".toBytes())]}
+]
+
+/// The Matroska container, whose document type names the media inside it.
+const MATROSKA: Bytes = bytesOf([0x1Au8, 0x45u8, 0xDFu8, 0xA3u8])
+const MATROSKA_HEADER_BYTES: Int = 64
+
+/// How many bytes from the front of a file `sniff` ever reads.
+@since("0.1.6")
+export const SNIFF_BYTES: Int = 262
+
+/// The media type contents open as, or None when no known form matches.
+///
+/// Only the first `SNIFF_BYTES` are read, so the front of a large file is
+/// enough. Text has no fixed bytes, so text, pages, styles, vector images and
+/// scripts always answer None: contents are never called something a browser
+/// would run. A document kept in a ZIP archive answers `application/zip`. The
+/// answer names how the bytes begin and does not say the rest is well formed.
+///
+/// ## Examples
+///
+/// ```
+/// Mime.sniff(&"%PDF-1.7".toBytes())            // Some("application/pdf")
+/// Mime.sniff(&"<script>alert(1)".toBytes())    // None
+/// ```
+@since("0.1.6")
+export fn sniff(contents: &Bytes) -> Option[Str] {
+  for signature in SIGNATURES {
+    if carries(contents, &signature.parts) { return Some(signature.mediaType) }
+  }
+  if contents.startsWith(MATROSKA) {
+    let header = contents.take(MATROSKA_HEADER_BYTES)
+    if header.contains("webm".toBytes()) { return Some("video/webm") }
+    if header.contains("matroska".toBytes()) { return Some("video/x-matroska") }
+  }
+  None
+}
+
+fn carries(contents: &Bytes, parts: &Array[(Int, Bytes)]) -> Bool {
+  for (place, held) in parts {
+    if contents.slice(place, place + held.length()) != held { return false }
+  }
+  true
+}

@@ -409,8 +409,9 @@ entryName :: Text -> [ByteString] -> String
 entryName kind parts =
   hexDigest (hash (ByteString.concat (Encoding.encodeUtf8 kind : "\0" : parts)) :: Digest Blake2b_256)
 
-{-| The stored payload followed by its own digest: a file cut short, written
-    by a crashed run, or damaged on disk fails the comparison and is a miss. -}
+{-| The stored payload followed by a digest of it and of its name: a file cut
+    short, damaged on disk, or standing under another entry's name fails the
+    comparison and is a miss. -}
 withEntry :: ProductCache -> String -> (ByteString -> Maybe a) -> IO (Maybe a)
 withEntry cache name decode = case (cacheMemory cache, cacheDirectory cache) of
   (Just memory, _) -> do
@@ -430,7 +431,7 @@ withEntry cache name decode = case (cacheMemory cache, cacheDirectory cache) of
   verified loaded = case loaded of
     Right bytes | ByteString.length bytes >= digestSize ->
       let (payload, digest) = ByteString.splitAt (ByteString.length bytes - digestSize) bytes
-       in if digest == checksum payload then Just payload else Nothing
+       in if digest == checksum name payload then Just payload else Nothing
     _ -> Nothing
 
 {-| Written beside its final name and renamed into place, so a reader sees a
@@ -440,7 +441,7 @@ withEntry cache name decode = case (cacheMemory cache, cacheDirectory cache) of
 writeEntry :: ProductCache -> String -> ByteString -> IO ()
 writeEntry cache name payload = case (cacheMemory cache, cacheDirectory cache) of
   (Just memory, _) -> do
-    modifyIORef' memory (Map.insert name (payload <> checksum payload))
+    modifyIORef' memory (Map.insert name (payload <> checksum name payload))
     mapM_ (`writeIORef` True) (cacheStored cache)
   (Nothing, Nothing) -> pure ()
   (Nothing, Just directory) -> mask $ \restore -> do
@@ -454,7 +455,7 @@ writeEntry cache name payload = case (cacheMemory cache, cacheDirectory cache) o
               pure ()
         written <- try $ restore (do
           ByteString.hPut handle payload
-          ByteString.hPut handle (checksum payload)
+          ByteString.hPut handle (checksum name payload)
           hClose handle
           renameFile temporary (directory </> name)) `onException` discard
         case written :: Either IOException () of
@@ -504,8 +505,9 @@ entryLimit = 4096
 verdictLimit :: Int
 verdictLimit = 32768
 
-checksum :: ByteString -> ByteString
-checksum payload = ByteArray.convert (hash payload :: Digest Blake2b_256)
+{-| A name holds no zero byte, so the name and the payload cannot trade bytes. -}
+checksum :: String -> ByteString -> ByteString
+checksum name payload = ByteArray.convert (hash (Encoding.encodeUtf8 (Text.pack name) <> "\0" <> payload) :: Digest Blake2b_256)
 
 digestSize :: Int
 digestSize = 32

@@ -56,6 +56,8 @@ bodiless, HEAD, 405 and refused-header answers over a loopback socket.
 
 [[Uses Regex]] returns exactly 36 assertions, and the protocol spec expects that exact count. Cases 34 through 36 exercise `Regex.findAll` and `Regex.count`, so a change in how many matches either reports fails the count.
 
+[[UsesFmtLaws]] returns exactly zero, the number of laws of shaping that fail over every body, width and the least `Int`.
+
 ## Grill Log
 
 - **Q:** Accept any positive fixture count? **A:** No. _Rationale:_ a skipped branch could still look

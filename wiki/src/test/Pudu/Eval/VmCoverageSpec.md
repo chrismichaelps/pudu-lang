@@ -18,6 +18,10 @@ two outcomes.
 The module exports `withVm`, which sets `PUDU_VM` for one action and restores it afterwards. [[Eval Vm Residency Tests]]
 reuses it to run each corpus shape with the register VMs on and off.
 
+The module also exports `agrees`. It runs one program with the register VMs on and with `PUDU_VM=off`, and gives
+a property that both results are equal. A program that the checker rejects, with a code beginning E1 to E4, fails the
+property, because neither side runs it and equal refusals show nothing. [[Test Eval Whole Slot]] and [[Test Eval Nested Values]] use it.
+
 ## Algorithm and invariants
 
 - The comparison is between a run with the VMs on and a run with `PUDU_VM=off`, both through `runCounted` in
@@ -125,3 +129,9 @@ Resolved 2026-12-25, refs #1356, #1357.
 - The property "vm coverage: entries of a loop over one array match the evaluator" enters a loop many times over one array, with writes to that array between the entries. Each entry must read the array as it stands at that entry, so a kept copy of an array the loop writes would fail the property. The values of every entry are compared with the evaluator under `PUDU_VM=off`. See [[Eval Vm Tagged Inputs]].
 
 Resolved 2026-12-25, refs #1363.
+
+## Stricter agreement (nested values)
+
+A program the checker rejects fails `agrees`. Before, both sides refused such a program and the two outcomes were equal, so a
+program that never ran passed. Several older programs in this spec never compiled and were repaired: a `set` call became an
+index assignment, `+=` became `= ... +`, a record field that is assigned became `mut`, and an `impl` block became a trait impl.

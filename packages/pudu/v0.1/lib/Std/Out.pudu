@@ -252,6 +252,6 @@ export fn fprintf(printer: &Printer, template: Str, args: &Array[Str]) -> Result
 /// and returns `value` unchanged so any expression can be inspected inline.
 @since("0.1.4")
 export fn dbg[T](label: Str, held: T) -> T {
-  let _ = printError("[dbg] " + label + " = " + show(held))
+  printError("[dbg] " + label + " = " + show(held))
   held
 }

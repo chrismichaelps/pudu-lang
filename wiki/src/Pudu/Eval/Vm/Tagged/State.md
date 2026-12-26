@@ -37,10 +37,17 @@ is never fixed keeps its pending kind and is written back only if it holds no el
 
 `holdAcross` is the entry point for an operand that must survive the evaluation of a later operand. An
 operand already evaluated is moved to a fresh register when an operand evaluated after it assigns a name,
-so the rebinding does not reach the value as read. For an aggregate, both registers are borrowed, since
+so the rebinding does not reach the value as read. For a kind that is not copied, both registers are borrowed, since
 they share storage. Callers in [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Aggregate]], and
 [[Eval Vm Tagged Call]] use it for binary operands, index receivers, method receivers, and inlined call
 arguments. The later-operand check is done by `expressionAssigns` in [[Eval Vm Tagged Reason]].
+
+## Holding twice
+
+`heldTwice` marks an emitted value that something else now holds too. It borrows the register when the kind is one
+`sharesStorage` names, and leaves any other kind alone. A read of an aggregate out of another, a store of one into an
+array, a tuple or a record, and an answer from a branch, a call or a `return` each pass their result through it. Only a
+top-level value held by one name is therefore written in place.
 
 ## Emitter record
 
@@ -70,9 +77,13 @@ Resolved 2026-12-14, refs #1212.
   must use the kind the region actually produced, which is known only after the body has been planned.
 - **Q:** Why does `holdAcross` copy an earlier operand to a fresh register when a later operand assigns a name, instead of re-reading the name? **A:** Evaluation is left to right, and a name expression returns its binding's register, not a copy. A later assignment would rewrite that register, so the value already read would change. The fresh register keeps the value as it was read.
 
+Resolved 2026-12-25.
+
+- **Q:** Why mark the register a read lands in, and not only the source? **A:** The read register and the source name the same storage, so a write through either name would show in both. Marking the read register as held twice makes a later write copy first, whichever name the write uses.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]]
 
 ## Inlined callees (#1212)
 
@@ -140,3 +151,69 @@ The planner state records the reserved instruction of each open turn, so the clo
 - The buffer is written once, when the region is finished. Later entries read it, and no entry writes it.
 
 Resolved 2026-12-25, refs #1363: the instructions are fixed once the plan is complete, so one buffer serves every entry, and a planner that changed them afterward would be a defect of the plan, not a case the buffer covers.
+
+## Shared and lent registers
+
+- `tBorrowed` holds every register whose storage another name may read, so an in-place write to it is declined.
+  `tShared` holds the registers of that set whose sharing outlasts the call being lowered.
+- `borrow` adds registers to both sets. Sharing made by a `let`, an assignment, or an answer that returns an
+  argument lasts for the rest of the plan.
+- `lend` adds registers to `tBorrowed` only. [[Eval Vm Tagged Call]] lends the aggregate arguments of an inlined
+  body, so they are shared only while that body is lowered. `pin` uses `lend` as well.
+- `nextTurn layout start ended` gives the state a loop's next turn begins in, or `Nothing` when one lowering is right
+  for every turn. Sharing: a register that `start` had as owned and `ended` leaves shared is borrowed from the start, so
+  the next turn copies before it writes. Kinds: a register that `ended` holds with a kind that `start` did not hold as
+  the same kind is refined from the start, so instructions before the fill read it with the filled kind. Only
+  registers that existed when the loop began are considered. [[Eval Vm Tagged Loops]] uses the result to lower the
+  loop again.
+
+Resolved 2026-12-25.
+
+- **Q:** Why keep lent sharing apart from `tShared` instead of one set? **A:** Lent sharing ends when the body is
+  left, and sharing made inside the body may not. Keeping the two apart lets the leave of a call restore the first
+  kind without touching the second.
+- **Q:** Why does `nextTurn` consider only registers that existed when the loop began? **A:** A register the body
+  creates is local to one turn. The next turn never reads it, so sharing it or filling its kind does not change how
+  the next turn is planned.
+
+Resolved 2026-12-25.
+
+- **Q:** Why compare kinds as well as sharing? **A:** A name that begins empty, such as an empty array or `None`, has
+  no element kind at the start. Instructions before its fill read it with the unfilled kind on every turn, so a copy
+  holds `()`. Comparing the kind a turn ends with against the kind it began with finds the fill, and the loop is
+  lowered again with the filled kind from the start.
+- **Q:** Why does the repetition end? **A:** Sharing only grows over the registers the loop began with, and a kind only
+  gains parts. Each lowering either adds a register or fills part of a kind, so a lowering that changes neither
+  is the last.
+
+## Kept reads of nested storage
+
+`keptField` and `keptItem` choose the opcode that reads a field or an element into a register that keeps it. A kind
+that shares storage is read with KEEP_FIELD or KEEP_ITEM, which clears the mark on the slot. Any other kind is read with
+the plain read. Each caller in [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Branch]] and [[Eval Vm Tagged Loops]] uses
+these two functions, so the choice is made in one place.
+
+The finished program passes through `withoutOwning` from [[Eval Vm Tagged Isa]] before it is laid out. A region with no
+OWN instruction has no marks to read, so its VIEW and KEEP reads are written as the plain reads.
+
+## Resolved Grill Log (marks in the slot)
+
+Resolved 2026-12-25.
+
+- **Q:** Why does a mark live in the slot and not in the register? **A:** A register holds one reading of a value, and
+  several registers may read one slot. The fact that matters is whether anything else points at the storage, and that
+  is a fact about the slot, since the slot is the one pointer the program may write. A mark in a register would be
+  copied by a move and left behind by a store into the slot, so the register and the slot could disagree. Keeping the
+  mark in the slot means a store, a copy or a separation changes the one place the fact is kept. Registers never carry
+  the mark, so every read through a register sees the plain kind.
+
+## Loops that return (#1406)
+
+- `tReturnDst` holds the answer register of a loop and the kind joined over its returns so far. `tReturnJumps` holds the
+  jumps out of the loop that a return or a `?` recorded, to be patched to the return path when the loop is finished.
+- `Returned` is the record a finished region carries in `trReturned`: the flag register, the answer register, and the
+  answer kind, which is absent when the loop has only bare returns. [[Eval Vm Tagged]] fills it in `halted`, and
+  [[Eval Vm Tagged Run]] reads it after the run.
+- `relying` records an inlined name, or a name held for a constant, once per plan. It is idempotent: a name read in
+  several places is one entry in `tInlined`, so a kept plan checks each name once when it is reused. The `Inlined` and
+  `Reached` types derive equality for this.

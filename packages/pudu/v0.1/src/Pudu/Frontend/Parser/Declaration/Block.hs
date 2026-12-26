@@ -23,6 +23,7 @@ import Pudu.Frontend.Parser.State
   , peekToken
   , withRecursionBudget
   )
+import Pudu.Frontend.Syntax.Dropped (dropped)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Parser.Type (parseTypeSyntax)
 import Pudu.Frontend.Syntax.Tree
@@ -302,8 +303,12 @@ parseReturn = do
 toBlock :: [Located Statement] -> Block
 toBlock statements = case unsnoc statements of
   Just (leading, Located _ (ExpressionStatement expression)) ->
-    Block{blockStatements = leading, blockResult = Just expression}
-  _ -> Block{blockStatements = statements, blockResult = Nothing}
+    Block{blockStatements = map unread leading, blockResult = Just expression}
+  _ -> Block{blockStatements = map unread statements, blockResult = Nothing}
+ where
+  unread held@(Located at entry) = case entry of
+    ExpressionStatement expression -> Located at (ExpressionStatement (dropped expression))
+    _ -> held
 
 unsnoc :: [a] -> Maybe ([a], a)
 unsnoc values = case reverse values of

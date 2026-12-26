@@ -54,6 +54,7 @@ testDataEvaluation = do
   columnVectors <- runEntry "test-fixtures/stdlib/UsesColumn.pudu"
   hashed <- runEntry "test-fixtures/stdlib/UsesHashMap.pudu"
   dbRows <- runEntry "test-fixtures/stdlib/UsesDbRow.pudu"
+  itemReads <- runEntry "test-fixtures/stdlib/UsesItemReads.pudu"
   listAll <- runEntry "test-fixtures/stdlib/UsesListAll.pudu"
   mapAll <- runEntry "test-fixtures/stdlib/UsesMapAll.pudu"
   setAll <- runEntry "test-fixtures/stdlib/UsesSetAll.pudu"
@@ -64,7 +65,10 @@ testDataEvaluation = do
   nonEmptyAndTwoKeyed <- runEntry "test-fixtures/stdlib/UsesNonEmptyMultiKeyAll.pudu"
   cachedAndPrefixed <- runEntry "test-fixtures/stdlib/UsesLruCachePrefixTrieAll.pudu"
   pure $ conjoin
-    [ {-| Every export of the list module against a stated answer, naming the
+    [ counterexample
+        ("the laws of reading an array's items and a tuple's parts: " <> show itemReads)
+        (itemReads === Just "0")
+    , {-| Every export of the list module against a stated answer, naming the
           whole result rather than its length, so a function that answers the
           right shape with the wrong contents fails here. -}
       counterexample

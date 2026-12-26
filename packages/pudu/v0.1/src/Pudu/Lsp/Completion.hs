@@ -42,6 +42,7 @@ import Pudu.Semantic.ScopeIndex (visibleAt)
 import Pudu.Semantic.Symbol (Namespace (..), Symbol (..), SymbolOrigin (..))
 import Pudu.Source (spanStart, unOffset)
 import Pudu.Type (Type (..), narrowestAt, renderType, typeAt)
+import Pudu.TuplePart (tuplePartNames)
 import Pudu.Type.Value (NominalId (..), Scheme (..), nominalKey)
 
 {-| Completions from the analysis already held, repairing nothing. A request
@@ -577,6 +578,7 @@ fieldCompletions value typeValue = case throughReferenceType typeValue of
          in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntaxUnfolding synth substitutions written)
             | (name, mutable, written) <- recordFields shape
             ]
+  TupleTypeValue parts -> [simpleItem name 5 (renderType part) | (name, part) <- zip tuplePartNames parts]
   _ -> []
 
 throughReferenceType :: Type -> Type

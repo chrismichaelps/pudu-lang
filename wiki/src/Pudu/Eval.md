@@ -190,6 +190,10 @@ primary diagnostic. Exceptional host termination may have no outcome to carry di
   against in both modes ([[Eval Compile]]), and remains the evaluator for compile-time folding.
 - **Register VM switch.** `runCounted` reads `PUDU_VM` and sets `envVm`. `PUDU_VM=off` keeps every loop off the register VMs and on the evaluator. See [[Eval Env]].
 
+## Tuple parts and array items (#1408, #1409)
+
+A member read of a value goes through `readMemberValue`. A member carrying a trait reads that trait's method; a plain built-in name reads the built-in, so a declaration in one module does not change what another computes (#1409).
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Pudu REPL]] · [[Syntax Tree]] · [[Diagnostic Model]] · [[Semantics]]

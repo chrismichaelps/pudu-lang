@@ -67,6 +67,7 @@ mergedOrLeft              :: Span -> Span -> Span
 - `unaryOperators` is consulted only where an operand is expected. `&` and `*` are binary operators
   too, and position is the only thing that separates the readings.
 - `prefixPairs` lists the two-character symbols `&-` and `&*`, which open an expression as a reference to a prefixed operand. The parser, not the lexer, reads them this way, because only the parser knows whether an operand came before.
+- `binaryOperatorSymbols` lists the binary spellings. Its compound assignment spellings come from `compoundOperators` in [[Token]], so a compound form is added in one table and recovery cannot disagree with the operator table.
 
 - `continuesAcrossLineBreak` derives continuation from that same closed vocabulary: a binary
   symbol continues from the next line exactly when it has no prefix reading.

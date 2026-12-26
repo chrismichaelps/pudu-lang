@@ -63,6 +63,7 @@ import GHC.Float (castDoubleToWord64)
 import Pudu.FloatLiteral (ParsedFloat (..), parseFloatLiteral)
 import Pudu.IntegerLiteral (integerKindFits)
 import Pudu.Source (Span)
+import Pudu.TuplePart (tuplePart)
 
 {-| The entry and named-function boundaries live in [[Compiler Lower
     Function Body]]; this module supplies the block and expression traversals
@@ -713,4 +714,6 @@ lowerExpressionRaw state (Located spanValue expression) = case expression of
     -- With no method of that name, a call reads the field and calls what it holds.
     functionField receiver member = case typeForSpan (contextTypes (lowerContext state)) (locatedSpan receiver) of
       Just kind@(CoreRecordType _ _) | Just (CoreFunctionType _ _) <- recordFields (contextTypes (lowerContext state)) kind >>= lookup member -> True
+      Just (CoreTupleType members)
+        | Just position <- tuplePart (length members) member, CoreFunctionType{} <- members !! position -> True
       _ -> False

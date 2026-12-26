@@ -111,7 +111,7 @@ import Pudu.Eval.Loop
   ( firstBound
   , receiverOwners
   )
-import Pudu.Eval.Operator (readMember, unwrapTry)
+import Pudu.Eval.Operator (isBuiltinMethod, readMember, unwrapTry)
 import Pudu.Eval.Place
   ( Lent (..)
   , exclusiveParameters
@@ -230,9 +230,12 @@ prepareMember select needs spanValue memberSpan receiver member = case receiver 
     pure (\lent values -> dispatchCall needs spanValue lent target values)
 
 {-| The method an owner installs under this member, with the owner that held
-    it, so the call can name its `Self`. -}
+    it, so the call can name its `Self`. A member checking gave to a trait
+    carries the trait in its name, so a built-in name written plain is the
+    built-in method, whatever another module declares under it. -}
 ownedMethod :: Text -> Text -> Evaluator (Maybe (Text, Value))
-ownedMethod member = \owner -> fmap (\found -> (owner, found)) <$> implemented owner
+ownedMethod member = \owner -> (>>= \found -> if isBuiltinMethod owner member then Nothing else Just (owner, found))
+  <$> implemented owner
  where
   implemented = lookupMemberOf member
 

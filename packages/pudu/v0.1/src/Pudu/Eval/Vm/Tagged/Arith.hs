@@ -95,6 +95,7 @@ emitBinOp sp op kind rL rR st = case kind of
   KindFloat
     | op == "!=" -> negated opFcmpEq
     | otherwise -> Map.lookup op floatOps >>= lowered KindFloat
+  KindChar -> Map.lookup op (Map.filter (\(Lowering _ toBool _) -> toBool) (Map.union signedOps integerCommon)) >>= lowered KindBool
   KindBool -> Map.lookup op (Map.filter (\(Lowering _ toBool _) -> toBool) integerCommon) >>= lowered KindBool
   KindStr
     | op == "+" -> do

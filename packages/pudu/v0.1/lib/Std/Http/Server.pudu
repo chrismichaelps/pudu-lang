@@ -132,7 +132,7 @@ fn contained(handle: Route.Handler, request: Route.Request) -> Http.Response {
 /// The answer to a request whose handler failed, with the failure and where it
 /// happened written to the error stream beside the request it belonged to.
 fn failedRequest(request: &Route.Request, reason: Str) -> Http.Response {
-  let _said = Io.writeErrorLine(
+  Io.writeErrorLine(
     "http: " + Http.methodName(&request.message.method) + " " + request.message.target
       + " from " + request.peer + " failed: " + reason
   )

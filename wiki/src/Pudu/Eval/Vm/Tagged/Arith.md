@@ -71,3 +71,7 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-core]]
+
+## Variant parts
+
+- A `Char` takes only the comparison operators, which compare code points and answer a Bool. Any other operator on a `Char` keeps the region out.

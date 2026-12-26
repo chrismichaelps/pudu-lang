@@ -1,6 +1,6 @@
 /*
- * Layer 2: pudu_vm_text.h — scalars written as text into the arena, and the
- * number of characters in UTF-8 text.
+ * Layer 2: pudu_vm_text.h — scalars written as text into the arena, whole
+ * numbers read back from it, and the number of characters in UTF-8 text.
  *
  * Dependencies: Layer 1 (pudu_vm_arena.h, pudu_vm_value.h).
  */
@@ -34,6 +34,28 @@ static inline pudu_vm_fault_t pudu_val_text_of(pudu_arena_t *arena, int64_t word
   memcpy(bytes, text + at, len);
   *out = pudu_val_str(bytes, (uint32_t)len);
   return PUDU_VM_OK;
+}
+
+/* An optional sign and one or more digits as an Option: none when anything
+   else stands there or the number does not fit. */
+static inline pudu_val_t pudu_val_whole(const uint8_t *bytes, uint32_t len) {
+  pudu_val_t v;
+  v.kind = PUDU_VAL_VARIANT;
+  v.len  = 0U;
+  v.as.i = 0;
+  uint32_t i = 0;
+  int negative = len > 0U && bytes[0] == '-';
+  if (len > 0U && (bytes[0] == '-' || bytes[0] == '+')) i = 1U;
+  if (i == len) return v;
+  uint64_t limit = (uint64_t)INT64_MAX + (negative ? 1U : 0U), total = 0;
+  for (; i < len; i++) {
+    uint64_t digit = (uint64_t)bytes[i] - (uint64_t)'0';
+    if (digit > 9U || total > (limit - digit) / 10U) return v;
+    total = total * 10U + digit;
+  }
+  v.len  = 1U;
+  v.as.i = (int64_t)(negative ? 0U - total : total);
+  return v;
 }
 
 /* Every byte of UTF-8 text but a continuation begins a character. */

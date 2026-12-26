@@ -26,7 +26,7 @@ emitShown em layout sp name argument st = do
   found <- lookupName name
   case found of
     Just value@(BuiltinValue builtin) | builtin == DisplayBuiltin || builtin == ShowBuiltin -> do
-      emitted <- emExpr em layout argument st{tInlined = Held name value : tInlined st}
+      emitted <- emExpr em layout argument (relying (Held name value) st)
       pure (emitted >>= shown (builtin == DisplayBuiltin))
     _ -> pure Nothing
  where
