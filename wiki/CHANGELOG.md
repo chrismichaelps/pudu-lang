@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — The prompt lists the lines that use a name and suggests near commands (#1427)
+
+- `:uses <name>` lists the lines of the loaded file and of what was entered that read a name, from the compiler's references, so a comment or a string that holds the spelling is not listed. Parameters and a function's own locals are not looked for; fields and methods are not names the prompt resolves. See [[Repl Uses]] and [[Repl Session]]. refs #1427
+- `:set` with no argument shows the settings, as `:show settings` does. `:unset` with no argument prints its usage. See [[Repl Dispatch]]. refs #1427
+- An unknown command names the one command it is one slip from, where a letter is wrong, missing or added, or two neighbours are exchanged, and changes nothing. See [[Repl Command]]. refs #1427
+- Completion of a command's argument is chosen from the command an abbreviation resolves to. `:s ` completes for `:search` and not for `:show`, and `:doc`, `:info`, `:search`, `:kind` and `:instances` offer no keywords. See [[Repl Complete]]. refs #1427
+
 ## Unreleased — The prompt marks what was typed (#1277)
 
 - A mismatch in a call marks the argument that does not fit, at the place it is written, and not the whole call. A literal's type is refused at the later use that conflicts with it, so `let xs = [1, 2]` followed by `xs.push("a")` marks `"a"`. See [[Type Unify]] and [[Type Check Argument]]. refs #1277
