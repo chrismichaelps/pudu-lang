@@ -9,6 +9,10 @@ tags: [changelog]
 
 - A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
 
+## Unreleased — The ownership page says which values move
+
+- The ownership page of the website states that only a value that needs drop, or holds one that does, has one owner and moves. It said that every value passed to a function moves. A program that is run by the documentation checks shows a value being lent, given away and released.
+
 ## Unreleased — Threads waiting on a lock or channel are woken one at a time (#1426)
 
 - A release wakes one waiting thread instead of all of them. Waiters of a mutex, and senders and receivers of a bounded channel, now wait in their own line. At most one thread of a line is awake at a time, and it says, by taking what it was woken for or by going back, whether the next is due. A waiter that is interrupted gives up its place and passes its waking on, and closing a channel wakes everyone. See [[Eval Concurrent Line]]. refs #1426
