@@ -100,3 +100,13 @@ Resolved 2026-12-25.
 A pattern part read out of a record field or a tuple item is read with `keptField`, from [[Eval Vm Tagged State]]. A part
 that shares storage is read with KEEP_FIELD, which clears the mark on its slot, and any other part is read with GET_FIELD.
 A record pattern takes its field positions from the record kind, and the tuple pattern takes its items in order.
+
+## Left-out branches (#1411)
+
+- `orLeftOut layout entered value` keeps a branch's value when its kind is nested. Otherwise the branch is left out: the answer is register 0 with kind `KindPending`, and the state is the one `skipPart` gives.
+- `emitIfValue` applies it to the then arm and to the else arm. `emitMatchValue'` applies it to each arm value. The joined kind of an `if` or a `match` value must be nested, as the branch values are.
+- The other branch then supplies the kind, so the loop is lowered again with it.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why leave out a branch rather than refuse the `if` or `match`? **A:** A refusal keeps the whole loop on the evaluator, including turns that fill the array the branch reads. Leaving the branch out lets the other arm show the kind, and the loop is lowered again with it.

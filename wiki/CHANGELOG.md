@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Loops that read back an array begun empty run on the register engine (#1411)
+
+- Loops that read back an array begun empty run on the register engine (#1411). While a loop is planned, the element kind is pending. A part that cannot be lowered while a name holds a pending kind is left out: the rest of the block after such a statement, one branch of a value `if` or `match`, or the right side of `&&` or `||` goes on. The loop is lowered again once a later part shows the kind, and a lowering that left a part out is never accepted. See [[Eval Vm Tagged Loops]] and [[Eval Vm Tagged State]]. refs #1411
+- A new spec, [[Test Eval Late Kind]], compares such loops with the evaluator, including reads of an array still empty, which fail as the evaluator does. refs #1411
+
 ## Unreleased — Parts of a value are read by name (#1408)
 
 - `pair.first` and `pair.second` read the parts of a tuple, for any tuple long enough. A part is not a place, so assigning to it is `E3077`, and a missing part is `E3005`. The names are one table, [[Pudu Tuple Part]], read by the checker, the evaluator, the loop engine, the native lowering and completion. See [[Type Check Rule]] and [[Eval Operator Access]]. refs #1408

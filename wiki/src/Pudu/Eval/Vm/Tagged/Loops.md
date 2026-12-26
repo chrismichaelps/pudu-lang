@@ -93,6 +93,15 @@ Resolved 2026-12-25.
 
 - **Q:** Why is an element read out of an array marked as held twice? **A:** The element's storage is the array's own. Without the mark, a write to the loop name would change the element inside the array it came from, and the next turn would read that change.
 
+## Left-out parts and the fixed point (#1411)
+
+- `withTurns` clears `tSkipped` before it lowers the loop and restores the caller's value when the loop is done. Each lowering that `nextTurn` asks to repeat is lowered again from the state it gives, even when it left a part out.
+- The loop is refused when the last lowering left a part out and `nextTurn` asks for no further lowering. A lowering that left a part out is therefore never the one that runs.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why not guess the kind from the declared type? **A:** The engine plans from the values a loop finds, and a declared type is not at hand there. The kind a turn fills is the kind the next lowering reads, so the values already give it.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[VM-COVERAGE]] · [[src/Pudu/Eval/_MOC]]

@@ -149,3 +149,13 @@ returns `Nothing`, and the statement falls back as any other construct does.
 - `?` on an `Option` or a `Result` is lowered by [[Eval Vm Tagged Branch]] through the same answer register. See
   [[Eval Vm Tagged]].
 
+
+## Left-out parts (#1411)
+
+- `emitBlock` reads each statement through `one`. A statement that does not lower is left out through `skipPart` from [[Eval Vm Tagged State]], and the block goes on with the state the statement began in. The block's result expression is left out in the same way.
+- The right side of `&&` or `||` that does not lower is left out. The value of the expression is then the left operand's register, with kind `KindBool`.
+- A statement left out has no instructions. The state records that it was left out, so the region is refused unless a later lowering fills the gap.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why does a left-out statement let the block go on rather than stop it? **A:** What follows the statement may read the kind it would have made. A later statement that shows the kind lets the loop be lowered again with it, so the rest of the block is planned now and checked on the next lowering.

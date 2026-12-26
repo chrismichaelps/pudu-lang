@@ -217,3 +217,14 @@ Resolved 2026-12-25.
 - `relying` records an inlined name, or a name held for a constant, once per plan. It is idempotent: a name read in
   several places is one entry in `tInlined`, so a kept plan checks each name once when it is reused. The `Inlined` and
   `Reached` types derive equality for this.
+
+## Skipped parts (#1411)
+
+- `tSkipped :: Bool` records that a part was left out while some name held a pending kind. `initTState` sets it to `False`.
+- `skipPart layout st` returns the state with `tSkipped` set when some name in the layout holds a kind that `hasPending` in [[Eval Vm Tagged Kind]] reports. Otherwise it returns `Nothing`, so a part that fails for another reason still refuses the plan.
+- `finishRegion` refuses a state with `tSkipped` set, as it refuses one that reaches the program limit. A region with a left-out part is never written.
+- [[Eval Vm Tagged Loops]] clears the flag before each lowering of a loop and restores the caller's value after it. [[Eval Vm Tagged Emit]] and [[Eval Vm Tagged Branch]] call `skipPart` where a part is left out.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why refuse a region that has a left-out part instead of emitting the rest? **A:** A left-out part has no instructions. A program run with the gap would skip work the evaluator does, so the plan is valid only when a later lowering fills the gap and no part remains out.
