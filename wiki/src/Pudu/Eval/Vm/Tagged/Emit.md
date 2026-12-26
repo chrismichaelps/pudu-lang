@@ -109,3 +109,8 @@ Resolved 2026-12-25, refs #1358.
 ## display and show (#1360)
 
 A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.
+## Variant read by a name (#1421)
+
+A name read as a variant without parts is recorded as a `Held` entry through `relying` before the variant is emitted. Without the record, a loop that captured a variant by a closure would keep a plan that answers for the variant it first read. See [[Eval Vm Tagged State]] and [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-26, refs #1421.

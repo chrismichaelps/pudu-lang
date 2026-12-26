@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A loop calls the function value it holds now (#1421)
+
+- Fixed: a loop that calls a function value held by a name keeps its plan only while the names it read still hold what they held. An array writer whose body is `xs.remove(i).insert(i, v)`, a constructor held by a name, and a variant read by a closure are now recorded, so `run(setA)` followed by `run(setB)` answers for `setB`. See [[Eval Vm Tagged State]], [[Eval Vm Tagged Call]], and [[Eval Vm Tagged Aggregate]]. refs #1421
+
 ## Unreleased — The prompt marks what was typed (#1277)
 
 - A mismatch in a call marks the argument that does not fit, at the place it is written, and not the whole call. A literal's type is refused at the later use that conflicts with it, so `let xs = [1, 2]` followed by `xs.push("a")` marks `"a"`. See [[Type Unify]] and [[Type Check Argument]]. refs #1277

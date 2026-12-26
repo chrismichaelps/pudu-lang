@@ -104,3 +104,9 @@ Resolved 2026-12-25, refs #1356.
 
 - **Q:** Why record the value and not only the name? **A:** A name can hold a different value on a later entry of the same loop, for example after the declaring scope rebinds it. A plan that embedded the first value would then answer with it. The recorded value lets the check see the change and replan.
 - **Q:** Why compare floats by their bits? **A:** Equality on `Float` treats a not-a-number as unequal to itself and two zeros of different sign as equal. Comparing bits keeps the check exact, so a changed constant is always seen.
+
+## Recorded names and body spans (#1421)
+
+`bodySpan` is exported, so [[Eval Vm Tagged Aggregate]] can record an in-place lowering of an array writer with the same span the call path uses. `recorded` now adds the body's entry through `relying`, so a body inlined twice adds one entry. A constructor held by a name, such as `make(i)` where `make` is `Left` or `Right`, is recorded as `Held` when the variant is emitted through [[Eval Vm Tagged Emit]]'s variant path.
+
+Resolved 2026-12-26, refs #1421: the reuse check must see every name a cached plan depends on, including a constructor passed as a function value, because a loop that calls `run(Left)` and later `run(Right)` shares one plan shape.

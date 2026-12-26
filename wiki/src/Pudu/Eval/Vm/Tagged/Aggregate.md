@@ -137,3 +137,8 @@ of any other kind is not lowered and falls back.
 ## Str.length() (#1360)
 
 `Str.length()` lowers to STR_SCALARS (73), which counts the characters of the text through the arena's count cache. A loop that tests an index against `text.length()` counts the text once. See [[pudu-vm-text]] and [[Eval Vm Tagged Text]].
+## Array writer lowered in place (#1421)
+
+`emitArrayAssign` recognises a writer whose body is `xs.remove(i).insert(i, v)` as an index assignment. Before #1421 the lowering did not record the name it read, so a loop that ran this writer and later ran a different writer reused the first plan. The lowering now calls `emitIndexAssign` with `relying` over the body's span from [[Eval Vm Tagged Call]], which records the writer's name and span.
+
+Resolved 2026-12-26, refs #1421: an in-place writer is a named read of the caller's scope like any other inlined call, so it is recorded the same way.

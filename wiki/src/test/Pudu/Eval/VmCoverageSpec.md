@@ -125,3 +125,7 @@ Resolved 2026-12-25, refs #1356, #1357.
 - The property "vm coverage: entries of a loop over one array match the evaluator" enters a loop many times over one array, with writes to that array between the entries. Each entry must read the array as it stands at that entry, so a kept copy of an array the loop writes would fail the property. The values of every entry are compared with the evaluator under `PUDU_VM=off`. See [[Eval Vm Tagged Inputs]].
 
 Resolved 2026-12-25, refs #1363.
+
+## Shared agreement check (#1421)
+
+The module exports `agrees`, the comparison of the VM's answer with the ordinary evaluator's answer for one program. [[Eval Function Value Tests]] uses it, so both suites apply the same rule for what counts as agreement.
