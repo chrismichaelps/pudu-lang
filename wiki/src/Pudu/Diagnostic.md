@@ -63,6 +63,7 @@ hasErrors :: [Diagnostic] -> Bool
 - `withRelated` preserves insertion order for explanatory causality.
 - The call trace is a bounded record of the calls a failure passed through. `diagnosticCalls` returns the innermost calls, the count of calls left out, and the outermost calls. The trace keeps 24 innermost and 8 outermost calls, so a runaway recursion reports in constant space. Argument values are never recorded. See [[Diagnostic Calls]].
 - Deterministic ordering is source display name, start, end, severity rank (`Error`, `Warning`, `Note`), code, message, help, then ordered related display locations/messages.
+- An exact repeat of an earlier diagnostic is given once. `sortDiagnostics` groups equal neighbours after sorting, so a check that reaches one place twice reports it once.
 - The ordering canonically orders render-distinct diagnostics. Structurally unequal diagnostics from separate opaque snapshots with identical render keys may retain producer order because no deterministic snapshot key exists and their rendered output is identical.
 - Messages are non-empty developer-facing text. An empty internal message is replaced deterministically with the diagnostic code so renderers never receive an empty primary message.
 - The `Diagnostic` constructor and writable record fields are hidden so callers cannot bypass message normalization; explicit accessors are read-only.
@@ -116,7 +117,7 @@ DEPTH 0.57 (MEDIUM). The interface centralizes a durable cross-phase product con
 ## Grill Log
 
 - **Q:** Store diagnostic messages as variants or text? **A:** Store stable code plus rendered-neutral text initially; later registries can centralize templates. _Rationale:_ exact phase contexts vary while codes carry compatibility. _Rejected:_ untyped text only; enormous closed diagnostic sum before feature set exists.
-- **Q:** Deduplicate diagnostics centrally? **A:** No. _Rationale:_ only the emitting phase knows causal equivalence. _Rejected:_ span/message set deduplication that hides legitimate findings.
+- **Q:** Deduplicate diagnostics centrally? **A:** Only exact repeats, in `sortDiagnostics`. _Rationale:_ two values equal in every field are one finding reached twice, and a repeat needs no causal judgement. _Rejected:_ span or message set deduplication that hides legitimate findings, since two findings at one span with different text stay apart. Resolved 2026-12-25.
 - **Q:** Is warning an error under warnings-as-errors? **A:** That is CLI policy, not model severity mutation. _Rationale:_ preserve semantic classification. _Rejected:_ rewriting warning values.
 - **Q:** May callers construct or update diagnostic records directly? **A:** No; the type is opaque and exposes read-only accessors plus invariant-preserving decorators. _Rationale:_ otherwise an empty primary message could bypass normalization. _Rejected:_ exporting `Diagnostic(..)` or writable record labels.
 - **Q:** Is a stable partial render key deterministic enough? **A:** No; after location, severity, and code, compare every remaining rendered field. _Rationale:_ stable sort alone preserves nondeterministic producer order for render-distinct diagnostics. _Rejected:_ relying on input order when output differs.

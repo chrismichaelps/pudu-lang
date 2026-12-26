@@ -1,0 +1,62 @@
+module UsesConcurrentFlightAll
+
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Coordinate as Coordinate
+import Std.Concurrent.Flight as Flight
+import Std.Concurrent.Future as Future
+import Std.Result as Result
+import Std.Sync as Sync
+
+const CALLERS: Int = 8
+
+fn waitUntil(ready: fn() -> Bool) -> () {
+  while !ready() { let _paused = Concurrent.sleep(1) }
+}
+
+/// Every export of `Std.Concurrent.Flight`. A latch keeps the first run of a key
+/// under way while it is asked about, so no fact depends on how fast a thread
+/// is: a caller that joins late finds the same answer.
+export fn main() -> Int {
+  let calls: Flight.Flight[Str, Int] = Flight.flight()
+  let runs = Sync.counter(0)
+  let gate = Coordinate.latch(1)
+  let work = fn() -> Int {
+    let _ran = Sync.increment(&runs, 1)
+    let _held = Coordinate.waitLatch(&gate)
+    42
+  }
+  let caller = fn() -> Bool { Flight.share(&calls, "a", work) == Ok(42) }
+  var pending: Array[Future.Future[Bool]] = []
+  while pending.length() < CALLERS {
+    let Ok(one) = Future.start(caller) else { return 0 }
+    pending = pending.push(one)
+  }
+  waitUntil(fn() -> Bool { Sync.count(&runs) == Ok(1) })
+  let stopped = Flight.shareUntil(&calls, "a", &Cancel.expiring(20), work)
+  let sharedRuns = Sync.count(&runs)
+  let other = Flight.share(&calls, "b", fn() -> Int { 7 })
+
+  let Ok(earlier) = Future.start(fn() -> Bool { Flight.share(&calls, "c", work) == Ok(42) }) else { return 0 }
+  waitUntil(fn() -> Bool { Flight.underWay(&calls) == 2 })
+  let dropped = Flight.forget(&calls, "c")
+  let renewed = Flight.share(&calls, "c", fn() -> Int { 9 })
+
+  let _opened = Coordinate.countDown(&gate)
+  let answers = Future.waitAll(&pending)
+  let crashed = Flight.share(&calls, "a", fn() -> Int { panic("boom") })
+  let facts = [
+    stopped == Ok(None),
+    sharedRuns == Ok(1),
+    other == Ok(7),
+    dropped == Ok(true),
+    renewed == Ok(9),
+    Result.unwrapOr(answers, []).filter(|held: Bool| held).length() == CALLERS,
+    Future.wait(&earlier) == Ok(true),
+    Result.isErr(&crashed),
+    Flight.underWay(&calls) == 0,
+    Flight.forget(&calls, "a") == Ok(false),
+    Flight.shareUntil(&calls, "a", &Cancel.expiring(60000), work) == Ok(Some(42))
+  ]
+  facts.filter(|held: Bool| held).length()
+}

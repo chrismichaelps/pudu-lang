@@ -78,12 +78,14 @@ Supporting judgements:
   `E3033`, including when the module exports only types.
 - Ambiguous unqualified references are errors with related spans for every candidate.
 - Trait method lookup considers inherent methods first, then in-scope traits; multiple applicable trait methods require qualification.
+- A trait's method for a built-in type answers under a built-in method name as under any other name, and only where that trait is in scope. Where it is in scope, its method is the one called and the one read as a value, also on a literal (`(-7).abs()`), with the result type the trait declares. The checker writes the trait into the member's name, and every engine follows that name. Where the trait is not in scope, a plain built-in name is the built-in method, so a declaration in one module never changes what another module or the standard library computes. `toText` is the exception: a type says how it is shown by implementing it. A tuple's part names (`first`, `second`) are fields and come before any method (#1409).
 - Cyclic module imports are allowed only for declaration signatures. Module-scope values are compile-time constants, so initialization cycles and module-load execution do not exist.
 
 ## Type Formation and Equality
 
 - Nominal types are equal only by declaration identity and equal type arguments.
 - Structural equality applies to tuples, functions, and internal anonymous record patterns, not named record declarations.
+- A tuple's parts may be read by name: `first` is its first member and `second` its second, for a tuple long enough to hold them. A part is a read and not a place, so assigning to one is refused, and a name the tuple does not have is a missing member. An array has no `second`, because its length is not part of its type. `at(i)`, `first()` and `last()` answer `Option` of the element: `at(i)` is `Some` exactly when `0 <= i < length`, `first()` is `at(0)`, `last()` is `at(length - 1)`, and both are `None` exactly on an empty array (#1408).
 - Type aliases expand transparently and cannot be recursive without passing through a nominal data constructor.
 - Function types normalize to parameter types, success type, recoverable error type, and async capability. Surface `Result[T, E]` supplies success `T` and failure `E`; absent `Result`, failure is `Never`. Surface `async fn` supplies `Async`, while ordinary `fn` supplies `Sync`.
 - `Never` is a subtype of every type solely for unreachable control-flow joins.
@@ -109,6 +111,7 @@ Supporting judgements:
 - Boolean `&&` and `||` short-circuit.
 - A block evaluates statements sequentially and yields its final expression. A resultless block whose final statement directly transfers control with `return`, `break`, or `continue` has type `Never`; every other resultless block yields unit.
 - Assignment evaluates the target place once — its root and every index key — then the right side, then stores. A place is a `var` binding, a `mut` field of a place, an element of an array place, or `*r` for an exclusive reference. A `&mut` argument lends a place for the length of its call: the callee is given the value, and on every exit — its last expression, `return`, or `?` — each `&mut` parameter's final value is stored back into the place it was lent from. Because an exclusive reference can only be a parameter and loans to one call cannot overlap, nothing observes the place during the call, and this is exactly writing through it. See [[ADR-0022-lending-a-place]].
+- Compound assignment `place op= value` (`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`, `&+=`, `&-=`, `&*=`, `+|=`, `-|=`, `*|=`) means `place = place op value`. Each index of the place is evaluated once, before the value, and the operation, its overflow checks and its type errors are those of the written-out form. A failure of the operation is reported from the operator through the value. The whole has type `()` and no value. `++` and `--` are not operators.
 - Pattern guards evaluate only after structural pattern success.
 - A range has a finite extent only when both ends are present. `length()` on `a..`, `..b`, or `..`
   reports `E7004`; `isBounded()` exposes that boundary, `isEmpty()` is false when the extent is
@@ -120,6 +123,7 @@ Supporting judgements:
 ## Control-Flow Typing
 
 - `if` conditions have `Bool`. With `else`, reachable branch values unify to one result type. Without `else`, the expression has unit type: evaluate the condition once, run the taken block completely when true, discard only its normal result, and yield unit on either normal path. Return/break/continue unwinds, diagnostics, effects, and existing scope cleanup are preserved. Expected types, including dynamic expectations nested in aggregates, apply to unit rather than widening the discarded branch result. [[ADR-0025-if-without-else-unit-results]] records this conformance correction.
+- A dropped value is one that nothing reads. The value of a statement, of a loop body, and of an `if` without `else` is dropped. An `if` with `else`, an `if let`, a `match`, or a block in statement position drops each of its branches, so the branches need not share one type. A function or function literal declared `-> ()` drops what a call, an `await`, a conditional or a match at its final position answers; any other final expression must still have type `()`. A dropped plain value is `W3004`, and a discarded collection result is `W3002`. This is a rewrite of the parsed tree, so later phases see no new form.
 - `if let p = e` evaluates `e` exactly once and tests `p` with the same pattern semantics as a match arm. On success its immutable bindings scope only over the then block; on failure the optional else expression runs, or the form yields unit when absent. Reachable branch values unify as for ordinary `if`. Syntactically irrefutable `p` is `E1056`, because ordinary `let` states an unconditional binding directly.
 - `match` scrutinee evaluates once. Arms are tested top-to-bottom; the first matching pattern with a true guard executes.
 - Closed sum, boolean, tuple/record, and finite literal-domain matches are statically checked for usefulness and exhaustiveness where decidable.
@@ -282,6 +286,8 @@ These obligations require executable property/conformance tests now and mechaniz
 
 ## Revision Ledger
 
+- **Unreleased clarification · 2026-12-25:** A tuple's `first` and `second` read its parts by name, and an array's `at`, `first` and `last` answer `Option` of the element (#1408). A trait's method for a built-in type answers under a built-in name where that trait is in scope, called or read as a value, and the checker writes the trait into the member's name, which every engine follows. Where the trait is not in scope, a plain built-in name is the built-in method (#1409). The rules sit under name resolution and type formation.
+
 - **2.0.1-draft design · 2026-11-13:** Accepted the callback and thread-affinity design without
   admitting it: callback types, registration tokens, invoking-thread execution, per-invocation
   attach, trampoline failure boundaries, and native gate yield during dispatch. No accepted program
@@ -333,6 +339,8 @@ These obligations require executable property/conformance tests now and mechaniz
 - **Q:** How should cleanup failure interact with a successful return? **A:** Recoverable close errors require explicit `close`; implicit drop reports best-effort failure diagnostically. _Rationale:_ silently replacing an already computed domain result is unpredictable. _Rejected:_ arbitrary exception replacement; silent discard.
 - **Q:** Should cancellation be a normal error variant? **A:** No; keep it a structured control signal unless explicitly converted at a boundary. _Rationale:_ ordinary catch-all failure handling must not accidentally defeat cancellation. _Rejected:_ universal `Cancelled` error union.
 - **Q:** Can local inference use caller information? **A:** No. _Rationale:_ caller-dependent APIs undermine modular compilation and tooling. _Rejected:_ global inference for concision.
+- **Q:** Must a discarded value be named, or must every body agree in type? **A:** Neither. Values that nothing reads are dropped by rule, and each branch of a dropped `if`, `if let`, `match`, or block is dropped separately. A `-> ()` body drops its final call, `await`, conditional, or match. Resolved 2026-12-25. _Rationale:_ a branch whose value is discarded has no type that must agree with another, and a rule that required agreement would reject sound programs. _Rejected:_ requiring `let _` to name a discarded value, which adds a binding for a value nobody reads; making every body drop its value whatever its type, which would also hide a plain value that nothing reads.
+- **Q:** How is `place op= value` evaluated? **A:** As `place = place op value`, with each index of the place evaluated once and before the value. An index that only reads names, literals, and operators over them is written twice; any other index is bound to a fresh name first. Resolved 2026-12-25. _Rationale:_ the written-out meaning already fixes the order, so the compound form adds no evaluation rule, and binding a call once keeps its effect from running twice. _Rejected:_ reading the index twice, which would run a call such as `next(&mut calls)` twice; a new tree node for compound assignment that every phase would have to learn.
 
 ## Variants
 

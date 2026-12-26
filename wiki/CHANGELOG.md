@@ -5,6 +5,131 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Parts of a value are read by name (#1408)
+
+- `pair.first` and `pair.second` read the parts of a tuple, for any tuple long enough. A part is not a place, so assigning to it is `E3077`, and a missing part is `E3005`. The names are one table, [[Pudu Tuple Part]], read by the checker, the evaluator, the loop engine, the native lowering and completion. See [[Type Check Rule]] and [[Eval Operator Access]]. refs #1408
+- Arrays gain `at(i)`, `first()` and `last()`, each answering `Option` of the item. `xs.at(i)` is `Some` exactly when `0 <= i < length`, and an empty array answers `None` for `first` and `last`. An array has no `second`. In the loop engine they are lowered through `someWhen` in [[Eval Vm Tagged Variant]]. refs #1408
+- New functions in [[Std List]]: `minMax`, `mismatch` and `indexOfRun`, which `isInfixOf` is now written with. New functions in [[Std Tuple]]: `toArray` and `fromArray`. Both are `@since("0.1.6")`. refs #1408
+- Native output reads an array item in `Compiler/Lower/Array`, a tuple part in `Lower/Record`, and calls a function that a tuple part holds in `Lower/Body`. refs #1408
+- A new spec, [[Test Eval Member Read]], and a new corpus, [[Test Backend Member Programs]], cover the reads on every engine, and `UsesItemReads` checks the laws against the stated answers. refs #1408
+
+## Unreleased — A declared method wins over a built-in name (#1409)
+
+- A trait's method for a built-in type answers under a built-in name where the trait is in scope, called or read as a value, also on a literal such as `(-7).abs()`, and with the result type the trait declares. The checker writes the trait into the member's name, and the three engines follow that name. Before this, at run time a declaration anywhere in the program replaced the built-in method everywhere, so a program that passed checking could stop with a type error. Where the trait is not in scope, a plain built-in name is the built-in method, so one module's declaration never changes another module or the standard library. See [[Eval Operator Access]], [[Compiler Lower Method]] and [[Compiler Lower Method Value]]. refs #1409
+- A new spec, [[Test Eval Member Read]], covers the declared-method case with the loop engine on and off, and [[Test Backend Member Programs]] adds two-module cases for a reader that imports the trait and one that does not. refs #1409
+
+## Unreleased — Loops that return run on the register engine (#1406)
+
+- A `return` and a `?` inside a loop that the register engine lowers leave the loop in the engine. The value goes to a register kept for it, and the function returns it after the names the loop wrote are stored. See [[Eval Vm Tagged]]. refs #1406
+- Both ways out of such a loop reach one halt, the last instruction of the program. A bare `return` is lowered for the loop itself only, never for a called body. refs #1406
+- A write of the answer register does not keep a turn's memory from being reclaimed, since the jump out follows it. Long texts and bytes no longer take the watched call on entry, because they are not copied there. See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Engine]]. refs #1406
+- A new spec, [[Test Eval Loop Return]], compares returns from every kind of loop, values of each kind, `?`, nested loops and called bodies with the evaluator. refs #1406
+
+## Unreleased — Text is measured in columns (#1407)
+
+- `Std.Text.Grapheme` measures text in columns and in the characters a reader sees, and cuts text between those characters. Its tables come from Unicode 16.0.0, written by `scripts/unicode-tables.py`, which reads a directory it is given and downloads nothing. See [[Std Text Grapheme]]. refs #1407
+- `Std.Fmt` places, truncates and aligns by columns. A filler of no column or two columns fills exactly, `truncated` cuts between clusters, and `%.Ns` keeps N columns. See [[Std Fmt]]. refs #1407
+- `Std.Term.visibleLength` answers columns, and `strip` returns text with no escape in it unchanged. See [[Std Term]]. refs #1407
+- `Grapheme.fitting` keeps clusters of no columns when the limit is zero, so `fitting(text, width(text))` is always `text`. Only a negative limit answers the empty text. `scripts/unicode-tables.py` no longer takes a `fresh` argument, since every cluster start is fresh. refs #1407
+
+## Unreleased — Integer conversion in loops (#1405)
+
+- `convertInteger[T](value)` in a loop is lowered to the register engine. The value is copied, and it is tested only against the bounds of the target range; a widening tests nothing. The result is `Some` or `None`, as outside a loop. See [[Eval Vm Tagged Convert]]. refs #1405
+- The lowering is used only while the name holds the built-in. A local binding of the name, or a non-integer argument, falls back to the evaluator. The call is recognised by [[Eval Vm Tagged Reason]], so a fallback names it. refs #1405
+- A new spec, [[Test Eval Integer Conversion]], compares every pair of integer kinds at the edges of their ranges, chains, called bodies, and random values with the evaluator. refs #1405
+
+## Unreleased — Dropped values (#1398)
+
+- The value of a statement, of a loop body, and of an `if` without `else` is dropped. An `if` with `else`, an `if let`, a `match` or a block in statement position drops each branch, so the branches need not share one type. See [[Syntax Dropped]]. refs #1398
+- A function declared `-> ()` drops what a call, an `await`, a conditional or a match at its end answers. Any other final expression must still be `()`. refs #1398
+- A plain value in a dropped branch is reported as `W3004`, and a discarded collection result as `W3002`. refs #1398
+- The rewrite is made on the parsed tree, so no later phase learns a new form. A match arm's block takes the arm's span, because types are recorded by span. refs #1398
+- A new spec, [[Type Check Dropped Branch Spec]], covers branches that need not agree, `-> ()` bodies, plain values, and branches that are read. refs #1398
+
+## Unreleased — Compound assignment (#1399)
+
+- Compound assignment is supported: `+= -= *= /= %= &= |= ^= <<= >>= &+= &-= &*= +|= -|= *|=`. `place op= value` means `place = place op value`, and it has type `()` with no value. See [[Syntax Compound]]. refs #1399
+- Each index of the place is worked out once and before the value. An index that reads only names and literals is written twice; any other is bound to a fresh name first. Types, overflow checks and errors are those of the written-out form. refs #1399
+- `++` and `--` remain refused. The loop engine's own compound code in [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Reason]] is removed, because the engine now sees only `=`. refs #1399
+- A new spec, [[Test Eval Compound Assignment]], covers every operator, places, indexes worked out once, refusals, and loops against the evaluator. refs #1399
+- Editors colour the compound operators as one operator token. refs #1399
+
+## Unreleased — Interpolation holds one expression (#1400)
+
+- An interpolation holds one expression. Text after that expression inside the braces is `E1080`, where it was ignored before. A `:` there points to `Std.Fmt`. refs #1400
+- A diagnostic found twice at one place is reported once. refs #1400
+
+## Unreleased — Loops run over nested values on the register engine (#1379)
+
+- Arrays, records, tuples, text and bytes may hold one another in a loop on the register engine. A map may not, because a lookup may index it in place. An aggregate read out of another now shares its storage with that other, so a write copies before it changes storage another name holds. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged State]]. refs #1379
+- An array literal of computed items, and `[]`, is built by pushing each item into an array of its own. See [[Eval Vm Tagged Aggregate]]. refs #1379
+- Branches, calls and returns may answer an array, a record or a tuple. An element that a `for` loop reads out of an array is held twice, so a write to the loop name copies first. See [[Eval Vm Tagged Branch]], [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Loops]]. refs #1379
+- A value is packed with everything behind it. A long text is read where it lies, and a long value that a loop only carries is answered as itself rather than rebuilt. A long array inside a record or tuple is packed once per run, and up to 32 arrays are kept per run, where 8 were kept before. See [[Eval Vm Tagged Pack]], [[Eval Vm Tagged Inputs]] and [[Eval Vm Tagged Run]]. refs #1379
+- The coverage spec's `agrees` fails for a program the checker rejects, and older test programs that never compiled were repaired. A new spec covers nested values. See [[Eval Vm Coverage Tests]] and [[Test Eval Nested Values]]. refs #1379
+
+- A variant may hold several parts, and parts that do not fit its slot are stored behind it, so a loop can carry a `Result`, a sum with a tuple, or a variant with several parts. A sum that holds itself stays on the evaluator. See [[Eval Vm Tagged Variant]] and [[Eval Vm Tagged Pack]]. refs #1379
+- `match`, `if let` and `let` take apart nested patterns: variants with any number of parts, tuples, records, alternatives, literals and ranges. An arm for a variant that no value here is, is not lowered. See [[Eval Vm Tagged Branch]]. refs #1379
+- `value?` on an `Option` or a `Result` is lowered: the held part is read only for `Some` or `Ok`, and any other value is answered from the body. See [[Eval Vm Tagged Branch]] and [[Eval Vm Tagged Call]]. refs #1379
+- A `Char` has a kind of its own and compares as its code point. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged Arith]]. refs #1379
+- A new opcode, GET_VARIANT_FIELD, reads a part of a variant from the storage behind its slot in the C interpreter and the generated code. The runtime revision is 27. See [[Eval Vm Tagged Isa]] and [[pudu-vm-isa]]. refs #1379
+- A map may be keyed by a whole number, a character or text, and hold values of any kind that may stand inside another. Its keys and values are packed with the storage behind them in one buffer. A map slot carries a mark from its key's hash, and the hash starts from where the map stands. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Pack]] and [[pudu-vm-map]]. refs #1379
+- `get` answers an Option of any kind of value. A value that is not one word is copied to storage of its own, since the entry may be written while the answer is held. See [[pudu-vm-map]] and [[pudu-vm-core]]. refs #1379
+- `text.toInt()` is lowered to a new opcode, STR_TO_INT, which answers an Option of an integer. See [[Eval Vm Tagged Isa]], [[Eval Vm Tagged Aggregate]] and [[pudu-vm-text]]. refs #1379
+- A new spec, Test Eval Map Values, runs maps keyed by text and characters, values of any kind, `toInt`, and writes that assign against the evaluator. See [[Test Eval Map Values]]. refs #1379
+- A loop writes into an array or record that stands inside another in place: `grid[i][j] = v`, `rows[i].name = v`, `state.items = state.items.push(v)`, `buckets[i % 64] = buckets[i % 64].push(v)`, and `pop` on the same shapes. Each step of the place is given storage of its own once, and the write lands in the last step. See [[Eval Vm Tagged Path]] and [[Eval Vm Tagged Aggregate]]. refs #1379
+- An array or record slot carries a mark while nothing else points at its storage. Eight opcodes read and write such slots, VIEW, KEEP, OWN and PUT, each for an item and for a field, numbered 78 to 85. The opcode count is 86. Copying a whole array or record clears the marks of its items in both copies, and ARRAY_COPY now copies a record too. See [[Eval Vm Tagged Isa]], [[pudu-vm-value]], [[pudu-vm-core]] and [[pudu-vm-isa]]. refs #1379
+- A field write to a record that another name shares copies the record first, instead of leaving the loop to the evaluator. See [[Eval Vm Tagged Aggregate]]. refs #1379
+- A region with no in-place write to a nested place reads its nested values as plain reads, so it keeps the faster path. See [[Eval Vm Tagged State]] and [[Eval Vm Tagged Branch]]. refs #1379
+- A new spec, Test Eval Nested Writes, runs writes, pushes and pops into nested places, values given away before a write, and random programs over shared places against the evaluator. See [[Test Eval Nested Writes]]. refs #1379
+
+Measured per item on the register engine, in nanoseconds, before and after:
+
+| Workload | Before | After |
+|---|---|---|
+| Summing a record field | 257 | 3 |
+| Matrix product, inner step | 520 | 4 |
+| Collecting names | 404 | 60 |
+| Rebuilding records | 1101 | 130 |
+| Shape area | 466 | 3 |
+| Keyword match | 340 | 9 |
+| Result with `?` | 1510 | 115 |
+| Reading text by character | 1500 | 205 |
+| Characters of a text | 460 | 64 |
+| Carrying a tuple | 483 | 41 |
+| Counting words | 1087 | 75 |
+| Reading whole numbers from text | 779 | 37 |
+| Writing a grid cell | 789 | 27 |
+| Pushing into a field | 1016 | 44 |
+| Writing an element of a field | 912 | 25 |
+| Pushing into one of 64 buckets | 1188 | 34 |
+| Copying a record and writing it | 1095 | 55 |
+
+Each row is one item of its workload. refs #1379
+
+## Unreleased — A write in place waits for a value that assigns (#1394)
+
+- A write in place whose index, key or value assigns a name is left to the evaluator. The index and whether the storage is shared are read before the value, so a loop could write the wrong element, or write through an array another name held. The write is planned only when its parts assign nothing. See [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Reason]]. refs #1394
+
+## Unreleased — A loop reads each dynamic element as its own type (#1393)
+
+- An array of a `dynamic` type is read item by item, so each element keeps its own kind and a loop over it no longer gives every element the kind of the first. An array whose items do not join stays on the evaluator. See [[Eval Vm Tagged Kind]] and [[Test Eval Whole Slot]]. refs #1393
+
+## Unreleased — A loop reads a value filled late in its turn (#1392)
+
+- A loop that fills a name which begins empty, such as an empty array or `None`, later in its body is lowered again with the filled kind from the start of the loop, so an earlier read in the body no longer copies `()`. The repetition also carries sharing made late in a turn, and stops when a lowering changes neither. See [[Eval Vm Tagged Loops]] and [[Test Eval Shared Storage]]. refs #1392
+
+## Unreleased — A loop never writes through storage another name holds (#1390)
+
+- A loop no longer writes into an array or record that another name in the loop still holds. A called body that returns its argument, or a sharing made late in a turn, is seen before the loop is final, and the loop is planned again with that storage shared, so each turn copies before it writes. Results match the evaluator on every case in the shared storage suite. See [[Eval Vm Tagged Loops]] and [[Test Eval Shared Storage]]. refs #1390
+
+## Unreleased — A loop moves the whole of a value with a length or tag (#1389)
+
+- A loop that moves a text, `Option`, sum, or an element or field of one copies the value's header with its payload, so a length or tag is no longer left at its old value. Only a register that an instruction shows to be an integer, `Bool`, or float is kept in hardware, and the other registers stay in their slots. See [[VM ARM64 JIT]] and [[Test Eval Whole Slot]]. refs #1389
+## Unreleased — A stored product is read under its own name only (#1395)
+
+- Each entry of the program store ends with a digest of its name and its payload. A whole entry stored under another entry's name is a miss and is compiled again; before, it ended the program or ran an older version of it. The same rule holds for a store on disk, in memory, in a bundle, and in the library's pack. See [[Compiler Cache]]. refs #1395
+- A test stores two versions of one program, gives each entry the bytes of the other, and checks that the program is compiled again and answers with its current text. See [[Program Cache Spec]]. refs #1395
+
 ## Unreleased — The prompt marks what was typed (#1277)
 
 - A mismatch in a call marks the argument that does not fit, at the place it is written, and not the whole call. A literal's type is refused at the later use that conflicts with it, so `let xs = [1, 2]` followed by `xs.push("a")` marks `"a"`. See [[Type Unify]] and [[Type Check Argument]]. refs #1277
@@ -18,6 +143,34 @@ tags: [changelog]
 
 - `pudu prepare` keeps each named program's image in the library's pack, so a later run of that program reads the image and stores nothing. Named programs start through `startProgram` and library modules compile through `compileProgramCached`. See [[Pudu CLI Prepare]]. refs #1376
 - The pack names each entry by the digest that ends its name, so entries whose names have a kind prefix, such as images and verdicts, are carried with the products. See [[Cache Pack]]. refs #1376
+## Unreleased — Shaping keeps its laws at the least Int (#1402)
+
+- Signed and radix rendering take the digits of a negative number from its text or from the non-positive side, so the least `Int` no longer overflows when negated. See [[Std Fmt]]. refs #1402
+- The laws of placement, numerals and the least `Int` are checked by [[UsesFmtLaws]] over every body, every width from 0 to 14, and the edge values of `Int`. The protocol spec expects zero broken laws. refs #1402
+## Unreleased — Single flight shares one run of the work per key (#1380)
+
+- `Std.Concurrent.Flight` gives callers that ask for the same key while its work is under way one run and one answer. `share`, `shareUntil`, `forget`, `underWay` and `flight`. Nothing is kept after the answer, a crash reaches every waiter, and a follower that stops waiting does not stop the leader. See [[Std Concurrent Flight]] and [[Uses Concurrent Flight All]]. refs #1380
+
+## Unreleased — Case-aware word splitting and joins (#1381)
+
+- `Std.Text.Case` splits a name into words and joins them as camel, Pascal, snake, kebab, constant or title. A run of capitals is one word, digits stay with the word before them, and characters beyond ASCII are handled. See [[Std Text Case]] and [[Uses Text Case All]]. refs #1381
+
+## Unreleased — Media type sniffing from the first bytes of contents (#1382)
+
+- `Std.Mime.sniff` answers the media type the bytes open as, from fixed bytes at fixed places, reading at most `SNIFF_BYTES` (262). It never answers a text, page, vector image or script type, and a ZIP-based document answers `application/zip`. See [[Std Mime]]. refs #1382
+
+## Unreleased — Program lookup that runs nothing, and POSIX command-line words (#1383)
+
+- `Std.Process.find` answers the path a program would be run from, or `None`, without running it. A name holding any separator is a path. See [[Std Process]]. refs #1383
+- `Std.Process.Words` quotes a word for a POSIX shell, joins words into a command line, and splits a line back into words, with no expansion. See [[Std Process Words]] and [[Uses Process Words All]]. refs #1383
+
+## Unreleased — Text encodings read and written with marks and damage handling (#1384)
+
+- `Std.Text.Encoding` reads and writes UTF-8, UTF-16 in both orders, Windows-1252 and Latin-1, with byte order marks. Strict `decode` names the first damaged byte, `decodeLossy` writes U+FFFD per damaged run, and `guess` answers an encoding without a mark as a guess. See [[Std Text Encoding]] and [[Uses Text Encoding All]]. refs #1384
+
+## Unreleased — MessagePack values with shortest-form encoding and checked decoding (#1385)
+
+- `Std.MessagePack` encodes and decodes values with every number in its shortest form, refuses truncated, trailing, non-UTF-8 and reserved input, and limits nesting to 512. A count larger than the bytes left is refused before anything is read. Timestamps read and write the three timestamp extension forms. See [[Std MessagePack]] and [[Uses MessagePack All]]. refs #1385
 
 ## Unreleased — A kept connection says it continues when its version closes by default (#1374)
 

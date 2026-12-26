@@ -19,6 +19,7 @@ module Pudu.Frontend.Parser.Expression.Recovery
   , unaryOperators
   ) where
 
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Pudu.Frontend.Parser.State
   ( Parser
@@ -40,6 +41,7 @@ import Pudu.Frontend.Token
   , SymbolKind (..)
   , Token (..)
   , TokenKind (..)
+  , compoundOperators
   , keywordText
   , symbolText
   )
@@ -164,9 +166,9 @@ binaryOperatorSymbols :: [Text]
 binaryOperatorSymbols =
   [ "<<", ">>", "+", "-", "*", "/", "%", "&", "|", "^"
   , "&&", "||", "==", "!=", "<", "<=", ">", ">="
-  , "..", "..=", "=", "+=", "-=", "*=", "/="
+  , "..", "..=", "="
   , "&+", "&-", "&*", "+|", "-|", "*|"
-  ]
+  ] <> map symbolText (Map.keys compoundOperators)
 
 {-| Reserved keywords that appear in expression position — typically because the
     REPL submits them as entries — produce a targeted diagnostic instead of the

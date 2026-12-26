@@ -44,6 +44,7 @@ readContinuation :: InputT IO (Maybe Text) -> Text -> InputT IO Text
 - A line ending on a binary operator awaiting its right operand also continues, including bitwise shifts
   (`<<`, `>>`) and bitwise XOR (`^`), matching [[grammar/pudu]]'s own continuation rule rather than
   inventing a second one for the prompt.
+- Compound assignment spellings (`+=` through `*|=`) continue a line too. They come from `compoundOperators` in [[Token]], so the continuation table and the operator table cannot drift.
 - Submissions consisting solely of trivia (such as line comments or whitespace) are immediately complete,
   preventing continuation prompt lockup; only doc comments (`///`) and unclosed block comments (`/*`) continue.
 - `isTriviaOnly` verifies whether an entry contains solely whitespace and non-doc comments without

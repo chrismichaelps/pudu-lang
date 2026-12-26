@@ -27,6 +27,7 @@ import Pudu.Frontend.Parser.State
   , withRecursionBudget
   )
 import Pudu.Frontend.Parser.Type (parseTypeSyntax)
+import Pudu.Frontend.Syntax.Dropped (droppedBody)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Capability (..)
@@ -68,7 +69,7 @@ parseFunctionValue visibility bodyRequired = do
   _ <- expectSymbol ")" "after the parameter list"
   returnType <- parseReturnType
   constraints <- parseWhereClause
-  body <- parseBody bodyRequired
+  body <- fmap (droppedBody returnType) <$> parseBody bodyRequired
   let endSpan = maybe (tokenSpan start) locatedSpan body
   pure
     ( Located (mergedOrLeft (tokenSpan start) endSpan)

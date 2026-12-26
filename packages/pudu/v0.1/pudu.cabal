@@ -607,6 +607,8 @@ library
     Pudu.Frontend.Syntax.Name
     Pudu.Frontend.Syntax.Pattern
     Pudu.Frontend.Syntax.Stored
+    Pudu.Frontend.Syntax.Compound
+    Pudu.Frontend.Syntax.Dropped
     Pudu.Frontend.Syntax.Inline
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
@@ -771,6 +773,7 @@ library
     Pudu.Runtime.FloatKernel
     Pudu.FloatKernel
     Pudu.NumericMethod
+    Pudu.TuplePart
     Pudu.Eval.Builtin.NumericMethod
     Pudu.Compiler.Lower.Kernel.Numeric
     Pudu.Backend.Runtime.Host.Numeric
@@ -794,6 +797,7 @@ library
     Pudu.Eval.Vm.Tagged.Arith
     Pudu.Eval.Vm.Tagged.Branch
     Pudu.Eval.Vm.Tagged.Call
+    Pudu.Eval.Vm.Tagged.Convert
     Pudu.Eval.Vm.Tagged.Emit
     Pudu.Eval.Vm.Tagged.Function
     Pudu.Eval.Vm.Tagged.Inputs
@@ -801,6 +805,7 @@ library
     Pudu.Eval.Vm.Tagged.Kind
     Pudu.Eval.Vm.Tagged.Loops
     Pudu.Eval.Vm.Tagged.Pack
+    Pudu.Eval.Vm.Tagged.Path
     Pudu.Eval.Vm.Tagged.Qualified
     Pudu.Eval.Vm.Tagged.Reason
     Pudu.Eval.Vm.Tagged.Reclaim

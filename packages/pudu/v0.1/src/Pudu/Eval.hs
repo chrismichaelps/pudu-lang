@@ -70,7 +70,7 @@ import qualified Pudu.Eval.Call as Call
 import Pudu.Eval.Call.Path (readName)
 import Pudu.Eval.Match (integerLiteralValue, literalValue, matchPattern)
 import Pudu.Eval.Keyed (setContains, setFromMembers)
-import Pudu.Eval.Operator (applyUnary, combine, readIndex, readMember, unwrapTry)
+import Pudu.Eval.Operator (applyUnary, combine, readIndex, readMemberValue, unwrapTry)
 import Pudu.Eval.Order (comparableValue)
 import Pudu.Eval.Place (placeOf, storeName, storePlace)
 import Pudu.Eval.Capture (callsItself, reachableNames)
@@ -294,7 +294,7 @@ evaluateHere (Located spanValue expression) = case expression of
       Just value -> pure value
       Nothing -> do
         value <- evaluate target
-        readMember spanValue value (locatedValue member)
+        readMemberValue spanValue value (locatedValue member)
   {-| Both ends are evaluated once, here, so a range used twice reads its ends
       once each rather than once per use. -}
   RangeExpression lower inclusive upper -> do

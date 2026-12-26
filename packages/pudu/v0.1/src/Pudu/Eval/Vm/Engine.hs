@@ -18,11 +18,9 @@ module Pudu.Eval.Vm.Engine
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, readMVar)
 import Control.Exception (SomeException, mask, onException, throwIO, try, uninterruptibleMask_)
-import qualified Data.ByteString as BS
 import Data.Int (Int32, Int64)
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
-import qualified Data.Text as Text
 import Data.Word (Word32, Word64, Word8)
 import Foreign.Marshal.Alloc (alloca)
 import Foreign.Ptr (Ptr, nullPtr)
@@ -52,7 +50,7 @@ stepLimitFault = 7
 firstSteps :: Int64
 firstSteps = 20000
 
--- | Elements, characters or bytes past which packing an input twice costs more than a watched call.
+-- | Elements past which packing an input twice costs more than a watched call. Long texts and bytes are never copied.
 heavyInput :: Int
 heavyInput = 4096
 
@@ -68,8 +66,6 @@ heavy :: Value -> Bool
 heavy value = case value of
   ArrayValue items -> Seq.length items > heavyInput
   OrderedMapValue entries -> Map.size entries > heavyInput
-  StrValue text -> Text.compareLength text heavyInput == GT
-  BytesValue bytes -> BS.length bytes > heavyInput
   _ -> False
 
 runLoop :: Allowance -> Ptr Word64 -> Ptr Int64 -> Ptr Int32 -> IO Int32

@@ -16,7 +16,7 @@ import Std.Result as Result
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeLine("Hello from Pudu!")
+/// Io.writeLine("Hello from Pudu!")
 /// ```
 export fn writeLine(message: Str) -> Result[(), Str] { print(message) }
 
@@ -28,7 +28,7 @@ export fn writeLine(message: Str) -> Result[(), Str] { print(message) }
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeErrorLine("could not read the file")
+/// Io.writeErrorLine("could not read the file")
 /// ```
 export fn writeErrorLine(message: Str) -> Result[(), Str] { printError(message) }
 
@@ -40,7 +40,7 @@ export fn writeErrorLine(message: Str) -> Result[(), Str] { printError(message) 
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeValue([1, 2, 3])
+/// Io.writeValue([1, 2, 3])
 /// ```
 export fn writeValue[T](value: T) -> Result[(), Str] { print(show(value)) }
 
@@ -52,7 +52,7 @@ export fn writeValue[T](value: T) -> Result[(), Str] { print(show(value)) }
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeLines(&["first", "second"])
+/// Io.writeLines(&["first", "second"])
 /// ```
 export fn writeLines(lines: &Array[Str]) -> Result[(), Str] {
   for line in lines {

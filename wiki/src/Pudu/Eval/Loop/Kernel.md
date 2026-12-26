@@ -79,6 +79,10 @@ Consumed only by [[Eval Loop]].
 - **Q:** Mutation of collection values? **A:** No; only lexical variable slots are
   written, as in the existing compiled frame. Collection updates stay persistent.
 
+## Tuple parts and array items (#1408, #1409)
+
+A member read in a loop goes through `readMemberValue`, so the loop engine follows the member name the evaluator follows: a member carrying a trait is that trait's method, and a plain built-in name is the built-in (#1409).
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop]] · [[Eval MultiMap]] · [[Eval Loop Unboxed]]

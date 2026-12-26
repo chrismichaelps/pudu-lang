@@ -33,13 +33,13 @@ is lowered and is not a reason.
 
 `expressionAssigns` is exported. It reports whether an expression assigns a name anywhere inside it. It
 covers every subexpression: calls, members, indices, tuples, arrays, records, branches, loops (`while let` included), and ranges.
-[[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register.
+[[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register. [[Eval Vm Tagged Aggregate]] uses it through `settled` to leave a write in place to the evaluator when its index, key or value assigns a name.
 
 ## Walk and aliasing
 
 Assignment and read scans share one generic walk, `walkBlock` and `walkExpression`, driven by a `Visit`
 record. The record holds two collectors: what an assignment contributes, and what a binding's value contributes.
-`assignedNames` and `expressionAssigns` are that walk with the assigning visit.
+`assignedNames` and `expressionAssigns` are that walk with the assigning visit. Only a plain `=` is an assignment here: a compound assignment is written as `=` by [[Syntax Compound]] before the engine sees it, so the walk has no compound operator to match.
 
 `aliasedNames :: Located Block -> Set (Text, Text)` returns the (holder, source) pairs a block may make share
 storage. It covers a whole `=` assignment of a name, field, or element to a name, and a binding that copies a
@@ -72,7 +72,7 @@ so it is left out of the snapshot.
 
 ## Dependencies and consumers
 
-Requires [[Eval Vm Tagged Kind]]. Consumed by [[Eval Loop Kernel]] and [[Eval Vm Tagged]].
+Requires [[Eval Vm Tagged Kind]]. Consumed by [[Eval Loop Kernel]], [[Eval Vm Tagged]], [[Eval Vm Tagged Emit]], and [[Eval Vm Tagged Convert]].
 
 ## Resolved Grill Log
 
@@ -81,6 +81,10 @@ Resolved 2026-12-14, refs #1212.
 - **Q:** Why a syntactic reason scan instead of threading reasons through every emitter? **A:** It keeps
   the emitters' contract (`Maybe`) and costs nothing outside `pudu explain`. Threading reasons through
   each emitter would change every return type for a diagnostic that most runs never read.
+
+## Tuple parts and array items (#1408, #1409)
+
+The lowered array methods list `first` and `last` as well as `at`, so a fallback that names an array read names the same methods the lowering accepts (#1408).
 
 ## Referenced by
 
@@ -105,3 +109,30 @@ Resolved 2026-12-14, refs #1212.
 ## Bytes at an index (#1354)
 
 `at` joins the lowered method names, so a `bytes.at(i)` call is not a reason for fallback.
+
+## Variant parts
+
+- `value?` gives no reason of its own. Its reason is the reason of its operand.
+- A `let` with a pattern is walked like a `let`: its right-hand side is read first, and the names its pattern binds are bound for the rest of the block.
+
+## Conversion call (#1405)
+
+`convertName` is the name `convertInteger`, and `convertedTo` returns the integer kind of a callee written as
+`convertInteger[T]`, or `Nothing` for any other callee. Both are exported. [[Eval Vm Tagged Emit]] uses `convertedTo` to
+choose the conversion lowering in [[Eval Vm Tagged Convert]]. The scan of this module uses the same pair, so a
+fallback that the conversion causes names the call the lowering declined.
+
+Resolved 2026-12-25, refs #1405. The recognition lives here, not in the lowering, so that the lowering and the
+reason scan name the same calls (see [[Eval Vm Tagged Convert]]).
+
+## Root name
+
+`rootName` is exported. It returns the name at the root of a chain of field and element steps, and `Nothing` for any other
+expression. [[Eval Vm Tagged Aggregate]] uses it to tell whether a read starts from a name in the layout, and the
+assignment scan of this module uses it for the holder of each assignment.
+
+## Returns and `?` in loops (#1406)
+
+A `return` is no longer a fallback reason of its own. `ReturnStatement answer` gives the reason of its answer expression,
+or none for a bare return, so a loop that returns is lowered for the return and a fallback names only what the
+returned expression needs. A `?` keeps the reason of its operand. The return lowering is in [[Eval Vm Tagged Emit]].

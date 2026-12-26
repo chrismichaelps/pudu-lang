@@ -30,6 +30,8 @@ set to maintain.
 - Sublime Text selects the grammar by `fileTypes` and applies the patterns to the buffer.
 - The scope names in the rules are the same scope names used by the VS Code theme, so a colour
   scheme written for TextMate scopes applies to both.
+- A compound assignment operator is one token scoped `keyword.operator.assignment.compound.pudu`,
+  matched before the single operators, as in the VS Code grammar.
 
 ## Prohibited Paths
 

@@ -121,6 +121,10 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
   _Rationale:_ a loop paid up to twenty text comparisons per operation (#423). `integerFast` reads
   the operator's one or two characters for the arithmetic and comparison operators and leaves every
   other operator and every refusal to `integerOperation`, so the two cannot disagree.
+## Tuple parts and array items (#1408, #1409)
+
+The member read of a value is `readMemberValue`. A member carrying a trait reads that trait's method, called or read as a value. A plain built-in name reads the built-in, whatever another module declares under it (#1409).
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Evaluator]]

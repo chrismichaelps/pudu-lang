@@ -2,12 +2,14 @@
 module Pudu.Eval.Operator
   ( applyUnary
   , builtinMethodNamesFor
+  , isBuiltinMethod
   , checkedResult
   , combine
   , declaredOwner
   , nominalNameOf
   , readIndex
   , readMember
+  , readMemberValue
   , unwrapTry
   ) where
 
@@ -40,10 +42,12 @@ import Pudu.Eval.Env (Evaluator, abortAt)
 import Pudu.Eval.Order (OrdValue (..), comparableValue)
 import Pudu.Eval.Operator.Access
   ( builtinMethodNamesFor
+  , isBuiltinMethod
   , declaredOwner
   , nominalNameOf
   , readIndex
   , readMember
+  , readMemberValue
   , unwrapTry
   )
 import Pudu.Eval.Render (valueKind)

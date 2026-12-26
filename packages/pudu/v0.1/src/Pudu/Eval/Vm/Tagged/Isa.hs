@@ -9,11 +9,13 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq
   , opCall, opRet
   , opMakeRecord, opGetField, opSetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet, opArrayPush
-  , opMakeVariant, opGetTag, opGetPayload
+  , opMakeVariant, opGetTag, opGetPayload, opGetVariantField
+  , opViewItem, opViewField, opKeepItem, opKeepField, opOwnItem, opOwnField, opPutItem, opPutField
+  , withoutOwning
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
   , opArrayCopy, opArrayPop, opBytesAt, opStrConcat, opVariantEq
-  , opStrOf, opStrScalars, opArenaMark, opArenaReset
+  , opStrOf, opStrScalars, opStrToInt, opArenaMark, opArenaReset
   , textSigned, textUnsigned, textBool
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
@@ -23,8 +25,10 @@ module Pudu.Eval.Vm.Tagged.Isa
   , slotBytes, mapSlotBytes, mapHeaderBytes
   ) where
 
-import Data.Bits (shiftL, (.|.))
+import Data.Bits (complement, shiftL, (.&.), (.|.))
 import Data.Int (Int32)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Word (Word16, Word32, Word64, Word8)
@@ -130,7 +134,7 @@ opArrayPop = 67
 opStrConcat :: Word8
 opStrConcat = 68
 
--- | Copies an array register's items into the arena, so it owns its storage.
+-- | Copies the items of an array or record register into the arena, so it owns its storage.
 opArrayCopy :: Word8
 opArrayCopy = 69
 
@@ -146,6 +150,43 @@ opStrScalars = 73
 opArenaMark = 74
 opArenaReset = 75
 
+-- | A part of a variant, from the storage its slot points at.
+opGetVariantField :: Word8
+opGetVariantField = 76
+
+-- | The whole number a string spells, as an Option.
+opStrToInt :: Word8
+opStrToInt = 77
+
+{-| Reads and writes of an array or record inside another. A slot is marked while
+    nothing else points at its storage: VIEW reads it for a read that ends at
+    once, KEEP reads it to keep and clears the mark, OWN gives it storage of
+    its own unless it is marked, and PUT stores what an OWN register grew to. -}
+opViewItem, opViewField, opKeepItem, opKeepField, opOwnItem, opOwnField, opPutItem, opPutField :: Word8
+opViewItem = 78
+opViewField = 79
+opKeepItem = 80
+opKeepField = 81
+opOwnItem = 82
+opOwnField = 83
+opPutItem = 84
+opPutField = 85
+
+{-| A region's instructions, where the reads that heed a mark are plain ones
+    unless some instruction makes one. -}
+withoutOwning :: [Word64] -> [Word64]
+withoutOwning code
+  | any ((`Set.member` Set.fromList [opOwnItem, opOwnField]) . operation) code = code
+  | otherwise = map plain code
+ where
+  operation word = fromIntegral (word .&. 0xFF) :: Word8
+  plain word = case Map.lookup (operation word) plainReads of
+    Just op -> (word .&. complement 0xFF) .|. fromIntegral op
+    Nothing -> word
+
+plainReads :: Map Word8 Word8
+plainReads = Map.fromList [(opViewItem, opArrayGet), (opKeepItem, opArrayGet), (opViewField, opGetField), (opKeepField, opGetField)]
+
 -- | What the word `opStrOf` writes stands for.
 textSigned, textUnsigned, textBool :: Word16
 textSigned = 0
@@ -155,7 +196,7 @@ textBool = 2
 -- | Instructions that may take memory from the region's arena.
 allocatingOps :: Set Word8
 allocatingOps =
-  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opStrOf]
+  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat, opArrayCopy, opStrOf, opOwnItem, opOwnField]
 
 faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply :: Int32
 faultDivideByZero = 1

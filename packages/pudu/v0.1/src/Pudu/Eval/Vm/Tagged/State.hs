@@ -9,6 +9,7 @@ module Pudu.Eval.Vm.Tagged.State
   , Layout
   , Inlined (..)
   , Reached (..)
+  , Returned (..)
   , SelfCall (..)
   , TState (..)
   , TaggedConst (..)
@@ -19,10 +20,16 @@ module Pudu.Eval.Vm.Tagged.State
   , initTState
   , isOwned
   , isPinned
+  , heldTwice
+  , keptField
+  , keptItem
   , kindOf
+  , lend
   , markWrite
+  , nextTurn
   , pin
   , refine
+  , relying
   , tAlloc
   , tAllocRun
   , tChecked
@@ -51,8 +58,8 @@ import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Value (Value)
-import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
+import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov, opArrayGet, opGetField, opKeepField, opKeepItem, withoutOwning)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Frontend.Syntax.Located (Located)
 import Pudu.Frontend.Syntax.Tree (Block, Expression)
@@ -78,7 +85,8 @@ data TaggedConst
     the region assigns, written back on success. `tRefined` holds the kind a
     register reached after planning saw a pending part filled. `tBorrowed`
     registers share storage with another name or a constant and are never
-    mutated in place; `tPinned` registers are read by another name or a
+    mutated in place; `tShared` are those of them whose sharing outlasts the
+    call being lowered, where one lent for the call's length does not. `tPinned` registers are read by another name or a
     constant directly, so their storage may not even be replaced. `tChecks` maps an instruction to the integer kind and
     operation its fault reports. `tInlined` lists each called name the plan
     inlined, with the body it found, so a kept plan can be checked against
@@ -102,6 +110,7 @@ data TState = TState
   , tReturnJumps :: ![Int]
   , tRefined :: !(Map Word16 TaggedKind)
   , tBorrowed :: !(Set Word16)
+  , tShared :: !(Set Word16)
   , tPinned :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
   , tInlined :: ![Inlined]
@@ -115,9 +124,17 @@ data TState = TState
     the names that body was found to read, each in the body's own scope.
     `Held` is a scalar the body reads, planned as the constant it was. -}
 data Inlined = Inlined !Reached !(Maybe Span) ![Inlined] | Held !Text !Value
+  deriving stock Eq
+
+-- | Notes a name the plan relies on, once however often the body reads it.
+relying :: Inlined -> TState -> TState
+relying found st
+  | found `elem` tInlined st = st
+  | otherwise = st{tInlined = found : tInlined st}
 
 -- | How a called body was reached: by a name in scope, or by a method's key.
 data Reached = ByName !Text | ByMethod !Text
+  deriving stock Eq
 
 {-| The function a region is the body of: calls to its name run the region
     again in a new frame. `selfShared` are the registers every frame holds
@@ -141,6 +158,10 @@ data Emitter = Emitter
   , emStmt :: Layout -> Located Expression -> TState -> Evaluator (Maybe TState)
   }
 
+{-| A loop's `return`: the register telling whether it was reached, and the
+    one holding its value with the value's kind, or no kind for a bare one. -}
+data Returned = Returned !Int !Int !(Maybe TaggedKind)
+
 data TaggedRegion = TaggedRegion
   { trProgram :: ~ByteString
   -- ^ The instructions as the engine reads them, laid out at the first run.
@@ -158,6 +179,8 @@ data TaggedRegion = TaggedRegion
   , trInlined :: ![Inlined]
     -- | A function body's answer kind, read from register 0; a loop has none.
   , trResult :: !(Maybe TaggedKind)
+    -- | Where a loop that returns from its function leaves whether it did and with what.
+  , trReturned :: !(Maybe Returned)
   }
 
 -- | A fresh state whose first `outer` registers hold the packed bindings.
@@ -180,6 +203,7 @@ initTState outer baseRegs =
     , tReturnJumps = []
     , tRefined = Map.empty
     , tBorrowed = Set.empty
+    , tShared = Set.empty
     , tPinned = Set.empty
     , tChecks = Map.empty
     , tInlined = []
@@ -271,8 +295,36 @@ markWrite reg st
   | Set.member reg (tOuter st) = st{tWrites = Set.insert reg (tWrites st)}
   | otherwise = st
 
+-- | Registers sharing storage with another name from here on.
 borrow :: [Word16] -> TState -> TState
-borrow regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
+borrow regs st = lend regs st{tShared = foldr Set.insert (tShared st) regs}
+
+-- | An emitted value that something else holds too, from here on.
+heldTwice :: Emitted -> Emitted
+heldTwice (reg, kind, st) = (reg, kind, if sharesStorage kind then borrow [reg] st else st)
+
+-- | How a field or an element is read into a register that keeps it.
+keptField, keptItem :: TaggedKind -> Word8
+keptField kind = if sharesStorage kind then opKeepField else opGetField
+keptItem kind = if sharesStorage kind then opKeepItem else opArrayGet
+
+-- | Registers shared only while a called body is lowered.
+lend :: [Word16] -> TState -> TState
+lend regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
+
+{-| The state a loop's next turn begins in, when it is not the one its body was
+    lowered from: `ended` left a register shared that `start` had as owned, or
+    filled a pending part of a kind. `Nothing` when a turn leaves both as it
+    found them, so one lowering is right for every turn. -}
+nextTurn :: Layout -> TState -> TState -> Maybe TState
+nextTurn layout start ended
+  | null late && Map.null filled = Nothing
+  | otherwise = Just (borrow late start{tRefined = Map.union filled (tRefined start)})
+ where
+  outlives reg = fromIntegral reg < tNextReg start
+  late = filter outlives (Set.toList (Set.difference (tShared ended) (tBorrowed start)))
+  filled = Map.filterWithKey (\reg kind -> outlives reg && Map.lookup reg known /= Just kind) (tRefined ended)
+  known = Map.union (tRefined start) (Map.fromList [(fromIntegral pos, kind) | (pos, kind) <- Map.elems layout])
 
 -- | Whether the register's storage may be changed in place.
 isOwned :: Word16 -> TState -> Bool
@@ -280,7 +332,7 @@ isOwned reg st = not (Set.member reg (tBorrowed st))
 
 -- | Registers other names read directly: shared, and also never given new storage.
 pin :: [Word16] -> TState -> TState
-pin regs st = borrow regs st{tPinned = foldr Set.insert (tPinned st) regs}
+pin regs st = lend regs st{tPinned = foldr Set.insert (tPinned st) regs}
 
 -- | Whether the register may be given storage of its own before a write.
 isPinned :: Word16 -> TState -> Bool
@@ -301,7 +353,7 @@ finishRegion sp layout st
             ]
        in Just
             TaggedRegion
-              { trProgram = laidOut (tPc st) (reverse (tRevCode st))
+              { trProgram = laidOut (tPc st) (reverse (withoutOwning (tRevCode st)))
               , trRegCount = tNextReg st
               , trSpans = tSpans st
               , trSpan = sp
@@ -312,6 +364,7 @@ finishRegion sp layout st
               , trChecks = tChecks st
               , trInlined = tInlined st
               , trResult = Nothing
+              , trReturned = Nothing
               }
 
 {-| An operand already evaluated, kept against the operands evaluated after it.
@@ -323,6 +376,6 @@ holdAcross :: [Located Expression] -> Emitted -> Maybe Emitted
 holdAcross later emitted@(r, kind, st)
   | all (Set.null . expressionAssigns) later = Just emitted
   | otherwise = do
-      (held, st1) <- tAlloc st
-      let st2 = tEmit Nothing opMov held r 0 st1
-      pure (held, kind, if isCopiedKind kind then st2 else borrow [r, held] st2)
+      (kept, st1) <- tAlloc st
+      let st2 = tEmit Nothing opMov kept r 0 st1
+      pure (kept, kind, if isCopiedKind kind then st2 else borrow [r, kept] st2)

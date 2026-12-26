@@ -85,6 +85,7 @@ static inline int32_t pudu_vm_verify(
       case PUDU_OP_FABS:
       case PUDU_OP_ARRAY_LEN:
       case PUDU_OP_STR_LEN:
+      case PUDU_OP_STR_TO_INT:
       case PUDU_OP_ARRAY_PUSH:
       case PUDU_OP_GET_TAG:
       case PUDU_OP_GET_PAYLOAD:
@@ -109,12 +110,17 @@ static inline int32_t pudu_vm_verify(
         }
         break;
       case PUDU_OP_GET_FIELD:
+      case PUDU_OP_GET_VARIANT_FIELD:
+      case PUDU_OP_VIEW_FIELD:
+      case PUDU_OP_KEEP_FIELD:
+      case PUDU_OP_OWN_FIELD:
       case PUDU_OP_STR_OF:
         if ((uint32_t)dst >= reg_cap || (uint32_t)s1 >= reg_cap) {
           status = PUDU_VERIFY_BAD_REG; goto done;
         }
         break;
       case PUDU_OP_SET_FIELD:
+      case PUDU_OP_PUT_FIELD:
       case PUDU_OP_MAKE_VARIANT:
         if ((uint32_t)dst >= reg_cap || (uint32_t)s2 >= reg_cap) {
           status = PUDU_VERIFY_BAD_REG; goto done;

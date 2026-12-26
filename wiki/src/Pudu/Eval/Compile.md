@@ -61,6 +61,10 @@ every call and every thread.
   (#429). Any other operand pair, and remainder by zero, goes to the general `combine`, so values
   and diagnostics are unchanged. _Rejected:_ duplicating the full operator table, which would drift
   from the tree walker.
+## Tuple parts and array items (#1408, #1409)
+
+Member reads compile through `readMemberValue`, the same read the evaluator makes. A member carrying a trait is that trait's method in both, and a plain built-in name is the built-in in both (#1409).
+
 ## Referenced by
 [[src/Pudu/Eval/_MOC]] · [[Compiled Evaluation]] · [[Eval Compile Cache]] · [[Eval Call]] · [[Eval Compile Walker]] · [[Eval Compile Operation]] · [[Eval Compile Site]]
 

@@ -35,7 +35,7 @@ instructions of the body and decides:
 A turn may be reclaimed only when all of the following hold:
 
 - the body takes memory, so there is something to give back;
-- the body never writes into a container: no write to a field, an array element, or a map entry;
+- the body never writes into a container: no write to a field, an array element, or a map entry, and no nested place write;
 - the body makes no call to the region itself, so no frame of a self-calling function outlives the turn;
 - every register older than the loop that the body writes is a named register, and its kind is copied whole.
 
@@ -91,3 +91,23 @@ Resolved 2026-12-25, refs #1360.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Text]] · [[src/Pudu/Eval/_MOC]]
+
+## Nested place writes
+
+The sharing set includes OWN_ITEM, OWN_FIELD, PUT_ITEM and PUT_FIELD from [[Eval Vm Tagged Isa]]. A turn that writes a
+nested place therefore keeps its memory, for the same reason a write to a field or an element does. A turn that only
+reads a nested place with a VIEW or a KEEP is not refused for it.
+
+## Resolved Grill Log (nested place writes)
+
+Resolved 2026-12-25.
+
+- **Q:** Why keep the memory of a turn that writes a nested place? **A:** The write stores a value into a slot of a
+  container that outlives the turn, and the check does not follow which container that is. The rule that refuses every
+  container write applies unchanged.
+
+## Answer register (#1406)
+
+A write into the answer register of a loop that returns is harmless to reclaim, as a write into a register that is not
+a container is. The write is followed by a jump out of the loop, which goes past the turn's reset, so the answer is not
+given back before the loop finishes. `closeTurn` takes the answer register from the state's return destination.

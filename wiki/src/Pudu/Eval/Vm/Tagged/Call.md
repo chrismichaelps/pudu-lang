@@ -42,6 +42,10 @@ Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], and [[Eval Vm Tagge
 Resolved 2026-12-14, refs #1212. No design Grill Log entry is specific to this module; the result-kind
 rule follows from the record-result rule in [[Eval Vm Tagged Aggregate]].
 
+Resolved 2026-12-25.
+
+- **Q:** Why are the arguments of a self call borrowed after it when the call answers one of them? **A:** The answer may be the argument's own storage. The caller then holds it twice, so an argument the answer may share stays borrowed after the call and a later write copies first.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
@@ -104,3 +108,30 @@ Resolved 2026-12-25, refs #1356.
 
 - **Q:** Why record the value and not only the name? **A:** A name can hold a different value on a later entry of the same loop, for example after the declaring scope rebinds it. A plan that embedded the first value would then answer with it. The recorded value lets the check see the change and replan.
 - **Q:** Why compare floats by their bits? **A:** Equality on `Float` treats a not-a-number as unequal to itself and two zeros of different sign as equal. Comparing bits keeps the check exact, so a changed constant is always seen.
+
+## Answers that share storage
+
+- An inlined body whose answer is an array or record marks the answer register and its source register as shared
+  through `borrow`, because the answer may be the argument itself. A scalar or text answer is copied and marks nothing.
+- The aggregate arguments of the call are lent with `lend` on entry, so they are shared only while the body is lowered.
+- Leaving the call gives back the lent registers that were not shared since. An argument that the answer now shares
+  therefore stays borrowed after the call. [[Eval Vm Tagged State]] describes both sets.
+- A self call answers its result held twice. Unless the answer is a copied kind, each argument of a kind that shares
+  storage is borrowed after the call, because the answer may be one of them.
+
+Resolved 2026-12-25.
+
+- **Q:** Why not give back every lent register on leave? **A:** The answer may be a value that a caller name now
+  holds. Returning its storage to the caller's writes would let a later write change the answer the caller reads.
+
+## Variant parts
+
+- The answers of a body are joined with `joinKind` as they are met. A body that answers a variant with a pending part on one path and a known part on another takes the known kind.
+- A self call checks each argument by `joinKind` against its parameter's kind. An argument may leave pending a part that its parameter was planned with, but not the other way round.
+- A declared sum's constructor takes any number of arguments through `emitVariant`.
+
+## Relying on inlined callees (#1406)
+
+A called body's record of the names it read is added with `relying`, so a name read more than once is recorded once.
+A bare `return` is never lowered inside a called body: the lowering records bare returns only for the loop, not for the
+calls it is within.

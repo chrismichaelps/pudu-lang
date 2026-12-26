@@ -2,11 +2,13 @@
     as ordinary native calls, selected by the receiver's checked type. -}
 module Pudu.Compiler.Lower.Method (methodTables, lowerMethodCall, lowerHeldMethod, lowerQualifiedMethod, lowerOwnedMethod, callInstance, invokeLent, unselected) where
 
+import Control.Monad (guard)
 import Data.Map.Strict (Map)
 import Data.List (mapAccumL)
 import Control.Applicative ((<|>))
 import qualified Data.Map.Strict as Map
 import qualified Data.List.NonEmpty as NonEmpty
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler.Lower.Arguments (methodArgumentBlame)
@@ -25,7 +27,7 @@ import Pudu.Compiler.Lower.MethodValue (boundMemberFact, declaredMemberType, low
 import Pudu.Compiler.Lower.Place (HeldPlace (..), holdPlace, observeHeldLayout, readHeld, readHeldAtKeys, storeHeld, storeThroughRangeKey, withMemberReceiver)
 import Pudu.Compiler.Lower.Types (formedCoreTypeIn, loanedInputs, lookupScheme, ownerKeyOf, recordFields, selectedMember, sumVariants, typeBindings, typeFactAt, typeForSpan, nativeValueType)
 import Pudu.Core
-import Pudu.Eval.Operator.Access (arrayMethods, mapMethods, setMethods, stringMethods)
+import Pudu.Eval.Operator.Access (arrayMethods, isBuiltinMethod, mapMethods, setMethods, stringMethods)
 import Pudu.Eval.Bytes (bytesMethods)
 import Pudu.Eval.HashMap (bucketsMethods)
 import Pudu.Frontend.Syntax
@@ -220,16 +222,17 @@ bindMemberReceiver held (FunctionTypeRequiring asynchronous inputs required resu
 bindMemberReceiver _ _ = Nothing
 
 declaredMethodKey :: LowerContext -> CoreType -> Text -> Maybe Text
-declaredMethodKey context kind written
-  | member /= "toText", builtinFirst member kind = Nothing
-  | otherwise = do
-      owner <- ownerKeyOf kind
-      case provider of
-        -- A checked trait member stays with that trait: a receiver whose
-        -- type lacks the implementation has no such member.
-        Just trait -> Map.lookup (trait, owner, member) (contextTraitMethods context)
-          <|> Map.lookup (displayName trait, owner, member) (contextTraitMethods context)
-        Nothing -> Map.lookup (owner, member) (contextMethods context)
+declaredMethodKey context kind written = do
+  owner <- ownerKeyOf kind
+  -- A plain built-in name is the built-in method; checking names the trait of
+  -- one declared under it.
+  guard (isJust provider || not (isBuiltinMethod owner member))
+  case provider of
+    -- A checked trait member stays with that trait: a receiver whose
+    -- type lacks the implementation has no such member.
+    Just trait -> Map.lookup (trait, owner, member) (contextTraitMethods context)
+      <|> Map.lookup (displayName trait, owner, member) (contextTraitMethods context)
+    Nothing -> Map.lookup (owner, member) (contextMethods context)
  where
   (provider, member) = selectedMember written
 

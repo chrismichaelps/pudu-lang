@@ -53,6 +53,7 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
 | [[Eval Vm Tagged Text]] | 3 | `display` and `show` of an integer or `Bool`, and `display` of text, lowered to STR_OF (#1360) |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
+| [[Eval Vm Tagged Path]] | 4 | writes into an array or record inside another, and the push or pop of such an array |
 | [[Eval Vm Tagged Variant]] | 3 | variants of `Option` and declared sums: tags, tag tests, and payloads |
 | [[Eval Vm Tagged Qualified]] | 1 | `Owner.name` paths: a module's or type's functions and scalar constants (#1358) |
 | [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |
@@ -152,7 +153,7 @@ region only through this module, as it reaches a loop region.
 
 ## Referenced by
 
-[[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]
+[[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]] · [[Test Eval Loop Return]]
 
 
 ## Carried sums (#1351)
@@ -171,3 +172,25 @@ region only through this module, as it reaches a loop region.
 - A loop entered many times over one array packs that array once. [[Eval Vm Tagged Inputs]] keeps the last 8 arrays of 32 or more items, found by identity, and answers a region's inputs from them. Only an input the region never writes may use kept items.
 - The arena starts at 32 KiB and grows eightfold when a run falls short. See [[Eval Vm Tagged Run]].
 - The names a loop reads are worked out once, when the enclosing function is compiled. See [[Eval Loop]].
+
+## Loops that return (#1406)
+
+A `return` or a `?` inside a loop that the planner lowers runs in the loop engine instead of leaving the loop to the
+evaluator. The value of the return goes to an answer register that the plan allocates before the loop is lowered
+(`entering`), and the kind of that register is joined over every return of the loop. `?` takes the same path, through
+the return lowering in [[Eval Vm Tagged Branch]].
+
+The loop has two ways out of its body: the normal exit and a return. The normal exit sets a flag register to false and
+skips the return path. A return sets the flag to true and falls into the same path. Both reach the single halt of the
+region, which is the last instruction, because the native translation takes a program to its end at the last
+instruction. [[Eval Vm Tagged Run]] then reads the written names and, when the flag is true, the answer with its kind.
+[[Eval Loop Tier]] stores the names first and then returns the value from the function.
+
+A bare `return` is lowered only for the loop itself: not inside a called body (the `tWithin` calls are empty) and not in a
+function that calls itself. A bare return answers unit. A return whose value is a map, or whose kind is still pending,
+keeps the loop on the evaluator. The write into the answer register is followed by a jump out of the loop, so
+[[Eval Vm Tagged Reclaim]] does not count it as a write that stops a turn's memory being given back.
+
+See [[Eval Vm Tagged State]] for the fields that carry the answer, [[Eval Vm Tagged Emit]] for the lowering of the
+statement, and [[Test Eval Loop Return]] for the agreement with the evaluator.
+

@@ -129,10 +129,10 @@ specializeTraversalMethod at receiver member original supplied
 lowerHeldMethodValue :: LowerExpression -> LowerState -> Span -> Located Expression -> Text
   -> CoreExpression -> Maybe Lowered
 lowerHeldMethodValue lower state at receiver member value
-  | isNothing provider, builtinMember actual plain =
-      Just (maybe unsettled (`bind` False) (builtinMemberFact at actual plain (typeFactAt types at)))
   | Just declared <- declaredMemberType context actual member >>= boundMemberFact actual =
       Just (bind declared False)
+  | isNothing provider, builtinMember actual plain =
+      Just (maybe unsettled (`bind` False) (builtinMemberFact at actual plain (typeFactAt types at)))
   | isNothing provider, plain == "toText" = Just (bind (intrinsicTextFact actual) True)
   | otherwise = Nothing
  where
@@ -300,12 +300,12 @@ lowerMethodValue lower state at receiver member = case (receiverFact, typeForSpa
     | unformed actual == unformed receiverType = bind kind fact ordinaryText
     | Just field <- recordFields currentTypes actual >>= lookup plain =
         (current, Just (CoreExpression at field (CoreField plain core), field))
-    | isNothing provider, builtinMember actual plain =
-        case builtinMemberFact at actual plain (Just fact) >>= \selected -> (,) selected <$> formedCoreTypeIn currentTypes selected of
-          Just (selectedFact, selectedKind) -> bind selectedKind selectedFact False
-          Nothing -> halt at ("the selected method value '" <> plain <> "' without a settled native signature") current
     | Just scheme <- declaredMemberType context actual member =
         case boundMemberFact actual scheme >>= \selected -> (,) selected <$> formedCoreTypeIn currentTypes selected of
+          Just (selectedFact, selectedKind) -> bind selectedKind selectedFact False
+          Nothing -> halt at ("the selected method value '" <> plain <> "' without a settled native signature") current
+    | isNothing provider, builtinMember actual plain =
+        case builtinMemberFact at actual plain (Just fact) >>= \selected -> (,) selected <$> formedCoreTypeIn currentTypes selected of
           Just (selectedFact, selectedKind) -> bind selectedKind selectedFact False
           Nothing -> halt at ("the selected method value '" <> plain <> "' without a settled native signature") current
     | plain == "toText" = bindText

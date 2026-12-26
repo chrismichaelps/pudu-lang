@@ -17,6 +17,7 @@ import Pudu.Compiler.Program.CacheSpec
   , testCacheInvalidation
   , testFoldedConstants
   , testImportedConstants
+  , testMisplacedEntries
   , testProductPublication
   )
 import Pudu.Compiler.Program.GraphSpec
@@ -74,6 +75,7 @@ programProperties = reflectionProgramProperties <> reuseProperties <> viewProper
   , ("compiler publication bounds executable products and retains analysis", testProductPublication)
   , ("stored products are never reused for changed input", testCacheInvalidation)
   , ("damaged stored products fall back and are replaced", testCacheCorruption)
+  , ("a stored product under another name is compiled again", testMisplacedEntries)
   , ("folded constants are bound at link instead of evaluated again", testFoldedConstants)
   , ("imported constants fold with their checked module scopes", testImportedConstants)
   , ("a type re-exported under its own name stays one type", testAliasedReexport)

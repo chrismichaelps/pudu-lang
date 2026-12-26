@@ -1,0 +1,280 @@
+@since("0.1.6")
+module Std.Text.Encoding
+
+import Std.Option as Option
+
+/// A way of writing text as bytes.
+export type Encoding = Utf8 | Utf16Little | Utf16Big | Windows1252 | Latin1
+
+/// Where bytes stop being text in an encoding, or text stops having bytes.
+export type Problem = Damaged(Int) | NoByteFor(Char)
+
+/// How one encoding reads and writes. `read` puts U+FFFD where bytes are
+/// damaged and names the first damaged place.
+type Codec = {
+  mark: Bytes,
+  read: fn(Bytes) -> (Str, Option[Int]),
+  write: fn(Str) -> Result[Bytes, Problem]
+}
+
+const REPLACEMENT: Str = "\u{fffd}"
+
+const UTF8_MARK: Bytes = bytesOf([0xEFu8, 0xBBu8, 0xBFu8])
+const LITTLE_MARK: Bytes = bytesOf([0xFFu8, 0xFEu8])
+const BIG_MARK: Bytes = bytesOf([0xFEu8, 0xFFu8])
+const NO_MARK: Bytes = bytesOf([])
+
+/// The characters of the bytes 0x80 to 0x9F where they differ from Latin-1.
+/// The five bytes the code page leaves unassigned read as the control
+/// characters of the same number.
+const HIGH_1252: Map[Int, Int] = mapOf([
+    (0x80, 0x20AC), (0x82, 0x201A), (0x83, 0x0192), (0x84, 0x201E), (0x85, 0x2026), (0x86, 0x2020), (0x87, 0x2021),
+    (0x88, 0x02C6), (0x89, 0x2030), (0x8A, 0x0160), (0x8B, 0x2039), (0x8C, 0x0152), (0x8E, 0x017D), (0x91, 0x2018),
+    (0x92, 0x2019), (0x93, 0x201C), (0x94, 0x201D), (0x95, 0x2022), (0x96, 0x2013), (0x97, 0x2014), (0x98, 0x02DC),
+    (0x99, 0x2122), (0x9A, 0x0161), (0x9B, 0x203A), (0x9C, 0x0153), (0x9E, 0x017E), (0x9F, 0x0178)
+  ])
+const NO_HIGH: Map[Int, Int] = mapOf([])
+
+const BYTES_1252: Map[Int, Int] = inverted(HIGH_1252)
+const NO_BYTES: Map[Int, Int] = mapOf([])
+
+const UTF8_CODEC: Codec = Codec {
+  mark: UTF8_MARK,
+  read: readUtf8,
+  write: fn(text: Str) -> Result[Bytes, Problem] { Ok(text.toBytes()) }
+}
+
+const CODECS: Map[Encoding, Codec] = mapOf([
+    (Utf8, UTF8_CODEC),
+    (Utf16Little, Codec{mark: LITTLE_MARK, read: fn(source: Bytes) -> (Str, Option[Int]) { readUtf16(source, 0, 1) }, write: fn(text: Str) -> Result[Bytes, Problem] { Ok(writeUtf16(text, true)) }}),
+    (Utf16Big, Codec{mark: BIG_MARK, read: fn(source: Bytes) -> (Str, Option[Int]) { readUtf16(source, 1, 0) }, write: fn(text: Str) -> Result[Bytes, Problem] { Ok(writeUtf16(text, false)) }}),
+    (Windows1252, Codec{mark: NO_MARK, read: fn(source: Bytes) -> (Str, Option[Int]) { readSingle(source, HIGH_1252) }, write: fn(text: Str) -> Result[Bytes, Problem] { writeSingle(text, BYTES_1252) }}),
+    (Latin1, Codec{mark: NO_MARK, read: fn(source: Bytes) -> (Str, Option[Int]) { readSingle(source, NO_HIGH) }, write: fn(text: Str) -> Result[Bytes, Problem] { writeSingle(text, NO_BYTES) }})
+  ])
+
+/// The text bytes hold in an encoding, or the place of the first damaged byte.
+/// A byte order mark of the encoding at the front is not part of the text.
+export fn decode(source: &Bytes, encoding: Encoding) -> Result[Str, Problem] {
+  let read = readWith(source, encoding)
+  match read[1] {
+    case Some(place) => Err(Damaged(place))
+    case None => Ok(read[0])
+  }
+}
+
+/// The same, with U+FFFD in place of what is damaged.
+///
+/// ## Examples
+///
+/// ```
+/// Encoding.decodeLossy(&bytesOf([104u8, 255u8, 105u8]), Encoding.Utf8)  // "h\u{fffd}i"
+/// ```
+export fn decodeLossy(source: &Bytes, encoding: Encoding) -> Str { readWith(source, encoding)[0] }
+
+/// Text written in an encoding, without a byte order mark. Fails on the first
+/// character the encoding has no byte for.
+export fn encode(text: Str, encoding: Encoding) -> Result[Bytes, Problem] { (codecOf(encoding).write)(text) }
+
+/// The bytes that name an encoding at the front of a file; none for the
+/// encodings that have no mark.
+export fn markOf(encoding: Encoding) -> Bytes { codecOf(encoding).mark }
+
+/// The encoding bytes appear to be written in: the one their mark names, UTF-8
+/// when they are valid UTF-8, and Windows-1252 otherwise. Text without a mark
+/// says nothing certain about itself, so prefer an encoding stated elsewhere.
+export fn guess(source: &Bytes) -> Encoding {
+  for encoding in [Utf8, Utf16Little, Utf16Big] {
+    if source.startsWith(markOf(encoding)) { return encoding }
+  }
+  match source.toText() {
+    case Some(_) => Utf8
+    case None => Windows1252
+  }
+}
+
+/// A sentence saying what is wrong.
+export fn explain(problem: &Problem) -> Str {
+  match problem {
+    case Damaged(place) => "the bytes stop being text at byte " + show(place)
+    case NoByteFor(character) => "the encoding has no byte for " + show(character)
+  }
+}
+
+/// Every encoding has an entry.
+fn codecOf(encoding: Encoding) -> Codec { Option.unwrapOr(CODECS.get(encoding), UTF8_CODEC) }
+
+fn readWith(source: &Bytes, encoding: Encoding) -> (Str, Option[Int]) {
+  let codec = codecOf(encoding)
+  let size = codec.mark.length()
+  if size == 0 || !source.startsWith(codec.mark) { return (codec.read)(*source) }
+  let read = (codec.read)(source.drop(size))
+  match read[1] {
+    case Some(place) => (read[0], Some(place + size))
+    case None => read
+  }
+}
+
+/// Valid runs are taken whole; each damaged run that could have begun a
+/// character becomes one replacement.
+fn readUtf8(source: Bytes) -> (Str, Option[Int]) {
+  if let Some(text) = source.toText() { return (text, None) }
+  let count = source.length()
+  var pieces: Array[Str] = []
+  var first: Option[Int] = None
+  var start = 0
+  var index = 0
+  while index < count {
+    let size = scalarSize(&source, index)
+    if size > 0 {
+      index = index + size
+    } else {
+      if index > start { pieces = pieces.push(textIn(&source, start, index)) }
+      pieces = pieces.push(REPLACEMENT)
+      if first == None { first = Some(index) }
+      index = index - size
+      start = index
+    }
+  }
+  if count > start { pieces = pieces.push(textIn(&source, start, count)) }
+  (pieces.join(""), first)
+}
+
+/// How many bytes the character at `index` takes; when it is damaged, how many
+/// bytes of it stand there, negated.
+fn scalarSize(source: &Bytes, index: Int) -> Int {
+  let lead = byteAt(source, index)
+  if lead < 0x80 { return 1 }
+  if lead < 0xC2 || lead > 0xF4 { return -1 }
+  let size = if lead < 0xE0 { 2 } else if lead < 0xF0 { 3 } else { 4 }
+  let second = byteAt(source, index + 1)
+  if second < secondLowest(lead) || second > secondHighest(lead) { return -1 }
+  var taken = 2
+  while taken < size {
+    let next = byteAt(source, index + taken)
+    if next < 0x80 || next > 0xBF { return -taken }
+    taken = taken + 1
+  }
+  size
+}
+
+/// The second byte's range excludes longer spellings, surrogates, and numbers
+/// past the last character.
+fn secondLowest(lead: Int) -> Int { if lead == 0xE0 { 0xA0 } else if lead == 0xF0 { 0x90 } else { 0x80 } }
+fn secondHighest(lead: Int) -> Int { if lead == 0xED { 0x9F } else if lead == 0xF4 { 0x8F } else { 0xBF } }
+
+fn readUtf16(source: Bytes, low: Int, high: Int) -> (Str, Option[Int]) {
+  let count = source.length()
+  var pieces: Array[Str] = []
+  var first: Option[Int] = None
+  var index = 0
+  while index < count {
+    let unit = unitAt(&source, index, low, high)
+    let next = unitAt(&source, index + 2, low, high)
+    if unit >= 0xD800 && unit < 0xDC00 && next >= 0xDC00 && next < 0xE000 {
+      pieces = pieces.push(scalarText(0x10000 + (unit - 0xD800) * 0x400 + (next - 0xDC00)))
+      index = index + 4
+    } else {
+      if unit < 0 || (unit >= 0xD800 && unit < 0xE000) {
+        pieces = pieces.push(REPLACEMENT)
+        if first == None { first = Some(index) }
+      } else {
+        pieces = pieces.push(scalarText(unit))
+      }
+      index = index + 2
+    }
+  }
+  (pieces.join(""), first)
+}
+
+/// The unit whose bytes start at `index`, or -1 when it is cut short.
+fn unitAt(source: &Bytes, index: Int, low: Int, high: Int) -> Int {
+  if index + 1 >= source.length() { return -1 }
+  byteAt(source, index + low) + 256 * byteAt(source, index + high)
+}
+
+fn writeUtf16(text: Str, little: Bool) -> Bytes {
+  var octets: Array[UInt8] = []
+  for character in text.chars() {
+    let code = character.code()
+    if code < 0x10000 {
+      octets = pushUnit(octets, code, little)
+    } else {
+      octets = pushUnit(octets, 0xD800 + (code - 0x10000) / 0x400, little)
+      octets = pushUnit(octets, 0xDC00 + (code - 0x10000) % 0x400, little)
+    }
+  }
+  bytesOf(octets)
+}
+
+fn pushUnit(octets: Array[UInt8], unit: Int, little: Bool) -> Array[UInt8] {
+  if little { octets.push(octet(unit % 256)).push(octet(unit / 256)) } else { octets.push(octet(unit / 256)).push(octet(unit % 256)) }
+}
+
+fn readSingle(source: Bytes, high: Map[Int, Int]) -> (Str, Option[Int]) {
+  var pieces: Array[Str] = []
+  for held in source.toArray() {
+    let code = numberOf(held)
+    pieces = pieces.push(scalarText(Option.unwrapOr(high.get(code), code)))
+  }
+  (pieces.join(""), None)
+}
+
+/// Where the code page moved a byte away from its own number, only the moved
+/// character is written with it.
+fn writeSingle(text: Str, moved: Map[Int, Int]) -> Result[Bytes, Problem] {
+  var octets: Array[UInt8] = []
+  for character in text.chars() {
+    let code = character.code()
+    match moved.get(code) {
+      case Some(held) => { octets = octets.push(octet(held)) }
+      case None => {
+        if code > 0xFF || (!moved.isEmpty() && HIGH_1252.containsKey(code)) { return Err(NoByteFor(character)) }
+        octets = octets.push(octet(code))
+      }
+    }
+  }
+  Ok(bytesOf(octets))
+}
+
+fn inverted(source: Map[Int, Int]) -> Map[Int, Int] {
+  var turned: Map[Int, Int] = mapOf([])
+  for (key, held) in source.entries() { turned = turned.insert(held, key) }
+  turned
+}
+
+fn textIn(source: &Bytes, from: Int, to: Int) -> Str {
+  match source.slice(from, to).toText() {
+    case Some(text) => text
+    case None => REPLACEMENT
+  }
+}
+
+fn scalarText(code: Int) -> Str {
+  match charFromCode(code) {
+    case Some(character) => character.toText()
+    case None => REPLACEMENT
+  }
+}
+
+/// The byte at a place, or -1 past the end.
+fn byteAt(source: &Bytes, index: Int) -> Int {
+  match source.at(index) {
+    case Some(held) => numberOf(held)
+    case None => -1
+  }
+}
+
+fn numberOf(held: UInt8) -> Int {
+  match convertInteger[Int](held) {
+    case Some(number) => number
+    case None => 0
+  }
+}
+
+/// The caller has already reduced the value to one byte.
+fn octet(value: Int) -> UInt8 {
+  match convertInteger[UInt8](value) {
+    case Some(held) => held
+    case None => 0u8
+  }
+}

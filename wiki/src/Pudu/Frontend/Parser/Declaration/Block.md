@@ -84,6 +84,8 @@ DEPTH 0.70 (MEDIUM). It resolves the newline statement boundary, owns the recurs
 - **Q:** Is a long statement list hostile input? **A:** No; only nesting consumes the depth budget, while iteration is guarded by required progress. _Rationale:_ ordinary functions exceed 512 statements far more plausibly than 512 nested braces, and truncating them would reject valid programs. _Rejected:_ charging one budget level per statement, which capped block length at the recursion limit.
 - **Q:** How does a hostile or unrecognized statement avoid looping? **A:** Require token progress per iteration and advance one token after a non-consuming statement. _Rationale:_ recovery must be total and cascade-free while remaining inside the enclosing braces. _Rejected:_ skipping to the next `}`, which discards recoverable statements; unguarded iteration.
 
+- **Q:** Where is a statement's value dropped? **A:** In `toBlock`, every expression statement that is not the block's result is passed through [[Syntax Dropped]]. _Rationale:_ the drop is a property of the statement's position, and the parser is the one place that knows which expression is the result. _Rejected:_ a separate pass over the tree, which would repeat the statement walk; a drop in the checker, which would have to re-find each statement's position. Resolved 2026-12-25.
+
 ## Referenced by
 
 [[src/Pudu/Frontend/Parser/Declaration/_MOC]] · [[Parser State]] · [[Parser Expression]] · [[Parser Binding]] · [[Syntax Tree]] · [[Frontend]]

@@ -19,7 +19,7 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting, envEffects, envVm, envVmRun, withCaptured)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), Unwind (ReturnUnwind), callLimit, lookupName, tally, updateExisting, envEffects, envVm, envVmRun, withCaptured)
 import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
@@ -159,7 +159,11 @@ runTagged region initial = ranOn TaggedVm >> Evaluator (\env -> do
   case outcome of
     Nothing -> pure (Done Nothing env)
     Just (Left stopped) -> pure (stoppedAs stopped)
-    Just (Right finals) -> commitFinals finals env)
+    Just (Right (finals, returned)) -> leaving returned <$> commitFinals finals env)
+ where
+  leaving returned committed = case (returned, committed) of
+    (Just value, Done _ env) -> Unwound (ReturnUnwind value) env
+    _ -> committed
 
 runUnboxed :: Unboxed.Region -> [Integer] -> Evaluator Value
 runUnboxed region ints = ranOn MachineWordVm >> Evaluator (\env -> do

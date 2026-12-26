@@ -1,0 +1,88 @@
+module UsesGrapheme
+
+import Std.Fmt as Fmt
+import Std.Term as Term
+import Std.Text.Grapheme as Grapheme
+
+/// Texts with the characters a reader sees and the columns they take.
+const TEXTS: Array[(Str, Int, Int)] = [
+  ("", 0, 0),
+  ("plain text", 10, 10),
+  ("\u{65e5}\u{672c}", 2, 4),
+  ("e\u{301}t\u{e9}", 3, 3),
+  ("\u{1f469}\u{200d}\u{1f4bb}!", 2, 3),
+  ("\u{1f44d}\u{1f3fd}", 1, 2),
+  ("\u{1f1ea}\u{1f1f8}\u{1f1eb}\u{1f1f7}", 2, 4),
+  ("\u{1f1ea}", 1, 1),
+  ("\u{2764}", 1, 1),
+  ("\u{2764}\u{fe0f}", 1, 2),
+  ("1\u{fe0f}\u{20e3}", 1, 2),
+  ("a\u{fe0f}", 1, 1),
+  ("\u{d55c}\u{ad6d}", 2, 4),
+  ("\u{1112}\u{1161}\u{11ab}", 1, 2),
+  ("\u{ff21}\u{ff71}", 2, 3),
+  ("a\r\nb", 3, 2),
+  ("\t\n", 2, 0),
+  ("\u{301}", 1, 0),
+  ("\u{20e3}a", 2, 1),
+  ("a\u{ad}b", 3, 3),
+  ("\u{915}\u{94d}\u{937}", 1, 1),
+  ("\u{10ffff}\u{e000}", 2, 2)
+]
+
+const FILLERS: Array[Char] = [' ', '.', '\u{3000}', '\u{301}']
+
+fn measured() -> Int {
+  var wrong = 0
+  for (text, seen, columns) in TEXTS {
+    if Grapheme.count(text) != seen || Grapheme.width(text) != columns { wrong += 1 }
+    let parts = Grapheme.clusters(text)
+    if parts.length() != seen || parts.join("") != text { wrong += 1 }
+  }
+  wrong
+}
+
+/// A start of a text is whole, within its limit, and the longest one that is.
+fn cut() -> Int {
+  var wrong = 0
+  for (text, _, columns) in TEXTS {
+    for limit in -1..8 {
+      let start = Grapheme.fitting(text, limit)
+      let most = if limit < 0 { 0 } else { limit }
+      if !text.startsWith(start) || Grapheme.width(start) > most { wrong += 1 }
+      if limit >= columns && start != text { wrong += 1 }
+      if start != text && limit >= 0 && limit - Grapheme.width(start) > 1 { wrong += 1 }
+    }
+  }
+  wrong
+}
+
+/// Placed text takes the width asked for, or its own when that is more.
+fn placed() -> Int {
+  var wrong = 0
+  for (text, _, columns) in TEXTS {
+    for filler in FILLERS {
+      for width in 0..13 {
+        for placement in [Fmt.Left, Fmt.Right, Fmt.Centre] {
+          let made = Fmt.text(&Fmt.spec().width(width).aligned(placement).filledWith(filler), text)
+          let wanted = if width > columns { width } else { columns }
+          if !made.contains(text) || Grapheme.width(made) != wanted { wrong += 1 }
+        }
+      }
+    }
+  }
+  wrong
+}
+
+fn tables() -> Int {
+  var wrong = 0
+  let rows = Fmt.columns(&[["\u{540d}\u{524d}", "n"], ["ab", "x"], ["cafe\u{301}", "y"]], " | ")
+  if rows != ["\u{540d}\u{524d} | n", "ab   | x", "cafe\u{301} | y"] { wrong += 1 }
+  if Fmt.truncated("\u{65e5}\u{672c}\u{8a9e}", 4, ".") != "\u{65e5}." { wrong += 1 }
+  if Fmt.truncated("\u{65e5}\u{672c}", 4, ".") != "\u{65e5}\u{672c}" { wrong += 1 }
+  if Fmt.truncated("abcdef", 2, "...") != ".." { wrong += 1 }
+  if Term.visibleLength("\u{1b}[31m\u{65e5}\u{672c}\u{1b}[0m") != 4 { wrong += 1 }
+  wrong
+}
+
+fn main() -> Int { measured() * 1000 + cut() * 100 + placed() * 10 + tables() }

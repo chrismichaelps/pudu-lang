@@ -1,10 +1,11 @@
 @since("0.1.0")
 module Std.Tuple
 
-/// The first member of a pair.
+/// The first member of a pair, as `pair.first` reads it. The function is for
+/// where one is passed, as in `pairs.map(Tuple.first)`.
 export fn first[A, B](value: (A, B)) -> A { value[0] }
 
-/// The second member of a pair.
+/// The second member of a pair, as `pair.second` reads it.
 export fn second[A, B](value: (A, B)) -> B { value[1] }
 
 /// A pair with its members exchanged.
@@ -41,3 +42,14 @@ export fn duplicate[T](value: T) -> (T, T) { (value, value) }
 
 /// A pair built from two values.
 export fn of[A, B](left: A, right: B) -> (A, B) { (left, right) }
+
+/// The two members of a pair of one type as an array, in order.
+@since("0.1.6")
+export fn toArray[T](value: (T, T)) -> Array[T] { [value.first, value.second] }
+
+/// The pair an array of exactly two elements holds, and `None` for any other
+/// length. It undoes `toArray`.
+@since("0.1.6")
+export fn fromArray[T](items: &Array[T]) -> Option[(T, T)] {
+  if items.length() == 2 { Some((items[0], items[1])) } else { None }
+}

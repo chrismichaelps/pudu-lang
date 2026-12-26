@@ -99,7 +99,7 @@ export fn main() -> () {
   // wrote is what a backend takes.
   passed = passed + portability()
 
-  let _done = print("checks passed: " + show(passed))
+  print("checks passed: " + show(passed))
   ()
 }
 
@@ -116,7 +116,7 @@ export fn main() -> () {
 fn portability() -> Int {
   match Driver.connect(&[Sqlite.driver()], "sqlite:examples/db/orders.db", 1) {
     case Err(_) => {
-      let _said = print("  skipped: run Orders.pudu first to leave a database behind")
+      print("  skipped: run Orders.pudu first to leave a database behind")
       0
     }
     case Ok(client) => {
@@ -149,12 +149,12 @@ fn check(passed: Int, label: Str, held: Bool) -> Int {
   if held {
     passed + 1
   } else {
-    let _said = print("  not held: " + label)
+    print("  not held: " + label)
     passed
   }
 }
 
 fn report(passed: Int, label: Str) -> Int {
-  let _said = print("  not built: " + label)
+  print("  not built: " + label)
   passed
 }

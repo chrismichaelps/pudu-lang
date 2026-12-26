@@ -64,6 +64,10 @@ Resolved 2026-12-24, refs #1325.
 - **Q:** Why does the sort leave the scheduler free above 65536 integers? **A:** A sort of that size runs
   long enough that a thread which cannot be paused would stop every allocating thread for its whole length.
 
+## Tuple parts and array items (#1408, #1409)
+
+`at`, `first` and `last` are built-in array methods. `first` and `last` of an empty array are `None`, and `at` is `None` for any position outside the array (#1408).
+
 ## Referenced by
 
 [[Eval Sort]] · [[Eval Vm Engine]]

@@ -1,0 +1,42 @@
+module UsesTextEncodingAll
+
+import Std.Bytes as Bytes
+import Std.Text.Encoding as Encoding
+
+/// Whether text written in an encoding, after its mark, reads back the same.
+fn returns(text: Str, encoding: Encoding.Encoding) -> Bool {
+  match Encoding.encode(text, encoding) {
+    case Ok(written) => Encoding.decode(&Bytes.concat(&Encoding.markOf(encoding), &written), encoding) == Ok(text)
+    case Err(_) => false
+  }
+}
+
+/// Every export of `Std.Text.Encoding`, with damaged input asked for both ways.
+export fn main() -> Int {
+  let wide = "hé€😀\u{0}z"
+  let damaged = bytesOf([0x61u8, 0xF0u8, 0x9Fu8, 0x98u8, 0x62u8, 0xC0u8, 0xE2u8, 0x82u8])
+  let half = bytesOf([0xFFu8, 0xFEu8, 0x61u8, 0x00u8, 0x00u8, 0xD8u8, 0x62u8])
+  let facts = [
+    returns(wide, Encoding.Utf8),
+    returns(wide, Encoding.Utf16Little),
+    returns(wide, Encoding.Utf16Big),
+    returns("€é‘\u{81}", Encoding.Windows1252),
+    returns("\u{80}é", Encoding.Latin1),
+    Encoding.encode("€", Encoding.Windows1252) == Ok(bytesOf([0x80u8])),
+    Encoding.encode("😀", Encoding.Utf16Big) == Ok(bytesOf([0xD8u8, 0x3Du8, 0xDEu8, 0x00u8])),
+    Encoding.encode("a€", Encoding.Latin1) == Err(Encoding.NoByteFor('€')),
+    Encoding.encode("\u{80}", Encoding.Windows1252) == Err(Encoding.NoByteFor('\u{80}')),
+    Encoding.decode(&damaged, Encoding.Utf8) == Err(Encoding.Damaged(1)),
+    Encoding.decodeLossy(&damaged, Encoding.Utf8) == "a\u{fffd}b\u{fffd}\u{fffd}",
+    Encoding.decode(&half, Encoding.Utf16Little) == Err(Encoding.Damaged(4)),
+    Encoding.decodeLossy(&half, Encoding.Utf16Little) == "a\u{fffd}\u{fffd}",
+    Encoding.decodeLossy(&bytesOf([0xEDu8, 0xA0u8, 0x80u8]), Encoding.Utf8) == "\u{fffd}\u{fffd}\u{fffd}",
+    Encoding.markOf(Encoding.Latin1).isEmpty(),
+    Encoding.guess(&half) == Encoding.Utf16Little,
+    Encoding.guess(&"é".toBytes()) == Encoding.Utf8,
+    Encoding.guess(&bytesOf([0x93u8])) == Encoding.Windows1252,
+    Encoding.explain(&Encoding.Damaged(4)) == "the bytes stop being text at byte 4",
+    Encoding.explain(&Encoding.NoByteFor('€')) == "the encoding has no byte for '€'"
+  ]
+  facts.filter(|held: Bool| held).length()
+}

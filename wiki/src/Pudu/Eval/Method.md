@@ -71,6 +71,10 @@ charMethodName    :: CharMethod -> Text
 
 - **Q:** Name the native sort `sortBy`? **A:** Yes. _Rationale:_ the same name and argument order as
   [[Std List]], so the library function is a direct call.
+## Tuple parts and array items (#1408, #1409)
+
+The array methods gain `at`, `first` and `last`, each answering `Some` of the item or `None` for a position outside the array (#1408).
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Value]]

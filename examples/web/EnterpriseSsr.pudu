@@ -109,10 +109,10 @@ export fn main() -> () {
   let stream = assemblePageStream(&headers, csrfToken, nonce)
   match stream {
     case Ok(chunks) => {
-      let _printed = print("Generated " + show(chunks.length()) + " streaming chunks successfully.\n")
+      print("Generated " + show(chunks.length()) + " streaming chunks successfully.\n")
     }
     case Err(err) => {
-      let _printed = print("Failed to assemble stream: " + err + "\n")
+      print("Failed to assemble stream: " + err + "\n")
     }
   }
 }

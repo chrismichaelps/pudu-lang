@@ -30,6 +30,10 @@ Provides an authoritative registry of over 60 common file extensions and media t
 - `matches(pattern: Str, target: Str) -> Bool`: Tests if a target media type satisfies a pattern (supporting wildcards `*/*` and `type/*`).
 - `negotiate(acceptHeader: Str, available: Array[Str]) -> Option[Str]`: Selects the highest quality matching media type from `available` according to RFC 7231 `Accept` quality values (`q=0.9`).
 
+### Contents Sniffing
+- `SNIFF_BYTES = 262`: how many bytes from the front of contents `sniff` reads.
+- `sniff(contents: &Bytes) -> Option[Str]`: The media type the bytes open as, from fixed bytes at fixed places (for example `%PDF-`, the PNG signature, `ftyp` brands). Answers `None` for text, pages, vector images, styles and scripts, and for any form with no fixed bytes.
+
 ## Algorithm and boundaries
 
 Media types are parsed strictly following RFC 2045 BNF: tokens are separated by `/`, followed by semicolon-delimited parameters (`key=value`).
@@ -41,6 +45,12 @@ Content negotiation parses quality factor weights (`q=0.0` to `q=1.0`) and order
 `negotiate` gives each candidate the quality of the most specific range that matches it (full type,
 then `type/*`, then `*/*`), so `q=0` on a type refuses it even under a wider range. The highest
 quality wins; ties go to the range the client wrote first, then to the earlier candidate.
+
+`sniff` tests a fixed list of signatures in order. A form inside a shared container stands before the form it
+refines. It reads at most `SNIFF_BYTES` bytes, so the front of a large file is enough. A Matroska file answers
+`video/webm` or `video/x-matroska` from its document type, read within its first 64 bytes. A ZIP archive,
+including a document kept in one, answers `application/zip`. The answer names how the bytes begin and does not
+claim that the rest is well formed.
 
 ## Grill Log
 
@@ -56,6 +66,12 @@ quality wins; ties go to the range the client wrote first, then to the earlier c
 - **Q:** Try offers in quality order and take the first candidate any of them matches? **A:** No.
   _Rationale:_ a wide range then re-admits a type the client refused with `q=0`. _Rejected:_
   first-match negotiation.
+- **Q:** Should `sniff` answer a media type for text, pages, vector images and scripts? **A:** No, it answers
+  `None`. _Rationale:_ contents must not be labelled as something a browser would run; text has no fixed bytes
+  to test anyway. _Rejected:_ guessing `text/plain` or `text/html` from content.
+- **Q:** What does a ZIP-based document answer? **A:** `application/zip`. _Rationale:_ the first bytes of a ZIP
+  archive are the same for every document kept in one, and telling them apart needs the archive's entries,
+  which are outside a read of the front. _Rejected:_ opening the archive to name its document type.
 
 ## Referenced by
 

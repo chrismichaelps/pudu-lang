@@ -12,7 +12,8 @@ aliases: [Uses Process All]
 
 ## Purpose and interface
 
-A shell command run to completion, with nothing on its input.
+A shell command run to completion, with nothing on its input. It also covers `find`: a program found by
+name, a program found by path, an absent program, a directory, and a file that may not run.
 
 Imports:
 

@@ -1,0 +1,78 @@
+module UsesItemReads
+
+import Std.List as List
+import Std.Tuple as Tuple
+
+type Pin = { name: Str, spot: (Int, Int) }
+
+const LISTS: Array[Array[Int]] = [[], [4], [4, 4], [3, 1, 2], [1, 2, 3, 2, 3], [9, 8, 7, 6, 5, 4, 3]]
+const FAR: Int = 9223372036854775807
+
+fn doubled(n: Int) -> Int { n * 2 }
+
+/// How many laws of reading an array breaks.
+fn brokenReads(xs: Array[Int]) -> Int {
+  var broken = 0
+  let size = xs.length()
+  for i in -3..size + 3 {
+    let inside = i >= 0 && i < size
+    if (xs.at(i) != None) != inside { broken = broken + 1 }
+    if inside && xs.at(i) != Some(xs[i]) { broken = broken + 1 }
+    let mapped = match xs.at(i) {
+      case Some(n) => Some(doubled(n))
+      case None => None
+    }
+    if xs.map(doubled).at(i) != mapped { broken = broken + 1 }
+  }
+  if xs.at(FAR) != None || xs.at(0 - FAR) != None { broken = broken + 1 }
+  if xs.first() != xs.at(0) || xs.last() != xs.at(size - 1) { broken = broken + 1 }
+  if (xs.first() == None) != xs.isEmpty() || (xs.last() == None) != xs.isEmpty() { broken = broken + 1 }
+  if xs.push(77).last() != Some(77) || xs.reverse().last() != xs.first() { broken = broken + 1 }
+  if xs.first() != List.first(&xs) || xs.last() != List.last(&xs) { broken = broken + 1 }
+  broken
+}
+
+/// How many laws of pairs and of the functions that answer them break.
+fn brokenPairs(xs: Array[Int], ys: Array[Int]) -> Int {
+  var broken = 0
+  let pair = (xs, "b")
+  if pair.first != xs || pair.second != "b" || (pair.first, pair.second) != pair { broken = broken + 1 }
+  if Tuple.swap(pair).first != pair.second { broken = broken + 1 }
+  let extremes = match (List.minimum(&xs), List.maximum(&xs)) {
+    case (Some(low), Some(high)) => Some((low, high))
+    case _ => None
+  }
+  if List.minMax(&xs) != extremes { broken = broken + 1 }
+  if (List.mismatch(&xs, &ys) == None) != (xs == ys) { broken = broken + 1 }
+  if let Some(at) = List.mismatch(&xs, &ys) {
+    if xs.slice(0, at) != ys.slice(0, at) || xs.at(at) == ys.at(at) { broken = broken + 1 }
+  }
+  match List.indexOfRun(&xs, &ys) {
+    case Some(at) => { if xs.slice(at, at + ys.length()) != ys { broken = broken + 1 } }
+    case None => { if List.isInfixOf(&ys, &xs) { broken = broken + 1 } }
+  }
+  let two = Tuple.fromArray(&xs)
+  if (two != None) != (xs.length() == 2) { broken = broken + 1 }
+  if let Some(held) = two {
+    if Tuple.toArray(held) != xs { broken = broken + 1 }
+  }
+  broken
+}
+
+/// Answers how many times a law did not hold.
+export fn main() -> Int {
+  var broken = 0
+  for xs in LISTS {
+    broken = broken + brokenReads(xs)
+    for ys in LISTS { broken = broken + brokenPairs(xs, ys) }
+  }
+  let pins = [Pin{name: "a", spot: (1, 2)}, Pin{name: "b", spot: (3, 4)}]
+  if pins.map(|p| p.spot.second) != [2, 4] || pins[1].spot.first != 3 { broken = broken + 1 }
+  if [(1, "x"), (2, "y")].map(Tuple.first) != [1, 2] { broken = broken + 1 }
+  let nested = [[1], []]
+  if nested.at(1) != Some([]) || nested.last() != Some([]) { broken = broken + 1 }
+  let lent = &pins[0].spot
+  if lent.first != 1 || (1, 2, 3).second != 2 { broken = broken + 1 }
+  if List.indexOfRun(&[1, 2, 3, 2, 3], &[2, 3]) != Some(1) { broken = broken + 1 }
+  broken
+}

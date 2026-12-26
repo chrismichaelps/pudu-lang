@@ -5,13 +5,14 @@
     answer leaves the outermost frame in register 0. -}
 module Pudu.Eval.Vm.Tagged.Function (planTaggedFunction) where
 
+import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Data.Word (Word16, Word64)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Vm.Tagged.Emit (emitter)
 import Pudu.Eval.Vm.Tagged.Isa (encodeInsn, opCall, opHalt, opMov, opRet)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, platformInt)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, isNested, joinKind, platformInt)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block (..), FunctionBody (..), Statement (..))
@@ -31,7 +32,7 @@ planAttempts = 3
     that assumed others starts again with what it found. `scoped` says the
     function has a declaring scope, whose scalars the plan may hold. -}
 planTaggedFunction :: Bool -> Text -> Span -> [(Text, TaggedKind)] -> FunctionBody -> Evaluator (Maybe TaggedRegion)
-planTaggedFunction scoped name bodySpan params body = firstPlan answerGuesses
+planTaggedFunction scoped name bodySpan params body = firstPlan (nub (answerGuesses <> map snd params))
  where
   -- A wrong guess can stop the body from planning at all, so each is tried.
   firstPlan [] = pure Nothing
@@ -65,10 +66,11 @@ planTaggedFunction scoped name bodySpan params body = firstPlan answerGuesses
           -- assumed kind is what the next attempt assumes.
           (kind, agreed) <- case (tailed, returned) of
             (Just (_, kFinal), Just kReturned)
+              | Just joined <- joinKind kFinal kReturned -> Just (joined, True)
               | kReturned /= kFinal -> Just (if kFinal == assumed then kReturned else kFinal, False)
             (Just (_, kFinal), _) -> Just (kFinal, True)
             (Nothing, found) -> (,True) <$> found
-          if answerable kind then Just () else Nothing
+          if isNested kind then Just () else Nothing
           let st3 = maybe st2 (\(rFinal, _) -> tEmit Nothing opMov rRet rFinal 0 st2) tailed
               st4 = tPatchAll (tReturnJumps st3) (tPc st3) st3
               st5 = tEmit Nothing opRet 0 rRet 0 st4
@@ -100,13 +102,9 @@ endsInReturn stmts = case reverse stmts of
   Located _ (ReturnStatement (Just _)) : _ -> True
   _ -> False
 
--- | The answer kinds tried first, before planning has seen the body's own.
+-- | The answer kinds tried first, before the kinds of the parameters.
 answerGuesses :: [TaggedKind]
 answerGuesses = [platformInt, KindFloat, KindBool, KindStr]
-
--- | A kind register 0 can hand back to the evaluator.
-answerable :: TaggedKind -> Bool
-answerable kind = isCopiedKind kind || kind == KindStr
 
 {-| Fills each call's placeholders: the arguments move to the start of the
     next window, the shared constants to their own registers in it, and the
