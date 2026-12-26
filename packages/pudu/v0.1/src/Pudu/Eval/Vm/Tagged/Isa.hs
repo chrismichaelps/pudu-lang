@@ -15,7 +15,8 @@ module Pudu.Eval.Vm.Tagged.Isa
   , withoutOwning
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
-  , opArrayCopy, opArrayOwn, opArrayPop, opBytesAt, opStrConcat, opVariantEq
+  , opArrayCopy, opFsqrt, opFabs, opRound, opIntToFloat, opFloatToInt, opFloatBits, opBitsFloat, opMath
+  , opArrayOwn, opArrayPop, opBytesAt, opStrConcat, opVariantEq
   , opStrOf, opStrPut, opStrScalars, opStrToInt, opArenaMark, opArenaReset
   , textSigned, textUnsigned, textBool, textCharacter
   , allocatingOps
@@ -152,6 +153,19 @@ opArrayCopy = 69
     had storage of its own since anything last shared it. -}
 opArrayOwn :: Word8
 opArrayOwn = 90
+
+{-| Functions of floats: the square root and absolute value, ROUND by the way
+    its last operand names, conversions between a number and a float and
+    between a float and its bits, and MATH, which names a library function. -}
+opFsqrt, opFabs, opRound, opIntToFloat, opFloatToInt, opFloatBits, opBitsFloat, opMath :: Word8
+opFsqrt = 45
+opFabs = 46
+opRound = 91
+opIntToFloat = 92
+opFloatToInt = 93
+opFloatBits = 94
+opBitsFloat = 95
+opMath = 96
 
 -- | The byte at an index as an Option, and whether two variants are the same.
 opBytesAt, opVariantEq :: Word8

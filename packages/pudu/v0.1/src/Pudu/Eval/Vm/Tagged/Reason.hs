@@ -25,7 +25,9 @@ import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Declaration (..), Expression (..), FieldInit (..), FieldPattern (..), MatchArm (..)
   , Pattern (..), Statement (..), TypeSyntax (..) )
+import Pudu.FloatKernel (FloatKernel (KernelFma), floatKernelName, floatKernels)
 import Pudu.IntegerLiteral (IntegerKind, integerKindOf)
+import Pudu.NumericMethod (NumericMethod (..), numericMethodName)
 
 readsOf :: Located Expression -> Set Text
 readsOf (Located _ expression) = case expression of
@@ -211,7 +213,7 @@ blockReason (Located _ block) =
 expressionReason :: Located Expression -> Maybe Text
 expressionReason (Located _ expression) = case expression of
   CallExpression (Located _ (NameExpression (name :| []))) arguments
-    | name `notElem` ["Some", "charFromCode"] -> firstOf arguments `orElse` Just ("call to " <> name)
+    | name `Set.notMember` loweredNames -> firstOf arguments `orElse` Just ("call to " <> name)
     | otherwise -> firstOf arguments
   CallExpression (Located _ (MemberExpression target (Located _ method))) arguments ->
     case firstOf (target : arguments) of
@@ -254,7 +256,9 @@ expressionReason (Located _ expression) = case expression of
   _ -> Nothing
  where
   firstOf = listToMaybe . mapMaybe expressionReason
-  loweredMethods = ["length", "isEmpty", "at", "first", "last", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt", "code"] :: [Text]
+  loweredNames = Set.fromList (["Some", "charFromCode"] <> map floatKernelName (filter (/= KernelFma) floatKernels))
+  loweredNumbers = map numericMethodName (filter (`notElem` [IntPow, IntToTextRadix, FloatToTextFixed]) [minBound .. maxBound])
+  loweredMethods = loweredNumbers <> ["length", "isEmpty", "at", "first", "last", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt", "code"] :: [Text]
 
 orElse :: Maybe a -> Maybe a -> Maybe a
 orElse first second = maybe second Just first

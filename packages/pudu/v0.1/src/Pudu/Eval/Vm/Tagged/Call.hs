@@ -4,7 +4,8 @@
     share the caller's register, borrowed while the body is lowered so the
     callee never changes the caller's value in place. -}
 module Pudu.Eval.Vm.Tagged.Call
-  ( emitInlinedCall
+  ( emitArgs
+  , emitInlinedCall
   , emitInlinedMethod
   , emitSelfCall
   , inlinedStill

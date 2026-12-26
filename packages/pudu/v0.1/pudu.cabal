@@ -130,6 +130,8 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_text.h
                     cbits/vm/pudu_vm_frames.h
                     cbits/vm/pudu_vm_a64.h
+                    cbits/vm/pudu_vm_jit_real.h
+                    cbits/vm/pudu_vm_math.h
                     cbits/vm/pudu_vm_plan.h
                     cbits/vm/pudu_vm_jit_slots.h
                     cbits/vm/pudu_vm_jit_tagged.h
@@ -802,6 +804,7 @@ library
     Pudu.Eval.Vm.Tagged.Branch
     Pudu.Eval.Vm.Tagged.Call
     Pudu.Eval.Vm.Tagged.Character
+    Pudu.Eval.Vm.Tagged.Numeric
     Pudu.Eval.Vm.Tagged.Convert
     Pudu.Eval.Vm.Tagged.Emit
     Pudu.Eval.Vm.Tagged.Function

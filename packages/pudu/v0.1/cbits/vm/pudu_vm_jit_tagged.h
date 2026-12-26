@@ -10,6 +10,7 @@
 #ifndef PUDU_VM_JIT_TAGGED_H
 #define PUDU_VM_JIT_TAGGED_H
 
+#include "pudu_vm_jit_real.h"
 #include "pudu_vm_jit_slots.h"
 
 static void tag_text_eq(tag_gen_t *g, uint16_t dst, uint16_t s1, uint16_t s2) {
@@ -245,7 +246,7 @@ static void tag_bytes_at(tag_gen_t *g, uint16_t dst, uint16_t s1, uint16_t s2) {
 static void tag_variant(tag_gen_t *g, uint16_t dst, uint16_t tag, uint16_t payload) {
   uint8_t word;
   if (tag_in_float(g, payload)) {
-    tag_op(g, 0x9E660000U | ((uint32_t)tag_float_reg(g->plan.home[payload]) << 5) | 27U); /* FMOV x27, d */
+    tag_op(g, a64_fmov_to_word(27, tag_float_reg(g->plan.home[payload])));
     word = 27;
   } else {
     word = tag_word(g, payload, 27);
@@ -273,6 +274,9 @@ static uint32_t tag_instruction(tag_gen_t *g, const uint64_t *code, uint32_t pc,
       tag_slot(g, 1, 23, 16, dst);
       return 2U;
     case PUDU_OP_MOV: tag_copy(g, dst, s1); break;
+    case PUDU_OP_ROUND: tag_round(g, dst, s1, s2); break;
+    case PUDU_OP_INT_TO_FLOAT: case PUDU_OP_BITS_FLOAT: tag_to_real(g, dst, s1, op == PUDU_OP_BITS_FLOAT); break;
+    case PUDU_OP_FLOAT_TO_INT: case PUDU_OP_FLOAT_BITS: tag_to_word(g, dst, s1, op == PUDU_OP_FLOAT_BITS); break;
     case PUDU_OP_NEG: {
       uint8_t a = tag_word(g, s1, 16), rd = tag_word_out(g, dst, 28);
       tag_op(g, a64_subs(rd, 31, a));

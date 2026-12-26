@@ -39,6 +39,7 @@ module Pudu.Eval.Vm.Tagged.State
   , tEmit
   , tHalt
   , tNaming
+  , tNumbered
   , tPatchAll
   , tPatchJump
   , tReplace
@@ -273,6 +274,12 @@ tNaming kind st = case (tRevCode st, kind) of
     KindBool -> True
     KindChar -> True
     _ -> False
+
+-- | Has the instruction just emitted name a function by its number.
+tNumbered :: Word8 -> TState -> TState
+tNumbered number st = case tRevCode st of
+  word : before -> st{tRevCode = naming number word : before}
+  [] -> st
 
 -- | An instruction whose fault reports `kind` and `operation`.
 tChecked :: Span -> IntegerKind -> CheckedOperation -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState

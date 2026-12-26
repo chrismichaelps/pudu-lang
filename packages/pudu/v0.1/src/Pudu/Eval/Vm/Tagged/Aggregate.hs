@@ -35,6 +35,7 @@ import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedMethod)
 import Pudu.Eval.Vm.Tagged.Isa
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind, sharesStorage)
+import Pudu.Eval.Vm.Tagged.Numeric (emitNumericMethod, numericMethodOf)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns, rootName)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (someWhen)
@@ -156,6 +157,7 @@ emitMethodCall em layout sp target method args st = do
       (KindMap _ _, "isEmpty", []) -> pure (empty opMapSize r st1)
       (KindMap keyKind valueKind, "get", [key]) -> lookupKey keyKind key r st1 opMapGet (KindOption valueKind)
       (KindMap keyKind _, "containsKey", [key]) -> lookupKey keyKind key r st1 opMapContains KindBool
+      _ | Just known <- numericMethodOf kind method -> emitNumericMethod em layout sp known (r, kind) args st1
       (KindRecord _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       (KindSum _ _, _, _) | tInlineDepth st1 > 0 -> emitInlinedMethod em layout sp received method args st1
       _ -> pure Nothing
