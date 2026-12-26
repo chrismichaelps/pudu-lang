@@ -24,6 +24,7 @@ Type checker tests for control flow, branches, loop iteration, and error cascadi
 - exported functions and bindings need annotated types (E3010), and a private function may infer
 - a single mistake is reported once, an unresolved name is not also a type error, and a for loop binds the element type of what it iterates
 - a parameter bounded by a sequence trait yields the bound's item type, and a parameter with no such bound is refused (E3030)
+- a disagreeing match arm, `else` branch, or array or set element is reported at the place it is written, not at the whole expression
 
 Exports `controlFlowProperties` and the named control-flow tests.
 

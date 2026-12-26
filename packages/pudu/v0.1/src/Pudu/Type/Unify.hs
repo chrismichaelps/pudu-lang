@@ -5,14 +5,21 @@ module Pudu.Type.Unify
   , zonk
   ) where
 
+import Data.Bits (finiteBitSize)
 import Data.Text (Text)
+import qualified Data.Text as Text
+import Pudu.IntegerLiteral (fitsIntegerType)
 import Pudu.Source (Span)
-import Pudu.Type.Env (Checker, addDynamicObligation, lookupField, report, resolveVariable, setVariable)
+import Pudu.Type.Env
+  ( Checker, addDynamicObligation, joinLiteral, lookupField, report, resolveVariable, setVariable, standsForLiteral )
+import Pudu.Type.Naming (tidyVariables)
 import Pudu.Type.Readable (readableTypeWith)
 import Pudu.Type.Value
   ( Type (..)
   , TypeVar
+  , integerType
   , nominalKey
+  , nominalModule
   , nominalName
   , requiredCount
   )
@@ -32,8 +39,8 @@ unify spanValue expected actual = do
     (_, ErrorType) -> pure ErrorType
     (NeverType, other) -> pure other
     (other, NeverType) -> pure other
-    (VariableType variable, other) -> bindVariable spanValue variable other
-    (other, VariableType variable) -> bindVariable spanValue variable other
+    (VariableType variable, other) -> bindVariable (mismatch spanValue) spanValue variable other
+    (other, VariableType variable) -> bindVariable (flip (mismatch spanValue)) spanValue variable other
     (NominalType leftName leftArgs, NominalType rightName rightArgs)
       | leftName == rightName && length leftArgs == length rightArgs ->
           NominalType leftName <$> unifyAll spanValue leftArgs rightArgs
@@ -126,7 +133,7 @@ expect spanValue expected actual = do
   case (left, right) of
     (NeverType, NeverType) -> pure NeverType
     (NeverType, ErrorType) -> pure ErrorType
-    (NeverType, VariableType variable) -> bindVariable spanValue variable NeverType
+    (NeverType, VariableType variable) -> bindVariable (flip (mismatch spanValue)) spanValue variable NeverType
     (NeverType, _) -> mismatch spanValue left right
     (NominalType leftId leftArgs, NominalType rightId rightArgs)
       | leftId == rightId, length leftArgs == length rightArgs ->
@@ -177,11 +184,37 @@ unifyAll spanValue expected actual = case (expected, actual) of
   _ -> pure []
 
 {-| Bind an inference variable, refusing a binding that would make the type
-    contain itself. -}
-bindVariable :: Span -> TypeVar -> Type -> Checker Type
-bindVariable spanValue variable candidate = case candidate of
-  VariableType other | other == variable -> pure (VariableType variable)
+    contain itself, or a literal something no integer is.
+
+    `differs` reports the variable's side against the candidate in the order
+    the reader declared them. The refused literal keeps its own type, so it is
+    the use that is reported and not the literal. -}
+bindVariable :: (Type -> Type -> Checker Type) -> Span -> TypeVar -> Type -> Checker Type
+bindVariable differs spanValue variable candidate = case candidate of
+  VariableType other
+    | other == variable -> pure (VariableType variable)
+    | otherwise -> do
+        joinLiteral variable other
+        setVariable variable candidate
+        pure candidate
   _ -> do
+    literal <- standsForLiteral variable
+    if literal && refusesInteger candidate then differs integerType candidate else bindSolved spanValue variable candidate
+
+{-| Whether a type is settled as something no integer literal can be. -}
+refusesInteger :: Type -> Bool
+refusesInteger candidate = case candidate of
+  NominalType identity arguments ->
+    not (null arguments) || nominalModule identity /= Nothing
+      || fitsIntegerType (finiteBitSize (0 :: Int)) (nominalName identity) 0 == Nothing
+  AppliedType _ _ -> False
+  VariableType _ -> False
+  NeverType -> False
+  ErrorType -> False
+  _ -> True
+
+bindSolved :: Span -> TypeVar -> Type -> Checker Type
+bindSolved spanValue variable candidate = do
     occurs <- occursIn variable candidate
     if occurs
       then do
@@ -222,7 +255,7 @@ mismatch spanValue expected actual = do
   resolvedActual <- zonk actual
   (expectedText, actualText) <- case collisionAware resolvedExpected resolvedActual of
     Just keys -> pure keys
-    Nothing -> (,) <$> readableType resolvedExpected <*> readableType resolvedActual
+    Nothing -> readablePair resolvedExpected resolvedActual
   report "E3001" spanValue ("expected " <> expectedText <> ", found " <> actualText)
     (borrowGuidance resolvedExpected resolvedActual)
   pure ErrorType
@@ -251,7 +284,13 @@ collisionAware expected actual = case (expected, actual) of
   _ -> Nothing
 
 renderResolved :: Type -> Checker Text
-renderResolved typeValue = zonk typeValue >>= readableType
+renderResolved typeValue = zonk typeValue >>= fmap Text.concat . mapM readableType . tidyVariables . pure
+
+{-| Two types read side by side, where one variable has one name. -}
+readablePair :: Type -> Type -> Checker (Text, Text)
+readablePair first second = case tidyVariables [first, second] of
+  [one, other] -> (,) <$> readableType one <*> readableType other
+  _ -> (,) <$> readableType first <*> readableType second
 
 readableType :: Type -> Checker Text
 readableType = readableTypeWith lookupField

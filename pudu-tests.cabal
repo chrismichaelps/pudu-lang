@@ -251,6 +251,7 @@ test-suite pudu-test
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common
     Pudu.Repl.Session.CommandSpec
+    Pudu.Repl.Session.PlaceSpec
     Pudu.Repl.Session.PromptSpec
     Pudu.Repl.Session.SuggestSpec
     Pudu.Repl.Session.ContextSpec

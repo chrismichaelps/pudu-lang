@@ -248,6 +248,7 @@ importsFor graph consumer =
     , importedGraph = graph
     , importedConsumer = Just owner
     , importedLifecycle = noSettings
+    , importedEntry = Nothing
     }
  where
   owner = locatedValue (moduleName consumer)
@@ -286,12 +287,14 @@ data ImportTypes = ImportTypes
   , importedConsumer :: !(Maybe ModuleName)
   {-| Consumer manifest lifecycle settings. -}
   , importedLifecycle :: !LifecycleSettings
+  {-| The function whose statements are a prompt's entries, when there is one. -}
+  , importedEntry :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 emptyImportTypes :: ImportTypes
 emptyImportTypes =
-  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing noSettings
+  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing noSettings Nothing
 
 data ImportPiece = ImportPiece
   { pieceNames :: !(Map Text NominalId)

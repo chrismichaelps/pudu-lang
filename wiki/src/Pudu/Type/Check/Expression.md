@@ -78,6 +78,8 @@ checkExpression :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> Locate
   discharge before those bounds are restored. The binder retains error poison on
   a source mismatch so body uses do not repeat the same defect.
 
+- Branches of `if`, `if let`, and `match`, and the elements of arrays and sets, are joined through `joinTypes` of [[Type Check Expression Control]], so a disagreeing one is reported where it is written.
+
 ### Linkage
 
 - **Requires:** [[Type Env]], [[Type Formation]], [[Type Unify]], [[Type Check Rule]],
@@ -126,6 +128,8 @@ through the record.
 ## Resolved Grill Log for #877 — Direct nullable loans
 
 Permit a nullable foreign signature in direct callee position. Reuse the ordinary reference type for present arguments, and contextualize a bare None only at the declared positions.
+
+Resolved Grill Log (#1277): call arguments are paired with their written spans before the call is typed. _Rationale:_ the written span is the only place a mismatch can be shown where the reader wrote it. _Rejected:_ recovering spans from the parameter list.
 
 ## Referenced by
 

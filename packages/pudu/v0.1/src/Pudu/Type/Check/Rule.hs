@@ -21,6 +21,7 @@ module Pudu.Type.Check.Rule
   , qualifiedTraitValueType
   , localValueHead
   , selfName
+  , openedForEntry
   , tryType
   , typesNamingModules
   , typeMemberHelp
@@ -54,6 +55,7 @@ import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method (methodScheme)
 import Pudu.Type.Env
   ( Checker
+  , isEntryResult
   , DeclaredTypes (..)
   , NameBinding (..)
   , lookupBinding
@@ -406,6 +408,14 @@ selfName = "__return"
 enclosingReturnType :: Text -> Checker Type
 enclosingReturnType binding = snd <$> enclosingFunctionType binding
 
+{-| The result `?` answers to. A prompt's entries are statements of one
+    function whose result no caller sees, and each entry stands alone, so a
+    failure in one says nothing about the carrier another may use. -}
+openedForEntry :: Type -> Checker Type
+openedForEntry result = do
+  entry <- isEntryResult result
+  if entry then freshVariable else pure result
+
 enclosingFunctionType :: Text -> Checker (Bool, Type)
 enclosingFunctionType binding = do
   found <- lookupName binding
@@ -582,7 +592,9 @@ binaryType spanValue operator left right
   | Set.member operator bitwiseOperators = bitwiseType spanValue operator left right
   | otherwise = unify spanValue left right
 
-callType :: Span -> Type -> [Type] -> Checker Type
+{-| Each argument is given with where it is written, which is where a mismatch
+    against its parameter is reported. -}
+callType :: Span -> Type -> [(Span, Type)] -> Checker Type
 callType spanValue calleeType argumentTypes = case calleeType of
   ErrorType -> pure ErrorType
   {-| Every call arrives here, whatever spelling reached it — a name, a module
@@ -607,7 +619,7 @@ callType spanValue calleeType argumentTypes = case calleeType of
     callType spanValue inner argumentTypes
   FunctionTypeRequiring asynchronous inputs required result
     | length inputs == length argumentTypes -> do
-        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith expectArgument inputs argumentTypes)
         callResult asynchronous result
     {-| Fewer arguments than parameters is only a call that leaned on defaults,
         and only the trailing run of them may be left out. The count came from
@@ -615,10 +627,10 @@ callType spanValue calleeType argumentTypes = case calleeType of
         through a function value as much as for one written against the name. -}
     | length argumentTypes < length inputs
     , length argumentTypes >= requiredCount required -> do
-        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith expectArgument inputs argumentTypes)
         callResult asynchronous result
     | length argumentTypes < requiredCount required -> do
-        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith expectArgument inputs argumentTypes)
         report "E3003" spanValue
           ( "expected " <> countText (requiredCount required)
               <> ", found " <> countText (length argumentTypes)
@@ -634,13 +646,16 @@ callType spanValue calleeType argumentTypes = case calleeType of
         callResult asynchronous result
   VariableType _ -> do
     result <- freshVariable
-    _ <- unify spanValue calleeType (FunctionTypeValue False argumentTypes result)
+    _ <- unify spanValue calleeType (FunctionTypeValue False (map snd argumentTypes) result)
     pure result
   _ -> do
     rendered <- zonk calleeType
     report "E3004" spanValue ("this is not callable: " <> renderCallee rendered)
       (Just "call a function, a variant constructor, or a value of function type")
     pure ErrorType
+
+expectArgument :: Type -> (Span, Type) -> Checker Type
+expectArgument input (writtenAt, actual) = expect writtenAt input actual
 
 callResult :: Bool -> Type -> Checker Type
 callResult asynchronous result

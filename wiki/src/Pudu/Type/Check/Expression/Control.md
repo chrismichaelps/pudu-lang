@@ -26,10 +26,13 @@ checkArms
   :: (Located Expression -> Checker Type)
   -> DeclaredTypes
   -> [(Text, Int)]
-  -> Span
   -> Type
   -> [Located MatchArm]
   -> Checker Type
+
+joinTypes :: [(Span, Type)] -> Checker Type
+
+answerSpan :: Located Expression -> Span
 
 lambdaType
   :: (Located Parameter -> Checker Type)
@@ -49,6 +52,8 @@ literalIndex :: Located Expression -> Maybe Integer
 
 - Extracted from `Pudu.Type.Check.Expression` to maintain source files strictly under 500 lines.
 - `checkArms` validates arm pattern bindings, arm guards, arm bodies, and unifies all arm results into a single common type while reporting exhaustiveness and redundancy at expression boundaries.
+- `joinTypes` gives one type to several places, each with the span where it is written. The first place fixes the type; the first place that disagrees with the places before it is reported at its own span. With no places it answers a fresh inference variable.
+- `answerSpan` gives the span that a branch or element answers with: a block's last expression, followed through nested blocks, else the whole expression. A disagreement is reported there, so the reader is pointed at the answer that changes.
 - `lambdaType` verifies closure parameter bindings, closure body evaluation (either block or expression body), and returns a non-generalized `FunctionTypeValue`; it asks [[Check Place]] to check its parameter and result types and to remember parameters written without a type.
 - `aroundLoop` manages loop context entry and exit on the type environment's loop stack, tracking break statements and carries.
 - `literalIndex` parses constant integer expressions for tuple and nominal element index lookups.
@@ -77,6 +82,8 @@ literalIndex :: Located Expression -> Maybe Integer
 - **Q:** Why group match arms, lambdas, loops, and captured assignments together in `Control`? **A:** These represent the non-trivial control and scope boundaries of expressions (arms, closure scopes, loop labels/carries, and write guards). Moving them leaves `Expression.hs` as a clear, focused AST dispatcher well below 400 lines.
 
 - **Q:** Refuse an assignment through a reference at check time rather than implement it before the first release? **A:** Refuse it. _Rationale:_ references evaluate to the value they name, so storing through one needs a place model the evaluator does not have, and a program that checks and then stops on a documented form is worse than a clear refusal. No committed program assigned to a field, an element, or through a dereference. _Rejected:_ leaving the run-time `E7001` as the only report; a partial place model for fields alone.
+
+- **Q:** Where is a disagreeing branch reported? **A:** At the answer that disagrees, because the reader changes that place; the whole match says nothing about which arm is wrong. Resolved.
 
 ## Referenced by
 

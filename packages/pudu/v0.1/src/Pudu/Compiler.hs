@@ -245,7 +245,10 @@ foldConstants foldedDependencies integerKinds dependencies parsed
     has no type, and reporting one would explain the same defect twice. -}
 typedResult :: CompileContext -> Resolution -> Module -> (Maybe ModuleTypes, [Diagnostic])
 typedResult context resolution parsed =
-  let imported = (importsFor (contextTypes context) parsed){importedLifecycle = contextLifecycle context}
+  let imported = (importsFor (contextTypes context) parsed)
+        { importedLifecycle = contextLifecycle context
+        , importedEntry = contextRebinds context
+        }
       (checked, diagnostics) = checkTypesDetailed imported (writableReferences resolution) parsed
    in (Just checked, diagnostics)
 
