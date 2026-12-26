@@ -14,6 +14,7 @@ machineCodeProperties =
   [ ("machine code: more live scalars than registers keep their values", conjoin <$> mapM (agrees . crowded) [3, 16, 17, 40, 70, 150])
   , ("machine code: live scalars outlast the interpreter's instructions", conjoin <$> mapM agrees across)
   , ("machine code: scalars that share a register keep apart", conjoin <$> mapM agrees sharing)
+  , ("machine code: a field past the reach of one load is still that field", conjoin <$> mapM (agrees . reaching) [2045, 2046, 2047, 2048, 2500])
   , ("machine code: wide and unsigned arithmetic matches the evaluator", conjoin <$> mapM agrees wide)
   , ("machine code: faults report the evaluator's diagnostics", conjoin <$> mapM agrees faults)
   , ("machine code: a run short of room starts again whole", conjoin <$> mapM agrees roomy)
@@ -41,6 +42,18 @@ crowded count =
      in [ "a" <> shown i <> " = (a" <> shown i <> " * 3 + a" <> from <> " + t) % 10007"
         , "f" <> shown i <> " = f" <> shown i <> " * 0.5 + f" <> from
         ]
+
+-- | A record of `count` fields and one more, read and written at its last one.
+reaching :: Int -> Program
+reaching count =
+  ( ["type Wide = { " <> fields (<> ": Int") <> " }"]
+  , ["var w = Wide { " <> Text.intercalate ", " ["f" <> shown i <> ": " <> shown i | i <- [0 .. count]] <> " }", "var a = 0"
+    , "for i in 0..5 { a = a * 3 + w." <> end <> "\nw." <> end <> " = a % 1000 }"]
+  , "(a, w." <> end <> ", w.f0, w.f1, w.f452)"
+  )
+ where
+  end = "f" <> shown count
+  fields form = Text.intercalate ", " ["mut " <> form ("f" <> shown i) | i <- [0 .. count]]
 
 across :: [Program]
 across =

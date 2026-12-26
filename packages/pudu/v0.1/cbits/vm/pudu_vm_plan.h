@@ -19,6 +19,7 @@
 
 #define PLAN_MAX_CODE  1024U
 #define PLAN_MAX_REGS  1024U
+#define PLAN_MAX_FIELDS 2047U  /* the farthest slot, its count included, a load can name */
 #define PLAN_WORDS     16U   /* hardware registers for words: numbers 0..15 */
 #define PLAN_HARDWARE  32U   /* those and the ones for floats: numbers 16..31 */
 #define PLAN_IN_SLOT   0xFFU
@@ -212,6 +213,18 @@ static void plan_touches(const plan_t *p, uint64_t word, uint32_t *reads, uint32
   }
 }
 
+/* The field an instruction names in its own word, or 0. */
+static inline uint32_t plan_field(uint64_t word) {
+  switch (PUDU_DECODE_OP(word)) {
+    case PUDU_OP_GET_FIELD: case PUDU_OP_GET_VARIANT_FIELD:
+    case PUDU_OP_VIEW_FIELD: case PUDU_OP_KEEP_FIELD: case PUDU_OP_OWN_FIELD:
+      return PUDU_DECODE_SRC2(word);
+    case PUDU_OP_SET_FIELD: case PUDU_OP_PUT_FIELD:
+      return PUDU_DECODE_SRC1(word);
+    default: return 0U;
+  }
+}
+
 /* Reads the region once: its length, its jumps, and what each register holds.
    0 when it cannot run as machine code. */
 static int plan_scan(plan_t *p, const uint64_t *code) {
@@ -233,6 +246,7 @@ static int plan_scan(plan_t *p, const uint64_t *code) {
       if ((uint32_t)regs[1] + regs[2] > PLAN_MAX_REGS) return 0;
       for (uint32_t i = 0; i < regs[2]; i++) p->reads[regs[1] + i]++;
     }
+    if (plan_field(word) >= PLAN_MAX_FIELDS) return 0;
     if (op == PUDU_OP_CHECK_RANGE && regs[1] >= PUDU_RANGE_COUNT) return 0;
     if (op == PUDU_OP_WRAP && regs[2] >= PUDU_RANGE_COUNT) return 0;
     if (op == PUDU_OP_SHIFT_CHECK && regs[2] > 64U) return 0;
