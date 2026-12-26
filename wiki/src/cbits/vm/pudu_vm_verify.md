@@ -33,9 +33,13 @@ instruction set header.
 - **Q:** Why must a jump avoid an immediate word? **A:** The immediate word is data, and a jump into
   it would execute the constant as an instruction.
 
+## Float functions (#1418)
+
+The operand checks have a case for ROUND, whose last operand is the rounding mode. See [[pudu_vm_math]].
+
 ## Referenced by
 
-[[Backend Runtime]]
+[[Backend Runtime]] · [[pudu_vm_math]]
 
 ## Text opcodes (#1360)
 

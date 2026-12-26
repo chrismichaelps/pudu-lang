@@ -66,6 +66,10 @@ instruction and no comparison.
 
 Resolved 2026-12-26, refs #1416.
 
+## Float functions (#1418)
+
+Four encoders are added: `a64_scvtf` and `a64_fcvtzs` for the conversions, and `a64_fmov_to_word` and `a64_fmov_to_real` for the bit views. They are used by [[pudu_vm_jit_real]].
+
 ## Referenced by
 
-[[pudu_vm_jit_slots]] · [[pudu_vm_jit_tagged]] · [[pudu_vm_jit]] · [[src/cbits/_MOC]]
+[[pudu_vm_jit_slots]] · [[pudu_vm_jit_tagged]] · [[pudu_vm_jit]] · [[src/cbits/_MOC]] · [[pudu_vm_jit_real]]

@@ -81,6 +81,10 @@ Resolved 2026-12-25.
 
 - **Q:** Why mark the register a read lands in, and not only the source? **A:** The read register and the source name the same storage, so a write through either name would show in both. Marking the read register as held twice makes a later write copy first, whichever name the write uses.
 
+## Float functions (#1418)
+
+`tNumbered` rewrites the function number of the last emitted instruction, so the instruction names its function. It changes nothing when no instruction has been emitted.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]]
@@ -276,3 +280,11 @@ Resolved 2026-12-26, refs #1416.
   compiled code stores only those words at the end, so the halt names them and nothing else is written back.
 - **Q:** Why do the guards of an inner loop pass to the loop around it? **A:** The inner loop's copy is made once for its
   turns. Passing the registers to the outer loop lets it copy once for all of its turns, instead of once per inner loop.
+
+## Relied-on names (#1421)
+
+`relying` records an `Inlined` entry in `tInlined` once: a second read of the same name by the same body adds nothing. `Inlined` and `Reached` derive `Eq` for this check. A plan reused later is valid only while every recorded name still holds what the plan read, so each lowering that reads a name of the caller's scope must record it through `relying`. See [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Aggregate]].
+
+`Held` now covers a variant as well as a scalar. A variant read by a name, such as a captured sum held in a closure, is recorded this way, and the check on reuse compares the value the plan read.
+
+Resolved 2026-12-26, refs #1421: a name is recorded once, since the reuse check tests the recorded set and a repeated entry would only repeat the same test. The record is the set of names the plan relies on, not the set of names read, so a name read by a body that is never lowered in place is not recorded.

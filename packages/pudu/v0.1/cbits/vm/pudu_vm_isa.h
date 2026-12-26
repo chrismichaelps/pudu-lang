@@ -182,8 +182,29 @@ typedef enum {
      shared the storage since; sets the guard. */
   PUDU_OP_ARRAY_OWN    = 90,
 
-  PUDU_OP_COUNT        = 91
+  /* Functions of Float64 values (91..96). ROUND's last operand is a
+     pudu_round_t; MATH reads both operands and names a pudu_math_t. */
+  PUDU_OP_ROUND        = 91,
+  PUDU_OP_INT_TO_FLOAT = 92,
+  PUDU_OP_FLOAT_TO_INT = 93,
+  PUDU_OP_FLOAT_BITS   = 94,
+  PUDU_OP_BITS_FLOAT   = 95,
+  PUDU_OP_MATH         = 96,
+
+  PUDU_OP_COUNT        = 97
 } pudu_vm_opcode_t;
+
+typedef enum {
+  PUDU_ROUND_DOWN = 0, PUDU_ROUND_UP = 1, PUDU_ROUND_ZERO = 2, PUDU_ROUND_AWAY = 3, PUDU_ROUND_EVEN = 4,
+  PUDU_ROUND_COUNT = 5
+} pudu_round_t;
+
+typedef enum {
+  PUDU_MATH_CBRT = 0, PUDU_MATH_SIN = 1, PUDU_MATH_COS = 2, PUDU_MATH_TAN = 3, PUDU_MATH_ASIN = 4,
+  PUDU_MATH_ACOS = 5, PUDU_MATH_ATAN = 6, PUDU_MATH_EXP = 7, PUDU_MATH_LN = 8, PUDU_MATH_LOG2 = 9,
+  PUDU_MATH_LOG10 = 10, PUDU_MATH_SINH = 11, PUDU_MATH_COSH = 12, PUDU_MATH_TANH = 13, PUDU_MATH_ATAN2 = 14,
+  PUDU_MATH_POW = 15, PUDU_MATH_HYPOT = 16, PUDU_MATH_COUNT = 17
+} pudu_math_t;
 
 /* What the word STR_OF writes stands for. */
 typedef enum { PUDU_TEXT_SIGNED = 0, PUDU_TEXT_UNSIGNED = 1, PUDU_TEXT_BOOL = 2, PUDU_TEXT_CHARACTER = 3 } pudu_text_form_t;
@@ -231,7 +252,7 @@ static inline int64_t pudu_range_wrap(uint32_t code, int64_t x) {
 #define PUDU_DECODE_NAMED(w) ((uint8_t)((w) >> 56))
 
 /* What the planner knows of the value an instruction reads out of an
-   aggregate; 0 when it is not one word. */
+   aggregate; 0 when it is not one word. MATH keeps its function there. */
 enum { PUDU_NAMED_SCALAR = 1, PUDU_NAMED_FLOAT = 2 };
 
 #if defined(__GNUC__) || defined(__clang__)

@@ -9,6 +9,16 @@ tags: [changelog]
 
 - A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
 
+## Unreleased — A loop calls the function value it holds now (#1421)
+
+- Fixed: a loop that calls a function value held by a name keeps its plan only while the names it read still hold what they held. An array writer whose body is `xs.remove(i).insert(i, v)`, a constructor held by a name, and a variant read by a closure are now recorded, so `run(setA)` followed by `run(setB)` answers for `setB`. See [[Eval Vm Tagged State]], [[Eval Vm Tagged Call]], and [[Eval Vm Tagged Aggregate]]. refs #1421
+
+## Unreleased — Float functions and number methods run in loops from machine code (#1418)
+
+- Float functions (square root, absolute value, rounding in each mode, the library functions of floats, `toInt`, and the bit views) and the built-in methods of numbers (`toInt`, `clamp`, `min`, `max`, `signum`, and the rest of the lowered set) run as machine code inside a loop. Rounding and the conversions between a number and a float are one instruction each: ROUND, INT_TO_FLOAT, FLOAT_TO_INT, FLOAT_BITS and BITS_FLOAT. The library functions are one MATH instruction that names the function of the platform's math library the evaluator calls, so the answers match to the last bit. See [[Eval Vm Tagged Numeric]], [[pudu_vm_math]] and [[pudu_vm_jit_real]]. refs #1418
+- `toInt` answers `None` unless the value is at least the least `Int` and below 2 to the power of 63, and the range is tested before the conversion. `clamp` tests the lower bound first. A name the program declares again is not lowered as a kernel. `floatFma`, `pow`, `toTextRadix` and `toTextFixed` stay in the evaluator. The x64 generator refuses the new instructions, and the native interpreter runs them. refs #1418
+- Measured over 120 algorithms against 0.1.5: total time 1,440.6 ms to 191.6 ms with this change, and 297.4 ms before this commit. Logistic regression falls from 53.9 ms to 1.3 ms and BM25 from 63.1 ms to 15.9 ms. A new spec, [[Test Eval Float Function]], compares the lowered functions and methods with the evaluator. refs #1418
+
 ## Unreleased — Every loop instruction runs from machine code (#1416)
 
 - A loop of tagged values runs each instruction as machine code, or as one call into the interpreter's step for that instruction, instead of refusing the whole region when it holds one instruction without code. Scalars that the loop uses most stand in hardware registers, sixteen integers and sixteen floats, weighted by loop depth. The generator is split into [[pudu_vm_a64]], [[pudu_vm_plan]], [[pudu_vm_jit_slots]] and [[pudu_vm_jit_tagged]], with [[pudu_vm_jit]] keeping the buffer, the cache and the untagged generator. A region with CALL, TAILCALL or RET is still refused and runs in the engine. refs #1416

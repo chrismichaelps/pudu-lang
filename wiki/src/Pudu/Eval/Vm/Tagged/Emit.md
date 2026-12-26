@@ -88,9 +88,13 @@ Resolved 2026-12-25.
 
 - **Q:** Why does an array literal with a computed item get its own register rather than the constant path? **A:** A constant array is loaded as one value. An array built from computed items is built anew on every run, so the planner may change its storage in place without touching any other holder.
 
+## Float functions (#1418)
+
+A call whose name is a float kernel, and which the layout does not hold, is passed to `emitKernel` in [[Eval Vm Tagged Numeric]] before the inlined-call branch is tried. A kernel that declines falls back as before. Its instruction is named by [[Eval Vm Tagged State]] `tNumbered`.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
+[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]] · [[Eval Vm Tagged Numeric]]
 
 ## Carried sums (#1351)
 
@@ -121,10 +125,6 @@ Resolved 2026-12-25, refs #1358.
 ## display and show (#1360)
 
 A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.
-
-A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
-[[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
-in an inlined body is not inlined; it gets `Nothing` and falls back.
 
 A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
 [[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
@@ -173,3 +173,9 @@ returns `Nothing`, and the statement falls back as any other construct does.
 Resolved 2026-12-25, refs #1411.
 
 - **Q:** Why does a left-out statement let the block go on rather than stop it? **A:** What follows the statement may read the kind it would have made. A later statement that shows the kind lets the loop be lowered again with it, so the rest of the block is planned now and checked on the next lowering.
+
+## Variant read by a name (#1421)
+
+A name read as a variant without parts is recorded as a `Held` entry through `relying` before the variant is emitted. Without the record, a loop that captured a variant by a closure would keep a plan that answers for the variant it first read. See [[Eval Vm Tagged State]] and [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-26, refs #1421.

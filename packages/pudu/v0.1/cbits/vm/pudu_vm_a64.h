@@ -194,6 +194,11 @@ static inline uint32_t a64_fcmp(uint8_t dn, uint8_t dm) {
   return 0x1E602000U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5);
 }
 
+static inline uint32_t a64_scvtf(uint8_t dd, uint8_t rn) { return 0x9E620000U | ((uint32_t)rn << 5) | dd; }
+static inline uint32_t a64_fcvtzs(uint8_t rd, uint8_t dn) { return 0x9E780000U | ((uint32_t)dn << 5) | rd; }
+static inline uint32_t a64_fmov_to_word(uint8_t rd, uint8_t dn) { return 0x9E660000U | ((uint32_t)dn << 5) | rd; }
+static inline uint32_t a64_fmov_to_real(uint8_t dd, uint8_t rn) { return 0x9E670000U | ((uint32_t)rn << 5) | dd; }
+
 /* Pairs, unsigned arithmetic and the mark of a slot nothing else points at. */
 static inline uint32_t a64_pair(uint32_t op, uint8_t a, uint8_t b, uint8_t base, uint32_t words) {
   return op | ((words & 0x7FU) << 15) | ((uint32_t)b << 10) | ((uint32_t)base << 5) | a;

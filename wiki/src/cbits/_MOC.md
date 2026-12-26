@@ -108,6 +108,8 @@ tags: [moc, module, foreign, ffi]
 - [[pudu_vm_a64]] — AArch64 instruction encoders for the tagged generator (#1416).
 - [[pudu_vm_plan]] — per-opcode operand uses, value spans, hardware homes for scalars and floats, and the sets saved around a call (#1416).
 - [[pudu_vm_jit_slots]] — register roles, exits, slot access, save and load round a call, and the item, field and push fast paths (#1416).
+- [[pudu_vm_math]] — float rounding, conversions between a number and a float, and the library functions of floats as instructions (#1418).
+- [[pudu_vm_jit_real]] — machine code for rounding and for the conversions and bit views of floats (#1418).
 - [[pudu_vm_jit_tagged]] — machine code of each tagged instruction, the region's entry and exits, and branch patches (#1416).
 - [[pudu_vm_text]] — integer and `Bool` text written into the arena, and UTF-8 character counts with an 8-entry cache (#1360).
 

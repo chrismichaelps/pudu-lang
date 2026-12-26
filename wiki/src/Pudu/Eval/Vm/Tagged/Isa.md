@@ -114,9 +114,13 @@ Resolved 2026-12-14, refs #1212.
 - **Q:** Why append opcodes instead of renumbering? **A:** The C interpreter, the JIT, and the compiled
   region records read the codes as numbers; appending keeps every earlier region valid.
 
+## Float functions (#1418)
+
+Names are added for opcodes 45 (square root) and 46 (absolute value), and for the new opcodes 91 to 96: ROUND, INT_TO_FLOAT, FLOAT_TO_INT, FLOAT_BITS, BITS_FLOAT and MATH. The opcode count is 97. See [[pudu_vm_math]].
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]] · [[pudu_vm_math]]
 
 ## Array pop (#1212)
 

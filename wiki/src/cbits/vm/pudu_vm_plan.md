@@ -152,6 +152,10 @@ engine. A property in [[Test Eval Machine Code]] reads and writes the last field
 
 Resolved 2026-12-26, refs #1416.
 
+## Float functions (#1418)
+
+Rows for 91 to 96: ROUND reads and writes a float; INT_TO_FLOAT and BITS_FLOAT write a float from a scalar; FLOAT_TO_INT and FLOAT_BITS write a scalar from a float; MATH is a call into the interpreter, reads two floats and writes one. A ROUND whose mode is `PUDU_ROUND_COUNT` or more refuses the region. The machine code generator refuses MATH, so a region that holds it runs in the interpreter.
+
 ## Referenced by
 
-[[pudu_vm_jit_slots]] · [[pudu_vm_jit_tagged]] · [[pudu_vm_jit]] · [[src/cbits/_MOC]]
+[[pudu_vm_jit_slots]] · [[pudu_vm_jit_tagged]] · [[pudu_vm_jit]] · [[src/cbits/_MOC]] · [[pudu_vm_jit_real]] · [[pudu_vm_math]]

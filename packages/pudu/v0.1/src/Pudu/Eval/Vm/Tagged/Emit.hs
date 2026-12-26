@@ -23,6 +23,7 @@ import Pudu.Eval.Vm.Tagged.Convert (emitConvert)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, isNested, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
+import Pudu.Eval.Vm.Tagged.Numeric (emitKernel, kernelNamed)
 import Pudu.Eval.Vm.Tagged.Path (emitPathAssign, emitPathGrow, isDeep)
 import Pudu.Eval.Vm.Tagged.Reason (convertName, convertedTo)
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
@@ -85,7 +86,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
       | otherwise -> do
           found <- lookupName nm
           case found of
-            Just (SumValue owner label []) -> emitVariant emitter layout sp owner label [] st
+            Just variant@(SumValue owner label []) -> emitVariant emitter layout sp owner label [] (relying (Held nm variant) st)
             Just value | tScoped st -> pure $ do
               (c, kind) <- scalarConst value
               constant c kind (relying (Held nm value) st)
@@ -124,6 +125,8 @@ emitExpr layout located@(Located sp expr) st = case expr of
         emitShown emitter layout sp fnName argument st
     | [argument] <- args, fnName == charFromCodeName, not (Map.member fnName layout) ->
         emitCharFromCode emitter layout sp argument st
+    | Just kernel <- kernelNamed fnName, not (Map.member fnName layout) ->
+        emitKernel emitter layout sp fnName kernel args st
     | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout sp fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st
   TupleExpression items | not (null items) -> emitTuple emitter layout sp items st

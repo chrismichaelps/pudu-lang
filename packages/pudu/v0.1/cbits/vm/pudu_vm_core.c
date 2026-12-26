@@ -17,6 +17,7 @@
 #include "pudu_vm_frames.h"
 #include "pudu_vm_isa.h"
 #include "pudu_vm_map.h"
+#include "pudu_vm_math.h"
 #include "pudu_vm_ops.h"
 #include "pudu_vm_value.h"
 #include "pudu_vm_verify.h"
@@ -587,6 +588,13 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
     case PUDU_OP_ARENA_RESET:
       pudu_arena_restore(arena, (size_t)fr[s1].as.i);
       return PUDU_VM_OK;
+    case PUDU_OP_ROUND:
+    case PUDU_OP_INT_TO_FLOAT:
+    case PUDU_OP_FLOAT_TO_INT:
+    case PUDU_OP_FLOAT_BITS:
+    case PUDU_OP_BITS_FLOAT:
+    case PUDU_OP_MATH:
+      return pudu_vm_math(insn, fr);
     default:
       return PUDU_VM_BAD_OP;
   }
@@ -704,7 +712,9 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 76..79 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 80..83 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 84..87 */
-    &&t_extended, &&t_extended, &&t_extended                /* 88..90 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 88..91 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 92..95 */
+    &&t_extended                                            /* 96 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

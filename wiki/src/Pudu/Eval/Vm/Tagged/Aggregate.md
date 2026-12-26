@@ -145,9 +145,13 @@ Resolved 2026-12-25.
 
 A tuple's `first` and `second` are read as tuple elements at their positions. `at`, `first` and `last` on an array read the item through a bounds test, and answer `Some` of the item or `None` through `someWhen` in [[Eval Vm Tagged Variant]] (#1408).
 
+## Float functions (#1418)
+
+A method called on a number whose name is a numeric method is passed to `emitNumericMethod` in [[Eval Vm Tagged Numeric]], with the receiver's kind. A method of another kind keeps the existing path.
+
 ## Referenced by
 
-[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]] · [[Eval Vm Tagged Numeric]]
 
 ## Pop on owned arrays (#1212)
 
@@ -260,3 +264,9 @@ Resolved 2026-12-26, refs #1416.
 
 - **Q:** Why name only the reads that are not passed on? **A:** A passed read shares the source's storage, so the value
   is the whole slot and no single word stands for it.
+
+## Array writer lowered in place (#1421)
+
+`emitArrayAssign` recognises a writer whose body is `xs.remove(i).insert(i, v)` as an index assignment. Before #1421 the lowering did not record the name it read, so a loop that ran this writer and later ran a different writer reused the first plan. The lowering now calls `emitIndexAssign` with `relying` over the body's span from [[Eval Vm Tagged Call]], which records the writer's name and span.
+
+Resolved 2026-12-26, refs #1421: an in-place writer is a named read of the caller's scope like any other inlined call, so it is recorded the same way.

@@ -135,6 +135,10 @@ static const plan_op_t plan_ops[PUDU_OP_COUNT] = {
   [PUDU_OP_STR_PUT_BOOL]      = { RUN_CALL, WRITE_WHOLE, READ_WHOLE, READ_SCALAR },
   [PUDU_OP_STR_PUT_CHARACTER] = { RUN_CALL, WRITE_WHOLE, READ_WHOLE, READ_SCALAR },
   [PUDU_OP_ARRAY_OWN]   = { RUN_EITHER, CHANGE_WHOLE, CHANGE_SCALAR, USE_NONE },
+  [PUDU_OP_ROUND]       = { RUN_CODE, WRITE_FLOAT, READ_FLOAT, USE_NONE },
+  [PUDU_OP_INT_TO_FLOAT] = { RUN_CODE, WRITE_FLOAT, READ_SCALAR, USE_NONE }, [PUDU_OP_BITS_FLOAT] = { RUN_CODE, WRITE_FLOAT, READ_SCALAR, USE_NONE },
+  [PUDU_OP_FLOAT_TO_INT] = { RUN_CODE, WRITE_SCALAR, READ_FLOAT, USE_NONE }, [PUDU_OP_FLOAT_BITS] = { RUN_CODE, WRITE_SCALAR, READ_FLOAT, USE_NONE },
+  [PUDU_OP_MATH]        = { RUN_CALL, WRITE_FLOAT, READ_FLOAT, READ_FLOAT },
 };
 
 /* What a register was seen to hold; more than one keeps it in its slot. */
@@ -249,6 +253,7 @@ static int plan_scan(plan_t *p, const uint64_t *code) {
     if (plan_field(word) >= PLAN_MAX_FIELDS) return 0;
     if (op == PUDU_OP_CHECK_RANGE && regs[1] >= PUDU_RANGE_COUNT) return 0;
     if (op == PUDU_OP_WRAP && regs[2] >= PUDU_RANGE_COUNT) return 0;
+    if (op == PUDU_OP_ROUND && regs[2] >= PUDU_ROUND_COUNT) return 0;
     if (op == PUDU_OP_SHIFT_CHECK && regs[2] > 64U) return 0;
     if (plan_is_branch(op)) {
       if (regs[2] >= PLAN_MAX_CODE) return 0;

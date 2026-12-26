@@ -62,8 +62,6 @@ tags: [moc, module, stdlib]
 - [[Std Text Grapheme Table]] — the generated character tables that [[Std Text Grapheme]] reads, version 16.0.0.
 - [[Std Text Normal]] — the four normal forms, case folding, and comparison of texts by both (#1386).
 - [[Std Text Normal Table]] — the generated normalization and case folding tables that [[Std Text Normal]] reads, version 16.0.0.
-- [[Std Text Normal]] — the four normal forms, case folding, and comparison of texts by both (#1386).
-- [[Std Text Normal Table]] — the generated normalization and case folding tables that [[Std Text Normal]] reads, version 16.0.0.
 
 - [[Std Random]] — deterministic generators and OS-backed secure bytes.
 - [[Std Order]] — equality, ordering, and hashing contracts.
