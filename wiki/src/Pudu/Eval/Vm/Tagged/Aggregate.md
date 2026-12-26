@@ -78,7 +78,8 @@ a freshly built record, tuple or array, which keeps its register. An array is fr
 through to every register that shares the storage. The declaration case of [[Eval Vm Tagged Emit]] enforces the rule.
 
 A write to a borrowed but unpinned array (element set, push, pop, or the set helper)
-first emits `ARRAY_COPY` ([[Eval Vm Tagged Isa]], code 69), which gives the array storage of its own. The write then
+first emits `ARRAY_COPY` ([[Eval Vm Tagged Isa]], code 69), which gives the array storage of its own, or `ARRAY_OWN` (code 90)
+when the register has a guard (#1415, see Guarded copies below). The write then
 stays in the VM. The register stays borrowed, because a branch not taken leaves it shared. A pinned register still
 declines; see [[Eval Vm Tagged State]].
 
@@ -168,7 +169,7 @@ of any other kind is not lowered and falls back.
 
 ## Str.length() (#1360)
 
-`Str.length()` lowers to STR_SCALARS (73), which counts the characters of the text through the arena's count cache. A loop that tests an index against `text.length()` counts the text once. See [[pudu-vm-text]] and [[Eval Vm Tagged Text]].
+`Str.length()` lowers to STR_SCALARS (73), which counts the characters of the text through the arena's count cache. A loop that tests an index against `text.length()` counts the text once. See [[pudu_vm_text]] and [[Eval Vm Tagged Text]].
 
 ## Variant parts
 
@@ -215,3 +216,47 @@ Resolved 2026-12-25.
   and a later write copies first.
 - **Q:** Why copy a shared record on a field write instead of declining? **A:** A decline sends the loop to the evaluator
   for one shared name. The copy costs one pass over the record, and the write then reaches no other name.
+
+## Character code (#1413)
+
+`code()` on a receiver of kind `KindChar` answers the register of the receiver, with the platform signed integer kind.
+No instruction is emitted, because a character's slot holds its code point. See [[Eval Vm Tagged Character]].
+
+## Character code (#1413)
+
+`code()` on a receiver of kind `KindChar` answers the register of the receiver, with the platform signed integer kind.
+No instruction is emitted, because a character's slot holds its code point. The lowering matches the method name
+`code` and no arguments. See [[Eval Vm Tagged Character]] for the reverse direction.
+
+## Guarded copies (#1415)
+
+- A write to a borrowed, unpinned array or record whose register has a guard in `tGuards` emits ARRAY_OWN (90) with the guard
+  as its second operand, in place of ARRAY_COPY. ARRAY_OWN copies only while the guard is zero, and sets it to one after the
+  copy. [[Eval Vm Tagged Isa]] describes the instruction.
+- A write to a borrowed register without a guard emits ARRAY_COPY as before, and `owning` records the register in `tCopied` so
+  that [[Eval Vm Tagged State]] can give it a guard when the loop is lowered again.
+- A write outside a loop has no guard, so it copies at each write, as before.
+
+Resolved 2026-12-26, refs #1415.
+
+- **Q:** Why does a write in a loop copy once and not at each write? **A:** The copy is needed only when the storage is shared
+  since the last copy. The guard in [[Eval Vm Tagged State]] carries that fact from one write to the next. Rejected: a copy at
+  every write.
+- **Q:** Why is a write outside a loop not guarded? **A:** A guard is made only when a loop is lowered again, so a write with
+  no loop around it has nothing to carry a guard across.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Isa]] · [[src/Pudu/Eval/_MOC]]
+
+## Named element reads (#1416)
+
+A read of an element or field that is not passed through to a name keeps its kind for the compiled code. `readInner`
+emits the read through `tNaming` with the kind of the element, so the instruction says whether the value is one scalar
+word or a float. A read that shares storage with its source is not named, since the storage is passed on whole. See
+[[Eval Vm Tagged Isa]] and [[pudu_vm_isa]].
+
+Resolved 2026-12-26, refs #1416.
+
+- **Q:** Why name only the reads that are not passed on? **A:** A passed read shares the source's storage, so the value
+  is the whole slot and no single word stands for it.

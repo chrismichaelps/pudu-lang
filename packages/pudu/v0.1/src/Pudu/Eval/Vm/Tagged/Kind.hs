@@ -7,6 +7,7 @@ module Pudu.Eval.Vm.Tagged.Kind
   , TaggedKind (..)
   , classifyValue
   , comparesByBits
+  , hasPending
   , sameScalar
   , intSpec
   , isCopiedKind
@@ -117,6 +118,17 @@ sumKind owner shape tag kinds = do
 {-| The same sum when it is known not to be the variant `tag`. -}
 without :: Int -> SumShape -> SumShape
 without tag shape = shape{shapeVariants = IntMap.adjust (fmap (map (const KindPending))) tag (shapeVariants shape)}
+
+-- | Whether some part of a kind is still to be shown; a sum's variants are left out, being met one at a time.
+hasPending :: TaggedKind -> Bool
+hasPending kind = case kind of
+  KindPending -> True
+  KindArray element -> hasPending element
+  KindOption held -> hasPending held
+  KindTuple items -> any hasPending items
+  KindRecord _ fields -> any (hasPending . snd) fields
+  KindMap key held -> hasPending key || hasPending held
+  _ -> False
 
 -- | Whether a kind is of, or holds, a value the declared type `owner` names.
 mentions :: Text -> TaggedKind -> Bool

@@ -259,6 +259,10 @@ Compiler, evaluator, and harness test modules.
 - [[Type Check Control Flow Spec]]
 - [[Type Check Discard Spec]]
 - [[Test Eval Compound Assignment]]
+- [[Test Eval Character Loop]] — loops over character codes, `charFromCode`, characters shown as text, and values written after a text agree with the evaluator (#1413, #1414).
+- [[Test Eval Late Kind]]
+- [[Test Eval Shared Array]] — loops that write an array or record another name may hold copy it once per loop, and agree with the evaluator (#1415).
+- [[Test Eval Machine Code]] — loops that run as machine code agree with the evaluator for crowded scalars, shared registers, wide arithmetic, faults and arena room (#1416).
 - [[Type Check Dropped Branch Spec]]
 - [[Type Check Function Generic Spec]]
 - [[Type Check Import Spec]]

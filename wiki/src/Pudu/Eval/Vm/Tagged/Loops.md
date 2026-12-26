@@ -93,6 +93,15 @@ Resolved 2026-12-25.
 
 - **Q:** Why is an element read out of an array marked as held twice? **A:** The element's storage is the array's own. Without the mark, a write to the loop name would change the element inside the array it came from, and the next turn would read that change.
 
+## Left-out parts and the fixed point (#1411)
+
+- `withTurns` clears `tSkipped` before it lowers the loop and restores the caller's value when the loop is done. Each lowering that `nextTurn` asks to repeat is lowered again from the state it gives, even when it left a part out.
+- The loop is refused when the last lowering left a part out and `nextTurn` asks for no further lowering. A lowering that left a part out is therefore never the one that runs.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why not guess the kind from the declared type? **A:** The engine plans from the values a loop finds, and a declared type is not at hand there. The kind a turn fills is the kind the next lowering reads, so the values already give it.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[VM-COVERAGE]] · [[src/Pudu/Eval/_MOC]]
@@ -113,7 +122,8 @@ Each loop turn opens a turn before the loop's head and closes it where the turn 
   lowered again from that state. The shared registers are borrowed for the whole loop, and the filled kinds are known
   from the first instruction. It stops when a lowering changes neither.
 - Sharing: a turn begins with the sharing the turn before it left. The first lowering did not assume that sharing, so the
-  second lowering starts with those registers shared, and each write in the body is planned as a copy.
+  second lowering starts with those registers shared, and each write in the body is planned as a copy, or as a guarded copy when the second lowering gives the register a guard
+  (#1415, see Guards across turns below).
 - Kinds: a name that begins empty, such as an empty array or `None`, is filled later in the body. An instruction before
   the fill reads it with the unfilled kind, so a copy taken on a later turn holds `()`. The second lowering starts with
   the filled kind, so that read is planned for the kind the turn fills in.
@@ -139,3 +149,36 @@ Resolved 2026-12-25.
 An element that `for` reads out of an array is read with `keptItem`, from [[Eval Vm Tagged State]]. An element whose kind
 shares storage is read with KEEP_ITEM, which clears the mark on its slot, and any other element with ARRAY_GET. The
 element register is held twice as described above.
+
+## Guards across turns (#1415)
+
+- The second lowering of a loop starts with a guard for each register that the first lowering copied and that the loop began
+  with (see `nextTurn` in [[Eval Vm Tagged State]]). Each guard is set to zero before the loop's first turn and holds until the
+  loop ends. [[Eval Vm Tagged Aggregate]] emits the guarded write.
+- `withTurns` restores the caller's `tGuards` when the loop is finished, so a guard made for a loop is not seen by the code after
+  it.
+- The repetition stops when a lowering adds no guard, under the same argument as above: each lowering adds a guard for a register
+  of the set the loop began with, or changes nothing.
+
+Resolved 2026-12-26, refs #1415.
+
+- **Q:** Why is the guard made in a second lowering and not in the first? **A:** The copies a turn makes are known only once the
+  body has been lowered, as the sharing is. The next lowering starts with them, so a write in the next turn is planned with the
+  guard from its first instruction. Rejected: a copy at every write.
+- **Q:** Why does the guard end with the loop? **A:** A guard follows the storage of one loop. The code after the loop is planned
+  from the state the loop began with, so it has no guards.
+
+## Copies of an inner loop across turns (#1416)
+
+- `withTurns` ends a loop with `outOfLoop`. The guards of the loop are dropped, and the registers they guarded are copied
+  once for the loop as a whole. A loop around this one sees those registers as copied, so its second lowering guards
+  them itself. The array is then copied once for all turns of the outer loop, not once per inner loop. See
+  [[Eval Vm Tagged State]].
+- The element that `for` reads from an array is named with its element kind through `tNaming`, as in
+  [[Eval Vm Tagged Aggregate]].
+
+Resolved 2026-12-26, refs #1416.
+
+- **Q:** Why does the guard of an inner loop move outward and not end with the inner loop? **A:** The registers stay in
+  `tCopied` after the inner loop ends, so the next lowering of the outer loop gives each of them a guard. Without that the
+  outer loop would copy the array again on every turn of the inner loop.

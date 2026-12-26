@@ -1,0 +1,265 @@
+@since("0.1.6")
+module Std.Text.Normal
+
+import Std.Text.Normal.Table as Table
+
+/// Text in the one spelling its characters agree on.
+///
+/// A letter with an accent may be one character or two, and both read the
+/// same. Text that is compared, searched or used as a key should be in one
+/// form first: `nfc` for text that is kept, `nfkc` for identifiers that should
+/// not differ by width or style, and `folded` where case should not count.
+///
+/// Each form is idempotent, and two texts have the same canonical form exactly
+/// when they are the same characters.
+
+/// The text with marks joined to their letters where one character stands for
+/// both (NFC).
+///
+/// ## Examples
+///
+/// ```
+/// Normal.nfc("e\u{301}") == "\u{e9}"  // true
+/// ```
+export fn nfc(text: Str) -> Str {
+  if isBelow(text, FIRST_MARK) { text } else { written(&joined(&apart(text, &CANONICAL))) }
+}
+
+/// The text with every character taken apart into a letter and its marks, the
+/// marks in canonical order (NFD).
+///
+/// ## Examples
+///
+/// ```
+/// Normal.nfd("\u{e9}") == "e\u{301}"  // true
+/// ```
+export fn nfd(text: Str) -> Str {
+  if isAscii(text) { text } else { written(&apart(text, &CANONICAL)) }
+}
+
+/// As `nfc`, with characters that differ only in width, style or position
+/// replaced by the plain ones (NFKC). What told them apart is lost.
+///
+/// ## Examples
+///
+/// ```
+/// Normal.nfkc("\u{ff21}\u{fb01}")  // "Afi"
+/// ```
+export fn nfkc(text: Str) -> Str {
+  if isAscii(text) { text } else { written(&joined(&apart(text, &COMPATIBLE))) }
+}
+
+/// As `nfd`, with the replacements of `nfkc` (NFKD).
+export fn nfkd(text: Str) -> Str {
+  if isAscii(text) { text } else { written(&apart(text, &COMPATIBLE)) }
+}
+
+/// The text with every difference of case removed, for comparing and not for
+/// showing: a letter may become two, and the answer is not lower case in every
+/// script.
+///
+/// ## Examples
+///
+/// ```
+/// Normal.folded("Stra\u{df}e")  // "strasse"
+/// ```
+export fn folded(text: Str) -> Str {
+  if isAscii(text) { text.toLower() } else { written(&spelled(&codesOf(text), &FOLDS)) }
+}
+
+/// Whether two texts are the same when neither case nor the spelling of a
+/// character counts.
+///
+/// ## Examples
+///
+/// ```
+/// Normal.sameFolded("STRASSE", "stra\u{df}e")   // true
+/// Normal.sameFolded("\u{c9}", "e\u{301}")       // true
+/// ```
+export fn sameFolded(left: Str, right: Str) -> Bool {
+  left == right || nfd(folded(nfd(left))) == nfd(folded(nfd(right)))
+}
+
+/// Lists of numbers by character. `blocks` says which block 128 characters
+/// share, `places` where the list of each character of a block stands, and
+/// `lists` holds every list after its length.
+type Lists = { blocks: Bytes, places: Bytes, lists: Bytes }
+
+const CANONICAL: Lists = Lists {
+  blocks: Table.CANONICAL_BLOCKS, places: Table.CANONICAL_PLACES, lists: Table.CANONICAL_LISTS
+}
+const COMPATIBLE: Lists = Lists {
+  blocks: Table.COMPATIBLE_BLOCKS, places: Table.COMPATIBLE_PLACES, lists: Table.COMPATIBLE_LISTS
+}
+const FOLDS: Lists = Lists{blocks: Table.FOLDS_BLOCKS, places: Table.FOLDS_PLACES, lists: Table.FOLDS_LISTS}
+const ORDERS: Lists = Lists{blocks: Table.ORDERS_BLOCKS, places: Table.ORDERS_PLACES, lists: Table.ORDERS_LISTS}
+const PAIRS: Lists = Lists{blocks: Table.PAIRS_BLOCKS, places: Table.PAIRS_PLACES, lists: Table.PAIRS_LISTS}
+
+/// How the tables are written: digits of base 40 from `0` on.
+const BASE: Int = 40
+const FIRST_DIGIT: Int = 48
+const BLOCK_SIZE: Int = 128
+const LISTED: Int = 196608
+
+/// Syllables of the Hangul script are made of a lead, a vowel and a tail by
+/// position, so no table lists them.
+const LEAD: Int = 4352
+const VOWEL: Int = 4449
+const TAIL: Int = 4519
+const SYLLABLE: Int = 44032
+const LEADS: Int = 19
+const VOWELS: Int = 21
+const TAILS: Int = 28
+const SYLLABLES: Int = 11172
+
+/// No character before this one is a mark, and each is the joined form.
+const FIRST_MARK: Int = 768
+
+fn isBelow(text: Str, limit: Int) -> Bool {
+  if isAscii(text) { return true }
+  for code in codesOf(text) {
+    if code >= limit { return false }
+  }
+  true
+}
+
+fn isAscii(text: Str) -> Bool { text.toBytes().length() == text.length() }
+
+fn digit(source: &Bytes, at: Int) -> Int {
+  if let Some(held) = source.at(at) {
+    if let Some(value) = convertInteger[Int](held) { return value - FIRST_DIGIT }
+  }
+  0
+}
+
+/// Where the list of a character stands; at 0 stands an empty one.
+fn placeOf(code: Int, blocks: &Bytes, places: &Bytes) -> Int {
+  if code >= LISTED { return 0 }
+  let block = code / BLOCK_SIZE * 2
+  let at = ((digit(blocks, block) * BASE + digit(blocks, block + 1)) * BLOCK_SIZE + code % BLOCK_SIZE) * 3
+  (digit(places, at) * BASE + digit(places, at + 1)) * BASE + digit(places, at + 2)
+}
+
+fn numberAt(lists: &Bytes, place: Int) -> Int {
+  let at = place * 4
+  ((digit(lists, at) * BASE + digit(lists, at + 1)) * BASE + digit(lists, at + 2)) * BASE + digit(lists, at + 3)
+}
+
+fn codesOf(text: Str) -> Array[Int] { text.chars().map(|c| c.code()) }
+
+fn written(codes: &Array[Int]) -> Str {
+  var out = ""
+  for code in codes {
+    if let Some(letter) = charFromCode(code) { out = out + display(letter) }
+  }
+  out
+}
+
+/// Every character replaced by its spelling, where it has one.
+fn spelled(codes: &Array[Int], table: &Lists) -> Array[Int] {
+  let blocks = table.blocks
+  let places = table.places
+  let lists = table.lists
+  var out: Array[Int] = []
+  for code in codes {
+    let place = placeOf(code, &blocks, &places)
+    if place == 0 { out = out.push(code) } else {
+      for i in 1..=numberAt(&lists, place) { out = out.push(numberAt(&lists, place + i)) }
+    }
+  }
+  out
+}
+
+/// Every syllable replaced by its lead, vowel and tail.
+fn lettered(codes: &Array[Int]) -> Array[Int] {
+  var out: Array[Int] = []
+  for code in codes {
+    let place = code - SYLLABLE
+    if place < 0 || place >= SYLLABLES { out = out.push(code) } else {
+      out = out.push(LEAD + place / (VOWELS * TAILS))
+      out = out.push(VOWEL + place % (VOWELS * TAILS) / TAILS)
+      if place % TAILS > 0 { out = out.push(TAIL + place % TAILS) }
+    }
+  }
+  out
+}
+
+/// The text taken apart, each run of marks in the order of their classes and
+/// marks of one class in the order they came.
+fn apart(text: Str, table: &Lists) -> Array[Int] {
+  var out = spelled(&lettered(&codesOf(text)), table)
+  var classes = classesOf(&out)
+  for i in 1..out.length() {
+    let code = out[i]
+    let class = classes[i]
+    var at = i
+    while class > 0 && at > 0 && classes[at - 1] > class {
+      out[at] = out[at - 1]
+      classes[at] = classes[at - 1]
+      at = at - 1
+    }
+    out[at] = code
+    classes[at] = class
+  }
+  out
+}
+
+/// The combining class of each character, 0 for one that is no mark.
+fn classesOf(codes: &Array[Int]) -> Array[Int] {
+  let blocks = ORDERS.blocks
+  let places = ORDERS.places
+  let lists = ORDERS.lists
+  var out: Array[Int] = []
+  for code in codes {
+    let place = placeOf(code, &blocks, &places)
+    out = out.push(if place == 0 { 0 } else { numberAt(&lists, place + 1) })
+  }
+  out
+}
+
+/// Each mark joined to the letter before it where one character stands for
+/// both and no mark of the same or a later class stands between them.
+fn joined(codes: &Array[Int]) -> Array[Int] {
+  let classes = classesOf(codes)
+  let blocks = PAIRS.blocks
+  let places = PAIRS.places
+  let lists = PAIRS.lists
+  var out: Array[Int] = []
+  var letter = -1
+  var before = 0
+  for i in 0..codes.length() {
+    let code = codes[i]
+    let class = classes[i]
+    let reaches = letter >= 0 && (letter == out.length() - 1 || before < class)
+    let one = if reaches { composed(out[letter], code, &blocks, &places, &lists) } else { -1 }
+    if one >= 0 { out[letter] = one } else {
+      if class == 0 { letter = out.length() }
+      before = class
+      out = out.push(code)
+    }
+  }
+  out
+}
+
+/// The character two make, or -1.
+fn composed(left: Int, right: Int, blocks: &Bytes, places: &Bytes, lists: &Bytes) -> Int {
+  if left >= LEAD && left < LEAD + LEADS && right >= VOWEL && right < VOWEL + VOWELS {
+    return SYLLABLE + ((left - LEAD) * VOWELS + right - VOWEL) * TAILS
+  }
+  let syllable = left - SYLLABLE
+  if syllable >= 0 && syllable < SYLLABLES && syllable % TAILS == 0 && right > TAIL && right < TAIL + TAILS {
+    return left + right - TAIL
+  }
+  let place = placeOf(left, blocks, places)
+  let size = if place == 0 { 0 } else { numberAt(lists, place) }
+  var one = -1
+  var i = 1
+  while i < size {
+    if numberAt(lists, place + i) == right {
+      one = numberAt(lists, place + i + 1)
+      break
+    }
+    i = i + 2
+  }
+  one
+}

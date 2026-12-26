@@ -211,7 +211,7 @@ blockReason (Located _ block) =
 expressionReason :: Located Expression -> Maybe Text
 expressionReason (Located _ expression) = case expression of
   CallExpression (Located _ (NameExpression (name :| []))) arguments
-    | name /= "Some" -> firstOf arguments `orElse` Just ("call to " <> name)
+    | name `notElem` ["Some", "charFromCode"] -> firstOf arguments `orElse` Just ("call to " <> name)
     | otherwise -> firstOf arguments
   CallExpression (Located _ (MemberExpression target (Located _ method))) arguments ->
     case firstOf (target : arguments) of
@@ -254,7 +254,7 @@ expressionReason (Located _ expression) = case expression of
   _ -> Nothing
  where
   firstOf = listToMaybe . mapMaybe expressionReason
-  loweredMethods = ["length", "isEmpty", "at", "first", "last", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt"] :: [Text]
+  loweredMethods = ["length", "isEmpty", "at", "first", "last", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set", "toInt", "code"] :: [Text]
 
 orElse :: Maybe a -> Maybe a -> Maybe a
 orElse first second = maybe second Just first

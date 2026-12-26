@@ -29,7 +29,7 @@ Repository automation scripts: packaging, release, lifecycle, and checks.
 ### app-layers
 
 - [[Application Layer Model]]
-- [[Unicode Tables]] — writes, checks and cases of the character tables of [[Std Text Grapheme]], from a directory of Unicode data.
+- [[Unicode Tables]] — writes, checks and cases of the character tables of [[Std Text Grapheme]] and [[Std Text Normal]], and the programs of their published cases, from a directory of Unicode data.
 
 ## Referenced by
 

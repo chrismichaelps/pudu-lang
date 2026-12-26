@@ -16,6 +16,7 @@ module Pudu.Eval.Vm.Tagged.State
   , TaggedRegion (..)
   , borrow
   , finishRegion
+  , skipPart
   , holdAcross
   , initTState
   , isOwned
@@ -27,6 +28,7 @@ module Pudu.Eval.Vm.Tagged.State
   , lend
   , markWrite
   , nextTurn
+  , outOfLoop
   , pin
   , refine
   , relying
@@ -35,6 +37,8 @@ module Pudu.Eval.Vm.Tagged.State
   , tChecked
   , tConst
   , tEmit
+  , tHalt
+  , tNaming
   , tPatchAll
   , tPatchJump
   , tReplace
@@ -47,6 +51,7 @@ import qualified Data.ByteString.Internal as ByteString
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -58,8 +63,8 @@ import Pudu.Diagnostic (Call)
 import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Value (Value)
-import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov, opArrayGet, opGetField, opKeepField, opKeepItem, withoutOwning)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sharesStorage)
+import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, namedFloat, namedScalar, naming, opHalt, opJmp, opMov, opArrayGet, opGetField, opKeepField, opKeepItem, withoutOwning)
+import Pudu.Eval.Vm.Tagged.Kind (hasPending, TaggedKind (..), isCopiedKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Frontend.Syntax.Located (Located)
 import Pudu.Frontend.Syntax.Tree (Block, Expression)
@@ -112,12 +117,19 @@ data TState = TState
   , tBorrowed :: !(Set Word16)
   , tShared :: !(Set Word16)
   , tPinned :: !(Set Word16)
+  , tGuards :: !(Map Word16 (Word16, Word16))
+  -- ^ For a register that may be shared, the one that is not zero while it has
+  -- storage of its own, and one that holds zero.
+  , tCopied :: !(Set Word16)
+  -- ^ Registers copied before a write for want of a guard.
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
   , tInlined :: ![Inlined]
   , tScoped :: !Bool
   -- ^ Whether the body being lowered has a declaring scope, whose scalars no loop changes.
   , tSelf :: !(Maybe SelfCall)
   , tCallSites :: ![CallSite]
+  , tSkipped :: !Bool
+  -- ^ Whether a part was left out because what it reads has a pending kind.
   }
 
 {-| A called name a plan lowered in place: the span of the body it found, and
@@ -205,11 +217,14 @@ initTState outer baseRegs =
     , tBorrowed = Set.empty
     , tShared = Set.empty
     , tPinned = Set.empty
+    , tGuards = Map.empty
+    , tCopied = Set.empty
     , tChecks = Map.empty
     , tInlined = []
     , tScoped = False
     , tSelf = Nothing
     , tCallSites = []
+    , tSkipped = False
     }
 
 registerLimit :: Int
@@ -245,6 +260,19 @@ tEmit mSp op dst s1 s2 st =
   let pc = tPc st
       spans = maybe (tSpans st) (\s -> Map.insert pc (s, tWithin st) (tSpans st)) mSp
    in st{tRevCode = encodeInsn op dst s1 s2 : tRevCode st, tPc = pc + 1, tSpans = spans}
+
+-- | Has the instruction just emitted say that it reads a value of this kind.
+tNaming :: TaggedKind -> TState -> TState
+tNaming kind st = case (tRevCode st, kind) of
+  (word : before, KindFloat) -> st{tRevCode = naming namedFloat word : before}
+  (word : before, _) | isWord -> st{tRevCode = naming namedScalar word : before}
+  _ -> st
+ where
+  isWord = case kind of
+    KindInt _ -> True
+    KindBool -> True
+    KindChar -> True
+    _ -> False
 
 -- | An instruction whose fault reports `kind` and `operation`.
 tChecked :: Span -> IntegerKind -> CheckedOperation -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState
@@ -287,6 +315,14 @@ withLoopScope st body = do
 kindOf :: TState -> (Int, TaggedKind) -> TaggedKind
 kindOf st (pos, kind) = Map.findWithDefault kind (fromIntegral pos) (tRefined st)
 
+{-| Goes on without a part that could not be lowered while some name holds a
+    pending kind: what follows may show the kind, and the loop is then lowered
+    again with it. A lowering that left a part out is never the one that runs. -}
+skipPart :: Layout -> TState -> Maybe TState
+skipPart layout st
+  | any (hasPending . kindOf st) (Map.elems layout) = Just st{tSkipped = True}
+  | otherwise = Nothing
+
 refine :: Word16 -> TaggedKind -> TState -> TState
 refine reg kind st = st{tRefined = Map.insert reg kind (tRefined st)}
 
@@ -297,7 +333,27 @@ markWrite reg st
 
 -- | Registers sharing storage with another name from here on.
 borrow :: [Word16] -> TState -> TState
-borrow regs st = lend regs st{tShared = foldr Set.insert (tShared st) regs}
+borrow regs st = foldl unguard (lend regs st{tShared = foldr Set.insert (tShared st) regs}) regs
+ where
+  unguard cur reg = maybe cur (`unset` cur) (Map.lookup reg (tGuards cur))
+  unset (guard, rZero) = tEmit Nothing opMov guard rZero 0
+
+{-| A guard for a register the loop begun in this state writes while it may be
+    shared: it says no copy was made yet, and holds until the loop ends. -}
+guardFor :: TState -> Word16 -> TState
+guardFor st reg = fromMaybe st $ do
+  (guard, st1) <- tAlloc st
+  (rZero, st2) <- tConst (CInt 0) st1
+  pure (tEmit Nothing opMov guard rZero 0 st2){tGuards = Map.insert reg (guard, rZero) (tGuards st2)}
+
+{-| The state after a loop begun in `before`. Its guards end with it, and the
+    registers they were for count as copied, so a loop around it guards them
+    itself and the copy is made once for all its turns. -}
+outOfLoop :: TState -> TState -> TState
+outOfLoop before ended = ended
+  { tGuards = tGuards before
+  , tCopied = Set.union (tCopied ended) (Map.keysSet (Map.difference (tGuards ended) (tGuards before)))
+  }
 
 -- | An emitted value that something else holds too, from here on.
 heldTwice :: Emitted -> Emitted
@@ -314,14 +370,16 @@ lend regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
 
 {-| The state a loop's next turn begins in, when it is not the one its body was
     lowered from: `ended` left a register shared that `start` had as owned, or
-    filled a pending part of a kind. `Nothing` when a turn leaves both as it
+    filled a pending part of a kind, or copied a register at every write that
+    a guard would have copied once. `Nothing` when a turn leaves both as it
     found them, so one lowering is right for every turn. -}
 nextTurn :: Layout -> TState -> TState -> Maybe TState
 nextTurn layout start ended
-  | null late && Map.null filled = Nothing
-  | otherwise = Just (borrow late start{tRefined = Map.union filled (tRefined start)})
+  | null late && Map.null filled && Map.size (tGuards guarded) == Map.size (tGuards start) = Nothing
+  | otherwise = Just (borrow late guarded{tRefined = Map.union filled (tRefined start)})
  where
   outlives reg = fromIntegral reg < tNextReg start
+  guarded = foldl guardFor start (filter outlives (Set.toList (Set.difference (tCopied ended) (Map.keysSet (tGuards start)))))
   late = filter outlives (Set.toList (Set.difference (tShared ended) (tBorrowed start)))
   filled = Map.filterWithKey (\reg kind -> outlives reg && Map.lookup reg known /= Just kind) (tRefined ended)
   known = Map.union (tRefined start) (Map.fromList [(fromIntegral pos, kind) | (pos, kind) <- Map.elems layout])
@@ -342,9 +400,14 @@ isPinned reg st = Set.member reg (tPinned st)
 laidOut :: Int -> [Word64] -> ByteString
 laidOut count code = ByteString.unsafeCreate (count * sizeOf (0 :: Word64)) $ \target -> pokeArray (castPtr target) code
 
+{-| Ends a region's code with the registers read when it is done: those before
+    `readBack`, and one more. Compiled code writes no other register back. -}
+tHalt :: Int -> Word16 -> TState -> TState
+tHalt readBack more = tEmit Nothing opHalt (fromIntegral readBack) more 0
+
 finishRegion :: Span -> Layout -> TState -> Maybe TaggedRegion
 finishRegion sp layout st
-  | tPc st >= 65535 = Nothing
+  | tPc st >= 65535 || tSkipped st = Nothing
   | otherwise =
       let written =
             [ (pos, nm, kindOf st (pos, k))

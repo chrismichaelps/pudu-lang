@@ -9,6 +9,40 @@ tags: [changelog]
 
 - A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
 
+## Unreleased — Every loop instruction runs from machine code (#1416)
+
+- A loop of tagged values runs each instruction as machine code, or as one call into the interpreter's step for that instruction, instead of refusing the whole region when it holds one instruction without code. Scalars that the loop uses most stand in hardware registers, sixteen integers and sixteen floats, weighted by loop depth. The generator is split into [[pudu_vm_a64]], [[pudu_vm_plan]], [[pudu_vm_jit_slots]] and [[pudu_vm_jit_tagged]], with [[pudu_vm_jit]] keeping the buffer, the cache and the untagged generator. A region with CALL, TAILCALL or RET is still refused and runs in the engine. refs #1416
+- A region that names a field 2047 or later is left to the engine, because a load reaches a slot through a 12-bit offset. A property in [[Test Eval Machine Code]] checks records of 2045 to 2500 fields. See [[pudu_vm_plan]]. refs #1416
+- Fixed: the former generator kept per-register use weights in arrays of 64 entries and wrote them for every register number, so a loop with more than 64 registers wrote past its array. The planner's tables are sized to 1024 registers. refs #1416
+- A scalar or float read from an aggregate names its kind in the instruction, and a `HALT` names the registers it reads back. A guard of an inner loop is handed to the loop around it, so an array is copied once for all its turns. See [[pudu_vm_core]], [[pudu_vm_isa]], [[Eval Vm Tagged Isa]], [[Eval Vm Tagged State]], [[Eval Vm Tagged Loops]] and [[Eval Vm Tagged Aggregate]]. refs #1416
+- Measured over 120 algorithms against 0.1.5: total time 1,443 ms to 297 ms, a geometric mean 1.67 times faster. A few sub-millisecond algorithms are slower. A new spec, [[Test Eval Machine Code]], compares loops that run as machine code with the evaluator. refs #1416
+
+## Unreleased — An array another name holds is copied once for each loop (#1415)
+
+- An array or record that another name may hold is copied before it is written in place. Inside a loop that needs it, the copy is made once: a guard register says whether the copy was made and nothing has shared the storage since. The write is ARRAY_OWN (90), which copies only while the guard is zero and then sets it; each sharing (`borrow`) sets the guard back to zero. The guard is made when the loop is lowered again, and holds until the loop ends. Outside a loop a write copies as before. See [[Eval Vm Tagged Loops]], [[Eval Vm Tagged State]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Isa]], [[pudu-vm-core]] and [[pudu-vm-isa]]. refs #1415
+- The opcode count is 91. A new spec, [[Test Eval Shared Array]], compares loops that write a shared array or record with the evaluator. refs #1415
+
+## Unreleased — Text joined to a shown value is written in place (#1414)
+
+- `text + display(x)` and a hole in an interpolated text write the shown value straight after the text, by one STR_PUT instruction for each form (signed, unsigned, Bool and character). A right side that is itself a join is written part by part. The text on the left grows where memory ends and is copied only when it does not. Joining to an empty text answers the other text without a copy in STR_CONCAT. See [[Eval Vm Tagged Text]], [[Eval Vm Tagged Isa]] and [[pudu-vm-text]]. refs #1414
+- A new group in [[Test Eval Character Loop]] checks that values written after a text keep every other text the program holds. refs #1414
+
+## Unreleased — Std.Text.Normal puts text in normal forms and compares it without case (#1386)
+
+- A new module, [[Std Text Normal]], gives `nfc`, `nfd`, `nfkc` and `nfkd` forms of a text, `folded` for case folding, and `sameFolded` to compare two texts by both. Its tables are in [[Std Text Normal Table]], written by [[Unicode Tables]] from the Unicode database, and Hangul syllables are computed. refs #1386
+- [[Uses Normal]] checks the laws and the stated answers, and [[Uses Normal Cases]] checks the published cases except the part that lists characters one by one. Both answer 0. refs #1386
+
+## Unreleased — Loops over characters run on the register engine (#1413)
+
+- `code()` on a character and `charFromCode(value)` run on the register engine in loops. A character's slot holds its code point, so `code()` is the slot itself, and `charFromCode` tests the two ranges of characters and answers `Some` or `None`. See [[Eval Vm Tagged Character]] and [[Eval Vm Tagged Aggregate]]. refs #1413
+- `display` of a character writes its UTF-8 through STR_OF in the character form. A `show(c)` written out for a character stays with the evaluator. A character in an interpolated hole is a `display` and is lowered. See [[Eval Vm Tagged Text]] and [[pudu-vm-text]]. refs #1413
+- A new spec, [[Test Eval Character Loop]], compares these loops with the evaluator. refs #1413
+
+## Unreleased — Loops that read back an array begun empty run on the register engine (#1411)
+
+- Loops that read back an array begun empty run on the register engine (#1411). While a loop is planned, the element kind is pending. A part that cannot be lowered while a name holds a pending kind is left out: the rest of the block after such a statement, one branch of a value `if` or `match`, or the right side of `&&` or `||` goes on. The loop is lowered again once a later part shows the kind, and a lowering that left a part out is never accepted. See [[Eval Vm Tagged Loops]] and [[Eval Vm Tagged State]]. refs #1411
+- A new spec, [[Test Eval Late Kind]], compares such loops with the evaluator, including reads of an array still empty, which fail as the evaluator does. refs #1411
+
 ## Unreleased — Parts of a value are read by name (#1408)
 
 - `pair.first` and `pair.second` read the parts of a tuple, for any tuple long enough. A part is not a place, so assigning to it is `E3077`, and a missing part is `E3005`. The names are one table, [[Pudu Tuple Part]], read by the checker, the evaluator, the loop engine, the native lowering and completion. See [[Type Check Rule]] and [[Eval Operator Access]]. refs #1408

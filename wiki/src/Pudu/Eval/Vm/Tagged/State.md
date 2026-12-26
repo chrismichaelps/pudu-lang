@@ -217,3 +217,62 @@ Resolved 2026-12-25.
 - `relying` records an inlined name, or a name held for a constant, once per plan. It is idempotent: a name read in
   several places is one entry in `tInlined`, so a kept plan checks each name once when it is reused. The `Inlined` and
   `Reached` types derive equality for this.
+
+## Skipped parts (#1411)
+
+- `tSkipped :: Bool` records that a part was left out while some name held a pending kind. `initTState` sets it to `False`.
+- `skipPart layout st` returns the state with `tSkipped` set when some name in the layout holds a kind that `hasPending` in [[Eval Vm Tagged Kind]] reports. Otherwise it returns `Nothing`, so a part that fails for another reason still refuses the plan.
+- `finishRegion` refuses a state with `tSkipped` set, as it refuses one that reaches the program limit. A region with a left-out part is never written.
+- [[Eval Vm Tagged Loops]] clears the flag before each lowering of a loop and restores the caller's value after it. [[Eval Vm Tagged Emit]] and [[Eval Vm Tagged Branch]] call `skipPart` where a part is left out.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why refuse a region that has a left-out part instead of emitting the rest? **A:** A left-out part has no instructions. A program run with the gap would skip work the evaluator does, so the plan is valid only when a later lowering fills the gap and no part remains out.
+
+## Write guards (#1415)
+
+- `tGuards` maps a register to a pair of registers: a guard, which is nonzero while the register has storage of its own, and
+  a register that holds zero. `tCopied` holds the registers that `owning` copied with ARRAY_COPY because no guard was present.
+- `guardFor st reg` allocates the pair, emits a MOV that sets the guard to zero into the instructions of `st`, and records the
+  pair in `tGuards`. When no register is free it returns `st` unchanged, and the register keeps the plain copy at each write.
+- `borrow` emits a MOV of the zero register into the guard of each register it shares, so the next write copies again. `lend`
+  does not change guards. `pin` and the aggregate arguments of an inlined body use `lend`, so they leave guards as they are.
+- `nextTurn` also guards each register in `tCopied` that `ended` copied, that `start` has no guard for, and that outlives the
+  loop. The state it returns is `start` with these guards, and the loop is lowered again from it. `nextTurn` returns `Nothing`
+  only when no register is borrowed late, no kind is filled, and no guard is added.
+- `tCopied` is not restored when a loop ends. [[Eval Vm Tagged Loops]] restores `tGuards` and `tSkipped` only.
+
+Resolved 2026-12-26, refs #1415.
+
+- **Q:** Why a guard rather than a copy at every write? **A:** A copy at every write repeats the copy on each turn, although
+  nothing has shared the storage since the last one. The guard records that a copy was made and that nothing has shared the
+  storage since, so a loop copies once, and a later write copies again only after a sharing. Rejected: a copy at every write.
+- **Q:** Why keep the guard in a register and not mark the value itself? **A:** A plain move copies a mark with the value, so a
+  register that receives the value would claim storage of its own while it may share storage with a name still borrowed.
+  Rejected: marking the value itself, because a plain move would copy the mark.
+- **Q:** Why is the guard set to zero in the state the loop is lowered from? **A:** The zero must hold before the first write
+  of the loop. The MOV is emitted into the instructions that precede the body, so every turn starts with the guard at zero,
+  until a sharing resets it.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Isa]] · [[src/Pudu/Eval/_MOC]]
+
+## Named reads, halt and loop exits (#1416)
+
+- `tNaming kind` applies to the last instruction in the code only. A float kind sets the named float bits, an integer,
+  Bool or character kind sets the named scalar bits, and any other kind changes nothing. See [[Eval Vm Tagged Isa]].
+- `tHalt readBack more` emits HALT with `dst` set to `readBack` and `src1` set to `more`. The encoding and its meaning
+  are in [[pudu_vm_isa]]. A region that returns a value names the registers below `max (Map.size layout) (value + 1)`
+  and the register that records whether the region returned. A region that does not return names the registers below
+  `max 1 (Map.size layout)`, and `src1` is 0.
+- `outOfLoop before ended` is the state after a loop begun in `before`. Its guards are the guards of `before`, so a guard
+  made inside the loop ends with it. The registers those guards were for join `tCopied`, so the loop around this one
+  guards them itself. [[Eval Vm Tagged Loops]] calls it when a loop ends.
+
+Resolved 2026-12-26, refs #1416.
+
+- **Q:** Why must a halt name the registers it reads back? **A:** A region's result is the registers the caller reads. The
+  compiled code stores only those words at the end, so the halt names them and nothing else is written back.
+- **Q:** Why do the guards of an inner loop pass to the loop around it? **A:** The inner loop's copy is made once for its
+  turns. Passing the registers to the outer loop lets it copy once for all of its turns, instead of once per inner loop.

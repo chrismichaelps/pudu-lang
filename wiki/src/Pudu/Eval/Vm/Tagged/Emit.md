@@ -122,6 +122,20 @@ Resolved 2026-12-25, refs #1358.
 
 A call to `display` or `show` whose argument is a value of the tagged engine is passed to `emitShown` in [[Eval Vm Tagged Text]]. Any other call stays with the evaluator, as before.
 
+A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
+[[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
+in an inlined body is not inlined; it gets `Nothing` and falls back.
+
+A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
+[[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
+in an inlined body is not inlined; it gets `Nothing` and falls back.
+
+## Joins to text (#1414)
+
+A `+` whose left operand is a text is passed to `emitTextAfter` in [[Eval Vm Tagged Text]] before the general binary arm.
+The right operand is written after the left text, so a shown value is one STR_PUT instruction and a right-side join is
+written part by part. Any other `+` keeps the general arm.
+
 ## Variant parts
 
 - `value?` lowers through `emitTry` in [[Eval Vm Tagged Branch]], and a `let` with a pattern lowers through `emitLetPattern`. If either does not lower, the block is refused.
@@ -149,3 +163,13 @@ returns `Nothing`, and the statement falls back as any other construct does.
 - `?` on an `Option` or a `Result` is lowered by [[Eval Vm Tagged Branch]] through the same answer register. See
   [[Eval Vm Tagged]].
 
+
+## Left-out parts (#1411)
+
+- `emitBlock` reads each statement through `one`. A statement that does not lower is left out through `skipPart` from [[Eval Vm Tagged State]], and the block goes on with the state the statement began in. The block's result expression is left out in the same way.
+- The right side of `&&` or `||` that does not lower is left out. The value of the expression is then the left operand's register, with kind `KindBool`.
+- A statement left out has no instructions. The state records that it was left out, so the region is refused unless a later lowering fills the gap.
+
+Resolved 2026-12-25, refs #1411.
+
+- **Q:** Why does a left-out statement let the block go on rather than stop it? **A:** What follows the statement may read the kind it would have made. A later statement that shows the kind lets the loop be lowered again with it, so the rest of the block is planned now and checked on the next lowering.

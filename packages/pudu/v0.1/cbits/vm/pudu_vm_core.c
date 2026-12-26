@@ -53,7 +53,8 @@ extern int32_t pudu_vm_jit_exec_tagged(
     void * restrict vals,
     int64_t limit,
     const int32_t * running,
-    int32_t * restrict fault_pc);
+    int32_t * restrict fault_pc,
+    void * restrict arena);
 
 int32_t pudu_vm_exec_interp(
     const uint64_t * restrict code,
@@ -417,6 +418,27 @@ static inline pudu_vm_fault_t pudu_val_inner(pudu_arena_t *arena, int use, pudu_
   return PUDU_VM_OK;
 }
 
+/* Adds an item after an array's last: in place while the arena's array has
+   room, which one of length n >= 8 has up to the next power of two. */
+static inline pudu_vm_fault_t pudu_val_push(pudu_arena_t *arena, pudu_val_t *arr, const pudu_val_t *item) {
+  if (PUDU_UNLIKELY(arr->kind != PUDU_VAL_ARRAY)) return PUDU_VM_BAD_OP;
+  uint32_t n = arr->len;
+  pudu_val_t added = *item;
+  const uint8_t *held = (const uint8_t *)arr->as.items;
+  int in_arena = held != NULL && held >= arena->base && held < arena->base + arena->cap;
+  if (!in_arena || n < 8U || (n & (n - 1U)) == 0U) {
+    uint32_t new_cap = (n < 8U) ? 8U : (n * 2U);
+    if (PUDU_UNLIKELY(new_cap <= n)) return PUDU_VM_OOM;
+    pudu_val_t *room = (pudu_val_t *)pudu_arena_alloc(arena, (size_t)new_cap * sizeof(pudu_val_t));
+    if (PUDU_UNLIKELY(!room)) return PUDU_VM_OOM;
+    if (n > 0U && held != NULL) memcpy(room, held, (size_t)n * sizeof(pudu_val_t));
+    arr->as.items = room;
+  }
+  arr->as.items[n] = added;
+  arr->len = n + 1U;
+  return PUDU_VM_OK;
+}
+
 /* Fixed-width integer and map instructions (51..66), shared by both
    dispatch forms of the tagged engine. */
 static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict fr, pudu_arena_t *arena) {
@@ -500,22 +522,28 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
     case PUDU_OP_STR_CONCAT: {
       pudu_val_t left = fr[s1], right = fr[s2];
       if (PUDU_UNLIKELY(left.kind != PUDU_VAL_STR || right.kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
-      uint64_t total = (uint64_t)left.len + (uint64_t)right.len;
-      if (PUDU_UNLIKELY(total > UINT32_MAX)) return PUDU_VM_OOM;
-      if (left.len > 0U && pudu_arena_extend(arena, left.as.bytes + left.len, right.as.bytes, right.len)) {
-        fr[dst] = pudu_val_str(left.as.bytes, (uint32_t)total);
-        return PUDU_VM_OK;
-      }
-      uint8_t *joined = pudu_arena_bytes(arena, (size_t)total);
-      if (PUDU_UNLIKELY(!joined)) return PUDU_VM_OOM;
-      if (left.len > 0U) memcpy(joined, left.as.bytes, left.len);
-      if (right.len > 0U) memcpy(joined + left.len, right.as.bytes, right.len);
-      fr[dst] = pudu_val_str(joined, (uint32_t)total);
-      return PUDU_VM_OK;
+      if (left.len == 0U) { fr[dst] = right; return PUDU_VM_OK; }
+      return pudu_val_append(arena, left, right.as.bytes, right.len, &fr[dst]);
+    }
+    case PUDU_OP_STR_PUT_SIGNED:
+    case PUDU_OP_STR_PUT_UNSIGNED:
+    case PUDU_OP_STR_PUT_BOOL:
+    case PUDU_OP_STR_PUT_CHARACTER: {
+      uint8_t text[PUDU_INT_TEXT_MAX];
+      if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
+      size_t at = pudu_scalar_text(text, fr[s2].as.i, (uint32_t)PUDU_DECODE_OP(insn) - PUDU_OP_STR_PUT_SIGNED);
+      return pudu_val_append(arena, fr[s1], text + at, (uint32_t)(sizeof text - at), &fr[dst]);
     }
     case PUDU_OP_ARRAY_COPY:
       if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY && fr[dst].kind != PUDU_VAL_RECORD)) return PUDU_VM_BAD_OP;
       return pudu_val_separate(arena, &fr[dst]);
+    case PUDU_OP_ARRAY_OWN: {
+      if (fr[s1].as.i != 0) return PUDU_VM_OK;
+      if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY && fr[dst].kind != PUDU_VAL_RECORD)) return PUDU_VM_BAD_OP;
+      pudu_vm_fault_t st = pudu_val_separate(arena, &fr[dst]);
+      if (st == PUDU_VM_OK) fr[s1] = pudu_val_int(1);
+      return st;
+    }
     case PUDU_OP_VIEW_ITEM:
     case PUDU_OP_KEEP_ITEM:
     case PUDU_OP_OWN_ITEM: {
@@ -564,6 +592,16 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
   }
 }
 
+/* One instruction of a region that runs as machine code, on its slots. */
+int32_t pudu_vm_tagged_step(uint64_t insn, pudu_val_t *fr, pudu_arena_t *arena) {
+  uint16_t dst = PUDU_DECODE_DST(insn), s1 = PUDU_DECODE_SRC1(insn), s2 = PUDU_DECODE_SRC2(insn);
+  switch (PUDU_DECODE_OP(insn)) {
+    case PUDU_OP_ARRAY_PUSH:  return (int32_t)pudu_val_push(arena, &fr[dst], &fr[s1]);
+    case PUDU_OP_MAKE_RECORD: return (int32_t)pudu_val_record_make(arena, &fr[s1], (uint32_t)s2, &fr[dst]);
+    default:                  return pudu_tagged_extended(insn, fr, arena);
+  }
+}
+
 int32_t pudu_vm_exec_tagged(
     const uint64_t * restrict code,
     pudu_val_t * restrict vals,
@@ -574,7 +612,9 @@ int32_t pudu_vm_exec_tagged(
     const int32_t * running,
     int32_t * restrict fault_pc)
 {
-  int32_t jit_res = pudu_vm_jit_exec_tagged(code, (void *)vals, limit, running, fault_pc);
+  pudu_arena_t arena;
+  pudu_arena_init(&arena, arena_buf, arena_cap);
+  int32_t jit_res = pudu_vm_jit_exec_tagged(code, (void *)vals, limit, running, fault_pc, &arena);
   if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
   return pudu_vm_exec_tagged_interp(code, vals, val_cap, arena_buf, arena_cap, limit, running, fault_pc);
 }
@@ -663,7 +703,8 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 72..75 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 76..79 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 80..83 */
-    &&t_extended, &&t_extended                              /* 84..85 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 84..87 */
+    &&t_extended, &&t_extended, &&t_extended                /* 88..90 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 
@@ -829,26 +870,8 @@ t_fabs:
   fr[PUDU_DECODE_DST(insn)] = pudu_val_float(fabs(fr[PUDU_DECODE_SRC1(insn)].as.f));
   TDISPATCH();
 t_array_push: {
-  pudu_val_t *arr = &fr[PUDU_DECODE_DST(insn)];
-  if (PUDU_UNLIKELY(arr->kind != PUDU_VAL_ARRAY)) {
-    *fault_pc = TFAULT();
-    return PUDU_VM_BAD_OP;
-  }
-  uint32_t n = arr->len;
-  int in_arena = (arr->as.items != NULL &&
-    (const uint8_t *)arr->as.items >= arena.base &&
-    (const uint8_t *)arr->as.items < arena.base + arena.cap);
-  uint32_t is_pow2 = (n == 0U) || ((n & (n - 1U)) == 0U);
-  if (!in_arena || is_pow2 || n < 8U) {
-    uint32_t new_cap = (n < 8U) ? 8U : (n * 2U);
-    if (PUDU_UNLIKELY(new_cap <= n)) { *fault_pc = TFAULT(); return PUDU_VM_OOM; }
-    pudu_val_t *nbuf = (pudu_val_t *)pudu_arena_alloc(&arena, (size_t)new_cap * sizeof(pudu_val_t));
-    if (PUDU_UNLIKELY(!nbuf)) { *fault_pc = TFAULT(); return PUDU_VM_OOM; }
-    if (n > 0U && arr->as.items != NULL) memcpy(nbuf, arr->as.items, (size_t)n * sizeof(pudu_val_t));
-    arr->as.items = nbuf;
-  }
-  arr->as.items[n] = fr[PUDU_DECODE_SRC1(insn)];
-  arr->len = n + 1U;
+  pudu_vm_fault_t st = pudu_val_push(&arena, &fr[PUDU_DECODE_DST(insn)], &fr[PUDU_DECODE_SRC1(insn)]);
+  if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return (int32_t)st; }
   TDISPATCH();
 }
 t_make_variant: {
@@ -981,23 +1004,8 @@ t_extended: {
       case PUDU_OP_FSQRT: fr[dst] = pudu_val_float(sqrt(fr[s1].as.f)); break;
       case PUDU_OP_FABS:  fr[dst] = pudu_val_float(fabs(fr[s1].as.f)); break;
       case PUDU_OP_ARRAY_PUSH: {
-        pudu_val_t *arr = &fr[dst];
-        if (arr->kind != PUDU_VAL_ARRAY) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP; }
-        uint32_t n = arr->len;
-        int in_arena = (arr->as.items != NULL &&
-          (const uint8_t *)arr->as.items >= arena.base &&
-          (const uint8_t *)arr->as.items < arena.base + arena.cap);
-        uint32_t is_pow2 = (n == 0U) || ((n & (n - 1U)) == 0U);
-        if (!in_arena || is_pow2 || n < 8U) {
-          uint32_t new_cap = (n < 8U) ? 8U : (n * 2U);
-          if (new_cap <= n) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OOM; }
-          pudu_val_t *nbuf = (pudu_val_t *)pudu_arena_alloc(&arena, (size_t)new_cap * sizeof(pudu_val_t));
-          if (!nbuf) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OOM; }
-          if (n > 0U && arr->as.items != NULL) memcpy(nbuf, arr->as.items, (size_t)n * sizeof(pudu_val_t));
-          arr->as.items = nbuf;
-        }
-        arr->as.items[n] = fr[s1];
-        arr->len = n + 1U;
+        pudu_vm_fault_t st = pudu_val_push(&arena, &fr[dst], &fr[s1]);
+        if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st; }
         break;
       }
       case PUDU_OP_MAKE_VARIANT: {

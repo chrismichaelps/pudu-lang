@@ -104,8 +104,12 @@ tags: [moc, module, foreign, ffi]
 - [[pudu-vm-map]] — the map table: packed and indexed forms, splitmix64 probing, growth at 70 percent load (#1212).
 - [[pudu-vm-arena]] — the bump arena: 8-byte aligned blocks, exact-end string bytes, and in-place extension at the top, and the text counts it forgets on reset (#1212, #1360).
 - [[pudu-vm-core]] — computed-goto engines for the integer, tagged, and call bytecodes; new handlers pending (#1212).
-- [[pudu-vm-jit]] — ARM64 JIT for CHECK_RANGE, WRAP, and SHIFT_CHECK; other new opcodes decline to the engine (#1212).
-- [[pudu-vm-text]] — integer and `Bool` text written into the arena, and UTF-8 character counts with an 8-entry cache (#1360).
+- [[pudu-vm-jit]] — ARM64 JIT: code buffer, code cache, the untagged generator, and the tagged entry; a region the planner refuses runs in the engine (#1212, #1416).
+- [[pudu_vm_a64]] — AArch64 instruction encoders for the tagged generator (#1416).
+- [[pudu_vm_plan]] — per-opcode operand uses, value spans, hardware homes for scalars and floats, and the sets saved around a call (#1416).
+- [[pudu_vm_jit_slots]] — register roles, exits, slot access, save and load round a call, and the item, field and push fast paths (#1416).
+- [[pudu_vm_jit_tagged]] — machine code of each tagged instruction, the region's entry and exits, and branch patches (#1416).
+- [[pudu_vm_text]] — integer and `Bool` text written into the arena, and UTF-8 character counts with an 8-entry cache (#1360).
 
 ## Mirrored source pages
 
