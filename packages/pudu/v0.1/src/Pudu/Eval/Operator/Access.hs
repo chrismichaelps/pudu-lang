@@ -2,6 +2,7 @@
 module Pudu.Eval.Operator.Access
   ( arrayMethods
   , builtinMethodNamesFor
+  , isBuiltinMethod
   , declaredOwner
   , mapMethods
   , nominalNameOf
@@ -141,16 +142,17 @@ readMember spanValue value member = case value of
           abortAt (Just spanValue) "E7001"
             ("cannot read " <> member <> " from a " <> valueKind value) Nothing
 
-{-| A member read as a value. A method the program implements for a built-in
-    type under a built-in name is the one read, as it is the one called. -}
+{-| A member read as a value. One checking gave to a trait carries the trait in
+    its name and is that trait's, as it is when called. -}
 readMemberValue :: Span -> Value -> Text -> Evaluator Value
 readMemberValue spanValue value member = case nominalNameOf value of
-  Just owner | member `elem` builtinMethodNamesFor owner -> do
-    declared <- lookupMethod (owner <> "." <> member)
-    case declared of
-      Just _ -> readMethod spanValue value owner member
-      Nothing -> readMember spanValue value member
+  Just owner | "::" `Text.isPrefixOf` member -> readMethod spanValue value owner member
   _ -> readMember spanValue value member
+
+{-| Whether a type answers a member itself. `toText` is left out: a type says
+    how it is shown by implementing it. -}
+isBuiltinMethod :: Text -> Text -> Bool
+isBuiltinMethod owner member = member /= textMember && member `elem` builtinMethodNamesFor owner
 
 {-| Array accessor methods are built into the evaluator: `length`, `get`,
     `at`, `first`, `last`,

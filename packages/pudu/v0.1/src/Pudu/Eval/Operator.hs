@@ -2,6 +2,7 @@
 module Pudu.Eval.Operator
   ( applyUnary
   , builtinMethodNamesFor
+  , isBuiltinMethod
   , checkedResult
   , combine
   , declaredOwner
@@ -41,6 +42,7 @@ import Pudu.Eval.Env (Evaluator, abortAt)
 import Pudu.Eval.Order (OrdValue (..), comparableValue)
 import Pudu.Eval.Operator.Access
   ( builtinMethodNamesFor
+  , isBuiltinMethod
   , declaredOwner
   , nominalNameOf
   , readIndex

@@ -82,6 +82,8 @@ import Pudu.Type.Env
   , negateIntegerLiteral
   , report
   , settleIntegerLiteral
+  , methodProvider
+  , recordProvider
   )
 import Pudu.Type.Unify (expect, unify, zonk)
 import Pudu.Type.Value
@@ -727,8 +729,12 @@ memberType = calledMemberType Nothing
 calledMemberType :: Maybe (Located Expression) -> Span -> Type -> Text -> Checker Type
 calledMemberType receiver spanValue targetType member = do
   resolved <- knownType spanValue targetType
+  declared <- declaredOnBuiltin resolved member
   case resolved of
     ErrorType -> pure ErrorType
+    {-| A method declared for a built-in type is the one read, under a built-in
+        name as under any other. -}
+    NominalType owner _ | declared -> methodType spanValue resolved owner member
     {-| An integer literal is settled before its member is looked up, so the
         member is checked against `Int` rather than accepted unseen. Every
         value answers `toText` with `Str`, whatever its type turns out to be. -}
@@ -787,6 +793,14 @@ calledMemberType receiver spanValue targetType member = do
             _ -> (" has no fields", "read a field from a record value")
       report "E3005" spanValue ("a " <> renderType resolved <> missing) (Just help)
       pure ErrorType
+
+declaredOnBuiltin :: Type -> Text -> Checker Bool
+declaredOnBuiltin receiver member = case receiver of
+  NominalType owner _ | nominalModule owner == Nothing -> do
+    let key = nominalKey owner <> "." <> member
+    providers <- ambiguousProviders key
+    if null providers then isMethodKey key else pure True
+  _ -> pure False
 
 {-| Built-in map methods, typed exactly.
 
@@ -1180,6 +1194,7 @@ methodType spanValue receiver owner member = do
         (Just "check the name against the type declaration and its implementations")
       pure ErrorType
     (_, Just scheme) -> do
+      methodProvider key >>= mapM_ (recordProvider spanValue)
       instantiated <- instantiate spanValue scheme
       bindReceiver spanValue receiver instantiated
 

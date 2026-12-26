@@ -18,7 +18,7 @@ import Pudu.Backend.NumericMethodPrograms (numericMethodSuccessPrograms, numeric
 import Pudu.Backend.TextViewPrograms (textViewSuccessPrograms, textViewRefusalPrograms, textViewFacadePrograms)
 import Pudu.Backend.ConvertPrograms (convertSuccessPrograms, convertRefusalPrograms)
 import Pudu.Backend.KeyedPrograms (keyedSuccessPrograms, keyedRefusalPrograms)
-import Pudu.Backend.MemberPrograms (memberSuccessPrograms)
+import Pudu.Backend.MemberPrograms (memberModulePrograms, memberSuccessPrograms)
 import Pudu.Backend.ShapePrograms (shapeModulePrograms, shapeSuccessPrograms)
 import Pudu.Backend.RangePrograms (rangeRefusalPrograms, rangeSuccessPrograms)
 import Pudu.Backend.BytesPrograms (bytesRefusalPrograms, bytesSuccessPrograms)
@@ -68,7 +68,7 @@ layout = ("Layout.pudu", Text.unlines
 
 modulePrograms :: [(String, [(FilePath, Text)], Text, Text)]
 modulePrograms =
-  [(label, [], source, answer) | (label, source, answer) <- textViewFacadePrograms <> textViewSuccessPrograms <> wordMapSuccessPrograms <> storeSuccessPrograms <> storeModulePrograms <> constantPrograms <> referenceSuccessPrograms <> methodSuccessPrograms <> genericSuccessPrograms <> trySuccessPrograms <> forSuccessPrograms <> closureSuccessPrograms <> arraySuccessPrograms <> arrayPatternSuccessPrograms <> textCollectionSuccessPrograms <> numericMethodSuccessPrograms <> convertSuccessPrograms <> keyedSuccessPrograms <> shapeSuccessPrograms <> memberSuccessPrograms <> rangeSuccessPrograms <> bytesSuccessPrograms] <> constantModulePrograms <> renderingCallableModulePrograms <> defaultParameterModulePrograms <> shapeModulePrograms <> foreignModulePrograms <>
+  [(label, [], source, answer) | (label, source, answer) <- textViewFacadePrograms <> textViewSuccessPrograms <> wordMapSuccessPrograms <> storeSuccessPrograms <> storeModulePrograms <> constantPrograms <> referenceSuccessPrograms <> methodSuccessPrograms <> genericSuccessPrograms <> trySuccessPrograms <> forSuccessPrograms <> closureSuccessPrograms <> arraySuccessPrograms <> arrayPatternSuccessPrograms <> textCollectionSuccessPrograms <> numericMethodSuccessPrograms <> convertSuccessPrograms <> keyedSuccessPrograms <> shapeSuccessPrograms <> memberSuccessPrograms <> rangeSuccessPrograms <> bytesSuccessPrograms] <> constantModulePrograms <> renderingCallableModulePrograms <> defaultParameterModulePrograms <> shapeModulePrograms <> foreignModulePrograms <> memberModulePrograms <>
   [ ( "implementations inherit the defaults of an imported trait, run in the trait's module"
     , [ ("Lib.pudu", Text.unlines
           [ "module Lib", ""
