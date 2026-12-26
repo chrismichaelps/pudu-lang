@@ -241,6 +241,7 @@ test-suite pudu-test
     Pudu.Eval.TextViewSpec
     Pudu.Eval.EnginePauseSpec
     Pudu.Eval.BodyScopeSpec
+    Pudu.Eval.FunctionValueSpec
     Pudu.Eval.VmCoverageSpec
     Pudu.Eval.VmResidencySpec
     Pudu.Eval.VmDifferentialSpec

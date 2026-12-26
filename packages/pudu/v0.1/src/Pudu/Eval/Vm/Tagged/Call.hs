@@ -4,7 +4,8 @@
     share the caller's register, borrowed while the body is lowered so the
     callee never changes the caller's value in place. -}
 module Pudu.Eval.Vm.Tagged.Call
-  ( emitInlinedCall
+  ( bodySpan
+  , emitInlinedCall
   , emitInlinedMethod
   , emitSelfCall
   , inlinedStill
@@ -39,13 +40,13 @@ emitInlinedCall em layout sp fnName args st = guarded $ do
             Just (pairs, st1) ->
               recorded (ByName fnName) closure st1 <$> inline em sp closure pairs st1{tInlined = []}
             Nothing -> pure Nothing
-    Just (SumValue owner label []) | [payload] <- args -> emitVariant em layout owner label (Just payload) st
+    Just variant@(SumValue owner label []) | [payload] <- args -> emitVariant em layout owner label (Just payload) (relying (Held fnName variant) st)
     _ -> pure Nothing
 
 -- | An inlined body's answer, its calls kept under the name that reached it.
 recorded :: Reached -> Closure -> TState -> Maybe Emitted -> Maybe Emitted
 recorded reached closure before =
-  fmap (\(r, k, st) -> (r, k, st{tInlined = Inlined reached (bodySpan closure) (tInlined st) : tInlined before}))
+  fmap (\(r, k, st) -> (r, k, relying (Inlined reached (bodySpan closure) (tInlined st)) st{tInlined = tInlined before}))
 
 {-| A call of the function being planned: its arguments must have the kinds
     its frame was planned with. The argument moves and the CALL are left as

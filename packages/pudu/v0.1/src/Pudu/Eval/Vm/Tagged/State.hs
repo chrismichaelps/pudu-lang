@@ -23,6 +23,7 @@ module Pudu.Eval.Vm.Tagged.State
   , markWrite
   , pin
   , refine
+  , relying
   , tAlloc
   , tAllocRun
   , tChecked
@@ -113,11 +114,19 @@ data TState = TState
 
 {-| A called name a plan lowered in place: the span of the body it found, and
     the names that body was found to read, each in the body's own scope.
-    `Held` is a scalar the body reads, planned as the constant it was. -}
+    `Held` is a scalar or a variant the body reads, planned as what it was. -}
 data Inlined = Inlined !Reached !(Maybe Span) ![Inlined] | Held !Text !Value
+  deriving stock Eq
+
+-- | Notes a name the plan relies on, once however often the body reads it.
+relying :: Inlined -> TState -> TState
+relying found st
+  | found `elem` tInlined st = st
+  | otherwise = st{tInlined = found : tInlined st}
 
 -- | How a called body was reached: by a name in scope, or by a method's key.
 data Reached = ByName !Text | ByMethod !Text
+  deriving stock Eq
 
 {-| The function a region is the body of: calls to its name run the region
     again in a new frame. `selfShared` are the registers every frame holds
