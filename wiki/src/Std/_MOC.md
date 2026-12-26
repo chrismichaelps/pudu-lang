@@ -209,6 +209,8 @@ tags: [moc, module, stdlib]
 - [[Std Dotenv]] — environment files read into ordered entries, expanded, and rendered back.
 - [[Std Term]] — terminal colour and styling sequences, stripping, and cursor control.
 - [[Std Json]] — deterministic JSON parsing, rendering, lookup, and updates.
+- [[Std Json Pointer]] — RFC 6901 addresses: read, add, remove, and replace one value of a document.
+- [[Std Json Patch]] — RFC 6902 patches, RFC 7396 merge patches, and the difference between two documents.
 - [[Std Xml]] — XML elements, attributes, text, and CDATA with bounded nesting and refused DTDs.
 - [[Std Site]] — the build step a web application calls: pages in parallel, per-host layout and routing.
 - [[Std Semver]] — semantic version parsing, ordering, and selection.
@@ -234,6 +236,7 @@ tags: [moc, module, stdlib]
 - [[Std Diff]] — Myers O(ND) sequence difference, Unified Diff format, and Levenshtein metric.
 - [[Std FenwickTree]] — Binary Indexed Tree for prefix sums, point updates, and binary lifting search.
 - [[Std RingBuffer]] — bounded power-of-two circular FIFO buffer with branchless bitmask wrapping.
+- [[Std SlotMap]] — items under generational keys, where a removed key never finds a later item.
 - [[Std Varint]] — variable-length integer encoding (ULEB128 and signed ZigZag SLEB128).
 - [[Std DisjointSet]] — flat-array Union-Find with iterative path halving and union-by-rank.
 - [[Std Murmur3]] — hardware-oriented non-cryptographic hash function with word rotations and bit avalanche.

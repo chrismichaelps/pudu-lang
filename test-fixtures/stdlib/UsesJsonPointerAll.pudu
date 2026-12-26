@@ -1,0 +1,92 @@
+module UsesJsonPointerAll
+
+import Std.Json as Json
+import Std.Json.Pointer as Pointer
+
+const DOCUMENT: Str = "\{\"foo\":[\"bar\",\"baz\"],\"\":0,\"a/b\":1,\"c%d\":2,\"e^f\":3,\"g|h\":4,\"i\\\\j\":5,\"k\\\"l\":6,\" \":7,\"m~n\":8\}"
+
+fn document(text: Str) -> Json.Json {
+  match Json.decode(text) {
+    case Ok(value) => value
+    case Err(_) => Json.Null
+  }
+}
+
+/// The value at an address, as text, and that the address is written as it was read.
+fn reads(address: Str, expected: Str) -> Bool {
+  let found = match Pointer.read(&document(DOCUMENT), address) {
+    case Ok(value) => Json.encode(&value) == expected
+    case Err(_) => false
+  }
+  found && match Pointer.parse(address) {
+    case Ok(steps) => Pointer.render(&steps) == address
+    case Err(_) => false
+  }
+}
+
+fn refuses(address: Str, problem: Pointer.Problem) -> Bool { Pointer.read(&document(DOCUMENT), address) == Err(problem) }
+
+fn answers(changed: Result[Json.Json, Pointer.Problem], expected: Str) -> Bool {
+  match changed {
+    case Ok(value) => Json.encode(&value) == expected
+    case Err(_) => false
+  }
+}
+
+fn main() -> Int {
+  let list = document("[1,2]")
+  let tree = document("\{\"a\":\{\"b\":[1,\{\"c\":2\}]\},\"d\":null\}")
+  let checks = [
+    reads("", "\{\"foo\":[\"bar\",\"baz\"],\"\":0,\"a/b\":1,\"c%d\":2,\"e^f\":3,\"g|h\":4,\"i\\\\j\":5,\"k\\\"l\":6,\" \":7,\"m~n\":8\}"),
+    reads("/foo", "[\"bar\",\"baz\"]"),
+    reads("/foo/0", "\"bar\""),
+    reads("/", "0"),
+    reads("/a~1b", "1"),
+    reads("/c%d", "2"),
+    reads("/e^f", "3"),
+    reads("/g|h", "4"),
+    reads("/i\\j", "5"),
+    reads("/k\"l", "6"),
+    reads("/ ", "7"),
+    reads("/m~0n", "8"),
+    refuses("foo", Pointer.Malformed("foo")),
+    refuses("/a~2b", Pointer.Malformed("/a~2b")),
+    refuses("/~~01", Pointer.Malformed("/~~01")),
+    refuses("/~~0", Pointer.Malformed("/~~0")),
+    refuses("/a~", Pointer.Malformed("/a~")),
+    refuses("/foo/2", Pointer.Missing("/foo/2")),
+    refuses("/foo/01", Pointer.Missing("/foo/01")),
+    refuses("/foo/-", Pointer.Missing("/foo/-")),
+    refuses("/foo/-1", Pointer.Missing("/foo/-1")),
+    refuses("/foo/x", Pointer.Missing("/foo/x")),
+    refuses("/foo/99999999999999999999", Pointer.Missing("/foo/99999999999999999999")),
+    refuses("/nope/deep", Pointer.Missing("/nope")),
+    refuses("/foo/0/x", Pointer.Missing("/foo/0/x")),
+    refuses("/foo/", Pointer.Missing("/foo/")),
+    answers(Pointer.add(&list, "/0", Json.Number(0)), "[0,1,2]"),
+    answers(Pointer.add(&list, "/2", Json.Number(3)), "[1,2,3]"),
+    answers(Pointer.add(&list, "/-", Json.Number(3)), "[1,2,3]"),
+    Pointer.add(&list, "/3", Json.Null) == Err(Pointer.Missing("/3")),
+    answers(Pointer.add(&list, "", Json.Null), "null"),
+    answers(Pointer.add(&tree, "/a/b/1/x", Json.Boolean(true)), "\{\"a\":\{\"b\":[1,\{\"c\":2,\"x\":true\}]\},\"d\":null\}"),
+    answers(Pointer.add(&tree, "/d", Json.Number(5)), "\{\"a\":\{\"b\":[1,\{\"c\":2\}]\},\"d\":5\}"),
+    Pointer.add(&tree, "/z/y", Json.Null) == Err(Pointer.Missing("/z")),
+    Pointer.add(&tree, "/d/y", Json.Null) == Err(Pointer.Missing("/d/y")),
+    answers(Pointer.remove(&tree, "/a/b/0"), "\{\"a\":\{\"b\":[\{\"c\":2\}]\},\"d\":null\}"),
+    answers(Pointer.remove(&tree, "/d"), "\{\"a\":\{\"b\":[1,\{\"c\":2\}]\}\}"),
+    Pointer.remove(&tree, "") == Err(Pointer.Missing("")),
+    Pointer.remove(&list, "/-") == Err(Pointer.Missing("/-")),
+    Pointer.remove(&tree, "/q") == Err(Pointer.Missing("/q")),
+    answers(Pointer.replace(&tree, "/a/b/1/c", Json.Text("x")), "\{\"a\":\{\"b\":[1,\{\"c\":\"x\"\}]\},\"d\":null\}"),
+    answers(Pointer.replace(&tree, "", Json.Number(1)), "1"),
+    Pointer.replace(&tree, "/q", Json.Null) == Err(Pointer.Missing("/q")),
+    Pointer.replace(&list, "/2", Json.Null) == Err(Pointer.Missing("/2")),
+    Json.encode(&tree) == "\{\"a\":\{\"b\":[1,\{\"c\":2\}]\},\"d\":null\}",
+    Pointer.explain(&Pointer.Missing("/a")) == "nothing is at \"/a\"",
+    Pointer.explain(&Pointer.Malformed("a")) == "\"a\" is not a JSON Pointer",
+  ]
+  var held = 0
+  for check in checks { if check { held = held + 1 } }
+  print("{held}")
+  held
+}

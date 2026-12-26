@@ -171,6 +171,7 @@ Compiler, evaluator, and harness test modules.
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]
+- [[Json Change Spec]]
 - [[Program Lifecycle Spec]]
 - [[Program Reuse Spec]] — which stored checks a different program reuses, and whether each reused result matches a fresh compile.
 - [[Type Boundary Spec]]

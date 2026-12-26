@@ -8,6 +8,7 @@ module Pudu.Compiler.Program.EvalSpec
 
 import Pudu.Compiler.Program.Eval.CompiledSpec (testCompiledAgreement)
 import Pudu.Compiler.Program.Eval.DataSpec (testDataEvaluation)
+import Pudu.Compiler.Program.Eval.JsonChangeSpec (testJsonChanges)
 import Pudu.Compiler.Program.Eval.LibrarySpec (testLibraryEvaluation)
 import Pudu.Compiler.Program.Eval.ProtocolSpec (testProtocolEvaluation)
 import Pudu.Compiler.Program.Eval.RuntimeSpec (testRuntimeEvaluation)
@@ -31,6 +32,7 @@ programEvaluationProperties :: [(String, IO Property)]
 programEvaluationProperties =
   [ ("an imported module is linked into evaluation: data programs", testDataEvaluation)
   , ("an imported module is linked into evaluation: protocol programs", testProtocolEvaluation)
+  , ("an imported module is linked into evaluation: changes to JSON and slot maps", testJsonChanges)
   , ("an imported module is linked into evaluation: service programs", testServiceEvaluation)
   , ("an imported module is linked into evaluation: runtime programs", testRuntimeEvaluation)
   , ("an imported module is linked into evaluation: library programs", testLibraryEvaluation)
