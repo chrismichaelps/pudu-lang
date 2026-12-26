@@ -179,3 +179,14 @@ Resolved 2026-12-25, refs #1411.
 A name read as a variant without parts is recorded as a `Held` entry through `relying` before the variant is emitted. Without the record, a loop that captured a variant by a closure would keep a plan that answers for the variant it first read. See [[Eval Vm Tagged State]] and [[Eval Vm Tagged Call]].
 
 Resolved 2026-12-26, refs #1421.
+
+## Call assigned to its own name (#1424)
+
+An assignment `nm = f(…)` whose right side is a call to a function that is not a local name first tries
+`emitCallInto` in [[Eval Vm Tagged Call]]. When that declines, the assignment is lowered as before. The call is tried only
+after the map and aggregate writes, so their lowering is unchanged.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why try the call only after the special writes? **A:** A map write or an aggregate write has its own lowering that
+  already handles its shape, so the call form is a fallback for the names those do not take.

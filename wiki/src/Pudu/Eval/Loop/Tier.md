@@ -145,3 +145,14 @@ Resolved 2026-12-25, refs #1363.
 the loop wrote are stored, and then, when the region returned, the result is an unwind with the answer. An unwind through
 the evaluator's `ReturnUnwind` leaves the function with that value. A stop from the region is unchanged. See
 [[Eval Vm Tagged]] and [[Eval Vm Tagged Run]].
+
+## Refusal asked before the arguments (#1424)
+
+`tryTaggedFunction` asks whether the engine refused the body (`unlessRefused`) before it reads the kinds of the arguments.
+Reading a long argument's kind walks it, so a body the engine already refused is left alone first, and the walk is not
+paid for a refused body.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why ask the refusal first? **A:** A refused body is never lowered, so reading the kinds of its arguments would be
+  work with no result.

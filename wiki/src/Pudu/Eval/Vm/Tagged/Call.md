@@ -145,3 +145,19 @@ calls it is within.
 `bodySpan` is exported, so [[Eval Vm Tagged Aggregate]] can record an in-place lowering of an array writer with the same span the call path uses. `recorded` now adds the body's entry through `relying`, so a body inlined twice adds one entry. A constructor held by a name, such as `make(i)` where `make` is `Left` or `Right`, is recorded as `Held` when the variant is emitted through [[Eval Vm Tagged Emit]]'s variant path.
 
 Resolved 2026-12-26, refs #1421: the reuse check must see every name a cached plan depends on, including a constructor passed as a function value, because a loop that calls `run(Left)` and later `run(Right)` shares one plan shape.
+
+## Assignment into the same name (#1424)
+
+`emitCallInto` lowers `nm = f(…, nm, …)` for an array or map `nm` with the parameter that receives `nm` standing for `nm`
+itself. The body is planned into the caller's register, and its answer is assigned to `nm` in each branch. A branch that
+answers the parameter leaves `nm` as it is. What `nm` held is not read after the call, so the body may change it where it
+stands. The lowering is refused, and the call is lowered as any other, when the body returns early, when a block of the
+body declares the parameter's name again, when another argument assigns, when `nm` appears more than once among the
+arguments, or when the function is the one being planned.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why must a body with an early return be lowered as any other call? **A:** An early return leaves the body before the
+  assignment in each branch is reached, so the answer would not be written back to `nm`.
+- **Q:** Why refuse a redeclared parameter name? **A:** A later `let` of the same name means another value, and assigning the
+  answer to `nm` would then write a value the program does not name.
