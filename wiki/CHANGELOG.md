@@ -208,6 +208,12 @@ Each row is one item of its workload. refs #1379
 - An unknown command names the one command it is one slip from, where a letter is wrong, missing or added, or two neighbours are exchanged, and changes nothing. See [[Repl Command]]. refs #1427
 - Completion of a command's argument is chosen from the command an abbreviation resolves to. `:s ` completes for `:search` and not for `:show`, and `:doc`, `:info`, `:search`, `:kind` and `:instances` offer no keywords. See [[Repl Complete]]. refs #1427
 
+## Unreleased — Notification text is never read as a command (#1431)
+
+- On macOS a notification's title, body and subtitle are passed to `osascript` as arguments, and the script is fixed, so a quote or a `do shell script` in the text is shown as text and runs nothing. See [[Pudu Webview macOS OS]] and [[Webview Drive Harness]]. refs #1431
+- On Linux the `notify-send` options end before the title and body, so a title that starts with a dash is shown and not read as an option. See [[Pudu Webview GTK OS]]. refs #1431
+- The native harness sends a notification whose body would break out of its quoting and must not run anything, and requires that no marker is written within three seconds. See [[Webview Drive Harness]]. refs #1431
+
 ## Unreleased — The prompt marks what was typed (#1277)
 
 - A mismatch in a call marks the argument that does not fit, at the place it is written, and not the whole call. A literal's type is refused at the later use that conflicts with it, so `let xs = [1, 2]` followed by `xs.push("a")` marks `"a"`. See [[Type Unify]] and [[Type Check Argument]]. refs #1277
