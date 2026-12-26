@@ -75,9 +75,10 @@ registers in each frame.
 
 ## Pinned call arguments (#1216)
 
-An aggregate argument of an inlined call shares the caller's register. `emitInlinedCall` pins each such register
-through [[Eval Vm Tagged State]] while the body is lowered, and releases the pins on leave. A write inside the body to
-a pinned argument declines, because the caller's name reads the same storage.
+An aggregate argument of an inlined call shares the caller's register. `entering` pins each such register through
+[[Eval Vm Tagged State]] while the body is lowered, and `leaving` releases the pins. The inlined call and `emitCallInto`,
+whose answer goes back to its own argument, both go through `entering` and `leaving`. A write inside the body to a
+pinned argument declines, because the caller's name reads the same storage.
 
 Resolved 2026-12-15, refs #1216: the pins end on leave, so the caller's later writes are planned as before.
 

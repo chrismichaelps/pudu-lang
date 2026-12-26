@@ -21,7 +21,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), Unwind (ReturnUnwind), callLimit, lookupName, tally, updateExisting, envEffects, envVm, envVmRun, withCaptured)
 import Pudu.Eval.Frame (frameLookup)
-import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
+import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, refusedAlready, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner)
@@ -111,10 +111,12 @@ tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalli
     | envDepth env < callLimit
     , isJust (envVmRun env)
     , Just args <- traverse (`lookup` bindings) names ->
-        -- Reading a long argument's kind walks it, so a refused body is left alone first.
-        let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $
-              mapM Tagged.inputKind args >>= maybe (pure Nothing) (carried args) . sequence
-            carried given kinds = do
+        -- Reading a long argument's kind walks it, so a refused body is left alone first. An argument with
+        -- no kind says nothing of the body, and is no refusal.
+        let Evaluator attempt = refusedAlready TaggedPlanner bodySpan >>= \refused ->
+              if refused then pure Nothing
+              else mapM Tagged.inputKind args >>= maybe (pure Nothing) (carried args) . sequence
+            carried given kinds = unlessRefused TaggedPlanner bodySpan $ do
               planned <- withCaptured (closureCaptured closure) $
                 cachedPlan [bodySpan] kinds (Tagged.planTaggedFunction (isJust (closureCaptured closure)) name bodySpan (zip names kinds) body)
               case planned of
