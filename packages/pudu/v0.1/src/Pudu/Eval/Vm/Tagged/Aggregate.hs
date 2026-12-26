@@ -32,7 +32,7 @@ import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Eval (..), Evaluator (..), integerKindAt, lookupName, envRecordFields)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
-import Pudu.Eval.Vm.Tagged.Call (emitInlinedMethod)
+import Pudu.Eval.Vm.Tagged.Call (bodySpan, emitInlinedMethod)
 import Pudu.Eval.Vm.Tagged.Isa
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isKeyKind, isNested, joinKind, mentions, platformInt, recordKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Numeric (emitNumericMethod, numericMethodOf)
@@ -302,7 +302,8 @@ emitArrayAssign em layout sp nm pos element rhs st0
                 , null (closureWitnesses closure)
                 , [p0, p1, p2] <- map (locatedValue . parameterName . locatedValue) (functionParameters fn)
                 , Just (Located _ body) <- functionBody fn
-                , isSetHelperBody p0 p1 p2 body -> lowerSet idx val
+                , isSetHelperBody p0 p1 p2 body ->
+                    emitIndexAssign em layout sp pos element idx val (relying (Inlined (ByName fnName) (bodySpan closure) []) st)
               _ -> pure Nothing
       _ -> pure Nothing
  where

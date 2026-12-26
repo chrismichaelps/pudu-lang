@@ -86,7 +86,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
       | otherwise -> do
           found <- lookupName nm
           case found of
-            Just (SumValue owner label []) -> emitVariant emitter layout sp owner label [] st
+            Just variant@(SumValue owner label []) -> emitVariant emitter layout sp owner label [] (relying (Held nm variant) st)
             Just value | tScoped st -> pure $ do
               (c, kind) <- scalarConst value
               constant c kind (relying (Held nm value) st)

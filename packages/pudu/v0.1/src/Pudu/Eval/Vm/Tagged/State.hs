@@ -135,7 +135,7 @@ data TState = TState
 
 {-| A called name a plan lowered in place: the span of the body it found, and
     the names that body was found to read, each in the body's own scope.
-    `Held` is a scalar the body reads, planned as the constant it was. -}
+    `Held` is a scalar or a variant the body reads, planned as what it was. -}
 data Inlined = Inlined !Reached !(Maybe Span) ![Inlined] | Held !Text !Value
   deriving stock Eq
 

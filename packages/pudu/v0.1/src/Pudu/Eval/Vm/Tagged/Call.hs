@@ -4,7 +4,8 @@
     share the caller's register, borrowed while the body is lowered so the
     callee never changes the caller's value in place. -}
 module Pudu.Eval.Vm.Tagged.Call
-  ( emitArgs
+  ( bodySpan
+  , emitArgs
   , emitInlinedCall
   , emitInlinedMethod
   , emitSelfCall
@@ -40,7 +41,7 @@ emitInlinedCall em layout sp fnName args st = guarded $ do
             Just (pairs, st1) ->
               recorded (ByName fnName) closure st1 <$> inline em sp closure pairs st1{tInlined = []}
             Nothing -> pure Nothing
-    Just (SumValue owner label []) -> emitVariant em layout sp owner label args st
+    Just variant@(SumValue owner label []) -> emitVariant em layout sp owner label args (relying (Held fnName variant) st)
     _ -> pure Nothing
 
 -- | An inlined body's answer, its calls kept under the name that reached it.
