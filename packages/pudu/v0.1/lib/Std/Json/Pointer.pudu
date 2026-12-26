@@ -1,0 +1,240 @@
+@since("0.1.6")
+module Std.Json.Pointer
+
+import Std.Json as Json
+
+/// The address of one value inside a JSON document (RFC 6901).
+///
+/// An address is text such as `/users/0/name`: one step for each key or
+/// position on the way down. The empty text is the whole document. In a step,
+/// `~1` stands for a slash and `~0` for a tilde, so every key has an address.
+///
+/// `read` finds a value; `add`, `remove` and `replace` answer a new document
+/// and leave the one they were given as it was.
+
+/// Why an address was refused.
+///
+/// - `Malformed` — the text is not an address: it does not start with a slash,
+///   or a tilde is followed by something other than `0` or `1`.
+/// - `Missing` — the address is well formed and names nothing in this document.
+///   It holds the address up to and including the step that found nothing.
+export type Problem = Malformed(Str) | Missing(Str)
+
+/// The steps of an address, each as the key it stands for.
+///
+/// ## Examples
+///
+/// ```
+/// Pointer.parse("/a~1b/0")  // Ok(["a/b", "0"])
+/// Pointer.parse("")         // Ok([])
+/// Pointer.parse("a")        // Err(Malformed("a"))
+/// ```
+export fn parse(address: Str) -> Result[Array[Str], Problem] {
+  if address.isEmpty() { return Ok([]) }
+  if !address.startsWith("/") { return Err(Malformed(address)) }
+  var steps: Array[Str] = []
+  for written in address.drop(1).split("/") {
+    if !isEscaped(written) { return Err(Malformed(address)) }
+    steps = steps.push(written.replace("~1", "/").replace("~0", "~"))
+  }
+  Ok(steps)
+}
+
+/// The address that `parse` reads back as these steps.
+///
+/// ## Examples
+///
+/// ```
+/// Pointer.render(&["a/b", "0"])  // "/a~1b/0"
+/// ```
+export fn render(steps: &Array[Str]) -> Str {
+  var address = ""
+  for step in steps { address = address + "/" + step.replace("~", "~0").replace("/", "~1") }
+  address
+}
+
+/// The value at an address.
+///
+/// ## Examples
+///
+/// ```
+/// Pointer.read(&document, "/users/0/name")  // Ok(Text("ada"))
+/// ```
+export fn read(document: &Json.Json, address: Str) -> Result[Json.Json, Problem] {
+  readAt(document, &parse(address)?)
+}
+
+/// As `read`, for steps already apart.
+export fn readAt(document: &Json.Json, steps: &Array[Str]) -> Result[Json.Json, Problem] {
+  var current = *document
+  var depth = 0
+  while depth < steps.length() {
+    current = child(&current, steps, depth)?
+    depth = depth + 1
+  }
+  Ok(current)
+}
+
+/// The document with a value added at an address.
+///
+/// In an object the key is added, or its value replaced. In a list the value is
+/// put before the item at that position; the position after the last item, and
+/// the step `-`, put it at the end. The empty address answers the value itself.
+/// What holds the new value must already be there.
+///
+/// ## Examples
+///
+/// ```
+/// Pointer.add(&document, "/tags/-", Json.Text("new"))
+/// ```
+export fn add(document: &Json.Json, address: Str, value: Json.Json) -> Result[Json.Json, Problem] {
+  addAt(document, &parse(address)?, value)
+}
+
+/// As `add`, for steps already apart.
+export fn addAt(document: &Json.Json, steps: &Array[Str], value: Json.Json) -> Result[Json.Json, Problem] {
+  if steps.isEmpty() { return Ok(value) }
+  edited(document, steps, 0, fn(holder: &Json.Json, step: Str) -> Option[Json.Json] {
+      match holder {
+        case Json.Object(_) => Some(Json.withField(holder, step, value))
+        case Json.List(members) => {
+          let position = if step == LIST_END { members.length() } else { positionOf(step)? }
+          if position > members.length() { None } else { Some(Json.List(members.insert(position, value))) }
+        }
+        case _ => None
+      }
+    })
+}
+
+/// The document without the value at an address. The items after one removed
+/// from a list move up. The whole document cannot be removed.
+///
+/// ## Examples
+///
+/// ```
+/// Pointer.remove(&document, "/users/0")
+/// ```
+export fn remove(document: &Json.Json, address: Str) -> Result[Json.Json, Problem] {
+  removeAt(document, &parse(address)?)
+}
+
+/// As `remove`, for steps already apart.
+export fn removeAt(document: &Json.Json, steps: &Array[Str]) -> Result[Json.Json, Problem] {
+  if steps.isEmpty() { return Err(Missing("")) }
+  edited(document, steps, 0, fn(holder: &Json.Json, step: Str) -> Option[Json.Json] {
+      match holder {
+        case Json.Object(entries) => {
+          let kept = entries.filter(fn(entry: (Str, Json.Json)) -> Bool { entry[0] != step })
+          if kept.length() == entries.length() { None } else { Some(Json.Object(kept)) }
+        }
+        case Json.List(members) => Some(Json.List(members.remove(itemOf(&members, step)?)))
+        case _ => None
+      }
+    })
+}
+
+/// The document with the value at an address replaced. There must be one.
+///
+/// ## Examples
+///
+/// ```
+/// Pointer.replace(&document, "/users/0/name", Json.Text("ada"))
+/// ```
+export fn replace(document: &Json.Json, address: Str, value: Json.Json) -> Result[Json.Json, Problem] {
+  replaceAt(document, &parse(address)?, value)
+}
+
+/// As `replace`, for steps already apart.
+export fn replaceAt(document: &Json.Json, steps: &Array[Str], value: Json.Json) -> Result[Json.Json, Problem] {
+  if steps.isEmpty() { return Ok(value) }
+  edited(document, steps, 0, fn(holder: &Json.Json, step: Str) -> Option[Json.Json] { exchanged(holder, step, value) })
+}
+
+/// A problem in words for a person.
+///
+/// ## Examples
+///
+/// ```
+/// Pointer.explain(&Pointer.Missing("/a"))  // "nothing is at \"/a\""
+/// ```
+export fn explain(problem: &Problem) -> Str {
+  match problem {
+    case Malformed(address) => "\"" + address + "\" is not a JSON Pointer"
+    case Missing(address) => "nothing is at \"" + address + "\""
+  }
+}
+
+/// The step that names the place after the last item of a list.
+const LIST_END: Str = "-"
+
+/// Whether every tilde of a written step starts an escape.
+fn isEscaped(written: Str) -> Bool {
+  written.replace("~0", "").replace("~1", "").contains("~") == false
+}
+
+/// The position a step names: digits, with no zero before another digit.
+fn positionOf(step: Str) -> Option[Int] {
+  if step.isEmpty() || step.spanOf("0123456789") != step.length() { return None }
+  if step.length() > 1 && step.startsWith("0") { return None }
+  step.toInt()
+}
+
+fn itemOf(members: &Array[Json.Json], step: Str) -> Option[Int] {
+  let position = positionOf(step)?
+  if position < members.length() { Some(position) } else { None }
+}
+
+fn missing(steps: &Array[Str], depth: Int) -> Problem { Missing(render(&steps.slice(0, depth + 1))) }
+
+fn child(holder: &Json.Json, steps: &Array[Str], depth: Int) -> Result[Json.Json, Problem] {
+  let step = steps[depth]
+  let found = match holder {
+    case Json.List(members) => match itemOf(&members, step) {
+      case Some(position) => Some(members[position])
+      case None => None
+    }
+    case _ => Json.field(holder, step)
+  }
+  match found {
+    case Some(value) => Ok(value)
+    case None => Err(missing(steps, depth))
+  }
+}
+
+fn withItem(members: &Array[Json.Json], position: Int, value: Json.Json) -> Array[Json.Json] {
+  var out = *members
+  out[position] = value
+  out
+}
+
+/// A holder with the value a step names exchanged for another.
+fn exchanged(holder: &Json.Json, step: Str, value: Json.Json) -> Option[Json.Json] {
+  match holder {
+    case Json.List(members) => Some(Json.List(withItem(&members, itemOf(&members, step)?, value)))
+    case Json.Object(_) => {
+      let _ = Json.field(holder, step)?
+      Some(Json.withField(holder, step, value))
+    }
+    case _ => None
+  }
+}
+
+/// The document with the holder of the last step changed, and every holder
+/// above it made again around the change.
+fn edited(
+  holder: &Json.Json,
+  steps: &Array[Str],
+  depth: Int,
+  change: fn(&Json.Json, Str) -> Option[Json.Json],
+) -> Result[Json.Json, Problem] {
+  let answer = if depth == steps.length() - 1 {
+    change(holder, steps[depth])
+  } else {
+    let inner = child(holder, steps, depth)?
+    exchanged(holder, steps[depth], edited(&inner, steps, depth + 1, change)?)
+  }
+  match answer {
+    case Some(value) => Ok(value)
+    case None => Err(missing(steps, depth))
+  }
+}

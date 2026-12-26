@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — JSON addresses, patches, and slot maps (#1419)
+
+- `Std.Json.Pointer` reads, adds, removes, and replaces one value of a document by its RFC 6901 address. A refused address says whether it is malformed or names nothing, and where the walk stopped. See [[Std Json Pointer]] and [[Uses Json Pointer All]]. refs #1419
+- `Std.Json.Patch` applies RFC 6902 patches whole or not at all, reads RFC 7396 merge patches, and writes the difference between two documents as a patch. See [[Std Json Patch]] and [[Uses Json Patch All]]. refs #1419
+- `Std.SlotMap` holds items under keys that carry a generation, so a key kept after its item is removed finds nothing, even when its slot has been used again. See [[Std SlotMap]] and [[Uses Slot Map All]]. refs #1419
+- The three modules are run by [[Json Change Spec]], registered in [[Program Evaluation Tests]]. refs #1419
+
 ## Unreleased — The prompt marks what was typed (#1277)
 
 - A mismatch in a call marks the argument that does not fit, at the place it is written, and not the whole call. A literal's type is refused at the later use that conflicts with it, so `let xs = [1, 2]` followed by `xs.push("a")` marks `"a"`. See [[Type Unify]] and [[Type Check Argument]]. refs #1277

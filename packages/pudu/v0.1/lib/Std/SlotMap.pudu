@@ -1,0 +1,138 @@
+@since("0.1.6")
+module Std.SlotMap
+
+/// Items under keys the map gives out, where an old key never finds a new item.
+///
+/// `insert` answers a key; the item is read, changed and removed by it in one
+/// step however many items there are. A slot is used again after its item is
+/// removed, and each use has its own generation, so a key kept too long finds
+/// nothing instead of the item that took its place. That is what an index into
+/// an array cannot promise, and what entities, open connections and nodes that
+/// refer to one another need.
+export type SlotMap[T] = { slots: Array[Slot[T]], free: Int, held: Int }
+
+/// Where an item is. Keys are compared and hashed like any record; one map's
+/// key means nothing in another map.
+export type Key = { slot: Int, generation: Int }
+
+/// - `Held` — an item and the generation of its key.
+/// - `Open` — a slot nothing is in: the generation its next item takes, and the
+///   next open slot.
+export type Slot[T] = Held(Int, T) | Open(Int, Int)
+
+/// The place after the last open slot.
+const NO_SLOT: Int = -1
+
+/// A map with no items.
+///
+/// ## Examples
+///
+/// ```
+/// let sessions: SlotMap[Str] = SlotMap.empty()
+/// ```
+export fn empty[T]() -> SlotMap[T] { SlotMap{slots: [], free: NO_SLOT, held: 0} }
+
+/// How many items the map holds.
+export fn size[T](map: &SlotMap[T]) -> Int { map.held }
+
+/// Whether the map holds nothing.
+export fn isEmpty[T](map: &SlotMap[T]) -> Bool { map.held == 0 }
+
+/// The map with an item more, and the key it is under.
+///
+/// ## Examples
+///
+/// ```
+/// let (sessions, key) = SlotMap.insert(&SlotMap.empty(), "ada")
+/// SlotMap.get(&sessions, key)  // Some("ada")
+/// ```
+export fn insert[T](map: &SlotMap[T], item: T) -> (SlotMap[T], Key) {
+  let held = map.held + 1
+  if map.free == NO_SLOT {
+    let key = Key{slot: map.slots.length(), generation: 0}
+    return (SlotMap{slots: map.slots.push(Held(0, item)), free: NO_SLOT, held: held}, key)
+  }
+  let slot = map.free
+  let (generation, next) = match map.slots[slot] {
+    case Open(turn, after) => (turn, after)
+    case Held(turn, _) => (turn, NO_SLOT)
+  }
+  (SlotMap{slots: placed(map, slot, Held(generation, item)), free: next, held: held}, Key{slot: slot, generation: generation})
+}
+
+/// The item under a key, or `None` when it was removed.
+///
+/// ## Examples
+///
+/// ```
+/// SlotMap.get(&sessions, key)
+/// ```
+export fn get[T](map: &SlotMap[T], key: Key) -> Option[T] {
+  match map.slots.at(key.slot) {
+    case Some(Held(generation, item)) if generation == key.generation => Some(item)
+    case _ => None
+  }
+}
+
+/// Whether an item is under a key.
+export fn contains[T](map: &SlotMap[T], key: Key) -> Bool {
+  match get(map, key) {
+    case Some(_) => true
+    case None => false
+  }
+}
+
+/// The map with the item under a key changed. A key that finds nothing changes
+/// nothing.
+///
+/// ## Examples
+///
+/// ```
+/// SlotMap.update(&counts, key, fn(count: Int) -> Int { count + 1 })
+/// ```
+export fn update[T](map: &SlotMap[T], key: Key, change: fn(T) -> T) -> SlotMap[T] {
+  match get(map, key) {
+    case Some(item) => SlotMap{slots: placed(map, key.slot, Held(key.generation, change(item))), free: map.free, held: map.held}
+    case None => *map
+  }
+}
+
+/// The map without the item under a key. A key that finds nothing removes
+/// nothing, so removing twice is removing once.
+///
+/// ## Examples
+///
+/// ```
+/// let fewer = SlotMap.remove(&sessions, key)
+/// SlotMap.get(&fewer, key)  // None
+/// ```
+export fn remove[T](map: &SlotMap[T], key: Key) -> SlotMap[T] {
+  if !contains(map, key) { return *map }
+  SlotMap{slots: placed(map, key.slot, Open(key.generation + 1, map.free)), free: key.slot, held: map.held - 1}
+}
+
+/// Every key with its item, in the order of their slots.
+///
+/// ## Examples
+///
+/// ```
+/// for entry in SlotMap.entries(&sessions) { show(entry[1]) }
+/// ```
+export fn entries[T](map: &SlotMap[T]) -> Array[(Key, T)] {
+  var out: Array[(Key, T)] = []
+  var slot = 0
+  for place in map.slots {
+    match place {
+      case Held(generation, item) => { out = out.push((Key{slot: slot, generation: generation}, item)) }
+      case Open(_, _) => ()
+    }
+    slot = slot + 1
+  }
+  out
+}
+
+fn placed[T](map: &SlotMap[T], slot: Int, content: Slot[T]) -> Array[Slot[T]] {
+  var slots = map.slots
+  slots[slot] = content
+  slots
+}

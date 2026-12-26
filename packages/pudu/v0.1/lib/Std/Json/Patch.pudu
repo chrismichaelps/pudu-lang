@@ -1,0 +1,307 @@
+@since("0.1.6")
+module Std.Json.Patch
+
+import Std.Json as Json
+import Std.Json.Pointer as Pointer
+import Std.Option as Option
+
+/// Changes to a JSON document that are JSON themselves.
+///
+/// A patch (RFC 6902) is a list of operations, applied in order. `apply` runs
+/// one as a whole: when any operation is refused the answer is the problem, and
+/// the document given is as it was. `difference` writes the patch that turns
+/// one document into another.
+///
+/// A merge patch (RFC 7396) is a document shaped like the one it changes, where
+/// `null` removes a key. It is shorter to write, and it can neither store a
+/// `null` nor change one item of a list; a patch can do both.
+
+/// Why a patch was refused: which operation, counted from nought, and the cause.
+/// A patch that is not a list has no such operation and answers `-1`.
+export type Problem = { operation: Int, cause: Cause }
+
+/// - `Unreadable` — the operation is not one the standard describes; the text
+///   says what is missing.
+/// - `Address` — an address is malformed or names nothing.
+/// - `Different` — a `test` found another value, held here.
+/// - `Within` — a `move` puts a value inside itself.
+export type Cause
+  = Unreadable(Str)
+  | Address(Pointer.Problem)
+  | Different(Json.Json)
+  | Within(Str)
+
+type Operation
+  = Add(Array[Str], Json.Json)
+  | Remove(Array[Str])
+  | Replace(Array[Str], Json.Json)
+  | Move(Array[Str], Array[Str])
+  | Copy(Array[Str], Array[Str])
+  | Test(Array[Str], Json.Json)
+
+/// The document after every operation of a patch, or the first one refused.
+///
+/// ## Examples
+///
+/// ```
+/// let patch = Json.decode("[\{\"op\":\"replace\",\"path\":\"/name\",\"value\":\"ada\"\}]")?
+/// Patch.apply(&document, &patch)
+/// ```
+export fn apply(document: &Json.Json, patch: &Json.Json) -> Result[Json.Json, Problem] {
+  let listed = match patch {
+    case Json.List(members) => members
+    case _ => { return Err(Problem{operation: -1, cause: Unreadable("a patch is a list")}) }
+  }
+  var current = *document
+  var number = 0
+  for entry in listed {
+    let answer = match operationOf(&entry) {
+      case Ok(operation) => applied(&current, &operation)
+      case Err(cause) => Err(cause)
+    }
+    current = match answer {
+      case Ok(value) => value
+      case Err(cause) => { return Err(Problem{operation: number, cause: cause}) }
+    }
+    number = number + 1
+  }
+  Ok(current)
+}
+
+/// A patch that turns `before` into `after`: applying it to `before` gives a
+/// value that is the `same` as `after`. Equal values give an empty list.
+///
+/// Objects are compared key by key. Lists are compared without the items they
+/// share at both ends, so one item added or removed is one operation.
+///
+/// ## Examples
+///
+/// ```
+/// Json.encode(&Patch.difference(&before, &after))
+/// // "[\{\"op\":\"add\",\"path\":\"/tags/1\",\"value\":\"new\"\}]"
+/// ```
+export fn difference(before: &Json.Json, after: &Json.Json) -> Json.Json {
+  Json.List(changes(before, after, &[], &[]))
+}
+
+/// The document after a merge patch: each key of the patch replaces the one it
+/// names, objects are merged in turn, and `null` removes the key. A patch that
+/// is not an object is the answer.
+///
+/// ## Examples
+///
+/// ```
+/// let patch = Json.decode("\{\"b\":null,\"c\":1\}")?
+/// Patch.merge(&document, &patch)
+/// ```
+export fn merge(document: &Json.Json, patch: &Json.Json) -> Json.Json {
+  let changed = match patch {
+    case Json.Object(entries) => entries
+    case _ => { return *patch }
+  }
+  var held = match document {
+    case Json.Object(entries) => entries
+    case _ => []
+  }
+  for entry in changed {
+    let (key, value) = entry
+    held = match value {
+      case Json.Null => held.filter(fn(kept: (Str, Json.Json)) -> Bool { kept[0] != key })
+      case _ => {
+        let known = Json.Object(held)
+        let old = Option.unwrapOr(Json.field(&known, key), Json.Null)
+        entriesOf(&Json.withField(&known, key, merge(&old, &value)))
+      }
+    }
+  }
+  Json.Object(held)
+}
+
+/// Whether two values are equal as the standard compares them: numbers by their
+/// value however they are written, and objects by their keys in any order.
+///
+/// ## Examples
+///
+/// ```
+/// Patch.same(&Json.Number(1), &Json.Fractional("1.0"))  // true
+/// ```
+export fn same(left: &Json.Json, right: &Json.Json) -> Bool {
+  match (*left, *right) {
+    case (Json.List(a), Json.List(b)) => {
+      if a.length() != b.length() { return false }
+      for position in 0..a.length() {
+        if !same(&a[position], &b[position]) { return false }
+      }
+      true
+    }
+    case (Json.Object(a), Json.Object(b)) => {
+      if a.length() != b.length() { return false }
+      for entry in a {
+        match Json.field(right, entry[0]) {
+          case Some(value) => { if !same(&entry[1], &value) { return false } }
+          case None => { return false }
+        }
+      }
+      true
+    }
+    case (Json.Fractional(_), Json.Number(_)) => numberOf(left) == numberOf(right)
+    case (Json.Number(_), Json.Fractional(_)) => numberOf(left) == numberOf(right)
+    case (Json.Fractional(_), Json.Fractional(_)) => numberOf(left) == numberOf(right)
+    case _ => *left == *right
+  }
+}
+
+/// A problem in words for a person.
+export fn explain(problem: &Problem) -> Str {
+  let reason = match problem.cause {
+    case Unreadable(text) => text
+    case Address(refused) => Pointer.explain(&refused)
+    case Different(found) => "the value found is " + Json.encode(&found)
+    case Within(address) => "\"" + address + "\" cannot move inside itself"
+  }
+  if problem.operation < 0 { reason } else { "operation {problem.operation}: " + reason }
+}
+
+/// How the operation of each name is read.
+const READERS: Map[Str, fn(&Json.Json) -> Result[Operation, Cause]] = mapOf([
+    ("add", fn(entry: &Json.Json) -> Result[Operation, Cause] { Ok(Add(stepsIn(entry, "path")?, valueIn(entry)?)) }),
+    ("remove", fn(entry: &Json.Json) -> Result[Operation, Cause] { Ok(Remove(stepsIn(entry, "path")?)) }),
+    ("replace", fn(entry: &Json.Json) -> Result[Operation, Cause] { Ok(Replace(stepsIn(entry, "path")?, valueIn(entry)?)) }),
+    ("move", fn(entry: &Json.Json) -> Result[Operation, Cause] { Ok(Move(stepsIn(entry, "from")?, stepsIn(entry, "path")?)) }),
+    ("copy", fn(entry: &Json.Json) -> Result[Operation, Cause] { Ok(Copy(stepsIn(entry, "from")?, stepsIn(entry, "path")?)) }),
+    ("test", fn(entry: &Json.Json) -> Result[Operation, Cause] { Ok(Test(stepsIn(entry, "path")?, valueIn(entry)?)) }),
+  ])
+
+fn operationOf(entry: &Json.Json) -> Result[Operation, Cause] {
+  let name = textIn(entry, "op")?
+  match READERS.get(name) {
+    case Some(reader) => reader(entry)
+    case None => Err(Unreadable("\"" + name + "\" is not an operation"))
+  }
+}
+
+fn textIn(entry: &Json.Json, key: Str) -> Result[Str, Cause] {
+  match Json.field(entry, key) {
+    case Some(Json.Text(text)) => Ok(text)
+    case _ => Err(Unreadable("an operation needs the text \"" + key + "\""))
+  }
+}
+
+fn stepsIn(entry: &Json.Json, key: Str) -> Result[Array[Str], Cause] { located(Pointer.parse(textIn(entry, key)?)) }
+
+fn valueIn(entry: &Json.Json) -> Result[Json.Json, Cause] {
+  match Json.field(entry, "value") {
+    case Some(value) => Ok(value)
+    case None => Err(Unreadable("this operation needs a \"value\""))
+  }
+}
+
+fn located[T](answer: Result[T, Pointer.Problem]) -> Result[T, Cause] {
+  match answer {
+    case Ok(value) => Ok(value)
+    case Err(problem) => Err(Address(problem))
+  }
+}
+
+fn applied(document: &Json.Json, operation: &Operation) -> Result[Json.Json, Cause] {
+  match operation {
+    case Add(steps, value) => located(Pointer.addAt(document, &steps, value))
+    case Remove(steps) => located(Pointer.removeAt(document, &steps))
+    case Replace(steps, value) => located(Pointer.replaceAt(document, &steps, value))
+    case Copy(from, steps) => located(Pointer.addAt(document, &steps, located(Pointer.readAt(document, &from))?))
+    case Move(from, steps) => {
+      let value = located(Pointer.readAt(document, &from))?
+      if from == steps { return Ok(*document) }
+      if from.length() < steps.length() && steps.slice(0, from.length()) == from { return Err(Within(Pointer.render(&from))) }
+      located(Pointer.addAt(&located(Pointer.removeAt(document, &from))?, &steps, value))
+    }
+    case Test(steps, value) => {
+      let found = located(Pointer.readAt(document, &steps))?
+      if same(&found, &value) { Ok(*document) } else { Err(Different(found)) }
+    }
+  }
+}
+
+fn entriesOf(value: &Json.Json) -> Array[(Str, Json.Json)] { Option.unwrapOr(Json.asObject(value), []) }
+
+fn written(name: Str, steps: &Array[Str], value: Option[Json.Json]) -> Json.Json {
+  let entry = [("op", Json.Text(name)), ("path", Json.Text(Pointer.render(steps)))]
+  Json.Object(match value {
+      case Some(held) => entry.push(("value", held))
+      case None => entry
+    })
+}
+
+/// The operations found so far, then those that turn one value at an address
+/// into another.
+fn changes(before: &Json.Json, after: &Json.Json, steps: &Array[Str], found: &Array[Json.Json]) -> Array[Json.Json] {
+  match (*before, *after) {
+    case (Json.Object(old), Json.Object(fresh)) => {
+      var out = *found
+      for entry in old {
+        out = match Json.field(after, entry[0]) {
+          case Some(value) => changes(&entry[1], &value, &steps.push(entry[0]), &out)
+          case None => out.push(written("remove", &steps.push(entry[0]), None))
+        }
+      }
+      for entry in fresh {
+        out = match Json.field(before, entry[0]) {
+          case Some(_) => out
+          case None => out.push(written("add", &steps.push(entry[0]), Some(entry[1])))
+        }
+      }
+      out
+    }
+    case (Json.List(old), Json.List(fresh)) => listChanges(&old, &fresh, steps, found)
+    case _ => if same(before, after) { *found } else { found.push(written("replace", steps, Some(*after))) }
+  }
+}
+
+fn listChanges(old: &Array[Json.Json], fresh: &Array[Json.Json], steps: &Array[Str], found: &Array[Json.Json]) -> Array[Json.Json] {
+  let shorter = old.length().min(fresh.length())
+  var first = 0
+  while first < shorter && same(&old[first], &fresh[first]) { first = first + 1 }
+  var shared = 0
+  while shared < shorter - first && same(&old[old.length() - 1 - shared], &fresh[fresh.length() - 1 - shared]) { shared = shared + 1 }
+  let oldEnd = old.length() - shared
+  let freshEnd = fresh.length() - shared
+  let paired = oldEnd.min(freshEnd)
+  var out = *found
+  for position in first..paired { out = changes(&old[position], &fresh[position], &steps.push(position.toText()), &out) }
+  for position in paired..freshEnd { out = out.push(written("add", &steps.push(position.toText()), Some(fresh[position]))) }
+  var position = oldEnd - 1
+  while position >= paired {
+    out = out.push(written("remove", &steps.push(position.toText()), None))
+    position = position - 1
+  }
+  out
+}
+
+/// A number apart from how it is written: whether it is below nought, its
+/// digits with no nought at either end, and the power of ten they are times.
+/// One whose exponent no `Int` holds keeps its text for digits.
+fn numberOf(value: &Json.Json) -> (Bool, Str, Int) {
+  let text = match value {
+    case Json.Number(number) => number.toText()
+    case Json.Fractional(digits) => digits
+    case _ => ""
+  }
+  let negative = text.startsWith("-")
+  let parts = text.drop(if negative { 1 } else { 0 }).replace("E", "e").split("e")
+  let mantissa = parts[0].split(".")
+  let decimals = if mantissa.length() > 1 { mantissa[1] } else { "" }
+  let power = if parts.length() > 1 { parts[1].replace("+", "").toInt() } else { Some(0) }
+  let all = mantissa[0] + decimals
+  let significant = all.drop(all.spanOf("0"))
+  if significant.isEmpty() { return (false, "", 0) }
+  let turned = significant.reverse()
+  let noughts = turned.spanOf("0")
+  match power {
+    case Some(exponent) if exponent.max(-MAX_EXPONENT).min(MAX_EXPONENT) == exponent =>
+    (negative, significant.slice(0, significant.length() - noughts), exponent - decimals.length() + noughts)
+    case _ => (negative, text, 0)
+  }
+}
+
+/// The largest exponent compared by value; it leaves room to add a length.
+const MAX_EXPONENT: Int = 4611686018427387904
