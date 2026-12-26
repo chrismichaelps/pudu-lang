@@ -264,3 +264,9 @@ Resolved 2026-12-26, refs #1416.
 
 - **Q:** Why name only the reads that are not passed on? **A:** A passed read shares the source's storage, so the value
   is the whole slot and no single word stands for it.
+
+## Array writer lowered in place (#1421)
+
+`emitArrayAssign` recognises a writer whose body is `xs.remove(i).insert(i, v)` as an index assignment. Before #1421 the lowering did not record the name it read, so a loop that ran this writer and later ran a different writer reused the first plan. The lowering now calls `emitIndexAssign` with `relying` over the body's span from [[Eval Vm Tagged Call]], which records the writer's name and span.
+
+Resolved 2026-12-26, refs #1421: an in-place writer is a named read of the caller's scope like any other inlined call, so it is recorded the same way.

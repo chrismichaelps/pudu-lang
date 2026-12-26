@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A loop calls the function value it holds now (#1421)
+
+- Fixed: a loop that calls a function value held by a name keeps its plan only while the names it read still hold what they held. An array writer whose body is `xs.remove(i).insert(i, v)`, a constructor held by a name, and a variant read by a closure are now recorded, so `run(setA)` followed by `run(setB)` answers for `setB`. See [[Eval Vm Tagged State]], [[Eval Vm Tagged Call]], and [[Eval Vm Tagged Aggregate]]. refs #1421
+
 ## Unreleased — Float functions and number methods run in loops from machine code (#1418)
 
 - Float functions (square root, absolute value, rounding in each mode, the library functions of floats, `toInt`, and the bit views) and the built-in methods of numbers (`toInt`, `clamp`, `min`, `max`, `signum`, and the rest of the lowered set) run as machine code inside a loop. Rounding and the conversions between a number and a float are one instruction each: ROUND, INT_TO_FLOAT, FLOAT_TO_INT, FLOAT_BITS and BITS_FLOAT. The library functions are one MATH instruction that names the function of the platform's math library the evaluator calls, so the answers match to the last bit. See [[Eval Vm Tagged Numeric]], [[pudu_vm_math]] and [[pudu_vm_jit_real]]. refs #1418

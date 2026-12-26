@@ -139,3 +139,9 @@ Resolved 2026-12-25.
 A called body's record of the names it read is added with `relying`, so a name read more than once is recorded once.
 A bare `return` is never lowered inside a called body: the lowering records bare returns only for the loop, not for the
 calls it is within.
+
+## Recorded names and body spans (#1421)
+
+`bodySpan` is exported, so [[Eval Vm Tagged Aggregate]] can record an in-place lowering of an array writer with the same span the call path uses. `recorded` now adds the body's entry through `relying`, so a body inlined twice adds one entry. A constructor held by a name, such as `make(i)` where `make` is `Left` or `Right`, is recorded as `Held` when the variant is emitted through [[Eval Vm Tagged Emit]]'s variant path.
+
+Resolved 2026-12-26, refs #1421: the reuse check must see every name a cached plan depends on, including a constructor passed as a function value, because a loop that calls `run(Left)` and later `run(Right)` shares one plan shape.

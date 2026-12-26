@@ -130,10 +130,6 @@ A single-argument call to `charFromCode`, whose name is not in the layout, is pa
 [[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
 in an inlined body is not inlined; it gets `Nothing` and falls back.
 
-A single-argument call to `charFromCode`, whose name is not in the layout, is passed to `emitCharFromCode` in
-[[Eval Vm Tagged Character]] (#1413). This arm is matched before the inlined-call arm, so a user-defined `charFromCode`
-in an inlined body is not inlined; it gets `Nothing` and falls back.
-
 ## Joins to text (#1414)
 
 A `+` whose left operand is a text is passed to `emitTextAfter` in [[Eval Vm Tagged Text]] before the general binary arm.
@@ -177,3 +173,9 @@ returns `Nothing`, and the statement falls back as any other construct does.
 Resolved 2026-12-25, refs #1411.
 
 - **Q:** Why does a left-out statement let the block go on rather than stop it? **A:** What follows the statement may read the kind it would have made. A later statement that shows the kind lets the loop be lowered again with it, so the rest of the block is planned now and checked on the next lowering.
+
+## Variant read by a name (#1421)
+
+A name read as a variant without parts is recorded as a `Held` entry through `relying` before the variant is emitted. Without the record, a loop that captured a variant by a closure would keep a plan that answers for the variant it first read. See [[Eval Vm Tagged State]] and [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-26, refs #1421.

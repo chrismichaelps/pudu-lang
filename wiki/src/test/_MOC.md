@@ -192,6 +192,7 @@ Compiler, evaluator, and harness test modules.
 - [[Eval Common]]
 - [[Eval Entry Arity Tests]]
 - [[Eval Float Order Tests]]
+- [[Eval Function Value Tests]]
 - [[Foreign Result Spec]]
 - [[Eval If Unit Tests]]
 - [[Eval Loop Step Tests]]

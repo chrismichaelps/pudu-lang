@@ -135,3 +135,7 @@ Resolved 2026-12-25, refs #1363.
 A program the checker rejects fails `agrees`. Before, both sides refused such a program and the two outcomes were equal, so a
 program that never ran passed. Several older programs in this spec never compiled and were repaired: a `set` call became an
 index assignment, `+=` became `= ... +`, a record field that is assigned became `mut`, and an `impl` block became a trait impl.
+
+## Shared agreement check (#1421)
+
+The module exports `agrees`, the comparison of the VM's answer with the ordinary evaluator's answer for one program. [[Eval Function Value Tests]] uses it, so both suites apply the same rule for what counts as agreement.
