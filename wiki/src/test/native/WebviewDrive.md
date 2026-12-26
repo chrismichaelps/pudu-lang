@@ -23,6 +23,11 @@ wanted one: after the first toggle, `open` both in the reports and in the state;
 previously skipped and now runs with the window controls, and a platform that answers unsupported
 still prints `inspector-toggle=unsupported`.
 
+On macOS it also sends a system notification whose body is built to leave its quoting and to write
+a marker file through a shell. The harness pumps the event queue for up to three seconds and requires
+that no marker appears, then removes the marker path in every case. The body is built at run time from
+the marker's path and is not kept in the source as a readable command.
+
 ## Grill Log
 
 - **Q:** Is navigation outside the allowlist permitted? **A:** No; the harness requires navigation-blocked.
