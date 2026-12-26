@@ -105,3 +105,9 @@ Resolved 2026-12-25.
 - **Q:** Why keep the memory of a turn that writes a nested place? **A:** The write stores a value into a slot of a
   container that outlives the turn, and the check does not follow which container that is. The rule that refuses every
   container write applies unchanged.
+
+## Answer register (#1406)
+
+A write into the answer register of a loop that returns is harmless to reclaim, as a write into a register that is not
+a container is. The write is followed by a jump out of the loop, which goes past the turn's reset, so the answer is not
+given back before the loop finishes. `closeTurn` takes the answer register from the state's return destination.

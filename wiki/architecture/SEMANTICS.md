@@ -78,12 +78,14 @@ Supporting judgements:
   `E3033`, including when the module exports only types.
 - Ambiguous unqualified references are errors with related spans for every candidate.
 - Trait method lookup considers inherent methods first, then in-scope traits; multiple applicable trait methods require qualification.
+- A trait's method for a built-in type answers under a built-in method name as under any other name, and only where that trait is in scope. Where it is in scope, its method is the one called and the one read as a value, also on a literal (`(-7).abs()`), with the result type the trait declares. The checker writes the trait into the member's name, and every engine follows that name. Where the trait is not in scope, a plain built-in name is the built-in method, so a declaration in one module never changes what another module or the standard library computes. `toText` is the exception: a type says how it is shown by implementing it. A tuple's part names (`first`, `second`) are fields and come before any method (#1409).
 - Cyclic module imports are allowed only for declaration signatures. Module-scope values are compile-time constants, so initialization cycles and module-load execution do not exist.
 
 ## Type Formation and Equality
 
 - Nominal types are equal only by declaration identity and equal type arguments.
 - Structural equality applies to tuples, functions, and internal anonymous record patterns, not named record declarations.
+- A tuple's parts may be read by name: `first` is its first member and `second` its second, for a tuple long enough to hold them. A part is a read and not a place, so assigning to one is refused, and a name the tuple does not have is a missing member. An array has no `second`, because its length is not part of its type. `at(i)`, `first()` and `last()` answer `Option` of the element: `at(i)` is `Some` exactly when `0 <= i < length`, `first()` is `at(0)`, `last()` is `at(length - 1)`, and both are `None` exactly on an empty array (#1408).
 - Type aliases expand transparently and cannot be recursive without passing through a nominal data constructor.
 - Function types normalize to parameter types, success type, recoverable error type, and async capability. Surface `Result[T, E]` supplies success `T` and failure `E`; absent `Result`, failure is `Never`. Surface `async fn` supplies `Async`, while ordinary `fn` supplies `Sync`.
 - `Never` is a subtype of every type solely for unreachable control-flow joins.
@@ -283,6 +285,8 @@ These obligations require executable property/conformance tests now and mechaniz
 - [[CHANGELOG]] provides the chronological index; this page's `## Revision Ledger` records normative semantic revisions.
 
 ## Revision Ledger
+
+- **Unreleased clarification · 2026-12-25:** A tuple's `first` and `second` read its parts by name, and an array's `at`, `first` and `last` answer `Option` of the element (#1408). A trait's method for a built-in type answers under a built-in name where that trait is in scope, called or read as a value, and the checker writes the trait into the member's name, which every engine follows. Where the trait is not in scope, a plain built-in name is the built-in method (#1409). The rules sit under name resolution and type formation.
 
 - **2.0.1-draft design · 2026-11-13:** Accepted the callback and thread-affinity design without
   admitting it: callback types, registration tokens, invoking-thread execution, per-invocation

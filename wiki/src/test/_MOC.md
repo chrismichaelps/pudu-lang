@@ -126,6 +126,7 @@ Compiler, evaluator, and harness test modules.
 - [[Backend Method Programs]]
 - [[Backend Method Value Programs]]
 - [[Backend Module Programs]]
+- [[Test Backend Member Programs]] — whole programs reading an array's items and a tuple's parts, and calling a declared method named like a built-in one (#1408, #1409).
 - [[Backend Mutable Loan Programs]]
 - [[Backend Named Callable Programs]]
 - [[Backend Native Tests]]

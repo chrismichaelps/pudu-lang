@@ -118,6 +118,10 @@ leaves the values available to unwind cleanup.
 - **Q:** Can a trait member be resolved against a receiver that lacks the implementation?
   **A:** No. A checked trait member stays with its trait, so a receiver whose type lacks the implementation has no such member to select.
 
+## Tuple parts and array items (#1408, #1409)
+
+`declaredMethodKey` refuses a plain built-in name unless checking recorded a trait provider for it. A member carrying a trait is selected as that trait's method, so a declaration in another module does not change a call that did not check against it (#1409).
+
 ## Referenced by
 
 [[Compiler Lower]] · [[Compiler Lower Body]] · [[Native Trait Methods]]

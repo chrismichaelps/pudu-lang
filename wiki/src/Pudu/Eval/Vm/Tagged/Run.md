@@ -150,3 +150,10 @@ Resolved 2026-12-25, refs #1363.
 
 - **Q:** Why a smaller start? **A:** Most regions allocate little. A 1 MiB start made every entry pay for an arena it did not use, and eightfold growth reaches a large arena in few reruns.
 - **Q:** Why does a kept input not count toward the watched call? **A:** The count is the cost of packing. A kept input was already packed, so counting it would send a run to the watched call for work it does not do.
+
+## Returned value (#1406)
+
+`executeTaggedRegion` answers the names the region wrote together with the value it returned, when it returned. The flag
+register is read as a boolean. When it is true, the answer is read with its kind, or as unit for a bare return. When it
+is false, nothing is returned and the loop continues as it would without a return. An arena retry runs the region again
+with both results, so a retried return is answered the same way as a first run.

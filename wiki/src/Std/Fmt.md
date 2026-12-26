@@ -50,7 +50,7 @@ that can be named, passed, and reused.
 
 ### Linkage
 
-- **Requires:** [[Std Decimal]], [[Std List]], [[Std Text]].
+- **Requires:** [[Std Decimal]], [[Std List]], [[Std Text]], [[Std Text Grapheme]].
 - **Consumed by:** programs. Pairs with [[Std Out]], which settles how the result is written.
 
 ## Algorithm
@@ -58,6 +58,11 @@ that can be named, passed, and reused.
 `text` is the one shaping rule and every other function is stated through it: render the value to
 text, then place it within the width. `columns` measures each column from the rows it was given,
 since a caller cannot know a width until every row is in hand.
+
+Widths are columns: the text is measured by [[Std Text Grapheme]] `width`, so a wide character takes two and a
+combining mark takes none. A filler is written to exactly the columns asked for. A filler of one column is repeated; a
+filler of no column is replaced by spaces; a filler of two columns is repeated for the whole pairs, and a space stands
+in for the one column left over. `%.Ns` keeps the first N columns of the text through `Grapheme.fitting`.
 
 ## Negative Logic (Prohibited Paths)
 
@@ -74,6 +79,9 @@ since a caller cannot know a width until every row is in hand.
 - A centred odd remainder goes right, so a column of centred values has a straight left edge.
 - `truncated` never answers wider than asked, and a width too small for the marker answers the
   marker cut to that width.
+- `truncated` cuts between the characters a reader sees, so an accent or a joined emoji is never left half written.
+  Before a wide character the answer can be one column short of the limit, since that character is kept whole or left out.
+- `%.Ns` on text keeps N columns, cut between clusters in the same way as `truncated`.
 - A base outside two to sixteen answers the number in ten rather than inventing digits.
 - `columns` pads a short row with empty cells rather than refusing it.
 - `fixed` asked for more places than the value carries pads with zeros, so a column lines up on its
@@ -81,17 +89,18 @@ since a caller cannot know a width until every row is in hand.
 
 ## Laws
 
-Shaping keeps the laws below. Length counts characters. Placement takes a body `b`, a least width `w`,
-a fill `f`, and an alignment `a`. The fixture [[UsesFmtLaws]] checks each law over every body, every
-width from 0 to 14, and the edge values of `Int`.
+Shaping keeps the laws below. Length counts columns, as [[Std Text Grapheme]] measures them. Placement takes a body
+`b`, a least width `w`, a fill `f`, and an alignment `a`. The fixture [[UsesFmtLaws]] checks each law over every body,
+every width from 0 to 14, and the edge values of `Int`. It measures the width law with `length()`, so it does not check that law in columns. The exact column width of placed text, wide characters included, is checked by `placed()` in `test-fixtures/stdlib/UsesGrapheme.pudu`, which compares `Grapheme.width` of the result with the larger of the width and the text's columns.
 
 ### Placement
 
 | Law | Statement |
 |---|---|
 | Identity | A width of 0 leaves `b` unchanged. |
-| Width | The length of the result is the larger of `w` and the length of `b`. |
-| Preservation | Only fills stand around `b`. Removing the fill gives `b` back. |
+| Width | The columns of the result are the larger of `w` and the columns of `b`. |
+| Preservation | Only fills stand around `b`. Removing the fill gives `b` back, when `b` has no fill character at either end. A fill character at an end of `b` is removed with the fill. |
+| Exact width | Placed text takes exactly the larger of `w` and the columns of `b`, for a fill of no column, of one column, and of two columns. |
 | Idempotence | Placing twice in `w` is placing once in `w`. |
 | Composition | Left or right only: placing in `w` and then in `v` is placing in the larger of the two. Centring does not compose. `a` centred in 4 and then in 5 has one fill before it, while `a` centred in 5 has two. |
 

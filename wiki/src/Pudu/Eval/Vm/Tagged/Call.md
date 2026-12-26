@@ -129,3 +129,9 @@ Resolved 2026-12-25.
 - The answers of a body are joined with `joinKind` as they are met. A body that answers a variant with a pending part on one path and a known part on another takes the known kind.
 - A self call checks each argument by `joinKind` against its parameter's kind. An argument may leave pending a part that its parameter was planned with, but not the other way round.
 - A declared sum's constructor takes any number of arguments through `emitVariant`.
+
+## Relying on inlined callees (#1406)
+
+A called body's record of the names it read is added with `relying`, so a name read more than once is recorded once.
+A bare `return` is never lowered inside a called body: the lowering records bare returns only for the loop, not for the
+calls it is within.

@@ -89,6 +89,7 @@ constructor.
 
 ## Grill Log
 
+- **Q:** Why not search the program's methods at run time? **A:** Because the answer would depend on modules the reader never imported and could differ from the checked type. _Rationale:_ checking records which trait answers and the engines read that name, so each engine computes what was checked. _Rejected:_ a run-time lookup of every method the program declares under a built-in name.
 - **Q:** How do `#index` and `#setIndex` run? **A:** `callIndexMember` finds the receiver's own `index` or `setIndex` by its method owners and calls it as a qualified call is, receiver first; `#setIndex` receives the receiver lent, so `setIndex`'s change is written back to the place (#534).
 
 - **Q:** Why do `callClosure`, `awaitTask`, and `scopeTo` also exist in
@@ -152,6 +153,10 @@ start without the parent's callback ancestry.
 ## Resolved Grill Log for #877 — Foreign loan settlement
 
 Forward the places already resolved by argument evaluation to foreign dispatch. A mutable foreign loan uses the same destination as an ordinary mutable parameter.
+
+## Declared methods under built-in names (#1409)
+
+`ownedMethod` gives no declared method for a plain built-in name, so the built-in answers it. A member that carries a trait is looked up under that name and is the trait's method. Which method answers is decided by the name checking wrote, not by what the program declares at run time (#1409).
 
 ## Referenced by
 

@@ -28,6 +28,9 @@ Exports:
 
 ## Semantics
 
+- `strip` removes every control sequence introduced by `ESC [`. Text with no escape in it is answered as it is.
+- `visibleLength` is the number of columns the stripped text takes, as [[Std Text Grapheme]] `width` counts them, so a
+  wide character counts two and a combining mark counts none.
 - Codes are written flags first (1, 2, 3, 4, 7, 9), then foreground, then background, in one
   sequence ending in a reset. A style that changes nothing writes `text` unchanged.
 - Channel values are clamped to their range rather than refused: a colour is presentation, and a
@@ -42,9 +45,9 @@ Exports:
 
 ## Dependencies and consumers
 
-- Depends on `Std.Env`.
+- Depends on `Std.Env` and [[Std Text Grapheme]].
 - Consumed by command-line tools, test reporters, and progress output.
 
 ## Referenced by
 
-[[src/Std/_MOC]] · [[architecture/STDLIB]]
+[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Std Text Grapheme]]

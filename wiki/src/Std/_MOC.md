@@ -58,6 +58,8 @@ tags: [moc, module, stdlib]
 - [[Std Text Builder]] — persistent fragments with explicit final text materialization.
 - [[Std Text Case]] — word splitting and camel, Pascal, snake, kebab, constant and title joins.
 - [[Std Text Encoding]] — UTF-8, UTF-16, Windows-1252 and Latin-1 read and written, marks, strict and lossy decoding, guess.
+- [[Std Text Grapheme]] — text measured in columns and in the characters a reader sees, cut between those characters at a column count.
+- [[Std Text Grapheme Table]] — the generated character tables that [[Std Text Grapheme]] reads, version 16.0.0.
 
 - [[Std Random]] — deterministic generators and OS-backed secure bytes.
 - [[Std Order]] — equality, ordering, and hashing contracts.

@@ -206,3 +206,14 @@ Resolved 2026-12-25.
   copied by a move and left behind by a store into the slot, so the register and the slot could disagree. Keeping the
   mark in the slot means a store, a copy or a separation changes the one place the fact is kept. Registers never carry
   the mark, so every read through a register sees the plain kind.
+
+## Loops that return (#1406)
+
+- `tReturnDst` holds the answer register of a loop and the kind joined over its returns so far. `tReturnJumps` holds the
+  jumps out of the loop that a return or a `?` recorded, to be patched to the return path when the loop is finished.
+- `Returned` is the record a finished region carries in `trReturned`: the flag register, the answer register, and the
+  answer kind, which is absent when the loop has only bare returns. [[Eval Vm Tagged]] fills it in `halted`, and
+  [[Eval Vm Tagged Run]] reads it after the run.
+- `relying` records an inlined name, or a name held for a constant, once per plan. It is idempotent: a name read in
+  several places is one entry in `tInlined`, so a kept plan checks each name once when it is reused. The `Inlined` and
+  `Reached` types derive equality for this.

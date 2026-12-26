@@ -45,6 +45,12 @@ call is never inlined into its own body. Other calls keep the order described ab
 Resolved 2026-12-15, refs #1212: the self-call case comes first so that a recursive call becomes a new frame
 of the region, not a copy of the body inlined into it.
 
+## Conversion calls (#1405)
+
+A call with one argument whose callee `convertedTo` reads as `convertInteger[T]`, and whose name is not in the layout,
+lowers through `emitConvert` in [[Eval Vm Tagged Convert]]. The case runs before the self-call case. A call that
+the conversion lowering declines is not retried as an inlined call, so it falls back as a whole.
+
 ## Assignment
 
 An assignment to a record-kinded name joins the assigned kind with the name's kind. Record assignment is
@@ -64,7 +70,7 @@ on every run. An array literal whose items are all constants lowers as a constan
 ## Dependencies and consumers
 
 Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Call]],
-[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Path]], and [[Eval Vm Tagged Kind]].
+[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Path]], [[Eval Vm Tagged Convert]], and [[Eval Vm Tagged Kind]].
 Consumed by [[Eval Vm Tagged]].
 
 ## Resolved Grill Log
@@ -131,3 +137,15 @@ writes of [[Eval Vm Tagged Aggregate]]. A compound assignment never reaches this
 
 Indexes of a nested place are evaluated before the value, as in [[Eval Vm Tagged Path]]. A write the planner declines
 returns `Nothing`, and the statement falls back as any other construct does.
+
+## Returns in loops (#1406)
+
+- A bare `return` is recorded as a jump out of the loop when the state has no `tWithin` calls and no `tSelf`, and no
+  answer kind has been recorded yet. A bare return inside a called body, inside a self-calling function, or after a valued
+  return is not lowered and falls back as a whole.
+- A `return e` copies the value of `e` into the answer register and records a jump out. The kind of the value is joined
+  with the kind of the earlier returns. The lowering declines when the value's kind is a map or is still pending: the test that admits a
+  returned kind is false for those two kinds and true for every other kind, scalars included.
+- `?` on an `Option` or a `Result` is lowered by [[Eval Vm Tagged Branch]] through the same answer register. See
+  [[Eval Vm Tagged]].
+

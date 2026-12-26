@@ -71,6 +71,10 @@ pruneProducts :: ProductCache -> IO ()
   in a bundle and in the library's pack. A failed write removes its
   temporary file, and so does a write interrupted part way, as the language server interrupts an
   analysis nobody needs any more. A cache that cannot be opened or written is no cache; compiling never depends on it.
+  An entry that passes its digest but cannot be decoded is a miss for most products. For a stored module and a stored
+  function body it ends the program with a message that names `PUDU_CACHE=off`, because the digest covers the whole
+  payload and the name, and the directory is named by the compiler identity, which includes the version. Such an entry
+  means the writer and the reader disagree about the encoding.
 - **Isolation.** Entries live under a directory named by the compiler's identity from
   [[Cache Location]], which combines the version and the executable path, size and time; a
   different compiler reads none of them and removes directories it cannot read.
@@ -135,6 +139,12 @@ pruneProducts :: ProductCache -> IO ()
   _Rationale:_ a partly restored or hand-copied store can hold a whole entry in the wrong place, and its
   payload alone still verifies. _Rejected:_ writing the name inside the payload, which every reader
   would have to take off again.
+
+- **Q (2026-12-25):** Should an entry that verifies but does not decode be a miss, as an entry that fails its digest is?
+  **A:** Only for most products. A stored module and a stored function body end the program with a message that names
+  `PUDU_CACHE=off`. _Rationale:_ the digest passed, so the bytes are the ones a compiler of this identity wrote; a decode
+  failure means the writer and the reader disagree, and a miss would hide that. _Rejected:_ a miss for every undecodable
+  entry, which would recompile every run without saying why.
 
 ## Measurement
 

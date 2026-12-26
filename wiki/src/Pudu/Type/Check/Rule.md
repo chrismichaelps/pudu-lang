@@ -142,6 +142,7 @@ DEPTH 0.50 (MEDIUM). It isolates the closed rules from the walk that applies the
 
 ## Grill Log
 
+- **Q:** Why not search the program's methods at run time? **A:** Because the answer would depend on modules the reader never imported and could differ from the checked type. _Rationale:_ checking records which trait answers and the engines read that name, so each engine computes what was checked. _Rejected:_ a run-time lookup of every method the program declares under a built-in name.
 - **Q:** How does `namespaceMemberType` find `Shape.Dot`? **A:** By the written key, and failing that by the canonical key of the type the qualifier names in this module, which is where variants are bound (#536).
 
 - **Q:** Type membership by calling `Set.contains`? **A:** No. _Rationale:_ surface operators are
@@ -179,6 +180,12 @@ already typed `Option[T]` makes the result `Option[_]` and yields `T`; any other
 the `Result` default. A declared result still decides alone. Grill Log — **Q:** Add bidirectional
 checking for literals instead? **A:** That is a larger checker change; reading an already-known
 operand carrier removes a case that could only fail, and changes no program that checked before.
+
+## Tuple parts and array items (#1408, #1409)
+
+A tuple's `first` and `second` are checked as its parts, and a missing part is `E3005` (#1408). `first` and `last` join the built-in method names, and `at`, `first` and `last` on an array are typed as answering `Option` of the element (#1408).
+
+A method a trait declares for a built-in type, under a built-in method name, is checked by `declaredOnBuiltin`: it asks whether the program declares `Type.member` for a built-in nominal type with a provider in scope, and if so the call is typed by `methodType`. `methodType` records the provider with `recordProvider`, so checking writes the trait into the member's name. Where no such trait is in scope, the plain built-in name keeps its built-in type (#1409).
 
 ## Referenced by
 

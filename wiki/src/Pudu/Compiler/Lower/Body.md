@@ -219,6 +219,10 @@ A call named `#index(target, key)` or `#setIndex(&mut target, key, item)`, which
 
 Resolved Grill Log: Why lower `#index` as a method call instead of a new primitive? The explicit method call already resolves the impl and lends the receiver for `setIndex`; the subscript is that call, so it takes the same path and cannot drift from it.
 
+## Tuple parts and array items (#1408, #1409)
+
+A call of a tuple part that holds a function is lowered as a call of that function (#1408).
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[src/Pudu/_MOC]] · [[Compiler Lower]] ·

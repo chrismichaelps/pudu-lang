@@ -5,6 +5,39 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Parts of a value are read by name (#1408)
+
+- `pair.first` and `pair.second` read the parts of a tuple, for any tuple long enough. A part is not a place, so assigning to it is `E3077`, and a missing part is `E3005`. The names are one table, [[Pudu Tuple Part]], read by the checker, the evaluator, the loop engine, the native lowering and completion. See [[Type Check Rule]] and [[Eval Operator Access]]. refs #1408
+- Arrays gain `at(i)`, `first()` and `last()`, each answering `Option` of the item. `xs.at(i)` is `Some` exactly when `0 <= i < length`, and an empty array answers `None` for `first` and `last`. An array has no `second`. In the loop engine they are lowered through `someWhen` in [[Eval Vm Tagged Variant]]. refs #1408
+- New functions in [[Std List]]: `minMax`, `mismatch` and `indexOfRun`, which `isInfixOf` is now written with. New functions in [[Std Tuple]]: `toArray` and `fromArray`. Both are `@since("0.1.6")`. refs #1408
+- Native output reads an array item in `Compiler/Lower/Array`, a tuple part in `Lower/Record`, and calls a function that a tuple part holds in `Lower/Body`. refs #1408
+- A new spec, [[Test Eval Member Read]], and a new corpus, [[Test Backend Member Programs]], cover the reads on every engine, and `UsesItemReads` checks the laws against the stated answers. refs #1408
+
+## Unreleased — A declared method wins over a built-in name (#1409)
+
+- A trait's method for a built-in type answers under a built-in name where the trait is in scope, called or read as a value, also on a literal such as `(-7).abs()`, and with the result type the trait declares. The checker writes the trait into the member's name, and the three engines follow that name. Before this, at run time a declaration anywhere in the program replaced the built-in method everywhere, so a program that passed checking could stop with a type error. Where the trait is not in scope, a plain built-in name is the built-in method, so one module's declaration never changes another module or the standard library. See [[Eval Operator Access]], [[Compiler Lower Method]] and [[Compiler Lower Method Value]]. refs #1409
+- A new spec, [[Test Eval Member Read]], covers the declared-method case with the loop engine on and off, and [[Test Backend Member Programs]] adds two-module cases for a reader that imports the trait and one that does not. refs #1409
+
+## Unreleased — Loops that return run on the register engine (#1406)
+
+- A `return` and a `?` inside a loop that the register engine lowers leave the loop in the engine. The value goes to a register kept for it, and the function returns it after the names the loop wrote are stored. See [[Eval Vm Tagged]]. refs #1406
+- Both ways out of such a loop reach one halt, the last instruction of the program. A bare `return` is lowered for the loop itself only, never for a called body. refs #1406
+- A write of the answer register does not keep a turn's memory from being reclaimed, since the jump out follows it. Long texts and bytes no longer take the watched call on entry, because they are not copied there. See [[Eval Vm Tagged Reclaim]] and [[Eval Vm Engine]]. refs #1406
+- A new spec, [[Test Eval Loop Return]], compares returns from every kind of loop, values of each kind, `?`, nested loops and called bodies with the evaluator. refs #1406
+
+## Unreleased — Text is measured in columns (#1407)
+
+- `Std.Text.Grapheme` measures text in columns and in the characters a reader sees, and cuts text between those characters. Its tables come from Unicode 16.0.0, written by `scripts/unicode-tables.py`, which reads a directory it is given and downloads nothing. See [[Std Text Grapheme]]. refs #1407
+- `Std.Fmt` places, truncates and aligns by columns. A filler of no column or two columns fills exactly, `truncated` cuts between clusters, and `%.Ns` keeps N columns. See [[Std Fmt]]. refs #1407
+- `Std.Term.visibleLength` answers columns, and `strip` returns text with no escape in it unchanged. See [[Std Term]]. refs #1407
+- `Grapheme.fitting` keeps clusters of no columns when the limit is zero, so `fitting(text, width(text))` is always `text`. Only a negative limit answers the empty text. `scripts/unicode-tables.py` no longer takes a `fresh` argument, since every cluster start is fresh. refs #1407
+
+## Unreleased — Integer conversion in loops (#1405)
+
+- `convertInteger[T](value)` in a loop is lowered to the register engine. The value is copied, and it is tested only against the bounds of the target range; a widening tests nothing. The result is `Some` or `None`, as outside a loop. See [[Eval Vm Tagged Convert]]. refs #1405
+- The lowering is used only while the name holds the built-in. A local binding of the name, or a non-integer argument, falls back to the evaluator. The call is recognised by [[Eval Vm Tagged Reason]], so a fallback names it. refs #1405
+- A new spec, [[Test Eval Integer Conversion]], compares every pair of integer kinds at the edges of their ranges, chains, called bodies, and random values with the evaluator. refs #1405
+
 ## Unreleased — Dropped values (#1398)
 
 - The value of a statement, of a loop body, and of an `if` without `else` is dropped. An `if` with `else`, an `if let`, a `match` or a block in statement position drops each branch, so the branches need not share one type. See [[Syntax Dropped]]. refs #1398

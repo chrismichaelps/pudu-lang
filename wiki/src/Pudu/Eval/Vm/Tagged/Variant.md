@@ -22,6 +22,7 @@ Layer 3 building and testing of the variants of an `Option`, a `Result` and a de
 | `variantIn` | the owner name, and the tag and kinds of the parts of a variant under a given name |
 | `tagCount` | how many tags a kind has, none when it has no variants |
 | `tagTest` | the jump that leaves an arm when the tag read into a register is another tag |
+| `someOf` | `Some` of a value already in a register, given the span and the register with its kind; the integer conversion builds its answer with it ([[Eval Vm Tagged Convert]]) |
 
 `Option` and a declared sum share this module because both are a tag and their parts. Building them and
 testing them is therefore one rule, and [[Eval Vm Tagged Branch]] and [[Eval Vm Tagged Aggregate]] reach both through
@@ -55,7 +56,7 @@ A variant the VM does not carry, a part that does not match the declared kind, a
 ## Dependencies and consumers
 
 Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Isa]], and [[Eval Env]]. Consumed by [[Eval Vm Tagged Branch]],
-[[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Call]], and [[Eval Vm Tagged Emit]].
+[[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Call]], [[Eval Vm Tagged Convert]], and [[Eval Vm Tagged Emit]].
 
 ## Resolved Grill Log
 
@@ -70,6 +71,10 @@ Resolved 2026-12-25, refs #1351.
 Resolved 2026-12-25.
 
 - **Q:** Why lay parts out as a record when they do not fit the slot? **A:** A slot has one payload word. A variant with several parts, or with a part that needs storage, needs somewhere for them. A record already has that layout and the reads the VM has for it. The slot's length word stays the tag, which GET_VARIANT_FIELD does not check.
+
+## Tuple parts and array items (#1408, #1409)
+
+`someWhen` builds `Some` of a part when a register holds true and `None` otherwise. The part is read only on the true path, so a read past the end of an array is not performed. [[Eval Vm Tagged Convert]] builds its result with it too (#1408).
 
 ## Referenced by
 

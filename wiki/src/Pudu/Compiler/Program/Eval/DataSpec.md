@@ -72,6 +72,10 @@ The fixture [[Uses Mobile Services]] (`test-fixtures/stdlib/UsesMobileServices.p
 - **Q:** Why did the HashMap, Map, SortedMap and LinkedMap counts change?
   **A:** Their fixtures gained checks for the entry operations; the expected counts are 53, 66, 53 and 49.
 
+## Tuple parts and array items (#1408, #1409)
+
+Runs the item-reading fixture, which must answer `0` broken laws, and so checks the array item and tuple part laws through the program path (#1408).
+
 ## Referenced by
 
 [[Uses Mobile Memo]] · [[Uses Mobile Navigation]] · [[Uses Mobile Refresh]] · [[Uses Mobile View]] · [[Eval Data Tests]]

@@ -138,3 +138,10 @@ Resolved 2026-12-15, refs #1212.
 Resolved 2026-12-25, refs #1363.
 
 - **Q:** Why keep the kept items in the tagged engine only? **A:** The evaluator reads its arrays itself, and a kept copy would be one more value to keep in step with it. Keeping the copies where the engine packs them keeps the two paths apart.
+
+## Returns from the function (#1406)
+
+`runTagged` returns the final values together with the answer of a return. The values are committed first, so the names
+the loop wrote are stored, and then, when the region returned, the result is an unwind with the answer. An unwind through
+the evaluator's `ReturnUnwind` leaves the function with that value. A stop from the region is unchanged. See
+[[Eval Vm Tagged]] and [[Eval Vm Tagged Run]].

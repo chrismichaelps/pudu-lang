@@ -140,6 +140,10 @@ Resolved 2026-12-25.
   on what was read before that change. A loop could then write the wrong element, or write through an array another name
   held. Leaving the write to the evaluator keeps its answer, at the cost of speed on that one statement.
 
+## Tuple parts and array items (#1408, #1409)
+
+A tuple's `first` and `second` are read as tuple elements at their positions. `at`, `first` and `last` on an array read the item through a bounds test, and answer `Some` of the item or `None` through `someWhen` in [[Eval Vm Tagged Variant]] (#1408).
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Path]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
