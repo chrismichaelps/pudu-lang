@@ -263,6 +263,7 @@ Compiler, evaluator, and harness test modules.
 - [[Test Eval Character Loop]] — loops over character codes, `charFromCode`, characters shown as text, and values written after a text agree with the evaluator (#1413, #1414).
 - [[Test Eval Late Kind]]
 - [[Test Eval Shared Array]] — loops that write an array or record another name may hold copy it once per loop, and agree with the evaluator (#1415).
+- [[Test Eval Waiting Line]] — waiting lines of channels and mutexes: exclusion, one wake per item, passed-on wakes, expiring waits, and closing.
 - [[Test Eval Loop Memory]] — a turn gives back the arrays and records it made, storage handed to a longer-lived name stays whole, and a function's array answer is assigned in place (#1424).
 - [[Test Eval Machine Code]] — loops that run as machine code agree with the evaluator for crowded scalars, shared registers, wide arithmetic, faults and arena room (#1416).
 - [[Test Eval Float Function]] — float functions and the methods of numbers in a loop agree with the evaluator at the edges of their ranges (#1418).

@@ -9,6 +9,13 @@ tags: [changelog]
 
 - A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
 
+## Unreleased — Threads waiting on a lock or channel are woken one at a time (#1426)
+
+- A release wakes one waiting thread instead of all of them. Waiters of a mutex, and senders and receivers of a bounded channel, now wait in their own line. At most one thread of a line is awake at a time, and it says, by taking what it was woken for or by going back, whether the next is due. A waiter that is interrupted gives up its place and passes its waking on, and closing a channel wakes everyone. See [[Eval Concurrent Line]]. refs #1426
+- The channel and mutex internals moved out of [[Eval Concurrent]] into [[Eval Concurrent Channel]] and [[Eval Concurrent Mutex]]. The parent keeps the handle tables and the thread, cell, atomic, read-write lock and sleep primitives. An item left over wakes the next receiver, and room left over wakes the next sender. refs #1426
+- Measured over 80,000 lock and unlock pairs on one mutex, for 1, 2, 4 and 8 tasks: 197, 271, 416 and 1262 ms before, and 174, 244, 251 and 251 ms after. One bounded channel with 1, 2, 4 and 8 receivers: 182, 153, 249 and 1149 ms before, and 193, 158, 168 and 172 ms after. The first waiter is woken first, but a thread that arrives while the lock is free may take it before the woken one, so the order of admission is not promised. refs #1426
+- A model of the waiting line shows that whenever something is free and someone waits, one thread is awake to take it. A new spec, [[Test Eval Waiting Line]], checks exclusion of a shared lock, delivery through bounded channels, passed-on wakes from stopped waiters, expiring waits, and closing. refs #1426
+
 ## Unreleased — Loops reuse their working memory and give back what each turn made (#1424, #1425)
 
 - The engine's working memory is kept between runs, at most 16 blocks of 4 MB or less, and a block belongs to one run at a time. The largest block is given first, so a loop entered again does not start at 32 KB and grow again. See [[Eval Vm Memory]] and [[Eval Vm Tagged Run]]. refs #1424

@@ -503,6 +503,9 @@ library
     Pudu.Eval.Clock
     Pudu.Eval.Collection
     Pudu.Eval.Concurrent
+    Pudu.Eval.Concurrent.Channel
+    Pudu.Eval.Concurrent.Line
+    Pudu.Eval.Concurrent.Mutex
     Pudu.Eval.Desktop
     Pudu.Eval.AudioDevice
     Pudu.Eval.AudioStream
