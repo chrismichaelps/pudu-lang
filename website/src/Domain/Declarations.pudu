@@ -11,13 +11,14 @@ import Domain.Entry as Domain
 export type Declared = { moduleName: Str, entries: Array[Domain.Entry] }
 
 /// The words that open an exported declaration, the kind they name, and how
-/// its signature is read from the header after the name.
-type Opener = { words: Str, kind: Str, signature: fn(Str) -> Str }
+/// its signature is read from the name and the header after it.
+type Opener = { words: Str, kind: Str, signature: fn(Str, Str) -> Str }
 
 const OPENERS: Array[Opener] = [
   Opener{words: "export fn ", kind: "fn", signature: functionSignature},
   Opener{words: "export async fn ", kind: "fn", signature: functionSignature},
   Opener{words: "export type ", kind: "type", signature: noSignature},
+  Opener{words: "export template ", kind: "template", signature: templateSignature},
   Opener{words: "export trait ", kind: "trait", signature: noSignature},
   Opener{words: "export const ", kind: "const", signature: constantSignature}
 ]
@@ -28,7 +29,8 @@ const ANCHOR_DASH: Str = " — "
 /// The public declarations of one Pudu source file, read from its text as
 /// written: the `module` line, then every top-level `export` with the `///`
 /// lines above it. A function's signature is its header as declared, a
-/// constant's is its type, and a type or trait has none. `None` when the text
+/// constant's is its type, a template's names its parameters, and a type or
+/// trait has none. `None` when the text
 /// declares no module.
 export fn read(text: Str) -> Option[Declared] {
   let lines = text.split("\n")
@@ -51,7 +53,7 @@ export fn read(text: Str) -> Option[Declared] {
       let name = nameOf(rest)
       let signature = opener.signature
       if !name.isEmpty() {
-        entries = entries.push(Domain.Entry{name: name, kind: opener.kind, moduleName: moduleName, signature: signature(rest.drop(name.length())), documentation: paragraphs(&notes), since: "", stability: ""})
+        entries = entries.push(Domain.Entry{name: name, kind: opener.kind, moduleName: moduleName, signature: signature(name, rest.drop(name.length())), documentation: paragraphs(&notes), since: "", stability: ""})
       }
       notes = []
       index = last
@@ -100,16 +102,19 @@ fn nameOf(rest: Str) -> Str {
 }
 
 /// A function's signature: its header as declared.
-fn functionSignature(afterName: Str) -> Str { beforeBody(afterName).trim() }
+fn functionSignature(_name: Str, afterName: Str) -> Str { beforeBody(afterName).trim() }
+
+/// A template's signature: its header as written, name included.
+fn templateSignature(name: Str, afterName: Str) -> Str { "template " + name + beforeBody(afterName).trim() }
 
 /// A constant's signature: its type.
-fn constantSignature(afterName: Str) -> Str {
+fn constantSignature(_name: Str, afterName: Str) -> Str {
   let typed = Text.stripPrefix(afterName.trim(), ":").trim()
   Option.unwrapOr(List.first(&typed.split(" = ")), typed).trim()
 }
 
 /// The signature of a declaration that is shown by its name alone.
-fn noSignature(_afterName: Str) -> Str { "" }
+fn noSignature(_name: Str, _afterName: Str) -> Str { "" }
 
 /// A function header without its body: everything before the first `{` that
 /// is outside parentheses and brackets.

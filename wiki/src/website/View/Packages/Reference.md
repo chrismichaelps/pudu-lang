@@ -12,8 +12,7 @@ standard library catalogue reader and inline documentation renderer.
 
 The tab opens with the shared tab heading, then a two-column layout: a module index (a `Modules` nav
 of links to each module's anchor) beside the modules. Each module is a heading over a list of its
-declarations. A row shows the kind mark shared with search ([[website View Packages Frame]]
-`kindMark`), the name and signature as one linked line, the kind word, and the documentation beneath
+declarations. A row shows the kind mark from [[website Domain Kinds]] (`Kinds.mark`), shared with search, the name and signature as one linked line, the kind word, and the documentation beneath
 as paragraphs. Each declaration carries an anchor of its module, kind, and name, which the search
 results and the Docs links address.
 
