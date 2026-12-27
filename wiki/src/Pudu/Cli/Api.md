@@ -55,6 +55,10 @@ Each export of a program root is an object with these fields, in this order:
 | `deprecated` | when declared | `since` and `note` always; `useInstead` only when `@use_instead` is declared |
 | `members` | always, possibly empty | one object per lifecycle entry of the owner, each with `name`, `since` (when declared), `stability` and `deprecated` (when declared) |
 
+An exported `template` is an export like any other, with its `shape` and its lifecycle. It binds no
+symbol, so its shape and lifecycle come from the documentation index entry for the template
+([[Doc Index]]), matched by module and name, rather than from the resolution.
+
 After the exports, the derive strategies of the program that are exported are appended. Each is the documentation entry of its strategy, with top-level `kind` `"derive"`.
 
 ## Invariants
@@ -65,6 +69,13 @@ After the exports, the derive strategies of the program that are exported are ap
 - `members` comes from the table entries keyed by the owner's name. The list is in the table's key order, which is name order within one owner.
 - An export that has no documentation entry carries no `shape` field. It is never given an empty or invented shape.
 - Derive strategies carry the documentation entry shape of `doc --json`. They have no `stability` and no `members`, so a reader must branch on `kind` before reading lifecycle fields.
+
+## Coverage law
+
+Every name a module's source exports appears in `pudu doc --json` and in `pudu api --json`. A test reads
+the exported names from the source tokens of every standard library module, independently of the
+parser's declaration forms, so a new module or a new declaration form is covered without editing a list.
+The test compares the token-derived names with the names both commands report.
 
 ## Negative Logic (Prohibited Paths)
 
@@ -101,8 +112,12 @@ Members are listed in name order, not declaration order, and carry no index. Dec
 ## Grill Log
 
 - **Q:** Why does the export reuse the documentation entry as its `shape` rather than encode a new signature description? **A:** The documentation index already computes each signature, its comment and its span. A second encoder would describe the same declaration twice and the two could drift. Reusing the entry means one description of a signature exists, and a consumer of `doc --json` reads the same bytes here.
+- **Q:** Should the coverage test read names from the parser's declaration forms? **A:** No, from the
+  source tokens. _Rationale:_ a list of declaration forms is the list that goes stale when a form is
+  added, and the test would pass while the new form was missing from the output. _Rejected:_ a test
+  that enumerates the parser's declaration constructors.
 - **Q:** Why do `module` and `name` stay top-level rather than move under `shape`? **A:** Existing readers address an export by module and name: `scripts/api-lifecycle.py`, and the website normalizer, which keeps only module and name from this output. Moving them would break those readers for no gain, so the schema number, not the layout, marks the change.
 
 ## Referenced by
 
-[[Pudu CLI]] · [[Cli ReleaseCatalogue]] · [[architecture/API-LIFECYCLE]] · [[Doc Json]] · [[Lifecycle Json]] · [[Lifecycle Collect]] · [[Lifecycle Value]] · test/api-lifecycle · test/derive-index · [[Lifecycle Compat]] · test/api-check · [[src/Pudu/_MOC]]
+[[Pudu CLI]] · [[Cli ReleaseCatalogue]] · [[Doc Kind]] · [[architecture/API-LIFECYCLE]] · [[Doc Json]] · [[Lifecycle Json]] · [[Lifecycle Collect]] · [[Lifecycle Value]] · test/api-lifecycle · test/derive-index · [[Lifecycle Compat]] · test/api-check · [[src/Pudu/_MOC]]

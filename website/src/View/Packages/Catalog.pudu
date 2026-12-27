@@ -8,6 +8,7 @@ import Std.Order {Ord}
 import Std.Show {Show}
 import Std.Url as Url
 import Art.Icon as Icon
+import Domain.Kinds as Kinds
 import Service.Assets as Assets
 import Service.PackageSearch as PackageSearch
 import Service.Packages as Packages
@@ -156,7 +157,7 @@ fn declarationRow(found: &PackageSearch.Found) -> H.Node {
   let entry = found.entry
   H.li().class("package-symbol-row").holding([
       H.a().href("/" + found.projectName + "/docs#" + Reference.anchorOf(entry.moduleName, entry.kind, entry.name)).holding([
-          H.span().class("package-symbol-mark").at("title", entry.kind).at("aria-hidden", "true").says(Frame.kindMark(entry.kind)),
+          H.span().class("package-symbol-mark").at("title", entry.kind).at("aria-hidden", "true").says(Kinds.mark(entry.kind)),
           H.span().class("package-symbol-identity").holding([
               H.strong().holding([H.span().class("package-symbol-module").says(entry.moduleName + "."), H.span().says(entry.name)]),
               H.small().says(found.projectName + " " + found.version)

@@ -42,6 +42,8 @@ semanticTokensFull   :: Analysis -> Json
 - No unsorted tokens: LSP clients require strictly ordered tokens.
 - No negative deltas: tokens must never overlap with prior token starts.
 
+Template highlighting reads the names in [[Builtin Templates]], so every built-in template is highlighted.
+
 ## Grill Log
 
 - **Q:** Why delta-encode on the server rather than sending absolute positions? **A:** The LSP specification strictly mandates relative 5-tuple delta encoding for `textDocument/semanticTokens/full`.

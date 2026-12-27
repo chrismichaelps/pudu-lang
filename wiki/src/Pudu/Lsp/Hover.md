@@ -51,6 +51,8 @@ otherwise read the narrowest inferred type, then fall back to the declaration co
 
 - No parsing, type inference, document mutation, IO, or guessed foreign provenance.
 
+Hover documentation for a built-in template is read from [[Builtin Templates]].
+
 ## Grill Log
 
 - **Q:** Append foreign provenance to every inferred type? **A:** No. _Rationale:_ only the foreign

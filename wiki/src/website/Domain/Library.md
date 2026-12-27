@@ -40,6 +40,7 @@ describes that declaration and not the module.
 - **Q:** Why are sections grouped by purpose rather than by the first name segment? **A:** The first segment alone misplaces modules such as Std.Compress.Gzip and Std.Archive.Zip, which have no parent module, so placement follows what a module is for.
 - **Q:** Should each child of a large family be listed individually? **A:** No; a listed family places its children automatically, so a new child is not left under Other until someone edits the list.
 - **Q:** Why a new section rather than the "Files, processes, and time" section? **A:** That section is the portable surface a program uses every day, while the native systems modules expose one host's own calls and ABI, and a reader looking for them is asking a different question.
+- **Q:** Where do `Std.MessagePack` and `Std.Compress.Codec` sit? **A:** `Std.MessagePack` sits with data formats, since programs exchange it as they do JSON. `Std.Compress.Codec` sits beside `Std.Compress.Gzip` with the byte-level modules, because it reads and writes the same members over plain bytes.
 
 ## Referenced by
 

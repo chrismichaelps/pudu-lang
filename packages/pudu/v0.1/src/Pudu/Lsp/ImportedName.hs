@@ -7,7 +7,8 @@ module Pudu.Lsp.ImportedName
 import Data.Char (isAlphaNum)
 import Data.Maybe (listToMaybe)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import Pudu.Doc (DocEntry (..), DocIndex (..))
+import Pudu.Doc.Kind (KindFacts (..), kindFacts)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (moduleNameText)
 import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
@@ -72,11 +73,5 @@ importedEntry value exported =
     | entry <- indexEntries (analysisProgramIndex value)
     , docModule entry == moduleNameText (exportedModule exported)
     , docName entry == exportedName exported
-    , not (isMember (docKind entry))
+    , not (factMember (kindFacts (docKind entry)))
     ]
- where
-  isMember kind = case kind of
-    DocDerive _ -> True
-    DocMethod _ -> True
-    DocTraitMethod _ -> True
-    _ -> False

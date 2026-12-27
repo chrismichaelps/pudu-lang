@@ -8,7 +8,9 @@ import Data.Char (isUpper)
 import Data.List (sortOn)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocKind (..))
+import Pudu.Doc (DocEntry (..))
+import Pudu.Doc.Kind (KindFacts (..), kindFacts)
+import Pudu.Frontend.Expand.Template.Builtin (isBuiltinTemplate)
 import Pudu.Frontend.Lexer (LexResult (..), lexSource)
 import Pudu.Frontend.Token
   ( Token (..)
@@ -99,17 +101,9 @@ classifyIdentifier value content sp name =
       let isDecl = maybe False (\s -> spanStart s == spanStart sp) (Sym.symbolSpan symbol)
           mods = if isDecl then 1 else 0
        in case entryForSymbol (analysisFileIndex value) symbol of
-            Just entry -> case docKind entry of
-              DocFunction -> spanTuple content sp 2 mods
-              DocMethod _ -> spanTuple content sp 3 mods
-              DocTraitMethod _ -> spanTuple content sp 3 mods
-              DocType -> spanTuple content sp 0 mods
-              DocTrait -> spanTuple content sp 1 mods
-              DocDerive _ -> spanTuple content sp 1 mods
-              DocConstant -> spanTuple content sp 4 (mods + 4)
-              DocForeign _ -> spanTuple content sp 2 mods
-              DocMacro -> spanTuple content sp 2 mods
-              DocAttribute _ -> spanTuple content sp 4 mods
+            Just entry ->
+              let facts = kindFacts (docKind entry)
+               in spanTuple content sp (factToken facts) (mods + factModifier facts)
             Nothing
               | startsWithUpper name -> spanTuple content sp 0 mods
               | otherwise -> spanTuple content sp 4 mods
@@ -122,16 +116,6 @@ classifyIdentifier value content sp name =
 isTemplateKeyword :: Text -> Bool
 isTemplateKeyword word =
   word `elem` ["template", "extends", "infer", "only", "without", "keyof", "typeof"]
-
-isBuiltinTemplate :: Text -> Bool
-isBuiltinTemplate word =
-  word `elem`
-    [ "Partial", "WrapOption", "DeepOptional", "DeepRequired"
-    , "MakeOptional", "MakeRequired", "Readonly", "Mutable"
-    , "DeepReadonly", "DeepMutable", "SetReadonly", "SetMutable"
-    , "FieldOf", "Merge"
-    , "OmitNever", "DeepOmit", "DeepPick", "ReturnType", "Params"
-    ]
 
 startsWithUpper :: Text -> Bool
 startsWithUpper text = case Text.uncons text of
