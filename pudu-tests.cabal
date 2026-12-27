@@ -49,6 +49,7 @@ test-suite pudu-test
     Pudu.Package.WorkspaceSpec
     Pudu.PackageSpec
     Pudu.Cli.JudgeSpec
+    Pudu.Cli.TestRunSpec
     Pudu.Cli.LintSpec
     Pudu.Cli.OptionsSpec
     Pudu.Cli.ReplaceSpec

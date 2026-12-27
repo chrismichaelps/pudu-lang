@@ -399,7 +399,7 @@ verify root modules = do
   TextIO.putStrLn ("checked " <> Text.pack (show (length modules)) <> (if length modules == 1 then " module" else " modules"))
   tests <- filterDirectories [root </> "test", root </> "tests"]
   unless (null tests) $ do
-    (tested, shown, problem) <- readCreateProcessWithExitCode (proc self ("test" : tests)) ""
+    (tested, shown, problem) <- readCreateProcessWithExitCode (proc self ("test" : "--rerun" : tests)) ""
     when (tested /= ExitSuccess) (putStr shown >> hPutStrLn stderr problem >> failWith "release" "the tests failed; nothing was released")
     TextIO.putStrLn (Text.strip (last' (Text.lines (Text.pack shown))))
  where

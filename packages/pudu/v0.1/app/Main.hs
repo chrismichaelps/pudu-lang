@@ -1,7 +1,7 @@
 {-| @Program.Cli.Module — the pudu command line entry point -}
 module Main (main) where
 
-import Control.Monad (forM, filterM, forM_, unless, when)
+import Control.Monad (filterM, forM_, unless, when)
 import Data.Bits (xor)
 import Data.Char (isAlpha, isAlphaNum, isAscii, toLower, toUpper)
 import Data.Word (Word64)
@@ -21,7 +21,8 @@ import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
 import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
-import Pudu.Cli.WorkspaceTests (testDirectories)
+import Pudu.Cli.TestRun (SuiteFile (..), TestRequest (..), puduFilesUnder, rememberLibrary, rememberPass, runTests, testArguments, testFileLine, testUsage)
+import Pudu.Eval.Outside (forgetOutside, reachedOutside)
 import Pudu.Cli.Usage (commandHelp, refusedCommand, unknownOption)
 import Pudu.Cli.Watch (Looked (..), ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
@@ -32,8 +33,6 @@ import qualified Data.Text.IO as TextIO
 import System.Directory
   ( canonicalizePath
   , copyFile
-  , getCurrentDirectory
-  , withCurrentDirectory
   , createDirectoryIfMissing
   , getPermissions
   , setOwnerExecutable
@@ -48,7 +47,6 @@ import System.Directory
   )
 import System.FilePath
   ( (</>)
-  , makeRelative
   , takeBaseName
   , takeDirectory
   , takeExtension
@@ -294,8 +292,13 @@ runCommand = do
     ("ios" : rest) -> runIosCommand style rest
     ("android" : rest) -> runAndroidCommand style rest
     ("plugin" : rest) -> runPluginCommand rest
-    ("test" : "--since" : revision : paths) | null paths -> testPaths style (Just (Text.pack revision)) []
-    ("test" : paths) -> refuseOptions "test" paths >> testPaths style Nothing paths
+    ("test" : rest) -> case testArguments rest of
+      Left problem -> do
+        hPutStrLn stderr ("pudu test: " <> problem <> "\n  " <> testUsage)
+        exitFailure
+      Right request ->
+        let shown = if requestColor request then ColorStyle else style
+         in runTests (shown == ColorStyle) request (runTestFile shown)
     ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. The empty
@@ -1607,7 +1610,7 @@ formatPaths mode paths = do
   expand path = do
     isDirectory <- doesDirectoryExist path
     if isDirectory
-      then Right <$> collectPuduFiles path
+      then Right <$> puduFilesUnder path
       else do
         isFile <- doesFileExist path
         pure (if isFile then Right [path] else Left path)
@@ -1677,108 +1680,6 @@ searchPaths query paths
         matches -> mapM_ (mapM_ TextIO.putStrLn . renderEntryLines . matchEntry) matches
       if failed then exitFailure else exitSuccess
 
-{-| Run every named test file, or discover them under standard directories.
-
-    Each test file is compiled and evaluated as a standalone program. A test
-    whose `main` returns an `Int` reports that many held assertions. A test
-    whose evaluation produces diagnostics is a failure regardless of the value,
-    because a program that panics during an assertion pass is not a passing
-    program.
-
-    Without a path, a run at the top of a workspace covers every package in it,
-    each from its own directory, and `--since` only those a change reaches.
-
-    The runner prints one line per file as it goes — the number held if it
-    passed, or the reason it did not — and a summary line at the end. Exit
-    status is 0 when every file passed, 1 otherwise. -}
-testPaths :: RenderStyle -> Maybe Text -> [FilePath] -> IO ()
-testPaths style since paths = do
-  places <- if null paths then either refuse pure =<< testDirectories since else pure ["."]
-  when (null places) $ do
-    TextIO.putStrLn "no package of this workspace changed"
-    exitSuccess
-  here <- getCurrentDirectory
-  suites <- forM places $ \place -> do
-    files <- withCurrentDirectory place (discoverTestFiles paths)
-    pure (place, sortOn fst files)
-  when (all (null . snd) suites) $ do
-    hPutStrLn stderr "pudu test: no test files found"
-    exitFailure
-  ran <- forM (filter (not . null . snd) suites) $ \(place, files) -> do
-    when (length places > 1) $
-      TextIO.putStrLn (Text.pack (makeRelative here place))
-    withCurrentDirectory place (mapM (uncurry (runTestFile style)) files)
-  let results = [result | Just result <- concat ran]
-  when (null results) $ do
-    hPutStrLn stderr "pudu test: no test programs found; every file found is a library without main"
-    exitFailure
-  let passed = length (filter fst results)
-      total  = length results
-      checks verdict = sum [count | (held, count) <- results, held == verdict]
-  TextIO.putStrLn ""
-  TextIO.putStrLn (testSummaryLine passed total (checks True) (checks False))
-  if passed == total then exitSuccess else exitFailure
- where
-  refuse problem = do
-    hPutStrLn stderr ("pudu test: " <> Text.unpack problem)
-    exitFailure
-
-{-| Resolve the file list for `pudu test`.
-
-    A path that names a directory is walked, and one that names a file is
-    taken as it stands. Naming a directory is what a reader does when they
-    mean "the tests in here", and reading it as a file to compile answers a
-    reasonable request with a compilation error about a directory.
-
-    When no path is given the runner looks in `test`, `tests`, and
-    `test-fixtures` — the three a project might use — and collects every
-    `.pudu` file beneath them.
-
-    Each file is paired with whether it was named. A named file must be a
-    program; a file found by walking a directory may be a helper library the
-    tests import, and is skipped when it has no entry. -}
-discoverTestFiles :: [FilePath] -> IO [(FilePath, Bool)]
-discoverTestFiles explicit
-  | not (null explicit) = concat <$> mapM fileOrDirectory explicit
-  | otherwise = map (, False) . concat <$> mapM collectPuduFiles standardTestDirs
-
-{-| The `.pudu` files a path stands for: those beneath it when it is a
-    directory, and the path itself, named, when it is not. -}
-fileOrDirectory :: FilePath -> IO [(FilePath, Bool)]
-fileOrDirectory path = do
-  isDirectory <- doesDirectoryExist path
-  if isDirectory then map (, False) <$> collectPuduFiles path else pure [(path, True)]
-
-standardTestDirs :: [FilePath]
-standardTestDirs = ["test", "tests", "test-fixtures"]
-
-collectPuduFiles :: FilePath -> IO [FilePath]
-collectPuduFiles root = do
-  exists <- doesDirectoryExist root
-  if exists then walk root else pure []
- where
-  walk dir = do
-    entries <- listDirectory dir
-    let fullPaths = map (dir </>) entries
-    (files, dirs) <- partitionPaths fullPaths
-    let puduFiles = filter isPuduFile files
-    nested <- concat <$> mapM walk dirs
-    pure (puduFiles <> nested)
-
-partitionPaths :: [FilePath] -> IO ([FilePath], [FilePath])
-partitionPaths = go [] []
- where
-  go files dirs remaining = case remaining of
-    []     -> pure (files, dirs)
-    p : ps -> do
-      isDir <- doesDirectoryExist p
-      if isDir
-        then go files (p : dirs) ps
-        else go (p : files) dirs ps
-
-isPuduFile :: FilePath -> Bool
-isPuduFile path = takeExtension path == ".pudu"
-
 {-| Compile and evaluate one test file, printing progress as it goes.
 
     A test passes when it compiles without errors, evaluates to an `IntValue`,
@@ -1786,8 +1687,8 @@ isPuduFile path = takeExtension path == ".pudu"
     A library found by walking a directory is skipped and counts as nothing.
     A suite that passed answers how many checks held, and one that failed how
     many did not. -}
-runTestFile :: RenderStyle -> FilePath -> Bool -> IO (Maybe (Bool, Int))
-runTestFile style path named = do
+runTestFile :: RenderStyle -> Verdicts -> SuiteFile -> IO (Maybe (Bool, Int))
+runTestFile style verdicts (SuiteFile path named _) = do
   program <- compileReusing path
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $
@@ -1808,8 +1709,10 @@ runTestFile style path named = do
               pure (Just (False, 0))
           | otherwise -> do
               TextIO.putStrLn (testFileLine path "SKIP" "a library without main")
+              rememberLibrary verdicts path program
               pure Nothing
         [] -> Just <$> do
+          forgetOutside
           outcome <-
             evaluateProgramEntryPlaced
               (renderPlace (sourcesByName program))
@@ -1819,7 +1722,11 @@ runTestFile style path named = do
               entryName
               parsed
           mapM_ (TextIO.putStrLn . renderRuntime style program) (outcomeDiagnostics outcome)
-          classifyOutcome path outcome
+          judged@(held, count) <- classifyOutcome path outcome
+          outside <- reachedOutside
+          when (held && count > 0 && not outside) $
+            rememberPass verdicts path count program
+          pure judged
 
 {-| What a suite's answer says about it.
 
@@ -1843,7 +1750,7 @@ classifyOutcome path outcome
       Just (IntValue _ n)
         | n < 0 -> do
             let failed = fromInteger (negate n)
-            TextIO.putStrLn (testFileLine path "FAIL" (plural failed "check" <> " did not hold"))
+            TextIO.putStrLn (testFileLine path "FAIL" (show failed <> (if failed == 1 then " check" else " checks") <> " did not hold"))
             pure (False, failed)
         | n == 0 -> do
             TextIO.putStrLn (testFileLine path "FAIL" "held nothing")
@@ -1858,24 +1765,6 @@ classifyOutcome path outcome
       Nothing -> do
         TextIO.putStrLn (testFileLine path "FAIL" "no value returned")
         pure (False, 0)
-
-{-| A count and the word for it, with the ending the count calls for. -}
-plural :: Int -> String -> String
-plural count word = show count <> " " <> word <> (if count == 1 then "" else "s")
-
-testFileLine :: FilePath -> String -> String -> Text
-testFileLine path status detail =
-  Text.pack ("  " <> status <> "  " <> takeFileName path <> "  " <> detail)
-
-{-| The run in one line. A failing suite answers only what did not hold, so
-    what held is counted over the suites that passed. -}
-testSummaryLine :: Int -> Int -> Int -> Int -> Text
-testSummaryLine passed total held broken =
-  Text.pack (intercalate ", " (concat
-    [ [show passed <> "/" <> show total <> " suites passed"]
-    , [show held <> " assertions held" | held > 0]
-    , [plural broken "check" <> " did not hold" | broken > 0]
-    ]))
 
 data InitMode = InitApp | InitLib | InitMobile | InitPlugin
   deriving stock (Eq)

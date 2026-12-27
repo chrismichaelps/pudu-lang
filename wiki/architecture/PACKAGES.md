@@ -208,7 +208,7 @@ All in `pudu`:
 | `pudu logout` | forget the stored token |
 | `pudu whoami` | the GitHub account the stored token belongs to |
 | `pudu search [words…]` | packages on GitHub: repositories with the `pudu-package` topic |
-| `pudu test [--since REV]` | at the top of a workspace, the tests of every package, or of those a change since a revision reaches |
+| `pudu test [--since REV] [--rerun] [--jobs N]` | at the top of a workspace, the tests of every package, or of those a change since a revision reaches |
 | `pudu release <version> [--notes FILE]` | check, test, tag `v<version>`, push it, and publish the GitHub release |
 
 A `<spec>` is `@h/n`, `@h/n@<version or requirement>`, a path (`./x`, `../x`, `/x`), or a git URL
@@ -314,6 +314,9 @@ package it is run in. Compiling reads the manifests a package reaches and no oth
 `pudu test --since <revision>` takes the files that differ from where the branch left the revision, committed or
 not. It runs the packages that hold them and every package that depends on one. A file in no package counts for
 all, and so do the top `pudu.toml` and `pudu.lock`.
+
+Packages are tested side by side, and a suite that passed without asking anything of the machine is not run again
+until something it is made of changes ([[Pudu CLI Test Run]]). `--rerun` runs it anyway.
 
 A dependency on a directory of a repository, by `dir` or as a release, fetches only that directory where the
 remote can leave the rest out, and installs only it. The lock records the directory, `?dir=packages/money`, so a

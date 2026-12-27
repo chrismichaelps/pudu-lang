@@ -6,7 +6,7 @@ import Data.Text (Text)
 import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Cache (ProductCache, disabledCache, openProductCacheAt, pruneProducts)
 import Pudu.Compiler.Program (compileProgramCached, programDiagnostics)
-import Pudu.Compiler.Verdict (cleanBefore, openVerdictsWith, recordClean)
+import Pudu.Compiler.Verdict (answerBefore, cleanBefore, openVerdictsWith, recordAnswer, recordClean)
 import System.Directory (createDirectoryIfMissing, listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -18,6 +18,7 @@ verdictProperties =
   , ("a clean file is judged again when a project file above its source root changes", testProjectFiles)
   , ("a file is answered from its own text whatever its name", testNamedFile)
   , ("a project file that changes during the work leaves no verdict", testChangedDuring)
+  , ("what a judge answered is given back while the verdict stands", testAnswered)
   , ("removing old products keeps the verdicts", testPruned)
   , ("a file with a warning and a disabled cache record no verdict", testUnrecorded)
   ]
@@ -126,6 +127,19 @@ testChangedDuring = inProject $ \root entry -> do
   recordClean verdicts "check" entry program
   after <- asked cache "check" entry
   pure (counterexample "the program may have been judged from either text" (after === False))
+
+testAnswered :: IO Property
+testAnswered = inProject $ \root entry -> do
+  cache <- openProductCacheAt (root </> "cache")
+  verdicts <- openVerdictsWith cache
+  program <- compileProgramCached cache entry
+  recordAnswer verdicts "test" entry 42 program
+  held <- answered cache entry
+  TextIO.writeFile (root </> "src/Far.pudu") (farText "2")
+  after <- answered cache entry
+  pure ((held, after) === (Just 42, Nothing))
+ where
+  answered cache entry = openVerdictsWith cache >>= \verdicts -> answerBefore verdicts "test" entry
 
 {-| Fill the directory past the bound on products, then remove the oldest. -}
 testPruned :: IO Property
