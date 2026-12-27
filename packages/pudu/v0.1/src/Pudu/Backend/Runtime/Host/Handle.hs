@@ -117,6 +117,20 @@ hostHandleParts =
       , "  return pudu_bytes_wrap(chunk);"
       , "}"
       ])
+  , ("host_seek_reader", ["host_handles", "host_done"],
+      [ "/* Moves a reader to a byte counted from the start of its file. */"
+      , "static int pudu_host_seek_reader(pudu_int token, pudu_int position) {"
+      , "  int64_t wanted = pudu_kernel_signed(position.bits);"
+      , "  pudu_host_handle *handle = pudu_host_handle_find(token);"
+      , "  pudu_text none = {(const unsigned char *)\"\", 0, NULL};"
+      , "  if (wanted < 0) { pudu_host_fail(\"a file has no position before its start\"); return 0; }"
+      , "  if (handle == NULL) { pudu_host_fail(\"the handle is closed\"); return 0; }"
+      , "  if (handle->writer) { pudu_host_fail(\"the handle was opened for writing\"); return 0; }"
+      , "  if (fseeko(handle->stream, (off_t)wanted, SEEK_SET) != 0) { pudu_host_fail_io(none, \"hSeek\", errno); return 0; }"
+      , "  pudu_host_done(0);"
+      , "  return 1;"
+      , "}"
+      ])
   , ("host_write_chunk", ["host_handles", "host_done"],
       [ "static int pudu_host_write_chunk(pudu_int token, pudu_box *chunk) {"
       , "  pudu_host_handle *handle = pudu_host_handle_find(token);"

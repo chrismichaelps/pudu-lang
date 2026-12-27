@@ -3,6 +3,7 @@ module Pudu.Eval.Socket
   ( SocketStore
   , acceptOn
   , awaitOn
+  , readableWithin
   , closeSocketStore
   , closeSocketAt
   , connectTo
@@ -179,8 +180,13 @@ receiveFromWithin store token count millis
 {-| Wait until a read would answer at once, taking nothing. Unlike a read whose
     budget is spent, a wait that finds nothing leaves the endpoint as it was. -}
 awaitOn :: SocketStore -> Int -> Integer -> IO (IoOutcome Bool)
-awaitOn store token millis = withSocket store token $ \socket -> do
-  attempted <- attemptWithin millis (Net.withFdSocket socket (threadWaitRead . fromIntegral))
+awaitOn store token millis = withSocket store token (`readableWithin` millis)
+
+{-| Whether a socket has something to read within a budget. No budget at all is
+    still long enough to look once. -}
+readableWithin :: Net.Socket -> Integer -> IO (IoOutcome Bool)
+readableWithin socket millis = do
+  attempted <- attemptWithin (if millis == 0 then 1 else millis) (Net.withFdSocket socket (threadWaitRead . fromIntegral))
   pure $ case attempted of
     Left problem -> IoFailed (Text.pack (show problem))
     Right found -> IoDone (isJust found)

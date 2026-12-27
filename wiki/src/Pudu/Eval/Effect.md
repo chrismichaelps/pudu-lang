@@ -78,6 +78,10 @@ Check that the context admits effects, dispatch on the built-in tag, perform the
   native identity out of values, preserve Pudu token values exactly until lookup, bound writes
   and draining close, and project negotiated format plus telemetry as scalar arrays.
 
+## Seek and await effects
+
+`SeekReaderBuiltin` calls `seekHandleAt` and yields unit. `TlsAwaitBuiltin` calls `awaitTls` on the current TLS store with the connection token and yields a Bool. Both builtins are in the effect list.
+
 ## Grill Log
 
 - **Q:** Change the arity of the existing network effects? **A:** No. _Rationale:_ compiler-provided
@@ -92,6 +96,7 @@ Check that the context admits effects, dispatch on the built-in tag, perform the
 - **Q:** Let audio playback bypass effect refusal because its input is already bytes? **A:** No.
   _Rationale:_ device access is observable even when its samples are pure. _Rejected:_ dispatching
   it with the pure byte primitives.
+- **Q:** How does an await reach its connection? **A:** Through the current TLS store, using the connection token passed as the first argument.
 
 ## TLS and binary compression implementation contract
 

@@ -14,7 +14,8 @@ it is the host that was named.
 ## Interface
 `connect`, `connectWithin`, and `withConnection` open one; `send`, `sendWithin`, `sendText`,
 `sendTextWithin`, `receive`, `receiveWithin`, `receiveAll`, `receiveUntil`, and `foldChunks` move
-bytes; `peerOf` answers the proven name; `close` and `closeWithin` end it.
+bytes; `peerOf` answers the proven name; `awaitWithin` says whether something arrives within a time, without taking it;
+`close` and `closeWithin` end it.
 ## Governance and algorithm
 The protocol is not implemented here and not implemented in Pudu. Transport security is the one
 place in this library where being wrong is silent: a handshake that skips a check still completes
@@ -45,8 +46,8 @@ Timed send/receive invalidates the connection because an interrupted record cann
   session exists yet, while the underlying socket must close immediately. _Rejected:_ leaking the
   socket while attempting a goodbye on a handshake that never completed.
 - **Q:** Check the limit only before a full-size read? **A:** No. _Rationale:_ a marker past the
-  limit in the same record was accepted, and the buffer was searched and copied whole each time
-  (#412). The limit bounds each read, and the search follows [[Std Net]]'s carried tail.
+  limit in the same record was accepted, and the buffer was searched and copied whole each time.
+  The limit bounds each read, and the search follows [[Std Net]]'s carried tail.
 ## Referenced by
 [[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Tls]] · [[Std Net]]
 

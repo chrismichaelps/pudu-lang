@@ -128,6 +128,7 @@ filePrimitives =
   , ("openAppender", Primitive [text] (outcome int) [] (Outcome (moded "open_handle" 2 1)))
   , ("readChunk", Primitive [int, int] (outcome (option bytes)) [] (OutcomeOptional (host "read_chunk" 2)))
   , ("writeChunk", Primitive [int, bytes] (outcome unit) [] (Outcome (host "write_chunk" 2)))
+  , ("seekReader", Primitive [int, int] (outcome unit) [] (Outcome (host "seek_reader" 2)))
   , ("flushWriter", Primitive [int] (outcome unit) [] (Outcome (host "flush_writer" 1)))
   , ("closeHandle", Primitive [int] (outcome unit) [] (Outcome (host "close_handle" 1)))
   ]
@@ -166,6 +167,7 @@ tlsPrimitives =
   , ("tlsSendWithin", Primitive [int, bytes, int] (outcome unit) [] (Outcome (host "tls_send_within" 3)))
   , ("tlsReceive", Primitive [int, int] (outcome (option bytes)) [] (OutcomeOptional (host "tls_receive" 2)))
   , ("tlsReceiveWithin", Primitive [int, int, int] (outcome (option bytes)) [] (OutcomeOptional (host "tls_receive_within" 3)))
+  , ("tlsAwait", Primitive [int, int] (outcome CoreBoolType) [] (Outcome (host "tls_await" 2)))
   , ("tlsClose", Primitive [int] (outcome unit) [] (Outcome (host "tls_close" 1)))
   , ("tlsCloseWithin", Primitive [int, int] (outcome unit) [] (Outcome (host "tls_close_within" 2)))
   , ("tlsPeer", Primitive [int] (outcome text) [] (Outcome (host "tls_peer" 1)))

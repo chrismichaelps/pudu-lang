@@ -294,6 +294,25 @@ hostTlsParts =
       , "  return pudu_host_tls_receiving(token, count, budget < 0 ? -1 : budget);"
       , "}"
       ])
+  , ("host_tls_await", ["host_tls"],
+      [ "/* Whether something has arrived, taking nothing: bytes the library holds"
+      , "   already, or a descriptor with something to read. */"
+      , "static int pudu_host_tls_await(pudu_int token, pudu_int within) {"
+      , "  int64_t budget = pudu_kernel_signed(within.bits);"
+      , "  pudu_host_secured *held = pudu_host_tls_find(token);"
+      , "  int descriptor, ready;"
+      , "  if (held == NULL) { pudu_host_fail(\"the secured connection is closed\"); return 0; }"
+      , "  descriptor = held->descriptor;"
+      , "  ready = held->ended || SSL_has_pending(held->session);"
+      , "  if (!ready) {"
+      , "    pudu_host_leave();"
+      , "    ready = pudu_host_socket_ready(descriptor, POLLIN, budget < 0 ? -1 : budget, pudu_host_socket_clock());"
+      , "    pudu_host_enter();"
+      , "  }"
+      , "  pudu_host_done(0);"
+      , "  return ready;"
+      , "}"
+      ])
   , ("host_tls_closing", ["host_tls"],
       [ "/* The protocol's own goodbye, then the descriptor. A far end that has"
       , "   gone already is an ordinary ending; only a spent budget is a refusal,"

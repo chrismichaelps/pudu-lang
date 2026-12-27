@@ -37,6 +37,10 @@ holds no connection or address of this program.
 ## Negative Logic (Prohibited Paths)
 - No parameter, environment variable, or code path that weakens or skips verification.
 - No token reuse: a closed connection's token never names a later one.
+## Awaiting arrival
+
+`awaitTls` reads the secured connection's socket through `readableWithin` and takes nothing. What arrives may be the protocol's own message, such as the far end's goodbye.
+
 ## Grill Log
 - **Q:** Implement the protocol in Pudu, as SHA-256 is? **A:** No. _Rationale:_ a digest is checkable
   against published vectors; a handshake that omits a check produces no wrong answer to check.
@@ -44,6 +48,8 @@ holds no connection or address of this program.
 - **Q:** Catch the timer's interruption inside the handshake? **A:** No. _Rationale:_ the timer must
   observe its own interruption to classify it as a timeout; an outer exception translation handles
   other host failures. _Rejected:_ wrapping the raw handshake in a broad inner catch.
+- **Q:** Can the awaited arrival be protocol data rather than application data? **A:** Yes. The arrival may be the protocol's own, such as the far end's goodbye.
+
 ## Referenced by
 [[src/Pudu/Eval/_MOC]] · [[Std Tls]] · [[Eval Socket]]
 

@@ -237,7 +237,7 @@ hostServicePrograms =
       , ""
       , "fn main() -> Int {"
       , "  print(show(tlsSend(7, \"ab\".toBytes())) + show(tlsSendWithin(7, \"a\".toBytes(), 0)) + show(tlsReceive(7, 4)) + show(tlsReceive(7, 0)) + show(tlsReceiveWithin(7, -1, 5)) + show(tlsReceiveWithin(7, 4, 0)))"
-      , "  print(show(tlsPeer(7)) + show(tlsClose(7)) + show(tlsCloseWithin(7, 0)) + show(tlsUpgradeWithin(7, \"localhost\", 50)) + show(tlsConnectWithin(\"127.0.0.1\", 1, 0)))"
+      , "  print(show(tlsPeer(7)) + show(tlsAwait(7, 0)) + show(tlsClose(7)) + show(tlsCloseWithin(7, 0)) + show(tlsUpgradeWithin(7, \"localhost\", 50)) + show(tlsConnectWithin(\"127.0.0.1\", 1, 0)))"
       , "  match tcpListen(\"127.0.0.1\", 0, 4) { case Ok(silent) => {"
       , "      print(show(tlsConnectWithin(\"127.0.0.1\", portOf(silent), 60)))"
       , "      match tcpConnect(\"127.0.0.1\", portOf(silent)) { case Ok(plain) => {"
@@ -263,7 +263,7 @@ hostServicePrograms =
       , "  0"
       , "}"
       ]
-    , "Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Ok(Some(0x))Ok(Some(0x))Err(\"the secured connection is closed\")\nErr(\"the secured connection is closed\")Ok(())Ok(())Err(\"the plain connection is closed\")Err(\"operation timed out\")\nErr(\"operation timed out\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the plain connection is closed\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")Ok(())\nOk(())\nOk(())\n" )
+    , "Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Ok(Some(0x))Ok(Some(0x))Err(\"the secured connection is closed\")\nErr(\"the secured connection is closed\")Err(\"the secured connection is closed\")Ok(())Ok(())Err(\"the plain connection is closed\")Err(\"operation timed out\")\nErr(\"operation timed out\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the plain connection is closed\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")Ok(())\nOk(())\nOk(())\n" )
   ]
 
 program :: [Text] -> Text

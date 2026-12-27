@@ -11,7 +11,8 @@ aliases: [Std Io]
 ## Purpose
 Provide total console, file, directory, and portable path operations over prelude effects.
 ## Interface
-Exports line/value IO, file read/write/append/remove/list/copy/move operations, and path separator/join/name/extension helpers.
+Exports line/value IO, file read/write/append/remove/list/copy/move operations, and path separator/join/name/extension helpers. `seekTo(reader, position)` moves a streaming reader to a byte
+counted from the start of its file, so the next read begins there.
 ## Governance and algorithm
 Host failures remain `Result[_, Str]`; path logic asks the runtime for separators and recognizes every returned separator instead of hard-coding one platform.
 

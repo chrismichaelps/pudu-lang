@@ -586,6 +586,13 @@ export fn readFrom(reader: &Reader, count: Int) -> Result[Option[Bytes], IoError
   Result.mapErr(readChunk(reader.token, count), fn(message: Str) -> IoError { causeOf(message, "") })
 }
 
+/// Move a reader to a byte counted from the start of its file, so the next read
+/// begins there. A position past the end answers nothing on the next read.
+@since("0.1.6")
+export fn seekTo(reader: &Reader, position: Int) -> Result[(), IoError] {
+  Result.mapErr(seekReader(reader.token, position), fn(message: Str) -> IoError { causeOf(message, "") })
+}
+
 /// Write bytes through a writer.
 ///
 /// The bracket that owns the writer flushes and closes it, so a successful write

@@ -41,6 +41,10 @@ polls the descriptor for readability inside the budget. A wait that finds nothin
 was, so a later read still sees every byte. A wait whose budget runs out answers `false`; a failed poll answers
 a failure. It is the operation behind `Std.Net.awaitWithin`. A stream read or send whose time runs out closes the endpoint; this wait does not.
 
+## Readability wait
+
+`readableWithin` waits for a socket to have something to read within a budget and is exported. `awaitOn` uses it. A budget of zero is treated as one millisecond, so the wait looks once.
+
 ## Grill Log
 - **Q:** Parse numeric addresses in Pudu? **A:** No. _Rationale:_ host resolution owns names, address
 families, and machine configuration. _Rejected:_ one-write send; stale token reuse. - **Q:** Use one
@@ -52,6 +56,7 @@ _Rationale:_ Ctrl-C delivered to a program blocked in accept came back as `Err(O
 and a serving loop would retry it. _Accepted:_ `trySynchronous` from [[Eval Io]] at every resolver, listen,
 accept, connect, query, and close, so an interrupt stops the program; ten runs interrupted inside accept
 each exited 130 within 80 ms. _Rejected:_ a local exception filter per module.
+- **Q:** What does a zero budget do? **A:** It looks once. No budget at all is still long enough to look once.
 
 ## Referenced by
 [[src/Pudu/Eval/_MOC]] · [[Std Net]] · [[Eval Effect]] · [[Eval Listener]] · [[Native Host Sockets]]
