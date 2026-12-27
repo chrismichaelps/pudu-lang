@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A package is read from its source directory wherever it is named (#1460, #1461)
+
+- A dependency on a directory that has a `pudu.toml` is searched in its `source`, or `src`, or the directory itself, as an installed one is. It was searched only beside its manifest, so a package made by `pudu init --lib` was `E2014` when named by path. The packages it names by path are searched too. See [[Compiler Manifest]].
+- A project without a source directory is searched in its own directory, so its tests find its modules.
+- `pudu release` checks the same modules however `source` is written. With `lib/`, `./lib` or `.` it checked none and published. It refuses a source directory without modules, and a package in a directory inside its repository. See [[Pudu CLI Publish]]. refs #1460 refs #1461
+
 ## Unreleased — A failing check is named (#1458)
 
 - `pudu test` prints each check that did not hold, with its path, what it expected and what it found, above the line of its file. It printed only how many failed. `Test.report` writes those lines. See [[Std Test]].

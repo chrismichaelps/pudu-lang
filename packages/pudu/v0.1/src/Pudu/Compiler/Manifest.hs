@@ -40,14 +40,13 @@ module Pudu.Compiler.Manifest
   , manifestSnapshotSearchRoots
   , manifestVersionDiagnostics
   , findManifestRoot
-  , manifestSearchRoots
-  , projectSearchRoots
+  , sourceDirectoryIn
   ) where
 
 import Control.Exception (IOException, try)
 import Data.Char (isSpace)
 import Data.List (isPrefixOf)
-import Data.Maybe (mapMaybe, maybeToList)
+import Data.Maybe (fromMaybe, mapMaybe, maybeToList)
 import qualified Data.Set as Set
 import Pudu.Version (acceptsLanguage, versionText)
 import Pudu.Package.Identity (installDirectory, parsePackageId, renderPackageId)
@@ -240,15 +239,14 @@ readManifestSnapshot sourceRoot = do
             (ManifestMetrics ancestorChecks 1 0) [])
         Right contents -> do
           let manifest = parseManifest contents
-              candidates = distinct
-                (map (resolveAgainst root) (mapMaybe dependencyPath (manifestDependencies manifest)))
-              source = resolveAgainst root (maybe "src" id (manifestSource manifest))
+          source <- sourceDirectoryIn root manifest
+          (candidates, dependencyReads) <- pathDependencyRoots root manifest
           roots <- existing =<< beyondSourceRoot sourceRoot (source : candidates)
           diagnostics <- versionDiagnostics path contents manifest
           (packages, packageProblems) <- installedPackageRoots root
           pure
             ( ManifestSnapshot (Just root) manifest contents roots (diagnostics <> packageProblems)
-                (ManifestMetrics ancestorChecks 1 (length candidates)) packages
+                (ManifestMetrics ancestorChecks (1 + dependencyReads) (length candidates)) packages
             )
 
 manifestSnapshotSearchRoots :: ManifestSnapshot -> [FilePath]
@@ -310,33 +308,45 @@ packageRoot root entry = do
     then pure (Left entry)
     else do
       own <- readManifest directory
-      let source = maybe "src" id (manifestSource own)
-      hasSource <- doesDirectoryExist (directory </> source)
-      pure (Right (if hasSource then normalise (directory </> source) else directory))
+      Right <$> sourceDirectoryIn directory own
 
-{-| Every directory a source root's project says its code also lives in.
+{-| Where a package's modules are: the `source` its manifest gives, or `src`,
+    or the package's own directory when that is not there. -}
+sourceDirectoryIn :: FilePath -> Manifest -> IO FilePath
+sourceDirectoryIn directory manifest = do
+  let source = dropTrailingPathSeparator (resolveAgainst directory (fromMaybe "src" (manifestSource manifest)))
+  present <- doesDirectoryExist source
+  pure (if present then source else directory)
 
-    Answers nothing when there is no project, which is the ordinary case for a
-    single file compiled on its own. -}
-projectSearchRoots :: FilePath -> IO [FilePath]
-projectSearchRoots sourceRoot = manifestSnapshotSearchRoots <$> readManifestSnapshot sourceRoot
+{-| The directories a project's path dependencies contribute, with how many
+    manifests were read to find them.
 
-{-| The directories a dependency contributes, in the order they are written.
-
-    A dependency's own `source` is not read: that would mean reading a manifest
-    per dependency and deciding what to do when two of them disagree, and the
-    convention — a directory of modules — needs no such decision. A dependency
-    pointing at a project rather than at its sources names the sources.
-
-    The roots are made absolute against the project root, so a relative path in
-    a manifest means what the person writing it meant: relative to the file
-    they wrote it in. -}
-manifestSearchRoots :: FilePath -> Manifest -> IO [FilePath]
-manifestSearchRoots root manifest =
-  existing
-    ( distinct
-        (map (resolveAgainst root) (mapMaybe dependencyPath (manifestDependencies manifest)))
-    )
+    A directory with a manifest is a package and gives its source directory; the
+    packages it names by path follow, after every one named before them. A
+    directory without one holds modules itself, and so does the project's own
+    directory when the project names it. Each directory is read once, so
+    packages that name one another end. -}
+pathDependencyRoots :: FilePath -> Manifest -> IO ([FilePath], Int)
+pathDependencyRoots root project = do
+  own <- rootKey root
+  let go _ [] = pure ([], 0)
+      go seen (directory : rest) = do
+        key <- rootKey directory
+        described <- doesFileExist (directory </> "pudu.toml")
+        if Set.member key seen
+          then go seen rest
+          else if described && key /= own
+            then do
+              manifest <- readManifest directory
+              source <- sourceDirectoryIn directory manifest
+              (more, reads') <- go (Set.insert key seen) (rest <> named directory manifest)
+              pure (source : more, reads' + 1)
+            else do
+              (more, reads') <- go (Set.insert key seen) rest
+              pure (directory : more, reads')
+  go Set.empty (named root project)
+ where
+  named base manifest = map (resolveAgainst base) (mapMaybe dependencyPath (manifestDependencies manifest))
 
 existing :: [FilePath] -> IO [FilePath]
 existing [] = pure []

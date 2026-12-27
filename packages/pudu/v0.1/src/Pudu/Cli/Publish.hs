@@ -7,7 +7,7 @@
     `repo` scope. `logout` forgets it; `whoami` names its account.
 
     `release <version>` requires the manifest's version and a clean working
-    tree, names every module it would ship outside the package's root, checks
+    tree in a package at the top of its repository, names every module it would ship outside the package's root, checks
     the project, runs its tests, creates the annotated tag
     `v<version>`, and pushes it to `origin`. With a token it then creates the
     GitHub release with the notes, attaches the package's API reference as
@@ -26,18 +26,19 @@ import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, try)
 import Control.Monad (unless, when)
 import qualified Data.ByteString as ByteString
-import Data.List (isPrefixOf, stripPrefix)
+import Data.Char (isAsciiUpper)
+import Data.List (isPrefixOf)
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
 import qualified Data.Text.IO as TextIO
 import Pudu.Cli.ReleaseCatalogue (catalogueAsset, releaseCatalogue)
-import Pudu.Compiler.Manifest (Manifest (..), findManifestRoot, readManifest)
+import Pudu.Compiler.Manifest (Manifest (..), findManifestRoot, readManifest, sourceDirectoryIn)
 import Pudu.Lsp.Json (Json (..), lookupField, textOf)
 import qualified Pudu.Lsp.Json as Json
 import Pudu.Package.Credentials (Credential (..), loadCredential, removeCredential, saveCredential)
-import Pudu.Package.Digest (treeFiles)
+import Pudu.Package.Digest (renderTreeProblem, treeFiles)
 import Pudu.Package.GitHubIndex (githubBase, unpublishable)
 import Pudu.Package.Http (Request (..), Response (..), send)
 import Pudu.Package.Identity (PackageId (..), defaultRoot, parsePackageId, renderPackageId)
@@ -45,7 +46,7 @@ import Pudu.Package.Version (parseVersion)
 import System.Directory (doesDirectoryExist, getCurrentDirectory)
 import System.Environment (getExecutablePath, lookupEnv)
 import System.Exit (ExitCode (..), exitFailure)
-import System.FilePath (takeExtension, (</>))
+import System.FilePath (makeRelative, normalise, splitDirectories, takeExtension, (</>))
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 
@@ -235,8 +236,15 @@ release base api root manifest version notesFile = do
   case mapMaybe unpublishable (manifestDependencies manifest) of
     [] -> pure ()
     problems -> failWith "release" ("a release may depend only on packages named @owner/repo: " <> Text.intercalate "; " problems)
-  warnOutsideRoot root manifest package
-  verify root manifest
+  prefix <- either (failWith "release") pure =<< git root ["rev-parse", "--show-prefix"]
+  unless (Text.null prefix) $
+    failWith "release" ("the package is in " <> prefix <> " of its repository, and a release is read from the repository's own directory; publish it from a repository of its own")
+  source <- sourceDirectoryIn root manifest
+  modules <- either (failWith "release" . renderTreeProblem) (pure . filter ((== ".pudu") . takeExtension)) =<< treeFiles source
+  when (null modules) $
+    failWith "release" ("there are no modules in " <> Text.pack source <> "; set source in pudu.toml to the directory that holds them")
+  warnOutsideRoot (makeRelative root source) (fromMaybe (defaultRoot package) (manifestRoot manifest)) modules
+  verify root (map (source </>) modules)
   let tag = "v" <> version
   commit <- either (failWith "release") pure =<< git root ["rev-parse", "HEAD"]
   existing <- git root ["rev-parse", "--verify", "--quiet", Text.unpack tag <> "^{commit}"]
@@ -313,50 +321,42 @@ attachCatalogue token root template = do
     Such a module is allowed, but a program that installs the package and has a
     module of the same name shadows it, so the publisher hears about it before
     the tag exists. -}
-warnOutsideRoot :: FilePath -> Manifest -> PackageId -> IO ()
-warnOutsideRoot root manifest package = do
-  files <- either (const []) id <$> treeFiles root
-  let moduleRoot = fromMaybe (defaultRoot package) (manifestRoot manifest)
-      source = fromMaybe "src" (manifestSource manifest)
-      outside = outsideRoot moduleRoot source files
+warnOutsideRoot :: FilePath -> Text -> [FilePath] -> IO ()
+warnOutsideRoot source moduleRoot modules = do
+  let outside = outsideRoot moduleRoot modules
   unless (null outside) $
     hPutStrLn stderr . Text.unpack $
       "pudu release: warning: modules outside the package root "
         <> moduleRoot
         <> ": "
-        <> Text.intercalate ", " (map Text.pack outside)
-        <> "; a program with a module of the same name cannot use them. Move them under "
-        <> Text.pack source
-        <> "/"
+        <> Text.intercalate ", " (map (Text.pack . normalise . (source </>)) outside)
+        <> "; a program with a module of the same name cannot use them. Move them into the directory "
         <> moduleRoot
-        <> "/."
+        <> " beside the root module."
 
-{-| The module files under `source` that are neither the root module, under the
-    root's directory, nor the executable entry `Main.pudu`, which no program
-    imports. -}
-outsideRoot :: Text -> FilePath -> [FilePath] -> [FilePath]
-outsideRoot moduleRoot source files =
-  [file | file <- files, takeExtension file == ".pudu", Just inSource <- [stripPrefix (source <> "/") file], not (owned inSource)]
+{-| The module files that are neither the root module, under the root's
+    directory, nor the executable entry `Main.pudu`, which no program imports.
+    A file in a directory no module name can spell, such as `test/` beside the
+    modules of a package without a source directory, is not a module of it. -}
+outsideRoot :: Text -> [FilePath] -> [FilePath]
+outsideRoot moduleRoot files = [file | file <- files, importable file, not (owned file)]
  where
   rootName = Text.unpack moduleRoot
-  owned inSource = inSource == rootName <> ".pudu" || inSource == "Main.pudu" || (rootName <> "/") `isPrefixOf` inSource
+  owned file = file == rootName <> ".pudu" || file == "Main.pudu" || (rootName <> "/") `isPrefixOf` file
+  importable = all (any isAsciiUpper . take 1) . splitDirectories
 
-{-| Run `pudu check` over the project's modules and `pudu test` over its test directory, stopping at a failure. -}
-verify :: FilePath -> Manifest -> IO ()
-verify root manifest = do
+{-| Run `pudu check` over the modules and `pudu test` over the project's test directory, stopping at a failure. -}
+verify :: FilePath -> [FilePath] -> IO ()
+verify root modules = do
   self <- getExecutablePath
-  files <- either (const []) id <$> treeFiles root
-  let source = fromMaybe "src" (manifestSource manifest)
-      modules = [root </> f | f <- files, takeExtension f == ".pudu", take (length source + 1) f == source <> "/"]
-  unless (null modules) $ do
-    (code, out, err) <- readCreateProcessWithExitCode (proc self ("check" : modules)) ""
-    when (code /= ExitSuccess) (putStr out >> hPutStrLn stderr err >> failWith "release" "the project does not check; nothing was released")
-    TextIO.putStrLn ("checked " <> Text.pack (show (length modules)) <> " modules")
+  (code, out, err) <- readCreateProcessWithExitCode (proc self ("check" : modules)) ""
+  when (code /= ExitSuccess) (putStr out >> hPutStrLn stderr err >> failWith "release" "the project does not check; nothing was released")
+  TextIO.putStrLn ("checked " <> Text.pack (show (length modules)) <> (if length modules == 1 then " module" else " modules"))
   tests <- filterDirectories [root </> "test", root </> "tests"]
   unless (null tests) $ do
-    (code, out, err) <- readCreateProcessWithExitCode (proc self ("test" : tests)) ""
-    when (code /= ExitSuccess) (putStr out >> hPutStrLn stderr err >> failWith "release" "the tests failed; nothing was released")
-    TextIO.putStrLn (Text.strip (last' (Text.lines (Text.pack out))))
+    (tested, shown, problem) <- readCreateProcessWithExitCode (proc self ("test" : tests)) ""
+    when (tested /= ExitSuccess) (putStr shown >> hPutStrLn stderr problem >> failWith "release" "the tests failed; nothing was released")
+    TextIO.putStrLn (Text.strip (last' (Text.lines (Text.pack shown))))
  where
   filterDirectories paths = fmap concat (mapM (\p -> (\e -> [p | e]) <$> doesDirectoryExist p) paths)
   last' = foldl (\_ x -> x) ""

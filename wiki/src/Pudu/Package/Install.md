@@ -25,6 +25,7 @@ See [[architecture/PACKAGES]].
 
 - **Q:** Execute anything a dependency contains? **A:** Never. _Rationale:_ install-time code is how worms spread through package ecosystems. _Rejected:_ hooks and build scripts.
 - **Q:** Trust `deps/` as installed? **A:** No; compare against the recorded digest. _Rationale:_ an edited dependency changes the program without changing the lock. _Rejected:_ presence checks only.
+- **Q:** Why is the source directory not worked out here? **A:** `sourceDirectoryOf` asks [[Compiler Manifest]], so what an install shows and what a compile searches are one answer.
 - **Q:** Accept a changed checksum for an unchanged version and source? **A:** No; the install stops and names both digests, and `pudu update <package>` records the new one. _Rationale:_ a checksum that moves without a version or source change means the published bytes changed, which the lock exists to catch. _Rejected:_ silently replacing the recorded checksum.
 - **Q:** Trust a cached checkout when copying? **A:** No; the copy's digest must equal the lock's. _Rationale:_ the cache is shared by every project and may be damaged. _Rejected:_ trusting the cache.
 

@@ -117,7 +117,7 @@ Requirements follow the common conventions:
 A pre-release is selected only when a requirement names one.
 
 Earlier manifests keep working: `name = "shapes"` without a handle, and `dependency = "../dir"` as a
-bare path, which names a directory of modules exactly as before.
+bare path. A directory with a `pudu.toml` is a package, read from its source directory; one without is a directory of modules.
 
 ## Lock: `pudu.lock`
 
@@ -168,7 +168,8 @@ commit without history. Releases are listed only when the lock does not decide. 
 The program graph searches, in order:
 
 1. the project's own source directory;
-2. each path dependency, as today;
+2. each path dependency: the source directory of one that has a `pudu.toml`, then of the packages it
+   names by path, and the directory itself of one that has none;
 3. each installed package's source directory, `deps/<name>/<source>`;
 4. for a `Std.*` module, the compiler's standard library.
 

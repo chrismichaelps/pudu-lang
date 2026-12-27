@@ -35,6 +35,8 @@ import Pudu.Compiler.Manifest
   ( Manifest (..)
   , findManifestRoot
   , parseManifest
+  , readManifest
+  , sourceDirectoryIn
   )
 import Pudu.Package.Concurrent (concurrentLimit, forConcurrently)
 import Pudu.Package.Digest (cachedTreeDigest, copyTree, renderTreeProblem, treeDigest, treeFingerprint)
@@ -280,18 +282,9 @@ checkShared manifest located = do
       Left (who <> " ships modules under " <> root <> ", which belongs to the compiler; it cannot be installed")
     ([], []) -> Right ()
 
-{-| Where a package's modules are: its manifest's `source`, or `src`, or the
-    package directory itself when it has neither. -}
+{-| Where the modules of the package in a directory are. -}
 sourceDirectoryOf :: FilePath -> IO FilePath
-sourceDirectoryOf directory = do
-  hasManifest <- doesFileExist (directory </> "pudu.toml")
-  configured <-
-    if hasManifest
-      then manifestSource . parseManifest <$> TextIO.readFile (directory </> "pudu.toml")
-      else pure Nothing
-  let candidate = directory </> maybe "src" id configured
-  exists <- doesDirectoryExist candidate
-  pure (if exists then candidate else directory)
+sourceDirectoryOf directory = readManifest directory >>= sourceDirectoryIn directory
 
 {-| Make `deps/` hold exactly the locked packages, and run `commit` (which
     writes the lock) once every package is known to install.

@@ -49,6 +49,30 @@ import Parser.Json as Json
 
 `pudu check`, `pudu run`, `pudu test`, and the editor find installed packages without being told.
 
+## Where a package keeps its modules
+
+`pudu init --lib` puts modules in `src/`, and that is a convention you can change. `source` in `pudu.toml` names the directory, relative to the file, and a package with neither `source` nor `src/` keeps its modules beside its `pudu.toml`:
+
+```toml
+[package]
+name = "geometry"
+version = "0.1.0"
+source = "lib"
+```
+
+There is no entry file to declare. A module is imported by its name, which is its path under that directory, so `lib/Geometry/Circle.pudu` is `import Geometry.Circle`. Keep the modules you publish under one name of your own, so they do not meet the modules of the program that installs them.
+
+## Several packages side by side
+
+Packages in one repository can name each other by path. Name the directory that holds the other package's `pudu.toml`, and its modules, together with those of the packages it names by path, are found:
+
+```toml
+[dependencies]
+geometry = { path = "../geometry" }
+```
+
+Each package has its own `pudu.toml`, and you run `pudu install`, `check` and `test` from its directory. A release is read from the top of a repository, so a package you publish needs a repository of its own.
+
 ## What gets written
 
 `pudu.toml` gains one line for each dependency. A directory is used where it is; a repository is checked out at the revision named:
