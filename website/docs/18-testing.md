@@ -158,4 +158,6 @@ export fn main() -> Int {
 
 `pudu init` puts tests under `test/`, mirroring the modules they test: `src/App/Greeting.pudu` is tested by `test/App/GreetingTest.pudu`. `pudu test` with no path runs everything under `test/`.
 
+A suite that passed without reading a file, a clock, the network or anything else outside the program gives the same answer until its code changes, so `pudu test` remembers it and shows it as `unchanged`. A suite that does reach outside runs every time. `pudu test --rerun` runs all of them, and naming a file runs that file.
+
 Keep most logic in modules that take values and return values, and most tests there too. Code that reads files or the network is tested best by passing it the data it would have read, rather than by reaching the outside world from a test.

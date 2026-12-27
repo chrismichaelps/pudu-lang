@@ -26,6 +26,7 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Eval.Confinement (guardConfined)
+import Pudu.Eval.Outside (noteOutside)
 import Pudu.Eval.Array (arrayFromList)
 import Pudu.Eval.Env (Evaluator (..), Eval (..), abortAt, currentForeignStore, performEffect)
 import Pudu.Eval.Foreign.Binding (ForeignCallbackSlot)
@@ -74,6 +75,7 @@ callForeign
   -> Span -> ForeignBinding -> Lent -> [Value] -> Evaluator Value
 callForeign apply spanValue binding lent values = maskedBoundary $ do
   guardConfined spanValue ("the foreign function " <> foreignBindingSymbol binding) False
+  Evaluator (\env -> Done () env <$ noteOutside)
   (crossed, callbacks, loans) <- crossArguments spanValue binding (lentArguments lent) values
   runs <-
     if Map.null (foreignBindingRuns binding) && null (foreignBindingBounds binding)

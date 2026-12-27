@@ -98,5 +98,6 @@ tags: [moc, module]
 - [[Package Solve]] — chooses one version per package.
 - [[Package Workspace]] — the packages of one repository.
 - [[Pudu CLI Workspace Tests]] — which of them `pudu test` runs.
+- [[Pudu CLI Test Run]] — runs suites side by side, or answers them from an earlier run.
 - [[Package Git]] — the shared git cache, checkouts and locks.
 - [[Package GitHubIndex]] — GitHub repositories as a registry.

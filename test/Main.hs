@@ -101,6 +101,7 @@ import Pudu.Package.ScaleSpec (packageScaleProperties)
 import Pudu.Package.WorkspaceSpec (packageWorkspaceProperties)
 import Pudu.PackageSpec (packageProperties)
 import Pudu.Cli.JudgeSpec (judgeProperties)
+import Pudu.Cli.TestRunSpec (testRunProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
 import Pudu.Cli.OptionsSpec (optionProperties)
 import Pudu.Cli.ReplaceSpec (replaceProperties)
@@ -214,7 +215,7 @@ runTests = do
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
   packageOutcomes <- traverse (uncurry check) (packageProperties <> packageScaleProperties <> packageWorkspaceProperties)
-  lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties <> optionProperties <> replaceProperties)
+  lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> testRunProperties <> lintCommandProperties <> optionProperties <> replaceProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties
   cursorOutcomes <- traverse (uncurry check) cursorProperties

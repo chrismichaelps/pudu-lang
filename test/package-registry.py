@@ -27,6 +27,7 @@ import threading
 import urllib.parse
 
 import package_workspace
+import test_memory
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FAILURES = []
@@ -434,6 +435,7 @@ def main():
         check("a source directory written with a slash is released", code == 0 and "tagged v1.4.0" in out, out)
 
         package_workspace.checks(check, run, git, repository, write, work, GitHub)
+        test_memory.checks(check, run, write, work)
 
         code, out = run(["logout"], lib)
         check("logout forgets the token", code == 0 and "signed out" in out, out)

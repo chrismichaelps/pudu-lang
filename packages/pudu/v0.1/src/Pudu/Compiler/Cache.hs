@@ -382,13 +382,13 @@ storeImage cache key image = case cacheDetached cache of
   Nothing -> pure ()
   Just detached -> writeEntry cache (imageName key) (encodeFor detached image)
 
-{-| What a clean verdict was judged from, under the key of what was judged. -}
-lookupVerdict :: ProductCache -> [ByteString] -> IO (Maybe (ByteString, [(Text, ByteString)]))
+{-| What a clean verdict was judged from and what its judge answered, under the key of what was judged. -}
+lookupVerdict :: ProductCache -> [ByteString] -> IO (Maybe ((ByteString, Int), [(Text, ByteString)]))
 lookupVerdict cache key = case cacheDetached cache of
   Nothing -> pure Nothing
   Just detached -> withEntry cache (verdictName key) (decodeWith detached)
 
-storeVerdict :: ProductCache -> [ByteString] -> (ByteString, [(Text, ByteString)]) -> IO ()
+storeVerdict :: ProductCache -> [ByteString] -> ((ByteString, Int), [(Text, ByteString)]) -> IO ()
 storeVerdict cache key judged = case cacheDetached cache of
   Nothing -> pure ()
   Just detached -> writeEntry cache (verdictName key) (encodeFor detached judged)
