@@ -5,9 +5,29 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — What a service needs to run on several machines
+
+- `Std.Http.Server.Files` sends a file of any size in constant memory, answers `Range`, `If-Range`, `If-None-Match` and `If-Modified-Since`, and serves a folder. `Std.Http.Server.Upload` writes a body or a form's files to disk as they arrive, on a route marked with `receiving(limit)`. Sending and receiving 1 GiB keeps the process at 4 MB. See [[Std Http Server Files]] and [[Std Http Server Upload]]. refs #549 refs #1480
+- `server.proxies` names the proxies a service trusts, and `Route.addressOf` answers the address of whoever is behind them. Nobody else's forwarding header is believed. See [[Std Http Server Proxy]]. refs #1481
+- `Std.App.Shared` is one store for sessions, caches and rate limits, in memory or in a database table, so every instance of a service agrees. See [[Std App Shared]], [[Std App Sessions]], [[Std App Cached]] and [[Std App Limit]]. refs #1482
+- `Std.Auth.SignIn` signs people in with an OpenID provider, `Std.Auth.Bearer` takes its access tokens, and `Std.Auth.Keys` fetches its signing keys again when they change. See [[Std Auth SignIn]], [[Std Auth Bearer]] and [[Std Auth Keys]]. refs #1483
+- `Std.App.Typed` and `Std.App.Settings` read requests and configuration into a type of the program, with rules from `Std.Json.Rules` and every problem named at once. See [[Std App Typed]] and [[Std App Settings]]. refs #1484
+- `Std.App.Jobs` keeps jobs in a database: they survive a restart, are tried again later, are sent inside a transaction, and run on a calendar. With 200,000 jobs queued, taking the next ones takes 0.2 ms. See [[Std App Jobs]]. refs #1485
+- `Std.App.TestClient` calls an application with every step it is served with and no port. It keeps cookies, follows redirects, reads bodies while they are written, uploads files and holds WebSocket conversations. See [[Std App TestClient]]. refs #1486
+- `Std.Http.Service` calls one service over connections it keeps, with retries and a circuit breaker. `Std.Http.Server.Guard` has the breaker as a step. See [[Std Http Service]] and [[Std Concurrent Breaker]]. refs #1487
+- `Std.Db.Row` reads PostgreSQL's native column types. See [[Std Db Row]]. refs #1488
+- `Url.resolve` reads an address on the page it was found on. The client's redirects use it: a relative one lost the page's folder. See [[Std Url]]. refs #1493
+
+## Unreleased — Derives and lifecycle marks across modules
+
+- `Self` is known in an inherited default called through a type's name. The interpreters stopped there. See [[Eval Type Witness]]. refs #1489
+- Each type that derives a strategy has its own closures in a native program. The second type ran the first one's. See [[Compiler Lower Lambda]]. refs #1490
+- A strategy from another module reaches implementations written by hand. It was `E3034`. See [[Type Check Import]]. refs #1491
+- A lifecycle mark on a copied field speaks only for the declaration it was written in. A private type made from a marked one was `E3110`. See [[Lifecycle Collect]]. refs #1492
+
 ## Unreleased — Answers written while they are sent (#1479)
 
-- A route can answer with a body written while it is sent: `Flow.body`, a list of server-sent events with `Flow.events`, or a file read 64 KiB at a time with `Flow.file`. Framing is stated once by the server, and a producer that fails or is short leaves the body without its end and closes the connection. See [[Std Http Server Deliver]] and [[Std Http Server Flow]]. refs #1479
+- A route can answer with a body written while it is sent: `Flow.body`, a list of server-sent events with `Flow.events`, or a file with `Files.send`. Framing is stated once by the server, and a producer that fails or is short leaves the body without its end and closes the connection. See [[Std Http Server Deliver]] and [[Std Http Server Flow]]. refs #1479
 - A route can answer an upgrade with a WebSocket conversation through `Talk.over`, which checks the origin and runs the conversation once the handshake is sent. Messages are at most 1 MiB and 128 fragments; a ping is sent after 30 s of silence. See [[Std Http Server Talk]]. refs #1479
 - `Response` has a `stream: Option[Stream]` field. A program that writes every field of a `Response` adds `stream: None`, or uses record update from `Reply`. See [[Std Http]]. refs #1479
 - `Std.Net.awaitWithin` waits for something to read without taking it, and leaves the connection open when time runs out. The host operation is `socketAwait`. See [[Std Net]] and [[Eval Socket]]. refs #1479
