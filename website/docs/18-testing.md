@@ -22,7 +22,7 @@ export fn main() -> Int {
 }
 ```
 
-Run it with `pudu test PriceTest.pudu`, or run every test under a directory with `pudu test test`. The report counts the checks that held, and a failing check prints its name with what it expected and what it found. `Test.report` answers the program's exit status, which is `0` only when every check held. When `pudu test` is given a directory, it skips helper libraries that have no `main`, since those have nothing to run.
+Run it with `pudu test PriceTest.pudu`, or run every test under a directory with `pudu test test`. `Test.report` prints each check that failed, with what it expected and what it found, and answers how many held, or the negative of how many did not. `pudu test` reads that number for its verdict and leaves with a status that is `0` only when every suite passed. A program you start with `pudu run` ends with `Test.status` instead, which is that status, and prints `Test.rendered` when it wants the whole report. When `pudu test` is given a directory, it skips helper libraries that have no `main`, since those have nothing to run.
 
 ## Kinds of check
 

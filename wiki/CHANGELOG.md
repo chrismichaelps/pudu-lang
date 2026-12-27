@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A failing check is named (#1458)
+
+- `pudu test` prints each check that did not hold, with its path, what it expected and what it found, above the line of its file. It printed only how many failed. `Test.report` writes those lines. See [[Std Test]].
+- The last line of a failing run says how many checks did not hold, where it said that no assertion held. See [[Pudu CLI]].
+- The testing chapter says what `Test.report` answers, and when to use `Test.status`. refs #1458
+
 ## Unreleased — A shape-bounded type is imported (#1457)
 
 - `import Names {Box}`, where `Names` exports `type Box[T extends { name: Str }]`, was `E2013`, not exported. An importer now uses it by any form of import, as a record, a sum or an extended record, and it reads the names of the module that declares it. See [[Expand Template]] and [[Template Hygiene]].

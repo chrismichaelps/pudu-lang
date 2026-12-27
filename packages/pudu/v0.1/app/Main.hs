@@ -1696,9 +1696,9 @@ testPaths style paths = do
     exitFailure
   let passed = length (filter fst results)
       total  = length results
-      assertions = sum (map snd results)
+      checks verdict = sum [count | (held, count) <- results, held == verdict]
   TextIO.putStrLn ""
-  TextIO.putStrLn (testSummaryLine passed total assertions)
+  TextIO.putStrLn (testSummaryLine passed total (checks True) (checks False))
   if passed == total then exitSuccess else exitFailure
 
 {-| Resolve the file list for `pudu test`.
@@ -1761,7 +1761,9 @@ isPuduFile path = takeExtension path == ".pudu"
 
     A test passes when it compiles without errors, evaluates to an `IntValue`,
     and produces no runtime diagnostics. The integer is the assertion count.
-    A library found by walking a directory is skipped and counts as nothing. -}
+    A library found by walking a directory is skipped and counts as nothing.
+    A suite that passed answers how many checks held, and one that failed how
+    many did not. -}
 runTestFile :: RenderStyle -> FilePath -> Bool -> IO (Maybe (Bool, Int))
 runTestFile style path named = do
   program <- compileReusing path
@@ -1804,7 +1806,7 @@ runTestFile style path named = do
     so does a suite of two that passed — so a suite that stops asserting
     halfway looks exactly like a shorter one. The sign carries it instead: a
     suite that had checks fail answers the negative of how many, which no
-    passing suite can answer. `Std.Test.done` writes that, and names the
+    passing suite can answer. `Std.Test.report` answers that, and names the
     checks that did not hold on its way out.
 
     Answering nothing at all is a failure rather than an empty pass. A suite
@@ -1820,7 +1822,7 @@ classifyOutcome path outcome
         | n < 0 -> do
             let failed = fromInteger (negate n)
             TextIO.putStrLn (testFileLine path "FAIL" (plural failed "check" <> " did not hold"))
-            pure (False, 0)
+            pure (False, failed)
         | n == 0 -> do
             TextIO.putStrLn (testFileLine path "FAIL" "held nothing")
             pure (False, 0)
@@ -1843,12 +1845,15 @@ testFileLine :: FilePath -> String -> String -> Text
 testFileLine path status detail =
   Text.pack ("  " <> status <> "  " <> takeFileName path <> "  " <> detail)
 
-testSummaryLine :: Int -> Int -> Int -> Text
-testSummaryLine passed total assertions =
-  Text.pack
-    ( show passed <> "/" <> show total <> " suites passed, "
-      <> show assertions <> " assertions held"
-    )
+{-| The run in one line. A failing suite answers only what did not hold, so
+    what held is counted over the suites that passed. -}
+testSummaryLine :: Int -> Int -> Int -> Int -> Text
+testSummaryLine passed total held broken =
+  Text.pack (intercalate ", " (concat
+    [ [show passed <> "/" <> show total <> " suites passed"]
+    , [show held <> " assertions held" | held > 0]
+    , [plural broken "check" <> " did not hold" | broken > 0]
+    ]))
 
 data InitMode = InitApp | InitLib | InitMobile | InitPlugin
   deriving stock (Eq)

@@ -136,8 +136,8 @@ try {
 } catch (problem) {
   broke = String(problem.stdout ?? "");
 }
-if (!broke.includes("FAIL")) {
-  failures.push(`a broken suite did not report FAIL: ${JSON.stringify(broke.slice(0, 160))}`);
+for (const said of ["FAIL", 'expected "Hello, Grace.", found "Hello, Ada."', "0/1 suites passed, 1 check did not hold"]) {
+  if (!broke.includes(said)) failures.push(`a broken suite did not say ${JSON.stringify(said)}: ${JSON.stringify(broke.slice(0, 300))}`);
 }
 
 // A distributable library owns the module root its manifest announces. A

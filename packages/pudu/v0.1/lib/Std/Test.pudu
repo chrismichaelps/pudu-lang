@@ -28,7 +28,7 @@ export type Suite = { name: Str, checks: Array[Check], groups: Array[Suite] }
 /// What running a suite found, counted and with the failures kept.
 ///
 /// The failures themselves rather than only their number, so a caller decides
-/// how to present them. Running answers this; nothing here writes anything.
+/// how to present them.
 export type Report = {
   passed: Int,
   failed: Int,
@@ -396,7 +396,10 @@ export fn status(value: &Report) -> Int { if value.failed == 0 { 0 } else { 1 } 
 
 /// What a suite run by `pudu test` should answer.
 ///
-/// How many checks held, or the negative of how many did not. The runner reads
+/// Writes one line for each check that did not hold, with its path, what it
+/// expected and what it found. Everything else here only answers values.
+///
+/// Answers how many checks held, or the negative of how many did not. The runner reads
 /// the count to total a run and the sign to decide a verdict, and it can do
 /// neither from a status: a suite that answers zero for success is
 /// indistinguishable from one that checked nothing, and a suite answering one
@@ -406,6 +409,7 @@ export fn status(value: &Report) -> Int { if value.failed == 0 { 0 } else { 1 } 
 /// the runner refuses. That is the intent — a file that has stopped asserting
 /// should be noticed, and it is invisible to every other signal.
 export fn report(value: &Report) -> Int {
+  for failure in value.failures { let _ = print("    " + failure) }
   if value.failed == 0 { value.passed } else { 0 - value.failed }
 }
 
