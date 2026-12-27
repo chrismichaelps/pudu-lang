@@ -214,6 +214,7 @@ backendNativeProperties =
   , ("native regex program answers as the interpreter does", fixtureConformance "test-fixtures/stdlib/UsesRegex.pudu")
   , ("native integer functions answer at the edges as the interpreter does", fixtureConformance "test-fixtures/stdlib/UsesMathRange.pudu")
   , ("native indexing through Std.Index answers as the interpreter does", fixtureConformance "test-fixtures/language/MultiIndex.pudu")
+  , ("native strategies from another module answer as the interpreter does", fixtureConformance "test-fixtures/derive/HandWritten.pudu")
   ]
   -- One property per database fixture, so the parallel runner spreads them.
   <> [ ("native database program " <> path <> " answers as the interpreter does", fixtureConformance path)

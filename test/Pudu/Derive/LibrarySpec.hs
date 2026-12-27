@@ -40,6 +40,8 @@ deriveLibraryProperties =
   , ("a static member answers its own owner rather than its first argument's", runs "StaticMember" "\"3abc\"")
   , ("an inferred type argument selects through an imported trait", runs "InferredSelection"
       "\"1\\\"s\\\"\\\"s\\\"[true]{\\\"x\\\":1,\\\"y\\\":2}\"")
+  , ("a strategy from another module reaches implementations written by hand and inherited defaults", runs "HandWritten"
+      "\"row size too big, row seal sealed, row inner too big, count too big;row seal sealed;sealed;too big;sealed\"")
   , ("derived Show escapes quote characters as their literals do", runs "ShowChars"
       "\"Marks{quote: '\\\\'', double: '\\\\\\\"', line: '\\\\n', text: \\\"it's\\\"}\"")
   , ("field callbacks answer only what their construction can hold", refuses "BuildEscape"

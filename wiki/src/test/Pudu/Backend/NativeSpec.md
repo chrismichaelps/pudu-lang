@@ -110,12 +110,17 @@ coordinator.
 - **Q:** How is milestone #488 protected against C evaluation-order drift? **A:** Pure checks assert reachable function signatures and refusal spans; execution checks compare nested calls, mutable operand snapshots, short-circuit effects, recursion, and depth-bound diagnostics against the interpreter.
 - **Q:** May unsupported signatures pass because they are uncalled? **A:** Yes; reachability is the contract. A reachable unsupported signature refuses at its own construct, and an unreachable one never enters Core.
 
+## Strategies from another module
+
+The native conformance list adds `test-fixtures/derive/HandWritten.pudu`, so the native build must answer as the interpreter does for a strategy whose implementations come from another module.
+
 ## Grill Log
 
 - **Q:** Why does the interpreter mirror `isIntOrUnit` accept a completed `Ok(())` as silent? **A:** The native entry tail prints nothing for it, so the mirror must agree or parity fails on a healthy program; `Err` and non-unit `Ok` remain reported.
 - **Q:** How are programs of several modules tested? **A:** `conformanceWith` writes each module beside `Main.pudu`, and every program, one module or many, is built through whole-program lowering (#539).
 
 Foreign calls are compared with the interpreter's bridge in two properties: [[Backend Foreign Programs]] success programs and E7015 refusals (#850).
+- **Q:** Why does the native list gain the hand-written strategy fixture? **A:** A strategy from another module is the case the native build must answer as the interpreter does.
 
 ## Callable entries and singleton tuples
 

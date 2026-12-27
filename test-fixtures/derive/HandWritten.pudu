@@ -1,0 +1,19 @@
+module HandWritten
+
+import HandWritten.Held as Held
+import HandWritten.Strategy as Strategy
+
+type Row = { size: Int, seal: Held.Sealed, inner: Held.Wrapped[Int] } derives Strategy.Reads
+type Table = { row: Row, count: Int } derives Strategy.Reads
+
+fn faultsOf[T: Strategy.Reads](from: Int) -> Str { T.faults(from).join(", ") }
+
+export fn main() -> Str {
+  [
+    faultsOf[Table](9),
+    faultsOf[Table](1),
+    faultsOf[Held.Wrapped[Held.Sealed]](1),
+    Int.faults(9).join(", "),
+    Held.Sealed.faults(1).join(", ")
+  ].join(";")
+}

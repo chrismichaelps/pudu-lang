@@ -1,0 +1,12 @@
+module HandWritten.Held
+
+import HandWritten.Strategy as Strategy
+
+export type Sealed = { raw: Str }
+impl Strategy.Reads for Sealed {
+  fn read(_from: Int) -> Result[Self, Str] { Err("sealed") }
+}
+export type Wrapped[A] = { held: A }
+impl [A: Strategy.Reads] Strategy.Reads for Wrapped[A] {
+  fn read(from: Int) -> Result[Self, Str] { Ok(Wrapped{held: A.read(from)?}) }
+}
