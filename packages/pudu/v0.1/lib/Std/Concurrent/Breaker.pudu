@@ -1,0 +1,126 @@
+@since("0.1.6")
+module Std.Concurrent.Breaker
+
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// What was seen since the count began: calls, failures, and the failures in a
+/// row that end it.
+export type Tally = { began: Int, calls: Int, failures: Int, streak: Int }
+
+/// When to stop calling, and for how long. `trips` decides from what was seen;
+/// a count older than `windowMillis` starts again.
+export type Rule = { trips: fn(Tally) -> Bool, windowMillis: Int, restMillis: Int }
+
+/// Calls pass while it is closed. While it rests none does, and the first one
+/// after the rest tries whether the far side is back.
+type State = Closed(Tally) | Resting(Int) | Trying(Int)
+
+/// `turn` counts the changes of state, so a call that began before one says
+/// nothing about what came after it.
+type Held = { state: State, turn: Int }
+
+/// Stops calling something that keeps failing. Shared by every task that calls
+/// the same thing.
+export type Breaker = { rule: Rule, held: Sync.Cell[Held], lock: Sync.Mutex }
+
+/// Whether a call may go: with the turn it goes in, or the milliseconds to wait.
+type Pass = Go(Int) | Wait(Int)
+
+/// A count that no age ends.
+const UNENDING: Int = 9223372036854775807
+
+/// Stop after this many failures in a row, and rest this long.
+export fn afterFailures(count: Int, restMillis: Int) -> Rule {
+  Rule{trips: fn(seen: Tally) -> Bool { seen.streak >= count }, windowMillis: UNENDING, restMillis: restMillis}
+}
+
+/// Stop when this share of the calls in a window failed, once there are enough
+/// of them to tell, and rest this long.
+export fn atRate(percent: Int, least: Int, windowMillis: Int, restMillis: Int) -> Rule {
+  Rule {
+    trips: fn(seen: Tally) -> Bool { seen.calls >= least && seen.failures * 100 >= percent * seen.calls },
+    windowMillis: windowMillis,
+    restMillis: restMillis
+  }
+}
+
+/// A breaker that lets calls pass.
+export fn breaker(rule: &Rule) -> Breaker {
+  Breaker{rule: *rule, held: Sync.cell(Held{state: Closed(fresh(clock())), turn: 0}), lock: Sync.mutex()}
+}
+
+/// Run `work` unless the breaker rests; then the milliseconds until it may be
+/// tried again. `failed` says which answers count against the far side.
+export fn run[T](target: &Breaker, work: fn() -> T, failed: fn(&T) -> Bool) -> Result[T, Int] {
+  let turn = match admitted(target) {
+    case Go(turn) => turn
+    case Wait(millis) => { return Err(millis) }
+  }
+  let answer = work()
+  report(target, turn, failed(&answer))
+  Ok(answer)
+}
+
+/// Whether calls are being refused now.
+export fn resting(source: &Breaker) -> Bool {
+  let Ok(held) = Sync.get(&source.held) else { return false }
+  match held.state {
+    case Resting(until) => clock() < until
+    case _ => false
+  }
+}
+
+fn fresh(now: Int) -> Tally { Tally{began: now, calls: 0, failures: 0, streak: 0} }
+
+fn admitted(target: &Breaker) -> Pass {
+  let passed = Sync.withLock(&target.lock, fn() -> Pass {
+      let Ok(held) = Sync.get(&target.held) else { return Go(0) }
+      let now = clock()
+      match held.state {
+        case Closed(_) => Go(held.turn)
+        case Resting(until) => if now < until { Wait(until - now) } else { trying(target, &held, now) }
+        // A trial that never answered gives way to another after a rest.
+        case Trying(until) => if now < until { Wait(until - now) } else { trying(target, &held, now) }
+      }
+    })
+  Result.unwrapOr(passed, Go(0))
+}
+
+fn trying(target: &Breaker, held: &Held, now: Int) -> Pass {
+  let turn = held.turn + 1
+  let _set = Sync.set(&target.held, Held{state: Trying(now + target.rule.restMillis), turn: turn})
+  Go(turn)
+}
+
+fn report(target: &Breaker, turn: Int, failed: Bool) -> () {
+  let _reported = Sync.withLock(&target.lock, fn() -> () {
+      let Ok(held) = Sync.get(&target.held) else { return () }
+      if held.turn != turn { return () }
+      let after = next(&target.rule, &held.state, failed, clock())
+      let _set = Sync.set(&target.held, Held{state: after, turn: if counting(&after) && counting(&held.state) { turn } else { turn + 1 }})
+    })
+}
+
+fn counting(state: &State) -> Bool {
+  match state { case Closed(_) => true case _ => false }
+}
+
+fn next(rule: &Rule, state: &State, failed: Bool, now: Int) -> State {
+  match state {
+    case Closed(seen) => counted(rule, &seen, failed, now)
+    case Trying(_) => if failed { Resting(now + rule.restMillis) } else { Closed(fresh(now)) }
+    case Resting(until) => Resting(until)
+  }
+}
+
+fn counted(rule: &Rule, seen: &Tally, failed: Bool, now: Int) -> State {
+  let base = if now - seen.began >= rule.windowMillis { fresh(now) } else { *seen }
+  let after = Tally {
+    began: base.began,
+    calls: base.calls + 1,
+    failures: base.failures + (if failed { 1 } else { 0 }),
+    streak: if failed { base.streak + 1 } else { 0 }
+  }
+  if failed && (rule.trips)(after) { Resting(now + rule.restMillis) } else { Closed(after) }
+}

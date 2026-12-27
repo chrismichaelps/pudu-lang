@@ -3,9 +3,9 @@ module Std.Http.Retry
 
 import Std.Concurrent as Concurrent
 import Std.Http.Client as Client
-import Std.Http {Delete, Get, Head, Options, Put, Trace}
 import Std.Http as Http
 import Std.Option as Option
+import Std.Text as Text
 
 /// How many times to try, and how long to wait between attempts.
 ///
@@ -119,9 +119,27 @@ fn positive(value: Int) -> Int {
 /// The exception is 429 and 503, which are a service asking to be asked later.
 export fn worthRetrying(outcome: &Result[Http.Response, Client.ClientError]) -> Bool {
   match *outcome {
-    case Err(_) => true
-    case Ok(response) => response.status.code == 429 || response.status.code == 502
-      || response.status.code == 503 || response.status.code == 504
+    case Err(problem) => mayPass(&problem)
+    case Ok(response) => askedLater(&response)
+  }
+}
+
+/// The statuses of a service, or a gateway before it, that asks to be asked later.
+const PASSING_STATUSES: Set[Int] = setOf([429, 502, 503, 504])
+
+/// Whether an answer asks for the same request later.
+@since("0.1.6")
+export fn askedLater(answer: &Http.Response) -> Bool { PASSING_STATUSES.contains(answer.status.code) }
+
+/// Whether a failure is one that time may cure. An address that is wrong or
+/// refused, or an answer that is too large, is the same the next time.
+@since("0.1.6")
+export fn mayPass(problem: &Client.ClientError) -> Bool {
+  match problem {
+    case Client.Unreachable(_) => true
+    case Client.TimedOut(_) => true
+    case Client.Malformed(_) => true
+    case _ => false
   }
 }
 
@@ -131,29 +149,7 @@ export fn worthRetrying(outcome: &Result[Http.Response, Client.ClientError]) -> 
 /// Reading the same thing twice is reading it; charging a card twice is
 /// charging it twice. A `POST` is therefore not retried here unless the caller
 /// says it carries a key that makes a repeat harmless.
-export fn repeatable(request: &Http.Request) -> Bool {
-  match request.method {
-    case Get => true
-    case Head => true
-    case Put => true
-    case Delete => true
-    case Options => true
-    case Trace => true
-    case _ => hasIdempotencyKey(request)
-  }
-}
-
-fn hasIdempotencyKey(request: &Http.Request) -> Bool {
-  var index = 0
-  while index < request.headers.length() {
-    let name = request.headers[index][0].toLower()
-    if name == "idempotency-key" || name == "x-idempotency-key" {
-      return true
-    }
-    index = index + 1
-  }
-  false
-}
+export fn repeatable(request: &Http.Request) -> Bool { Http.isRepeatable(request) }
 
 /// Send a request, trying again when trying again could help.
 ///
@@ -167,23 +163,52 @@ export fn send(
   base: &Backoff,
   seed: Int
 ) -> Result[Http.Response, Client.ClientError] {
-  if !repeatable(request) {
-    return Client.send(request, held)
-  }
-  var attempt = 0
+  through(request, base, seed, fn(once: &Http.Request) -> Result[Http.Response, Client.ClientError] { Client.send(once, held) }, worthRetrying)
+}
+
+/// The same, however the request is sent and whatever its failures are.
+/// `worth` says which outcomes are worth another attempt. A wait the answer
+/// asks for in `Retry-After` is kept when it is the longer one.
+@since("0.1.6")
+export fn over[E](
+  request: &Http.Request,
+  base: &Backoff,
+  attempt: fn(&Http.Request) -> Result[Http.Response, E],
+  worth: fn(&Result[Http.Response, E]) -> Bool
+) -> Result[Http.Response, E] {
+  through(request, base, clock(), attempt, worth)
+}
+
+fn through[E](
+  request: &Http.Request,
+  base: &Backoff,
+  seed: Int,
+  attempt: fn(&Http.Request) -> Result[Http.Response, E],
+  worth: fn(&Result[Http.Response, E]) -> Bool
+) -> Result[Http.Response, E] {
+  let most = if repeatable(request) { base.attempts } else { 1 }
+  var made = 1
   var spent = 0
-  var last = Client.send(request, held)
-  while attempt + 1 < base.attempts && worthRetrying(&last) {
-    let wait = waitFor(base, attempt, seed + attempt)
-    if spent + wait > base.budgetMillis {
-      return last
-    }
+  loop {
+    let outcome = attempt(request)
+    if made >= most || !worth(&outcome) { return outcome }
+    let wait = longer(waitFor(base, made - 1, seed + made - 1), askedWait(&outcome))
+    if wait > base.budgetMillis - spent { return outcome }
     let _slept = Concurrent.sleep(wait)
     spent = spent + wait
-    attempt = attempt + 1
-    last = Client.send(request, held)
+    made = made + 1
   }
-  last
+}
+
+fn longer(left: Int, right: Int) -> Int { if left > right { left } else { right } }
+
+/// The longest wait an answer may ask for, in seconds.
+const LONGEST_ASKED: Int = 86400
+
+fn askedWait[E](outcome: &Result[Http.Response, E]) -> Int {
+  let Ok(answer) = *outcome else { return 0 }
+  let seconds = Option.unwrapOr(Text.countOf(Option.unwrapOr(Http.header(&answer.headers, "retry-after"), "").trim()), 0)
+  if seconds > LONGEST_ASKED { LONGEST_ASKED * 1000 } else { seconds * 1000 }
 }
 
 /// Fetch a page, trying again when trying again could help.

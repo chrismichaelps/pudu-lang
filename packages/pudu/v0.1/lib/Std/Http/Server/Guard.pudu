@@ -4,6 +4,7 @@ module Std.Http.Server.Guard
 import Std.App.Audit as Audit
 import Std.App.Trace as Trace
 import Std.Channel as Channel
+import Std.Concurrent.Breaker as Breaker
 import Std.Concurrent as Concurrent
 import Std.Http as Http
 import Std.Http.Safe as Safe
@@ -345,7 +346,8 @@ export fn rateLimitedTracking(maxRequests: Int, windowSeconds: Int, peers: Int) 
   let state: Sync.Cell[Cache.LruCache[Str, RateWindow]] = Sync.cell(Cache.withCapacity(bound))
 
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
-    let peerKey = if request.peer.length() > 0 { request.peer } else { "client" }
+    let address = Route.addressOf(&request)
+    let peerKey = if address.isEmpty() { "client" } else { address }
     let now = clock() / 1000
 
     let decision = Sync.withLock(&lock, fn() -> Int {
@@ -411,56 +413,19 @@ export fn boundedConcurrency(maxInflight: Int) -> Route.Middleware {
 
 /// Circuit breaker middleware protecting downstream dependencies from cascading failure.
 ///
-/// Trips open when consecutive 5xx errors reach `failureThreshold`, fast-failing with 503
-/// for `resetTimeoutSeconds` before permitting a half-open probe request.
+/// After `failureThreshold` 5xx answers in a row it answers 503 for
+/// `resetTimeoutSeconds`, then lets one request try whether the handler is back.
 export fn circuitBreaker(failureThreshold: Int, resetTimeoutSeconds: Int) -> Route.Middleware {
-  let lock = Sync.mutex()
-  let stateCell = Sync.cell((0, 0))
-
+  let breaker = Breaker.breaker(&Breaker.afterFailures(failureThreshold, resetTimeoutSeconds * 1000))
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
-    let now = clock() / 1000
-
-    let check = Sync.withLock(&lock, fn() -> (Bool, Int) {
-        let st = Result.unwrapOr(Sync.get(&stateCell), (0, 0))
-        let failures = st[0]
-        let openedAt = st[1]
-
-        if failures >= failureThreshold {
-          let elapsed = now - openedAt
-          if elapsed < resetTimeoutSeconds {
-            var retry = resetTimeoutSeconds - elapsed
-            if retry <= 0 { retry = 1 }
-            (false, retry)
-          } else {
-            (true, 0)
-          }
-        } else {
-          (true, 0)
-        }
-      })
-
-    let outcome = Result.unwrapOr(check, (true, 0))
-    if !outcome[0] {
-      Reply.serviceUnavailable(outcome[1])
-    } else {
-      let answer = next(request)
-      let isFailure = answer.status.code >= 500
-
-      let _update = Sync.withLock(&lock, fn() -> () {
-          let st = Result.unwrapOr(Sync.get(&stateCell), (0, 0))
-          if isFailure {
-            let updatedFailures = st[0] + 1
-            let opened = if updatedFailures >= failureThreshold { now } else { st[1] }
-            let _s = Sync.set(&stateCell, (updatedFailures, opened))
-          } else {
-            let _s = Sync.set(&stateCell, (0, 0))
-          }
-        })
-
-      answer
+    match Breaker.run(&breaker, fn() -> Http.Response { next(request) }, serverFault) {
+      case Ok(answer) => answer
+      case Err(millis) => Reply.serviceUnavailable((millis + 999) / 1000)
     }
   }
 }
+
+fn serverFault(answer: &Http.Response) -> Bool { answer.status.code >= 500 }
 
 /// Request deadline middleware enforcing an execution time budget.
 ///

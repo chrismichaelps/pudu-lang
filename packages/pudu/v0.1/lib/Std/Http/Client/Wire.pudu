@@ -1,0 +1,67 @@
+@since("0.1.6")
+module Std.Http.Client.Wire
+
+import Std.Net as Net
+import Std.Result as Result
+import Std.Tls as Tls
+
+/// Why a wire did not carry.
+export type WireError = Late | Broken(Str)
+
+/// An open connection to a host, whichever way it is carried. A wire that was
+/// late or broken is closed and carries nothing more.
+export type Wire = {
+  send: fn(Bytes, Int) -> Result[(), WireError],
+  receive: fn(Int) -> Result[Option[Bytes], WireError],
+  quiet: fn() -> Bool,
+  close: fn() -> ()
+}
+
+/// How much is asked for in one read.
+const CHUNK: Int = 65536
+
+/// How long a goodbye may take.
+const CLOSE_MILLIS: Int = 1000
+
+/// How a wire of each scheme is opened.
+const OPENERS: Map[Str, fn(Str, Int, Int) -> Result[Wire, WireError]] = mapOf([("http", plain), ("https", secured)])
+
+/// Open a wire to a host within the stated milliseconds.
+export fn open(scheme: Str, host: Str, port: Int, millis: Int) -> Result[Wire, WireError] {
+  let Some(opener) = OPENERS.get(scheme.toLower()) else { return Err(Broken("no way to reach " + scheme)) }
+  opener(host, port, millis)
+}
+
+fn plain(host: Str, port: Int, millis: Int) -> Result[Wire, WireError] {
+  let connection = Result.mapErr(Net.connectWithin(host, port, millis), ofNet)?
+  Ok(Wire {
+      send: fn(payload: Bytes, within: Int) -> Result[(), WireError] { Result.mapErr(Net.sendWithin(&connection, &payload, within), ofNet) },
+      receive: fn(within: Int) -> Result[Option[Bytes], WireError] { Result.mapErr(Net.receiveWithin(&connection, CHUNK, within), ofNet) },
+      quiet: fn() -> Bool { Net.awaitWithin(&connection, 0) == Ok(false) },
+      close: fn() -> () { let _closed = Net.close(&connection) }
+    })
+}
+
+fn secured(host: Str, port: Int, millis: Int) -> Result[Wire, WireError] {
+  let connection = Result.mapErr(Tls.connectWithin(host, port, millis), ofTls)?
+  Ok(Wire {
+      send: fn(payload: Bytes, within: Int) -> Result[(), WireError] { Result.mapErr(Tls.sendWithin(&connection, &payload, within), ofTls) },
+      receive: fn(within: Int) -> Result[Option[Bytes], WireError] { Result.mapErr(Tls.receiveWithin(&connection, CHUNK, within), ofTls) },
+      quiet: fn() -> Bool { Tls.awaitWithin(&connection, 0) == Ok(false) },
+      close: fn() -> () { let _closed = Tls.closeWithin(&connection, CLOSE_MILLIS) }
+    })
+}
+
+fn ofNet(problem: Net.NetError) -> WireError {
+  match problem {
+    case Net.NetOperationTimedOut => Late
+    case _ => Broken(show(problem))
+  }
+}
+
+fn ofTls(problem: Tls.TlsError) -> WireError {
+  match problem {
+    case Tls.TlsOperationTimedOut => Late
+    case _ => Broken(show(problem))
+  }
+}

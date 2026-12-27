@@ -66,8 +66,9 @@ When a peer exceeds `maxRequests` within `windowSeconds`, the middleware refuses
 invocation and preventing downstream database and compute exhaustion.
 
 Grill Log:
-- **Q:** How are peers identified for rate limiting? **A:** Using `request.peer`, or fallback to `"client"`
-  when peer address is unstated.
+- **Q:** How are peers identified for rate limiting? **A:** Using the peer address without its port
+  (`Route.addressOf`), so that each new connection from one client counts against the same window. The
+  fallback is `"client"` when the address is empty.
 - **Q:** Is rate limiting global or per worker? **A:** Global state shared across server workers via a
   synchronized reference cell, ensuring distributed throttling across the connection pool.
 
@@ -80,9 +81,11 @@ and `Retry-After: 1`, preventing memory exhaustion and thread thrashing under lo
 ## Circuit breaker middleware
 
 `circuitBreaker(failureThreshold: Int, resetTimeoutSeconds: Int) -> Route.Middleware` protects downstream
-services and database layers from cascading failures. Tracks consecutive 5xx errors:
-when failures reach `failureThreshold`, the circuit breaker trips open, failing fast with `Reply.serviceUnavailable`
-for `resetTimeoutSeconds`. Once the timeout expires, it permits a probe request (half-open) and resets upon success.
+services and database layers from cascading failures. It is built on [[Std Concurrent Breaker]] with
+`afterFailures(failureThreshold, resetTimeoutSeconds * 1000)`, so it counts consecutive 5xx answers. When the
+count reaches `failureThreshold`, calls are refused with `Reply.serviceUnavailable` and a `Retry-After` in whole
+seconds, rounded up from the time left in the rest. After the rest, one request is let through as a trial: a
+non-5xx answer closes the breaker, and a 5xx answer rests it again.
 
 Grill Log:
 - **Q:** Why shed load with 503 instead of queueing indefinitely? **A:** Unbounded request queues hide
