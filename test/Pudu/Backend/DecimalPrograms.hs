@@ -145,13 +145,6 @@ decimalRefusalPrograms =
       , "  print(show(divide({ print(\"left\")\n 1d }, { print(\"failure\")\n 1d / 0d }, { print(\"unreachable\")\n 2 }, 6)))"
       , "  0"
       , "}" ])
-  , ("ordering Decimal builtin values reports their runtime kind", program
-      [ "fn main() -> Int {"
-      , "  let left = decimalOf"
-      , "  let right = decimalOf"
-      , "  print(display(left < right))"
-      , "  0"
-      , "}" ])
   , ("decimal division by zero after an exact quotient", program
       [ "fn main() -> Int {"
       , "  let zero = 0.00d"

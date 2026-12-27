@@ -10,7 +10,7 @@ aliases: [Backend Float Programs]
 ## Purpose and interface
 
 Export floatSuccessPrograms :: [(String, Text, Text)] (label, source, expected
-stdout) and floatRefusalPrograms :: [(String, Text)]. [[Backend Native Tests]]
+stdout). [[Backend Native Tests]]
 runs each checked source through the evaluator and a strict warning-free
 native build, comparing stdout, stderr and status; success programs must also
 equal their independent answer.
@@ -27,9 +27,7 @@ Transport: loop accumulation, calls, a call whose later argument assigns the
 earlier one (snapshot order), if values, negation and loop break values.
 Entries: Float64, Float32 and Bool results print and exit zero.
 
-Refusals: %, &+, *| on floats (`unsupported operator`), `<<` with an
-Int count and `~` (`cannot apply`), a Float32 remainder, and a case whose
-operands print before the trap.
+Operators floats do not define are held by [[Backend Operand Programs]].
 
 Independent answers come from Haskell `Double` and `Float` arithmetic, with
 binary32 results rendered widened to `Double` because the evaluator shows the

@@ -25,7 +25,7 @@ import Pudu.Backend.BytesPrograms (bytesSuccessPrograms, bytesRefusalPrograms)
 import Pudu.Backend.ControlPrograms (controlSuccessPrograms, controlRefusalPrograms)
 import Pudu.Backend.Emit (emitProgram)
 import Pudu.Compiler.Frame (lowerFrames)
-import Pudu.Backend.FloatPrograms (floatSuccessPrograms, floatRefusalPrograms)
+import Pudu.Backend.FloatPrograms (floatSuccessPrograms)
 import Pudu.Backend.IntegerPrograms (integerSuccessPrograms, integerRefusalPrograms)
 import Pudu.Backend.TextMethodPrograms (textMethodSuccessPrograms, textMethodRefusalPrograms)
 import Pudu.Backend.TextViewPrograms (textViewSuccessPrograms, textViewRefusalPrograms, textViewFacadePrograms)
@@ -43,11 +43,12 @@ import Pudu.Backend.HostServicePrograms (hostServicePrograms, standardInputProgr
 import Pudu.Backend.CryptoPrograms (cryptoSuccessPrograms)
 import Pudu.Backend.CharPrograms (charSuccessPrograms, charRefusalPrograms)
 import Pudu.Backend.TuplePrograms (tupleSuccessPrograms, tupleRefusalPrograms)
-import Pudu.Backend.RecordPrograms (recordSuccessPrograms, recordRefusalPrograms)
+import Pudu.Backend.OperandPrograms (operandRefusalPrograms)
+import Pudu.Backend.RecordPrograms (recordSuccessPrograms)
 import Pudu.Backend.SumPrograms (sumSuccessPrograms, sumRefusalPrograms)
 import Pudu.Backend.LedgerAuditPrograms (ledgerAuditPrograms, ledgerAuditRefusals)
 import Pudu.Backend.ModulePrograms (modulePrograms, moduleRefusalPrograms, constantPrograms, constantModulePrograms, constantRefusalPrograms)
-import Pudu.Backend.TextPrograms (textSuccessPrograms, textRefusalPrograms)
+import Pudu.Backend.TextPrograms (textSuccessPrograms)
 import Pudu.Backend.FunctionPrograms (functionSuccessPrograms, functionRefusalPrograms)
 import Pudu.Backend.Toolchain
   ( ToolchainFailure (..)
@@ -116,10 +117,9 @@ backendNativeProperties =
   [ ("native execution matches the interpreter on success programs", testSuccessConformance) ]
   <> integerConformanceParts <>
   [ ("native integer failures retain exact interpreter refusals", testIntegerRefusals)
+  , ("native operators refuse the value a type parameter holds", testOperandRefusals)
   , ("native floats match IEEE answers and the interpreter", testFloatConformance)
-  , ("native float operator failures retain interpreter refusals", testFloatRefusals)
   , ("native text matches independent answers and the interpreter", testTextConformance)
-  , ("native text operator failures retain interpreter refusals", testTextRefusals)
   , ("native text-view reads match explicit answers and the interpreter", conjoin <$> mapM
       (\(label, source, expected) -> conformanceExpecting (Just (expected, "", 0)) label source) textViewSuccessPrograms)
   , ("native text-view failures retain runtime provenance", conjoin <$> mapM (uncurry conformance) textViewRefusalPrograms)
@@ -180,7 +180,6 @@ backendNativeProperties =
   , ("native tuples match hand-written answers and the interpreter", testTupleConformance)
   , ("native tuple failures retain interpreter refusals", testTupleRefusals)
   , ("native records match hand-written answers and the interpreter", testRecordConformance)
-  , ("native record failures retain interpreter refusals", testRecordRefusals)
   , ("native sums and match match hand-written answers and the interpreter", testSumConformance)
   , ("native sum and match failures retain interpreter refusals", testSumRefusals)
   , ("native output callables match explicit streams and the interpreter", testOutputCallableConformance)
@@ -391,6 +390,9 @@ testControlRefusals = conjoin <$> mapM (uncurry conformance) controlRefusalProgr
 testFunctionConformance :: IO Property
 testFunctionConformance = conjoin <$> mapM (uncurry conformance) functionSuccessPrograms
 
+testOperandRefusals :: IO Property
+testOperandRefusals = conjoin <$> mapM (uncurry conformance) operandRefusalPrograms
+
 testFunctionRefusals :: IO Property
 testFunctionRefusals = conjoin <$> mapM (uncurry conformance) functionRefusalPrograms
 
@@ -527,17 +529,8 @@ testRecordConformance = conjoin <$> mapM run recordSuccessPrograms
  where
   run (label, source, expected) = conformanceExpecting (Just (expected, "", 0)) label source
 
-testRecordRefusals :: IO Property
-testRecordRefusals = conjoin <$> mapM (uncurry conformance) recordRefusalPrograms
-
 testTextMethodRefusals :: IO Property
 testTextMethodRefusals = conjoin <$> mapM (uncurry conformance) textMethodRefusalPrograms
-
-testTextRefusals :: IO Property
-testTextRefusals = conjoin <$> mapM (uncurry conformance) textRefusalPrograms
-
-testFloatRefusals :: IO Property
-testFloatRefusals = conjoin <$> mapM (uncurry conformance) floatRefusalPrograms
 
 testIntegerRefusals :: IO Property
 testIntegerRefusals = conjoin <$> mapM (uncurry conformance) integerRefusalPrograms

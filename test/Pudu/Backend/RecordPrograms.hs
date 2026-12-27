@@ -1,5 +1,5 @@
 {-| @Test.Backend.RecordPrograms — records with hand-written answers. -}
-module Pudu.Backend.RecordPrograms (recordSuccessPrograms, recordRefusalPrograms) where
+module Pudu.Backend.RecordPrograms (recordSuccessPrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -104,27 +104,6 @@ recordSuccessPrograms =
     ( label
     , program (["fn main() -> Int {"] <> ["  print(display(" <> expression <> "))" | expression <- expressions] <> ["  return 0", "}"])
     , Text.pack (concatMap (<> "\n") answers) )
-
-{-| Held to the interpreter's rendered diagnostics. -}
-recordRefusalPrograms :: [(String, Text)]
-recordRefusalPrograms =
-  [ (label <> " refuses at run time", program
-      [ "fn main() -> Int {", "  print(\"start\")", "  let x = " <> expression, "  print(show(x))", "  return 0", "}" ])
-  | (label, expression) <-
-      [ ("record ordering", "Point{x: 1, y: 2} < Point{x: 1, y: 3}"), ("record addition", "Point{x: 1, y: 2} + Point{x: 1, y: 2}")
-      , ("record negation", "-Point{x: 1, y: 2}"), ("empty record ordering", "Empty{} >= Empty{}") ]
-  ] <>
-  [ ("record operands finish before the refusal", program
-      [ "fn side(label: Str) -> Point {"
-      , "  print(label)"
-      , "  Point{x: 1, y: 1}"
-      , "}"
-      , "fn main() -> Int {"
-      , "  let x = side(\"left\") > side(\"right\")"
-      , "  print(show(x))"
-      , "  return 0"
-      , "}" ])
-  ]
 
 program :: [Text] -> Text
 program body = Text.unlines (["module Main", ""] <> declarations <> [""] <> body)

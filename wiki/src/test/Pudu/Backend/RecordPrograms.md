@@ -9,7 +9,7 @@ aliases: [Backend Record Programs]
 
 ## Purpose and interface
 
-Export recordSuccessPrograms and recordRefusalPrograms, run by [[Backend Native Tests]] and, for successes, [[Backend Text Leak Tests]].
+Export recordSuccessPrograms, run by [[Backend Native Tests]] and, for successes, [[Backend Text Leak Tests]].
 
 ## Coverage
 
@@ -18,8 +18,7 @@ empty records; field-by-field equality; field reads and updates; written-order
 field effects and base-first updates; field assignment, nested paths, and an
 assigned value that reassigns the local; records through calls, loops,
 branches, `break` values and `let {..}` patterns; a Never field; record entry
-results. Refusals: ordering, arithmetic and negation on records, after their
-operands run.
+results. Operators on records are held by [[Backend Operand Programs]].
 
 ## Grill Log
 

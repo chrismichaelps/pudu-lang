@@ -138,8 +138,6 @@ arrayRefusalPrograms =
       [ "fn main() -> Int {", "  var items = [1, 2]", "  let divisor = items[0] - 1"
       , "  print(show(items))", "  items = items.push(12 % divisor)"
       , "  return 0", "}" ])
-  , ("arrays are not ordered", program
-      [ "fn main() -> Int {", "  print(\"before\")", "  print(display([1] < [2]))", "  return 0", "}" ])
   , ("non-text join evaluates the receiver and separator before refusing", program
       (dynamicJoinTypes <>
         [ "fn items() -> Array[dynamic Marked] { print(\"receiver\")\n [Marker{}] }"
@@ -155,9 +153,6 @@ arrayRefusalPrograms =
         , "  let values: Array[dynamic Marked] = [\"text\", Marker{}]"
         , "  print(values.join({ print(\"separator\")\n \":\" }))"
         , "  return 0", "}" ]))
-  , ("array negation reports E7001 after evaluating the operand", program
-      [ "fn main() -> Int {", "  let invalid = -{ print(\"array\")\n [1] }"
-      , "  print(show(invalid))", "  return 0", "}" ])
   , ("a failure inside a callback keeps its span", program
       [ "fn main() -> Int {", "  let items = [1, 9223372036854775807]"
       , "  print(show(items.map(|n| n + 1)))", "  return 0", "}" ])

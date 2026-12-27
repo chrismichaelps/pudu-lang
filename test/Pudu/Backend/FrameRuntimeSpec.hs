@@ -362,7 +362,7 @@ testPanics = withCompiler $ \cc root -> do
 testDiagnosticCopies :: IO Property
 testDiagnosticCopies = withCompiler $ \cc root -> conjoin <$> traverse (check cc root)
   [ ("E7001", "cannot apply - to a builtin", Nothing,
-      "let invalid = -print\n print(show(invalid))")
+      "let invalid = negated(print)\n print(show(invalid))")
   , ("E7008", "a builtin cannot be a set member", Just "use a value the language can order",
       "let invalid = setOf([print])\n print(show(invalid))")
   , ("E7004", "slice range out of bounds", Just "it has 1 elements",
@@ -379,7 +379,7 @@ testDiagnosticCopies = withCompiler $ \cc root -> conjoin <$> traverse (check cc
   ]
  where
   check cc root (code, message, help, body) = do
-    let source = "module Main\nfn main() -> Int { print(\"before\")\n " <> body <> "\n 0 }\n"
+    let source = "module Main\nfn negated[T](value: T) -> T { -value }\nfn main() -> Int { print(\"before\")\n " <> body <> "\n 0 }\n"
         path = root </> "Main.pudu"
     TextIO.writeFile path source
     result <- execute cc root source 0 id

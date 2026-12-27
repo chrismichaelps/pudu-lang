@@ -60,18 +60,16 @@ outputCallableSuccessPrograms = renderingCallableSuccessPrograms <> collectionCa
 
 outputCallableRefusalPrograms :: [(String, Text)]
 outputCallableRefusalPrograms = renderingCallableRefusalPrograms <> collectionCallableRefusalPrograms <> stoppingBuiltinRefusalPrograms <> defaultParameterRefusalPrograms <> methodValueRefusalPrograms <> placeAssignmentRefusalPrograms <> mutableLoanRefusalPrograms <>
-  [ ("unary builtin failures use the builtin kind", program
-      ["fn main() -> Int { let invalid = -print\n print(show(invalid))\n 0 }"])
-  , ("mixed callable operator kinds come from their runtime values", program $ choices <>
-      ["fn main() -> Int { let invalid = pick(true) + pick(false)\n print(show(invalid))\n 0 }"])
+  [ ("mixed callable operator kinds come from their runtime values", program $ choices <>
+      [ "fn joined[T](left: T, right: T) -> T { left + right }"
+      , "fn main() -> Int { let invalid = joined(pick(true), pick(false))\n print(show(invalid))\n 0 }" ])
   , ("unary source function failure stays distinct from builtin", program $ choices <>
-      ["fn main() -> Int { let invalid = -pick(false)\n print(show(invalid))\n 0 }"])
+      [ "fn negated[T](value: T) -> T { -value }"
+      , "fn main() -> Int { let invalid = negated(pick(false))\n print(show(invalid))\n 0 }" ])
   , ("builtin set keys refuse with their actual kind", program
       ["fn main() -> Int { let invalid = setOf([print])\n print(show(invalid))\n 0 }"])
   , ("builtin map keys refuse with their actual kind", program
       ["fn main() -> Int { let invalid = mapOf([(print, 1)])\n print(show(invalid))\n 0 }"])
-  , ("tuples holding builtin values still refuse ordering", program $ choices <>
-      ["fn main() -> Int { let invalid = (print, 1) < (custom, 2)\n print(show(invalid))\n 0 }"])
   , ("a source callable in the same typed slot still checks depth", deep
       [ "fn custom(text: Str) -> Result[(), Str] { print(text) }"
       , "fn main() -> Int { descend(" <> number (callDepthLimit - 1) <> ", custom)\n 0 }" ])

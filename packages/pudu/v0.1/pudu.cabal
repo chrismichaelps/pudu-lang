@@ -710,7 +710,6 @@ library
     Pudu.Type.Check.Conform
     Pudu.Type.Check.Derive
     Pudu.Type.Check.Iteration
-    Pudu.Type.Check.Bitwise
     Pudu.Type.Check.Subscript
     Pudu.Type.Check.Safety
     Pudu.Type.Check.Static
@@ -719,6 +718,7 @@ library
     Pudu.Type.Check.Method
     Pudu.Type.Check.Method.Binding
     Pudu.Type.Check.Pattern
+    Pudu.Type.Check.Operand
     Pudu.Type.Check.Place
     Pudu.Type.Check.Expression
     Pudu.Type.Check.Expression.Control

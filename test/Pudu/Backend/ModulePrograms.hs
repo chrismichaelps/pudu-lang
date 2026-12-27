@@ -148,13 +148,12 @@ modulePrograms =
         , "  print(show(start))"
         , "  print(display(start == again))"
         , "  print(display(start == stop))"
-        , "  print(display((start, 0) < (stop, 0)))"
         , "  print(show(apply(start, 7)))"
         , "  print(show(stop(8)))"
         , "  0"
         , "}"
         ]
-    , "Start\ntrue\nfalse\ntrue\nStart(7)\nStop(8)\n" )
+    , "Start\ntrue\nfalse\nStart(7)\nStop(8)\n" )
   , ( "an exported sum alias uses the declaring module's constructors"
     , [ ("A.pudu", Text.unlines ["module A", "/// A sum.", "export type T = X | Y(Int)"])
       , ("B.pudu", Text.unlines ["module B", "import A", "/// A type alias.", "export type T = A.T"])

@@ -302,6 +302,7 @@ tags: [moc, module]
 - [[Compiler Lower State]]
 - [[Compiler Lower Signature]]
 - [[Backend Function Programs]]
+- [[Backend Operand Programs]]
 - [[Backend Toolchain Tests]]
 - [[Backend Export Tests]] — exported functions called from a C host (#899).
 - [[Native App Tests]] — application identifiers and property lists for `pudu build --app`.

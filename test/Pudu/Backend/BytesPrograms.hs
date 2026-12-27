@@ -108,12 +108,7 @@ bytesRefusalPrograms =
       [ "fn main() -> Int {", "  print(\"start\")", "  let raw = \"abc\".toBytes()"
       , "  let r = 2..1", "  print(show(raw[r]))", "  return 0"
       , "}" ])
-  ] <>
-  [ ("byte operator " <> Text.unpack operation <> " reports at the operation", program
-      [ "fn bytes() -> Bytes { print(\"operand\")\n bytesOf([1u8]) }"
-      , "fn main() -> Int {", "  let result = " <> expression
-      , "  print(show(result))", "  return 0", "}" ])
-  | (operation, expression) <- [("negate", "-bytes()"), ("complement", "~bytes()"), ("add", "bytes() + bytes()"), ("order", "bytes() < bytes()")] ]
+  ]
 
 program :: [Text] -> Text
 program body = Text.unlines (["module Main", ""] <> body)

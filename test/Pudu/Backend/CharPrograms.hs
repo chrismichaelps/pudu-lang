@@ -78,25 +78,13 @@ charRefusalPrograms =
   | (label, expression) <-
       [ ("charAt at the length", "\"ab\".charAt(2)"), ("charAt past a wide scalar", "\"\\u{1f600}\".charAt(1)")
       , ("negative charAt", "\"ab\".charAt(-1)"), ("charAt on empty text", "\"\".charAt(0)")
-      , ("charAt at the Int maximum", "\"ab\".charAt(9223372036854775807)")
-      , ("Char addition", "'a' + 'b'"), ("Char multiplication", "'a' * 'b'"), ("Char subtraction", "'b' - 'a'")
-      , ("Char remainder", "'b' % 'a'"), ("Char negation", "-'a'") ]
+      , ("charAt at the Int maximum", "\"ab\".charAt(9223372036854775807)") ]
   ] <>
   [ ("charAt operands finish before the refusal", program
       [ "fn main() -> Int {"
       , "  let x = { print(\"receiver\")"
       , "    \"abc\" }.charAt({ print(\"index\")"
       , "    5 })"
-      , "  print(display(x))"
-      , "  return 0"
-      , "}" ])
-  , ("Char operands finish before the refusal", program
-      [ "fn side(c: Char) -> Char {"
-      , "  print(display(c))"
-      , "  c"
-      , "}"
-      , "fn main() -> Int {"
-      , "  let x = side('l') + side('r')"
       , "  print(display(x))"
       , "  return 0"
       , "}" ])
