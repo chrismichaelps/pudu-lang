@@ -400,3 +400,7 @@ ownership contracts. The runtime revision advances with the emission.
 ## Variant parts (revision 27)
 
 The VM instruction set gained GET_VARIANT_FIELD (76), so `runtimeRevision` advances to 27. See [[pudu-vm-isa]] and [[Eval Vm Tagged Isa]].
+
+## Web view host parts (revision 28)
+
+The web view host parts join the emitted runtime, so `runtimeRevision` is 28. See [[Native Host Webview]].

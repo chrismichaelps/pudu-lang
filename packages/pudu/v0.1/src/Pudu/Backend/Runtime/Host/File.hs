@@ -212,6 +212,24 @@ hostFileParts =
       , "  return pudu_kernel_int((int64_t)found.st_size);"
       , "}"
       ])
+  , ("host_modified_time", ["host_files", "host_done", "kernel_int"],
+      [ "/* Milliseconds since the epoch, a part of one dropped. */"
+      , "static pudu_int pudu_host_modified_time(pudu_text path) {"
+      , "  char *name = pudu_host_path(path);"
+      , "  struct stat found;"
+      , "  int failed = stat(name, &found), code = errno;"
+      , "  int64_t part = 0;"
+      , "  free(name);"
+      , "  if (failed != 0) { pudu_host_fail_io(path, \"getModificationTime:getFileStatus\", code); return pudu_kernel_int(0); }"
+      , "#if defined(__APPLE__)"
+      , "  part = found.st_mtimespec.tv_nsec / 1000000;"
+      , "#elif !defined(_WIN32)"
+      , "  part = found.st_mtim.tv_nsec / 1000000;"
+      , "#endif"
+      , "  pudu_host_done(0);"
+      , "  return pudu_kernel_int((int64_t)found.st_mtime * 1000 + part);"
+      , "}"
+      ])
   , ("host_permissions_of", ["host_files", "host_done", "kernel_int"],
       [ "/* Readable 1, writable 2, executable 4, searchable 8, for this process. */"
       , "static pudu_int pudu_host_permissions_of(pudu_text path) {"

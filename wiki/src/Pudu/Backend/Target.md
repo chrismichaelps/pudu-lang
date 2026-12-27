@@ -47,6 +47,10 @@ targetRefusals :: NativeTarget -> Set Text -> [(Text, Maybe Text)] -> [TargetRef
 - Refusals list parts in table order, then libraries in first-seen order, each
   once.
 
+## Web view and desktop refusals (#1306)
+
+The web view group (`host_webview`, construct "web view windows") is refused on every target except macOS, and no mobile target is macOS, so each mobile target refuses it. It sits in the const table beside the desktop group (`host_desktop`): each is a base part of the runtime with its own construct and reason, and the refusal is decided from the emitted part set.
+
 ## Mobile TLS selection (#935)
 
 The TLS part is admitted on the iOS and Android library targets.

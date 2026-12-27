@@ -25,6 +25,7 @@ unsupported message.
   stop request is seen.
 - Each send first calls [[Eval Collection]]'s `allocateSparingly`, so a program that shows a window
   holds a small allocation area per core from the next collection on.
+- An events drain first asks for the size with no buffer; a negative answer is refused as `thread:` (or the tag its status carries) followed by `events could not be read`, and is never read as an empty queue.
 - Byte drains measure first and copy second; a queue that grows between the two only lengthens the
   next drain, and the copy is retried once with the new size.
 

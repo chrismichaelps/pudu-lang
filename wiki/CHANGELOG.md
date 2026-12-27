@@ -53,6 +53,11 @@ tags: [changelog]
 - The runtime refusals are held by one table of operators and kinds of value, [[Backend Operand Programs]]. refs #1446
 - A constructor held as a function, such as `A.Start`, no longer has an order. `==` and `!=` still compare it. refs #1446
 
+## Unreleased — Native web view host (#1306)
+- A native program emits the web view host calls (send, pump, events, body, respond) and links the macOS web view adapter, so `pudu build --native` builds a web view program on macOS. The interpreter and the native program share one adapter. A pump waits in slices of at most 250 milliseconds and ends the wait at once on an event; other platforms answer `unsupported:`. See [[Native Host Webview]] and [[Pudu Webview macOS Native]]. refs #1306
+- Events asked for away from the main thread are refused with a `thread:` message in the interpreter and in native programs, where they answered no events. The check runs on macOS without opening a window. See [[Native Host Webview]] and [[Eval Webview]].
+- Native programs also call `modifiedTime` (file modification time in milliseconds since the epoch) and `executablePath` (the file the process was started from, links followed). Measured on the same window program: 26 MB of memory as a native executable of 0.6 MB, against 188 MB under the interpreter.
+
 ## Unreleased — The inspector check waits as long as the adapter
 
 - The desktop harness allows an inspector window fifteen seconds to report, where it allowed three and the adapter itself looks for ten. See [[Webview Drive Harness]]. refs #1444

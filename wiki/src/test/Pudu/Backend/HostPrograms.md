@@ -41,6 +41,14 @@ joining the scope it leaves. Each expects status 1 and the rendered error on
 standard error. They moved out of the counted list, and
 [[Backend Native Tests]] and [[Backend Text Leak Tests]] run them.
 
+## Modification time and executable path
+
+The counted file program checks `modifiedTime` and `executablePath`. A missing path
+refuses with the file system's getModificationTime diagnostic. An existing file reports
+a time between ten minutes ago and one second ahead of the clock. `executablePath`
+succeeds with a path that exists. The expected output gains the refusal line and two
+`true` lines.
+
 ## Mutex close (#935)
 
 The mutex program checks immediate retirement, self-close, repeated close and
