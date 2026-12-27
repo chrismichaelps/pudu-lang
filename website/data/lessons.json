@@ -1413,6 +1413,163 @@
           "text": "You give it the bill, and the percent. But write the tests first. Three of them, and make one of them strange. Then make them pass. Everything today works in the playground, the link is below. Tell me your strangest test in the comments. See you next time!"
         }
       ]
+    },
+    {
+      "slug": "json",
+      "version": "d991fc34eab1",
+      "seconds": 435,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 38,
+          "text": "Writing JSON"
+        },
+        {
+          "start": 89,
+          "text": "Reading takes two steps"
+        },
+        {
+          "start": 170,
+          "text": "This 2 is not a 2"
+        },
+        {
+          "start": 223,
+          "text": "When it isn't even JSON"
+        },
+        {
+          "start": 269,
+          "text": "When something is missing"
+        },
+        {
+          "start": 331,
+          "text": "A whole night of orders"
+        },
+        {
+          "start": 394,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "You open a pizza shop, and the orders come from an app. One night, an order says two slices, and your program says no. The two is right there! So what's wrong with it? Today we find out. First, a little story. The app lives on a phone. Your program lives in the shop."
+        },
+        {
+          "start": 18,
+          "text": "They're not the same program, and maybe not even the same language. The only thing they can send each other is text. So people agreed on some rules for that text. And those rules are called JSON. You open a curly brace. You write a name, a colon, and a value. Then a comma, and the next one."
+        },
+        {
+          "start": 36,
+          "text": "That's almost all of it."
+        },
+        {
+          "start": 38,
+          "text": "Let's see it in Pudu. This is an order. It has the name of a person, which is text, and how many slices they want, which is a whole number. That's a normal record, like in lesson six. And this line is new. Derives. It means, Pudu, please write this part for me."
+        },
+        {
+          "start": 54,
+          "text": "Encode turns an order into JSON. Decode turns JSON back into an order. I don't write any of that code myself. In main, I make an order. Ana wants two slices. And then I read this from the inside out. Order, dot, encode, gives me the JSON. And Json, dot, encode, writes it down as text."
+        },
+        {
+          "start": 73,
+          "text": "What will it look like? There it is. Curly brace, name, Ana, slices, two. And look at something small, because it matters later. Ana has quotes around her. The two doesn't. In JSON, quotes mean text, and a number goes without them."
+        },
+        {
+          "start": 89,
+          "text": "Writing was the easy part, because we made the order ourselves. Reading is different. Somebody else wrote that text. So we ask two questions. One, is this JSON at all? And two, is it a pizza order? Each question can have the answer no. I'm going to write one little function for each question."
+        },
+        {
+          "start": 107,
+          "text": "The first one is called read. The second one is called take. And in main, there's an order that just arrived from the app. Give me a second to type it."
+        },
+        {
+          "start": 119,
+          "text": "Let's go slowly. Read gets the text, and calls Json, dot, decode. Do you remember result, from lesson seven? It's an answer that can be okay, or an error. If it's okay, we have JSON, and we pass it to take. If not, we say why. Take is the same idea, one step later."
+        },
+        {
+          "start": 136,
+          "text": "Order, dot, decode, tries to build an order from that JSON. That's the function Pudu wrote for us. If it works, we have a real order, with a real name, and a real number. And here's the text. I know, all those little slashes look scary. They're only here because I typed JSON inside a Pudu text."
+        },
+        {
+          "start": 155,
+          "text": "The slash says, this quote is part of the message, don't stop here. When the text comes from a real app, you'll never see them. Run it. Ana wants two slices! The text went in, and an order came out. Now comes the fun part. Let's break it."
+        },
+        {
+          "start": 170,
+          "text": "This is the order from that night. I'm changing only one thing. Look closely at the two. Do you see it? Take a moment, and guess what happens."
+        },
+        {
+          "start": 180,
+          "text": "Bad order. At slices, expected an integer, found text. The two has quotes around it! So it isn't the number two. It's a piece of text, with the character two inside, like a drawing of a number. I love this message, so let's read it again. It tells you where. At slices."
+        },
+        {
+          "start": 196,
+          "text": "It tells you what it expected, an integer, that's a whole number. And it tells you what it found instead. You can send that sentence to the person who made the app, and they'll know exactly what to fix. But why is Pudu so strict? You and I know what it means. Well, imagine it says two, and you add one more slice."
+        },
+        {
+          "start": 215,
+          "text": "With numbers, two plus one is three. With text, two and one, side by side, is twenty one. That's a lot of pizza."
+        },
+        {
+          "start": 223,
+          "text": "Next problem. I put the number back, but now I forget the comma, between Ana and slices. So the rules of JSON are broken. Which of our two functions is going to complain? Read, or take?"
+        },
+        {
+          "start": 236,
+          "text": "Read! Not JSON. It expected a comma, or a closing brace, at fifteen. That's a position. You count the characters, starting at zero, and number fifteen is where it got lost. Take never even ran. And one more, because this happens all the time. The phone loses its signal, in the middle of the message."
+        },
+        {
+          "start": 255,
+          "text": "We only get half of the text. Unterminated string. That means, a text was opened, and nobody closed it. And notice what didn't happen. The program didn't crash. The shop stays open, and the next customer gets their pizza."
+        },
+        {
+          "start": 269,
+          "text": "Now the JSON is perfect, but something is missing. Ana didn't say how many slices she wants. At slices, expected an integer, found nothing. Good! It didn't invent a zero. Some programs do that, quietly, and then Ana gets an empty box. But maybe you want a rule."
+        },
+        {
+          "start": 287,
+          "text": "If they don't say, it's one slice. Then you write it down, right on the field. Default, one. And now it isn't a surprise. It's a decision, and everybody can read it. And some things are really optional. Like a note for the kitchen. No onions, please. Most people don't write one."
+        },
+        {
+          "start": 304,
+          "text": "So the note is an option of text. It can be some text, or it can be none."
+        },
+        {
+          "start": 322,
+          "text": "There's no note in this message, and the order is still good. So for every field, you choose. It's required, it has a default, or it's optional."
+        },
+        {
+          "start": 331,
+          "text": "Last one. It's Friday, and the app sends the whole night in one message. So I add a new type, night, with a list of orders inside. Ana's order is fine. But Ben's order has the bad two, with the quotes."
+        },
+        {
+          "start": 360,
+          "text": "And see how little I wrote. Night derives decode too. It already knows how to read an order, so it knows how to read a list of them. Will it tell us which order is wrong? Look at that! At orders, one, slices. It's like an address. Go to the orders, take number one, and look at the slices."
+        },
+        {
+          "start": 377,
+          "text": "And remember, lists start counting at zero. So zero is Ana, and one is Ben. With five hundred orders, you'd still find it in a second. The app gets fixed, Ben wants three, without the quotes, and we run it again. Two orders tonight. Everybody eats!"
+        },
+        {
+          "start": 394,
+          "text": "Let's go over it. JSON is text, with a few rules. Quotes mean text, so a two in quotes is not a number. When you read, ask two questions. Is it JSON? And is it what I need? And when the answer is no, read the message, because it takes you to the exact place. Your turn!"
+        },
+        {
+          "start": 410,
+          "text": "Add a drink to the order, and make it optional. Send one order with a drink, and one without. And then be mean. Send a number as the drink, and read what Pudu tells you. Everything works in the playground, the link is below. Show me your best error in the comments."
+        },
+        {
+          "start": 424,
+          "text": "See you next time!"
+        }
+      ]
     }
   ]
 }
