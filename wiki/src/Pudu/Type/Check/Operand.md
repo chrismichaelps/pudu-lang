@@ -40,7 +40,7 @@ finishOperands :: Checker ()
 
 ## Invariants
 
-- The classes are the operand sets both backends implement. An operand admitted here runs, and one refused here would have stopped the program.
+- The classes are the operand sets both backends implement. An operand admitted here runs, and one refused here would have stopped the program, but for the constructor case in the Grill Log.
 - Judging an operand never informs inference, so an undecided use needs one later look and no waiting loop.
 - `Admitted` and `Refused` are final: learning more about a type cannot change either.
 - A member of an ordered tuple may be of any type that neither is nor holds a function. A container of functions may be empty, so its type alone leaves the answer undecided.
@@ -54,6 +54,7 @@ finishOperands :: Checker ()
 - **Q:** Is having one type enough for `+`? **A:** No. `true + true` has operands of one type and no meaning. The rule and its agreement with evaluation were stated and proved apart from this repository before the module was written.
 - **Q:** Why is a type parameter left undecided rather than refused? **A:** A function over `T` that is called with integers is well typed, and refusing it would reject programs that run. _Rejected for now:_ requiring a bound for the operators a body uses. The standard library has few such functions and most already name the bound, so this can be tightened as its own change.
 - **Q:** Why refuse by default? **A:** A list of refused shapes admits any type form nobody added to it. Naming the admitted types means a new form is refused until it is given an operation.
+- **Q:** Why refuse an order on constructors held as functions, `A.Start < A.Stop`, which used to run? **A:** Their type is a function type, and the same comparison on any other function stops the program. The type cannot tell the two apart, so neither has an order. Equality stays defined on both.
 - **Q:** Why does a `Bool` operand of a bitwise operator get its own help? **A:** The writer almost always meant the logical operator, so the help names it: `||`, `&&`, `!=` or `!`.
 
 ## Dependencies and consumers

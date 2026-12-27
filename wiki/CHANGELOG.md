@@ -11,6 +11,7 @@ tags: [changelog]
 - An operand whose type is settled later, such as a closure parameter, is judged once its type is known. An operator on a type parameter is still judged by its use.
 - Fixed: `Std.App.Otlp.send` joined two arrays with `+`, which stopped the program when it sent spans. See [[Std App Otlp]].
 - The runtime refusals are held by one table of operators and kinds of value, [[Backend Operand Programs]]. refs #1446
+- A constructor held as a function, such as `A.Start`, no longer has an order. `==` and `!=` still compare it. refs #1446
 
 ## Unreleased — The inspector check waits as long as the adapter
 
