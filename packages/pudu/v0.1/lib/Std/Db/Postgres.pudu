@@ -17,10 +17,12 @@ export fn driver() -> Driver.Driver {
     placeholders: Driver.DollarNumber, capabilities: CAPABILITIES, open: connect }
 }
 
-/// A transaction-scoped advisory lock: released when the transaction ends,
+/// The advisory lock is scoped to the transaction: released when it ends,
 /// whichever way it ends.
 const CAPABILITIES: Driver.Capabilities = Driver.Capabilities {
-  advisoryLock: Some(fn(key: Int) -> Str { "select pg_advisory_xact_lock(" + show(key) + ")" })
+  advisoryLock: Some(fn(key: Int) -> Str { "select pg_advisory_xact_lock(" + show(key) + ")" }),
+  clock: Some("(extract(epoch from statement_timestamp()) * 1000000)::bigint"),
+  skipLocked: Some(" for update skip locked")
 }
 
 /// Prepare a connector with a stated capacity wait, validated before opening.

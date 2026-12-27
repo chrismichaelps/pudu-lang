@@ -135,5 +135,26 @@ export fn main() -> Int {
     })
   if Result.isErr(&broken) { held = held + 1 }
 
+  // A server that writes every cell as text states each column's type by
+  // number, and the readers go by that number rather than by the text.
+  let wire = Driver.Rows {
+    columns: [
+      Driver.Column{name: "count", nativeType: Some("20")},
+      Driver.Column{name: "open", nativeType: Some("16")},
+      Driver.Column{name: "price", nativeType: Some("1700")},
+      Driver.Column{name: "ratio", nativeType: Some("701")},
+      Driver.Column{name: "code", nativeType: Some("25")}
+    ],
+    rows: [[Driver.TextValue("-7"), Driver.TextValue("t"), Driver.TextValue("1.50"), Driver.TextValue("2.5"), Driver.TextValue("12")]],
+    command: "SELECT 1"
+  }
+  if Row.integer(&wire, 0, "count") == Ok(-7i64) { held = held + 1 }
+  if Row.truth(&wire, 0, "open") == Ok(true) { held = held + 1 }
+  if Row.decimal(&wire, 0, "price") == Ok(1.50d) { held = held + 1 }
+  if Row.real(&wire, 0, "ratio") == Ok(2.5) { held = held + 1 }
+  if Row.text(&wire, 0, "count") == Ok("-7") { held = held + 1 }
+  if Result.isErr(&Row.integer(&wire, 0, "code")) { held = held + 1 }
+  if Result.isErr(&Row.truth(&wire, 0, "count")) { held = held + 1 }
+
   held
 }
