@@ -16,7 +16,7 @@ fn request(method: Http.Method, path: Str, headers: Array[(Str, Str)], body: Str
     path: path,
     params: mapOf([]),
     query: mapOf([]),
-    peer: "test"
+    peer: "test", arriving: None
   }
 }
 

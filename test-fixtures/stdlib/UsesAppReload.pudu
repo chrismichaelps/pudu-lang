@@ -10,7 +10,7 @@ import Std.Result as Result
 
 fn expect(held: Bool, named: Str) -> () { if !held { panic(named) } }
 fn request(method: Http.Method, path: Str) -> Route.Request {
-  Route.Request{message: Http.request(method, path), path: path, params: mapOf([]), query: mapOf([]), peer: "test"}
+  Route.Request{message: Http.request(method, path), path: path, params: mapOf([]), query: mapOf([]), peer: "test", arriving: None}
 }
 fn header(answer: &Http.Response, name: Str) -> Str { Option.unwrapOr(Http.header(&answer.headers, name), "") }
 

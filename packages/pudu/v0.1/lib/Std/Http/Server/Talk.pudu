@@ -8,20 +8,23 @@ import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Route as Route
 import Std.Http.WebSocket as WebSocket
 import Std.Option as Option
+import Std.Random as Random
 import Std.Result as Result
 import Std.Sync as Sync
 
 /// A WebSocket from a route: the handler answers with a conversation, and the
 /// server runs it once the handshake is sent.
 
-/// A whole message from the client.
+/// A whole message from the other side.
 export type Message
   = Text(Str)
   | Binary(Bytes)
 
 /// One open conversation. It may be used from several threads: each message is
-/// sent whole.
+/// sent whole. `asking` marks the side that opened it, which masks what it
+/// sends.
 export type Talk = {
+  asking: Bool,
   wire: Http.Wire,
   sending: Sync.Mutex,
   arrived: Sync.Cell[Bytes],
@@ -37,6 +40,9 @@ const WATCH_MILLIS: Int = 500
 const PING_MILLIS: Int = 30000
 
 const SILENCE_MILLIS: Int = 60000
+
+/// The octets a message of the asking side is masked with.
+const MASK_BYTES: Int = 4
 
 /// Why this side ends a conversation.
 type EndingKind
@@ -90,8 +96,15 @@ export fn over(request: &Route.Request, origins: &Array[Str], run: fn(Talk) -> (
 /// Stands for the origin of a request that names none. No browser sends it.
 const NO_ORIGIN: Str = "(none)"
 
-fn held(wire: Http.Wire, run: fn(Talk) -> ()) -> () {
+fn held(wire: Http.Wire, run: fn(Talk) -> ()) -> () { speaking(wire, false, run) }
+
+/// The conversation of the side that opened it, over a connection whose
+/// handshake is done.
+export fn asked(wire: Http.Wire, run: fn(Talk) -> ()) -> () { speaking(wire, true, run) }
+
+fn speaking(wire: Http.Wire, asking: Bool, run: fn(Talk) -> ()) -> () {
   let talk = Talk {
+    asking: asking,
     wire: wire,
     sending: Sync.mutex(),
     arrived: Sync.cell(ByteSeq.empty()),
@@ -192,12 +205,13 @@ fn put(talk: &Talk, opcode: WebSocket.Opcode, payload: &Bytes) -> Result[(), Str
 }
 
 fn framed(talk: &Talk, opcode: WebSocket.Opcode, payload: &Bytes) -> Result[(), Str] {
-  let frame = WebSocket.Frame{fin: true, opcode: opcode, masked: false, maskKey: ByteSeq.empty(), payload: *payload}
+  let mask = if talk.asking { Random.secureBytes(MASK_BYTES)? } else { ByteSeq.empty() }
+  let frame = WebSocket.Frame{fin: true, opcode: opcode, masked: talk.asking, maskKey: mask, payload: *payload}
   let bytes = Result.mapErr(WebSocket.encodeFrame(&frame), fn(problem: WebSocket.WsError) -> Str { show(problem) })?
   let write = talk.wire.write
   let Ok(Ok(_)) = Sync.withLock(&talk.sending, fn() -> Result[(), Http.WriteError] { write(bytes) }) else {
     let _marked = Sync.atomicBoolStore(&talk.over, true)
-    return Err("the client has left")
+    return Err("the other side has left")
   }
   Ok(())
 }
@@ -207,7 +221,7 @@ fn framed(talk: &Talk, opcode: WebSocket.Opcode, payload: &Bytes) -> Result[(), 
 fn nextFrame(talk: &Talk) -> Option[WebSocket.Frame] {
   var buffered = Result.unwrapOr(Sync.get(&talk.arrived), ByteSeq.empty())
   while !isOver(talk) {
-    match WebSocket.decodeFrame(&buffered, true, talk.limit) {
+    match WebSocket.decodeFrame(&buffered, !talk.asking, talk.limit) {
       case Ok((frame, used)) => {
         let _kept = Sync.set(&talk.arrived, buffered.drop(used))
         return Some(frame)
@@ -224,7 +238,7 @@ fn nextFrame(talk: &Talk) -> Option[WebSocket.Frame] {
 /// that means it has left.
 fn moreFrom(talk: &Talk) -> Option[Bytes] {
   let began = clock()
-  var asked = false
+  var pinged = false
   loop {
     if (talk.wire.stopping)() { return ended(talk, Leaving) }
     match (talk.wire.read)(WATCH_MILLIS) {
@@ -234,9 +248,9 @@ fn moreFrom(talk: &Talk) -> Option[Bytes] {
     }
     let silent = clock() - began
     if silent >= SILENCE_MILLIS { return lost(talk) }
-    if silent >= PING_MILLIS && !asked {
-      asked = true
-      let _pinged = put(talk, WebSocket.Ping, &ByteSeq.empty())
+    if silent >= PING_MILLIS && !pinged {
+      pinged = true
+      let _sent = put(talk, WebSocket.Ping, &ByteSeq.empty())
     }
   }
 }

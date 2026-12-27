@@ -5,15 +5,14 @@ import Std.Bytes as ByteSeq
 import Std.Channel as Channel
 import Std.Concurrent as Concurrent
 import Std.Http as Http
-import Std.Http.Message as Message
-import Std.Http.Safe as Safe
+import Std.Http.Server.Arrival as Arrival
 import Std.Http.Server.Deliver as Deliver
+import Std.Http.Server.Intake as Intake
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Reply {text}
 import Std.Http.Server.Route as Route
 import Std.Io as Io
 import Std.Net as Net
-import Std.Net.Read as Read
 import Std.Option as Option
 import Std.Result as Result
 import Std.Signal as Signal
@@ -54,9 +53,6 @@ export type Running = {
 /// of the attack.
 const HEAD_LIMIT: Int = 65536
 
-/// What ends a request's head.
-const HEAD_END: Bytes = bytesOf([13u8, 10u8, 13u8, 10u8])
-
 /// The largest body a request may carry before it is refused.
 const BODY_LIMIT: Int = 8388608
 
@@ -87,6 +83,15 @@ export fn server(base: &Route.Router) -> Server {
 export fn handlerOf(target: &Server) -> Route.Handler {
   let routed = Route.dispatching(&target.router)
   Route.stepped(&target.middleware, fn(request: Route.Request) -> Http.Response { contained(routed, request) })
+}
+
+/// The handler a connection meets: `handlerOf`, with a step that failed while
+/// running answered for like a handler that did.
+@since("0.1.6")
+export fn answering(target: &Server) -> Route.Handler {
+  let handle = handlerOf(target)
+  if target.middleware.isEmpty() { return handle }
+  fn(request: Route.Request) -> Http.Response { contained(handle, request) }
 }
 
 /// A handler's answer, or a 500 when the handler failed while running.
@@ -132,65 +137,16 @@ fn failedRequest(request: &Route.Request, reason: Str) -> Http.Response {
   text(500, "internal server error")
 }
 
-/// A request a connection carried, whether its version keeps the connection
-/// open unless told otherwise, and what arrived after it.
-type Arrival = { request: Route.Request, keeping: Bool, after: Bytes }
+/// How a server answers: its handler, and which requests it hands over before
+/// their body has arrived.
+type Answering = { handle: Route.Handler, receivers: Option[fn(Http.Method, Str) -> Option[Int]], bounds: Arrival.Bounds }
 
-/// A request built from what a connection carried, starting from the bytes that
-/// arrived with the request before, or the reason it was not one. The reason is
-/// a response rather than an error, because a server that was handed a malformed
-/// message is working correctly when it says so.
-fn readRequest(
-  target: &Server,
-  connection: &Net.Connection,
-  arrived: &Bytes,
-  idleMillis: Int,
-  peer: Str
-) -> Result[Arrival, Http.Response] {
-  let bodyLimit = target.bodyLimit
-  let split = Read.untilAfter(connection, arrived, &HEAD_END, target.headLimit, idleMillis, target.readMillis)
-  if let Err(_) = split { return Err(badRequest("the head did not arrive")) }
-  let pair = Result.unwrapOr(split, (ByteSeq.empty(), ByteSeq.empty()))
-  let expires = clock() + target.readMillis
-  let Ok(head) = ByteSeq.toText(&pair[0]) else { return Err(badRequest("the head is not UTF-8 text")) }
-  let parsed = Message.parseHeadVersion(head)
-  if let Err(problem) = parsed { return Err(badRequest(Message.explain(&problem))) }
-  let versioned = Result.unwrapOr(parsed, (emptyRequest(), Http.Http11))
-  let message = versioned[0]
-  let framing = Safe.framing(&message.headers)
-  if let Err(problem) = framing { return Err(badRequest(Safe.explain(&problem))) }
-  let framingPair = Result.unwrapOr(framing, (0, false))
-  let needed = framingPair[0]
-  if framingPair[1] {
-    return Err(badRequest("this server does not read a chunked body"))
+fn answeringOf(target: &Server) -> Answering {
+  Answering {
+    handle: answering(target),
+    receivers: Route.receivers(&target.router),
+    bounds: Arrival.Bounds{head: target.headLimit, body: target.bodyLimit, readMillis: target.readMillis}
   }
-  if needed > bodyLimit { return Err(tooLarge()) }
-  let whole = if needed == 0 {
-    message
-  } else {
-    let carried = pair[1]
-    var payload = carried.take(needed)
-    if carried.length() < needed {
-      let more = Read.exactly(connection, needed - carried.length(), expires)
-      if let Err(_) = more { return Err(badRequest("the body did not arrive")) }
-      payload = carried.concat(Result.unwrapOr(more, ByteSeq.empty()))
-    }
-    // A body that is UTF-8 text arrives as text; any other body — an uploaded
-    // image, a compressed payload — arrives as its exact bytes, with the text body
-    // empty. `Route.bodyBytes` answers the bytes either way.
-    match ByteSeq.toText(&payload) {
-      case Ok(body) => Http.Request{..message, body: body, binaryBody: None}
-      case Err(_) => Http.Request{..message, body: "", binaryBody: Some(payload)}
-    }
-  }
-  let request = Route.Request {
-    message: whole,
-    path: Route.pathOf(whole.target),
-    params: mapOf([]),
-    query: Route.queryOf(whole.target),
-    peer: peer
-  }
-  Ok(Arrival{request: request, keeping: Http.keepsAlive(&versioned[1]), after: pair[1].drop(needed)})
 }
 
 /// Serve one connection: read a request, answer it, and say whether the
@@ -202,7 +158,8 @@ fn readRequest(
 /// body ends without the connection closing to tell it.
 export fn serveConnection(target: &Server, connection: &Net.Connection) -> Bool {
   let peer = Result.unwrapOr(Net.peerOf(connection), "")
-  Option.isSome(&serveWith(target, connection, handlerOf(target), &ByteSeq.empty(), target.readMillis, peer, fn() -> Bool { false }))
+  let held = answeringOf(target)
+  Option.isSome(&serveWith(target, connection, &held, &ByteSeq.empty(), target.readMillis, peer, fn() -> Bool { false }))
 }
 
 /// Serve one request, and answer what arrived after it while the connection may
@@ -211,34 +168,40 @@ export fn serveConnection(target: &Server, connection: &Net.Connection) -> Bool 
 fn serveWith(
   target: &Server,
   connection: &Net.Connection,
-  handle: Route.Handler,
+  how: &Answering,
   arrived: &Bytes,
   idleMillis: Int,
   peer: Str,
   stopping: fn() -> Bool
 ) -> Option[Bytes] {
-  match readRequest(target, connection, arrived, idleMillis, peer) {
+  let closing = Deliver.Terms{headOnly: false, chunks: true, keeping: false, writeMillis: target.writeMillis, stopping: stopping}
+  match Arrival.read(connection, &how.bounds, how.receivers, arrived, idleMillis, peer) {
     case Err(refusal) => {
-      let terms = Deliver.Terms{headOnly: false, chunks: true, keeping: false, writeMillis: target.writeMillis, stopping: stopping}
-      let _sent = Deliver.deliver(connection, &refusal, &ByteSeq.empty(), &terms)
+      let _sent = Deliver.deliver(connection, &refusal.answer, &ByteSeq.empty(), &closing)
+      if refusal.sending { Intake.linger(connection) }
       None
     }
-    case Ok(read) => {
-      let request = read.request
-      // The route is already contained inside the chain; the chain needs it
-      // again only when it holds middleware of its own that could fail.
-      let answer = if target.middleware.length() == 0 { handle(request) } else { contained(handle, request) }
-      let keeping = wantsKeepAlive(&request.message.headers, read.keeping) && wantsKeepAlive(&answer.headers, true)
-      let terms = Deliver.Terms {
-        headOnly: request.message.method == Http.Head,
-        chunks: read.keeping,
-        keeping: keeping,
-        writeMillis: target.writeMillis,
-        stopping: stopping
-      }
-      if Deliver.deliver(connection, &answer, &read.after, &terms) { Some(read.after) } else { None }
-    }
+    case Ok(read) => answered(connection, how.handle, &read, &closing)
   }
+}
+
+/// Answer a request that was read. A connection whose body was not read to its
+/// end carries no other request, since the rest of it is still on the way.
+fn answered(connection: &Net.Connection, handle: Route.Handler, read: &Arrival.Arrival, closing: &Deliver.Terms) -> Option[Bytes] {
+  let request = read.request
+  let answer = handle(request)
+  let settled = Option.andThen(read.intake, fn(intake: Intake.Intake) -> Option[Bytes] { Intake.behind(&intake) })
+  let whole = Option.isNone(&read.intake) || Option.isSome(&settled)
+  let keeping = whole && wantsKeepAlive(&request.message.headers, read.keeping) && wantsKeepAlive(&answer.headers, true)
+  let after = Option.unwrapOr(settled, read.after)
+  let terms = Deliver.Terms{..*closing, headOnly: request.message.method == Http.Head, chunks: read.keeping, keeping: keeping}
+  let kept = Deliver.deliver(connection, &answer, &after, &terms)
+  if let Some(intake) = read.intake {
+    let consumed = Option.isSome(&Intake.behind(&intake))
+    Intake.finish(&intake)
+    if !consumed { Intake.linger(connection) }
+  }
+  if kept { Some(after) } else { None }
 }
 
 /// Whether the connection stays open after a request, by what the `Connection`
@@ -340,14 +303,14 @@ type Shared = {
 /// Take connections from the queue until it closes, each for as long as its
 /// client keeps it.
 fn work(shared: &Shared) -> () {
-  let handle = handlerOf(&shared.server)
+  let held = answeringOf(&shared.server)
   loop {
     let Ok(Some(connection)) = Channel.receive(&shared.queue) else { return () }
     let peer = Result.unwrapOr(Net.peerOf(&connection), "")
     var arrived = if stopped(shared) { None } else { Some(ByteSeq.empty()) }
     var waits = shared.server.readMillis
-    while let Some(held) = arrived {
-      arrived = serveWith(&shared.server, &connection, handle, &held, waits, peer, fn() -> Bool { stopped(shared) })
+    while let Some(left) = arrived {
+      arrived = serveWith(&shared.server, &connection, &held, &left, waits, peer, fn() -> Bool { stopped(shared) })
       if stopped(shared) { arrived = None }
       waits = idleShare(shared)
     }
@@ -473,24 +436,6 @@ export fn listenAndServe(
   let served = run(target, &running, limit)
   let _stopped = stop(&running)
   served
-}
-
-fn badRequest(reason: Str) -> Http.Response { text(400, reason) }
-
-fn tooLarge() -> Http.Response { text(413, "the body is larger than this server accepts") }
-
-fn emptyRequest() -> Http.Request {
-  Http.Request{method: Http.Get, target: "/", headers: [], body: "", binaryBody: None}
-}
-
-fn emptyServerRequest() -> Route.Request {
-  Route.Request {
-    message: emptyRequest(),
-    path: "/",
-    params: mapOf([]),
-    query: mapOf([]),
-    peer: ""
-  }
 }
 
 /// A step that writes a line about every request once its answer is known.

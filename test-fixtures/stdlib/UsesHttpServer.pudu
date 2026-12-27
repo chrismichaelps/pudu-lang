@@ -250,7 +250,7 @@ fn bodied(method: Http.Method, target: Str, content: Str) -> Route.Request {
     path: base.path,
     params: base.params,
     query: base.query,
-    peer: base.peer
+    peer: base.peer, arriving: None
   }
 }
 
@@ -274,7 +274,7 @@ fn requestFor(method: Http.Method, target: Str) -> Route.Request {
     path: pathOf(target),
     params: mapOf([]),
     query: mapOf(queryOf(target)),
-    peer: "test"
+    peer: "test", arriving: None
   }
 }
 
@@ -309,7 +309,7 @@ fn withHeader(request: Route.Request, name: Str, value: Str) -> Route.Request {
     path: request.path,
     params: request.params,
     query: request.query,
-    peer: request.peer
+    peer: request.peer, arriving: None
   }
 }
 

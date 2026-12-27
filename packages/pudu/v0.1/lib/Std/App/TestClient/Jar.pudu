@@ -1,0 +1,97 @@
+@since("0.1.6")
+module Std.App.TestClient.Jar
+
+import Std.Http as Http
+import Std.Http.Server.Route as Route
+import Std.List as List
+import Std.Option as Option
+import Std.Result as Result
+import Std.Time.Format as Format
+
+/// A cookie as a browser keeps it. `until` is the moment it ends, in
+/// milliseconds since the epoch, or nothing for one that lasts as long as the
+/// jar.
+export type Kept = { name: Str, value: Str, path: Str, until: Option[Int] }
+
+/// The cookies one browser holds for the application.
+export type Jar = { cookies: Array[Kept] }
+
+/// What the attributes of a cookie change of it, by name, at a moment.
+type Reader = fn(Kept, Str, Int) -> Kept
+
+const SECOND: Int = 1000
+
+const ATTRIBUTES: Map[Str, Reader] = mapOf([("path", placed), ("max-age", lasting), ("expires", ending)])
+
+export fn empty() -> Jar { Jar{cookies: []} }
+
+/// The jar after an answer to a request for `path` at `now`. A cookie whose
+/// time is over takes the one it replaces away.
+export fn after(jar: &Jar, headers: &Array[(Str, Str)], path: Str, now: Int) -> Jar {
+  var held = jar.cookies
+  for line in Http.headerValues(headers, Http.headerSetCookie()) {
+    if let Some(cookie) = read(line, path, now) {
+      held = held.filter(fn(one: Kept) -> Bool { one.name != cookie.name || one.path != cookie.path })
+      if alive(&cookie, now) { held = held.push(cookie) }
+    }
+  }
+  Jar{cookies: held}
+}
+
+/// The cookies a request for `path` carries at `now`, those of the closest
+/// path first.
+export fn sent(jar: &Jar, path: Str, now: Int) -> Array[Http.Cookie] {
+  let fitting = jar.cookies.filter(fn(one: Kept) -> Bool { alive(&one, now) && covers(one.path, path) })
+  let closest = List.sortBy(&fitting, fn(one: Kept, other: Kept) -> Bool { one.path.length() > other.path.length() })
+  closest.map(fn(one: Kept) -> Http.Cookie { Http.Cookie{name: one.name, value: one.value} })
+}
+
+fn alive(cookie: &Kept, now: Int) -> Bool {
+  let Some(until) = cookie.until else { return true }
+  until > now
+}
+
+/// Whether a path is the cookie's own or below it.
+fn covers(own: Str, path: Str) -> Bool {
+  if own == path { return true }
+  path.startsWith(if own.endsWith("/") { own } else { own + "/" })
+}
+
+fn read(line: Str, path: Str, now: Int) -> Option[Kept] {
+  let pieces = line.split(";")
+  let (name, value) = pairOf(pieces[0])?
+  if name.isEmpty() { return None }
+  var cookie = Kept{name: name, value: value, path: folderOf(path), until: None}
+  for piece in pieces.slice(1, pieces.length()) {
+    let (attribute, stated) = Option.unwrapOr(pairOf(piece), (piece, ""))
+    if let Some(change) = ATTRIBUTES.get(attribute.toLower()) { cookie = change(cookie, stated, now) }
+  }
+  Some(cookie)
+}
+
+fn pairOf(piece: Str) -> Option[(Str, Str)] {
+  let mark = piece.indexOf("=")
+  if mark < 0 { None } else { Some((piece.take(mark).trim(), piece.drop(mark + 1).trim())) }
+}
+
+/// The path of a cookie that names none: the folder of the request.
+fn folderOf(path: Str) -> Str {
+  let steps = Route.pathOf(path).split("/")
+  if steps.length() < 3 { "/" } else { steps.slice(0, steps.length() - 1).join("/") }
+}
+
+fn placed(cookie: Kept, stated: Str, _now: Int) -> Kept {
+  if stated.startsWith("/") { Kept{..cookie, path: stated} } else { cookie }
+}
+
+fn lasting(cookie: Kept, stated: Str, now: Int) -> Kept {
+  let Some(seconds) = stated.toInt() else { return cookie }
+  Kept{..cookie, until: Some(now + seconds * SECOND)}
+}
+
+/// A cookie that names both how long it lasts and when it ends goes by how
+/// long it lasts, in whichever order they are written.
+fn ending(cookie: Kept, stated: Str, _now: Int) -> Kept {
+  if Option.isSome(&cookie.until) { return cookie }
+  Kept{..cookie, until: Result.ok(Format.fromHttpDate(stated))}
+}

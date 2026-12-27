@@ -12,8 +12,9 @@ aliases: [Std Http Server Talk]
 Run a WebSocket conversation from a route: the route answers with a conversation, and the server runs it once
 the handshake is sent.
 ## Interface
-`over(request, origins, run)` answers an upgrade with a conversation. `Talk` is one open conversation, and
-`Conversing` is what it does: `receive`, `say`, `send` and `end`. `Message` is a whole message from the client,
+`over(request, origins, run)` answers an upgrade with a conversation. `asked(wire, run)` runs the conversation of the
+side that opened it, over a connection whose handshake is already done. `Talk` is one open conversation, and
+`Conversing` is what it does: `receive`, `say`, `send` and `end`. `Message` is a whole message from the other side,
 either `Text` or `Binary`.
 ## Governance and algorithm
 `over` checks the handshake against the origins given. A request with no `Origin` header is accepted, since a
@@ -23,12 +24,15 @@ and `Sec-WebSocket-Version: 13`. A malformed handshake is answered 400. An accep
 with the accept key, and the conversation runs after the head is sent. The origin list is a required argument,
 so a route cannot open a conversation without naming who may use it.
 
+The side that accepted the handshake reads masked frames and sends unmasked ones. The side that opened the conversation,
+through `asked`, sends each frame masked with four random bytes and reads unmasked frames.
+
 Inside `receive` the conversation answers pings with pongs and ignores pongs. Fragments are joined into one
 message, and that is the only place where they are joined, so one thread has to keep receiving. A message is
 refused above 1 MiB, and a message made of more than 128 fragments is refused. A close frame from the client
 ends the conversation.
 
-A ping is sent after 30 s of silence, and a client silent for 60 s is taken to have left and the conversation
+A ping is sent after 30 s of silence, and a peer silent for 60 s is taken to have left and the conversation
 ends. Each read waits 500 ms through the connection's wire and then checks whether the server is stopping.
 When the server stops, the conversation closes with 1001 and the reason `the server is stopping`.
 

@@ -10,7 +10,7 @@ import Std.Result as Result
 import Std.Sync as Sync
 fn expect(value: Bool, name: Str) -> () { if !value { panic(name) } }
 fn request(path: Str) -> Route.Request {
-  Route.Request{message: Http.request(Http.Get, path), path: path, params: mapOf([]), query: mapOf([]), peer: "test"}
+  Route.Request{message: Http.request(Http.Get, path), path: path, params: mapOf([]), query: mapOf([]), peer: "test", arriving: None}
 }
 export fn main() -> Int {
   let routes = Route.routing(&[])

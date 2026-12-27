@@ -436,3 +436,42 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 
 - [[Std Sys Native]]
 
+### Service release modules
+
+- [[Std App Cached]] — answers kept in a shared store under a group name, one making of each answer at a time.
+- [[Std App Jobs]] — work accepted now and done later, kept where a restart does not lose it.
+- [[Std App Jobs Crew]] — the workers that run a queue's jobs, their claims, keep-alive and stop handling.
+- [[Std App Jobs Table]] — the job queue kept in a database table shared by every instance.
+- [[Std App Limit]] — counts asks per route across instances and refuses those above the rate.
+- [[Std App Sessions]] — sessions every instance can read, held in a shared store, with the browser holding only a random name.
+- [[Std App Settings]] — configuration read as a declared type, with every wrong setting reported at once.
+- [[Std App Shared]] — short texts under names with a time to live, shared by every holder of the same store.
+- [[Std App Shared Memory]] — a shared store held inside one process, for one instance and for tests.
+- [[Std App Shared Pace]] — the arithmetic of a rate, shared by every store.
+- [[Std App Shared Table]] — a shared store kept in a database table.
+- [[Std App TestClient]] — a test browser that calls an application in process with no port, keeping cookies and following redirects.
+- [[Std App TestClient Jar]] — the cookies one test browser holds, updated by each answer.
+- [[Std App TestClient Line]] — both ends of a WebSocket conversation held in one test.
+- [[Std App Typed]] — requests read as a declared type, with every problem reported in one answer.
+- [[Std App Typed Texts]] — named texts such as query values and form fields read as the JSON a declared type decodes.
+- [[Std Auth Bearer]] — admits requests carrying a token a provider signed, without a session.
+- [[Std Auth ClientProof]] — how an application proves to a provider which application it is.
+- [[Std Auth Keys]] — holds the keys a provider publishes and verifies a token against the key it names.
+- [[Std Auth Oidc]] — signs people in through an OpenID Connect provider.
+- [[Std Auth SignIn]] — carries a sign-in from one instance to a provider and back.
+- [[Std Concurrent Breaker]] — stops calling something that keeps failing, shared by every caller, and retries after a rest.
+- [[Std Concurrent Renewed]] — a value someone else publishes, served while fresh and renewed without blocking readers.
+- [[Std Http Client Answer]] — reads one HTTP response from a wire, with the body's end as its framing states.
+- [[Std Http Client Pool]] — keeps finished connections by origin for reuse.
+- [[Std Http Client Wire]] — one transport interface for every scheme the client may use.
+- [[Std Http Multipart Reader]] — reads a multipart form as its bytes arrive, in any division.
+- [[Std Http Precondition]] — decides whether a request still wants a resource, given the version the client holds.
+- [[Std Http Range]] — reads a Range header against a body's size and states the bytes it asks for.
+- [[Std Http Server Arrival]] — turns connection bytes into a request: head, body framing, and refusals.
+- [[Std Http Server Files]] — answers requests with files from disk, whole or in requested parts, read in chunks.
+- [[Std Http Server Intake]] — reads a request body as a route asks for it, with framing and a limit.
+- [[Std Http Server Proxy]] — gives each request its real client address, scheme and host behind trusted proxies.
+- [[Std Http Server Upload]] — keeps an uploaded body on disk as it arrives.
+- [[Std Http Service]] — describes another service the program calls, once: address, timeouts, retries and reuse.
+- [[Std Json Rules]] — rules on a declared type's fields, checked once a value is read, reporting every broken rule.
+

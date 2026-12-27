@@ -1,0 +1,88 @@
+@since("0.1.6")
+module Std.App.TestClient.Line
+
+import Std.Channel as Channel
+import Std.Concurrent as Concurrent
+import Std.Http as Http
+import Std.Http.Server.Deliver as Deliver
+import Std.Http.Server.Talk as Talk
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// The messages one side may send before the other reads them.
+const ROOM: Int = 1024
+
+/// How long the application may go on once the test has hung up before it is
+/// told that the server is stopping, and how often that is looked at.
+const GRACE_MILLIS: Int = 2000
+
+const LOOK_MILLIS: Int = 2
+
+/// A key as a browser would offer: sixteen octets in base64.
+const KEY: Str = "cHVkdSB0ZXN0IGNsaWVudA=="
+
+const OPENING: Array[(Str, Str)] = [
+  ("Upgrade", "websocket"),
+  ("Connection", "Upgrade"),
+  ("Sec-WebSocket-Version", "13"),
+  ("Sec-WebSocket-Key", KEY)
+]
+
+/// The headers of a request that opens a WebSocket.
+export fn opening(headers: Array[(Str, Str)]) -> Array[(Str, Str)] {
+  OPENING.filter(fn(entry: (Str, Str)) -> Bool { !Http.hasHeader(&headers, entry[0]) }).concat(headers)
+}
+
+/// Run both sides of a conversation, the application's on a thread of its
+/// own, until `run` returns. Answers why the application's side failed.
+export fn held(carrier: Http.Carrier, run: fn(Talk.Talk) -> ()) -> Result[(), Str] {
+  let toward: Channel.Channel[Bytes] = Channel.channel(ROOM)
+  let back: Channel.Channel[Bytes] = Channel.channel(ROOM)
+  let left = Sync.atomicBool(false)
+  let done = Sync.atomicBool(false)
+  let outcome: Sync.Cell[Result[(), Str]] = Sync.cell(Ok(()))
+  let served = Result.mapErr(Concurrent.start(fn() -> () {
+        let ended = Deliver.contained(fn() -> Result[(), Str] {
+            carrier(wireOf(&toward, &back, &left))
+            Ok(())
+          })
+        let _kept = Sync.set(&outcome, ended)
+        let _closed = Channel.close(&back)
+        let _marked = Sync.atomicBoolStore(&done, true)
+      }), said)?
+  let asked = Deliver.contained(fn() -> Result[(), Str] {
+      Talk.asked(wireOf(&back, &toward, &left), run)
+      Ok(())
+    })
+  let _hung = (Channel.close(&toward), Channel.close(&back))
+  let until = clock() + GRACE_MILLIS
+  while !holds(&done) && clock() < until { let _rested = Concurrent.sleep(LOOK_MILLIS) }
+  let _marked = Sync.atomicBoolStore(&left, true)
+  Result.mapErr(Concurrent.join(&served), said)?
+  asked?
+  Result.unwrapOr(Sync.get(&outcome), Ok(()))
+}
+
+/// One end of the connection: what it reads and what it writes.
+fn wireOf(reading: &Channel.Channel[Bytes], writing: &Channel.Channel[Bytes], left: &Sync.AtomicBool) -> Http.Wire {
+  let source = *reading
+  let target = *writing
+  let gone = *left
+  Http.Wire {
+    read: fn(wait: Int) -> Http.Heard {
+      match Channel.receiveWithin(&source, wait) {
+        case Ok(Channel.Received(chunk)) => Http.Came(chunk)
+        case Ok(Channel.TimedOut) => Http.Quiet
+        case _ => Http.Ended
+      }
+    },
+    write: fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+      Result.mapErr(Channel.send(&target, chunk), fn(problem: Channel.ChannelError) -> Http.WriteError { Http.Gone(show(problem)) })
+    },
+    stopping: fn() -> Bool { holds(&gone) }
+  }
+}
+
+fn holds(flag: &Sync.AtomicBool) -> Bool { Result.unwrapOr(Sync.atomicBoolLoad(flag), true) }
+
+fn said[E](problem: E) -> Str { show(problem) }
