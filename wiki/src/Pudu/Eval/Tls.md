@@ -31,6 +31,9 @@ interrupting a TLS record leaves protocol state indeterminate. Deadline-bounded 
 protocol goodbye only within its remaining budget, then closes the socket unconditionally.
 Host failures and every quiet cleanup go through `trySynchronous` from [[Eval Io]], so an interrupt
 during a handshake, a read, or a close stops the program instead of being reported as a failure.
+Every socket beneath a connection is made through `ownSocket` of [[Eval Listener]], so a started process
+holds no connection or address of this program.
+
 ## Negative Logic (Prohibited Paths)
 - No parameter, environment variable, or code path that weakens or skips verification.
 - No token reuse: a closed connection's token never names a later one.

@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Waiting threads cost a native program nothing
+
+- A native program wakes only the threads that wait for what changed. A server kept 577 requests per second with 1000 threads waiting and keeps 30970 now. See [[Native Host State]]. refs #1442
+
+## Unreleased — Started programs hold no socket
+
+- A program started by another no longer inherits its sockets. A closed listener's address can be used again at once, a closed connection ends for the other side, and `pudu run --watch` starts a service again that takes more than ten seconds to listen, which answered `AddressInUse`. The time a start has to listen is measured on the starts before it, so requests sent while a large program compiles wait for it. See [[Eval Listener]]. refs #1440
+
 ## Unreleased — The inspector check waits as long as the adapter
 
 - The desktop harness allows an inspector window fifteen seconds to report, where it allowed three and the adapter itself looks for ten. See [[Webview Drive Harness]]. refs #1444

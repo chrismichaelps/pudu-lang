@@ -12,7 +12,6 @@ import Control.Exception (IOException, bracket, evaluate, try)
 import Control.Monad (filterM, unless, when)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as ByteString
-import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isPrefixOf)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -168,20 +167,18 @@ follow loop = begin
 
   run generation next = do
     nextBorrower (loopLender loop)
-    started <- getMonotonicTimeNSec
-    settled <- newIORef False
     following <- bracket
       (startWatched loop generation (nextChanged next))
       stopWatched
-      (attend settled started next {nextChanged = []})
+      (attend next {nextChanged = []})
     run (generation + 1) following
 
   {-| Watch over one running program until another should take its place,
       gathering the changes seen meanwhile for the program that does. -}
-  attend settled started next running = do
+  attend next running = do
     let ended = getProcessExitCode running
         attention = do
-          tidy settled started
+          releaseUnclaimed (loopLender loop)
           code <- ended
           when (isJust code) (releaseAll (loopLender loop))
           pure (isJust code && code == watchAgain plan)
@@ -194,7 +191,7 @@ follow loop = begin
         checked <- check loop
         stopped <- isJust <$> ended
         let needed = stopped || lookedReads checked /= nextReads next || any always changed
-            waiting = attend settled started next {nextStamps = stamps, nextChanged = changed} running
+            waiting = attend next {nextStamps = stamps, nextChanged = changed} running
         if isJust (lookedProblem checked) then waiting
           else if needed then do
             TextIO.putStrLn (Text.pack (changedLine changed "starting again"))
@@ -208,13 +205,6 @@ follow loop = begin
   always name =
     takeFileName name == "pudu.toml"
       || any (\path -> name == path || addTrailingPathSeparator path `isPrefixOf` name) (watchAlso plan)
-
-  tidy settled started = do
-    done <- readIORef settled
-    now <- getMonotonicTimeNSec
-    when (not done && now - started > claimNanoseconds) $ do
-      writeIORef settled True
-      releaseUnclaimed (loopLender loop)
 
 {-| Compile the program as it is now, printing why it cannot run and leaving
     the same where the running program reads it. -}
@@ -267,10 +257,6 @@ pace cost = max shortestLook (fromIntegral (cost `div` 1000) * 20)
 shortestLook, settleTime :: Int
 shortestLook = 50000
 settleTime = 25000
-
-{-| How long a program has to ask for the addresses the one before it used. -}
-claimNanoseconds :: Word64
-claimNanoseconds = 10000000000
 
 {-| The `--also` paths before the program's path, the path, and what follows
     it, which is the program's. -}

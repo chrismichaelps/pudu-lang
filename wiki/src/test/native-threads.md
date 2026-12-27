@@ -18,9 +18,15 @@ The gate also checks the emitted C:
 - a program with one thread, and a program whose threads reach foreign code, do not define it, so
   their threads take turns and their plain counts stay as written
 
+The gate also builds `test-fixtures/native/ManyWaiting.pudu`, where 400 threads wait for one channel
+while others pass messages, take turns on a lock and run out of time on it. It is built as it stands,
+where its threads run at once, and beside foreign code, where they take turns. Each must print what the
+interpreter prints within twelve seconds. It takes under one second when only the thread a message is
+for wakes, and over twenty when every waiting thread does.
+
 When the C compiler can build and run a thread sanitizer probe, the fixture is built again with
 `-fsanitize=thread -O1` and run five times with `halt_on_error=0 exitcode=66`; each run must exit
-zero and print the interpreter's output. Without a working sanitizer the gate reports that races were
+zero and print the interpreter's output. The waiting threads are watched once in the same way. Without a working sanitizer the gate reports that races were
 not watched and passes, unless `--require-watch` is given, which fails the gate instead.
 
 ## Grill Log

@@ -1,11 +1,12 @@
 // A service run by `pudu run --watch` keeps answering while its sources do not
 // compile, tells its pages why, loses no request between two starts, and is
-// left alone by a source it does not use.
+// left alone by a source it does not use. A service that takes long to listen
+// loses no request either.
 //
 // Usage: node test/watch-service.mjs <path-to-pudu>
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -52,6 +53,39 @@ fn main() -> Int {
 }
 `;
 
+// What the program takes before it listens, as a large one takes to compile.
+const slowMs = 12000;
+const slowService = (at) => `module Main
+
+import Std.Concurrent as Concurrent
+import Std.Io as Io
+import Std.Net as Net
+
+fn main() -> Int {
+  let _ = Concurrent.sleep(${slowMs})
+  match Net.listen("127.0.0.1", ${at}) {
+    case Ok(listener) => answering(&listener)
+    case Err(problem) => refused("{problem}")
+  }
+}
+
+fn refused(reason: Str) -> Int {
+  Io.writeLine("cannot listen: " + reason)
+  1
+}
+
+fn answering(listener: &Net.Listener) -> Int {
+  while true {
+    if let Ok(connection) = Net.accept(listener) {
+      let _sent = Net.sendText(&connection, "HTTP/1.1 200 OK\\r\\ncontent-length: 4\\r\\nconnection: close\\r\\n\\r\\nslow")
+      let _finished = Net.finish(&connection)
+      let _closed = Net.close(&connection)
+    }
+  }
+  0
+}
+`;
+
 const root = realpathSync(mkdtempSync(join(tmpdir(), "pudu-watch-service-")));
 const failures = [];
 const file = (name) => join(root, name);
@@ -59,9 +93,10 @@ const said = (text) => `module Said\n\nexport fn greeting() -> Str { ${text} }\n
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const port = await freePort();
-const ask = (path) =>
+const slowPort = await freePort();
+const ask = (path, at = port, timeout = 15000) =>
   new Promise((done) => {
-    const request = get({ host: "127.0.0.1", port, path, agent: false, timeout: 15000 }, (answer) => {
+    const request = get({ host: "127.0.0.1", port: at, path, agent: false, timeout }, (answer) => {
       let body = "";
       answer.setEncoding("utf8");
       answer.on("data", (chunk) => (body += chunk));
@@ -87,6 +122,34 @@ const expect = (held, what) => {
 writeFileSync(file("Said.pudu"), said('"one"'));
 writeFileSync(file("Main.pudu"), service(port));
 writeFileSync(file("Unused.pudu"), "module Unused\n\nexport fn nothing() -> Int { 0 }\n");
+
+const slowRoot = join(root, "slow");
+mkdirSync(slowRoot);
+writeFileSync(join(slowRoot, "pudu.toml"), '[package]\nname = "slow"\nversion = "0.1.0"\n');
+writeFileSync(join(slowRoot, "Main.pudu"), slowService(slowPort));
+
+// A request sent while a service starts again waits for it, however long the
+// service takes, and the service listens on the same port.
+const slowly = async () => {
+  const slow = spawn(executable, ["run", "--watch", join(slowRoot, "Main.pudu")], { cwd: slowRoot, stdio: ["ignore", "pipe", "pipe"] });
+  let shown = "";
+  slow.stdout.on("data", (chunk) => (shown += chunk));
+  slow.stderr.on("data", (chunk) => (shown += chunk));
+  try {
+    if (!expect(await until(async () => (await ask("/", slowPort)).body === "slow", 40000), `the slow service never answered:\n${shown}`)) return;
+    writeFileSync(join(slowRoot, "Main.pudu"), `${slowService(slowPort)}\n// Saved again.\n`);
+    expect(await until(() => shown.includes("starting again")), "the slow service was not started again");
+    await wait(500);
+    const waited = await ask("/", slowPort, 40000);
+    if (portKept) expect(waited.body === "slow", `a request was lost while the slow service started: ${waited.refused}\n${shown}`);
+    expect(await until(async () => (await ask("/", slowPort)).body === "slow", 40000), `the slow service did not listen again:\n${shown}`);
+  } finally {
+    const stopped = new Promise((done) => slow.on("exit", done));
+    slow.kill("SIGTERM");
+    await Promise.race([stopped, wait(10000)]);
+  }
+};
+const slowChecked = slowly();
 
 const watcher = spawn(executable, ["run", "--watch", file("Main.pudu")], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
 let output = "";
@@ -140,6 +203,7 @@ try {
   watcher.kill("SIGTERM");
   await Promise.race([stopped, wait(10000)]);
   expect((await ask("/")).refused === "ECONNREFUSED", "the port is still held after the watcher stopped");
+  await slowChecked;
   rmSync(root, { recursive: true, force: true });
 }
 

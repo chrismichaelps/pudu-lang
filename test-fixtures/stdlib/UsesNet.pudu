@@ -6,6 +6,7 @@ import Std.Concurrent as Concurrent
 import Std.Net {Closed, NetOperationTimedOut, Other}
 import Std.Net as Net
 import Std.Option as Option
+import Std.Process as Process
 import Std.Result as Result
 
 /// What a connection promises, checked by talking to a listener this program
@@ -73,6 +74,7 @@ export fn main() -> Int {
   held = held + invalidatesTimedOutSend()
   held = held + acceptsAndFolds()
   held = held + boundsMarkerAndExactReads()
+  held = held + keepsListenerFromChild()
 
   // A second listener answers with a port of its own, so binding twice does
   // not silently hand back the same endpoint.
@@ -115,6 +117,24 @@ export fn main() -> Int {
     if let Ok(worker) = sender { let _joined = Concurrent.join(&worker) }
   }
 
+  held
+}
+
+/// A program that is started while a listener is open does not hold its
+/// address, so the address can be listened on again while that program runs.
+fn keepsListenerFromChild() -> Int {
+  var held = 0
+  if let Ok(first) = Net.listenLocal(0) {
+    let port = Result.unwrapOr(Net.portOf(&first), 0)
+    if let Ok(child) = Process.start("sleep", &["30"]) {
+      let _closed = Net.closeListener(&first)
+      if let Ok(second) = Net.listenLocal(port) {
+        held = 1
+        let _released = Net.closeListener(&second)
+      }
+      let _stopped = Process.stop(&child)
+    }
+  }
   held
 }
 
