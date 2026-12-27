@@ -80,9 +80,6 @@ rangeRefusalPrograms =
   , ("a held inclusive range on Bytes counts bytes and reports at the key", program
       [ "fn main() -> Int {", "  print(\"start\")", "  let r = ..=2"
       , "  print(show(\"é\".toBytes()[r]))", "  return 0", "}" ])
-  , ("range complement reports E7001 after evaluating the operand", program
-      [ "fn main() -> Int {", "  let invalid = ~{ print(\"range\")\n 2..9 }"
-      , "  print(show(invalid))", "  return 0", "}" ])
   , ("sum of an unbounded range", program
       [ "fn main() -> Int {", "  print(\"start\")", "  print(display((..5).sum()))"
       , "  return 0", "}" ])

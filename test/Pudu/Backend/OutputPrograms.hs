@@ -94,9 +94,7 @@ outputFailurePrograms =
 
 outputRefusalPrograms :: [(String, Text)]
 outputRefusalPrograms =
-  [ ("an accepted unary operator on output retains the Result variant", program
-      [ "fn main() -> Int {", "  let invalid = -print(\"operand\")"
-      , "  print(show(invalid))", "  return 0", "}" ])
+  [
   ]
 
 program :: [Text] -> Text

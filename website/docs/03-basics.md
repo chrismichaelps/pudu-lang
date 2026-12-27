@@ -244,7 +244,7 @@ Operators bind in the order of this table, tightest first. Parentheses override 
 
 Bitwise operators sit above the comparisons, so `1 | 2 == 3` reads as `(1 | 2) == 3`. A second comparison in one expression, such as `a < b < c`, `a == b == c` or `a < b in c`, is refused with `E1076`; join the comparisons with `&&` or parenthesize one of them instead.
 
-Bitwise operands must be integers of one type. Any other operand, including `Bool`, is refused with `E3119`, whose help names the logical operator to use. `&*`, `&+` and `&-` are wrapping arithmetic, and `*|`, `+|` and `-|` are saturating arithmetic.
+An operator is refused with `E3119` on a type it is not defined on, so `true + true` is found before the program runs. `+` takes numbers or `Str`, and the other arithmetic operators take numbers. `%`, the shifts and the bitwise operators take integers. The ordering comparisons take numbers, `Str`, `Char`, `Bool` and tuples of them, and `==` and `!=` take any type. `&*`, `&+` and `&-` are wrapping arithmetic, and `*|`, `+|` and `-|` are saturating arithmetic.
 
 ## Entry points and exit status
 

@@ -10,7 +10,7 @@ aliases: [Backend Text Programs]
 ## Purpose and interface
 
 Export textSuccessPrograms :: [(String, Text, Text)] (label, source, expected
-stdout) and textRefusalPrograms :: [(String, Text)]. [[Backend Native Tests]]
+stdout). [[Backend Native Tests]]
 runs them against the interpreter and the expected answers;
 [[Backend Text Leak Tests]] reruns the success programs with counted heap
 blocks.
@@ -29,9 +29,7 @@ loop break values, a discarded text call, and owned text returned up 4000
 frames. A module `fn display` returning Str. Str entry results, quoted and
 empty.
 
-Refusals: subtraction, multiplication, remainder, wrapping add,
-negation, complement and shift on text, plus a trap whose operands print
-and mutate before it fires.
+Operators text does not define are held by [[Backend Operand Programs]].
 
 ## Grill Log
 

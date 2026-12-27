@@ -194,20 +194,22 @@ testMissing = do
 
 testTraps :: IO Property
 testTraps = conjoin <$> mapM check
-  [ ("() + ()", "cannot apply + to a unit and a unit", 2)
-  , ("true + false", "unsupported operator +", 2)
-  , ("-false", "cannot apply - to a bool", 1)
-  , ("() << 1", "cannot apply << to a unit and a Int", 2)
+  [ ("left + right", "()", "cannot apply + to a unit and a unit", 2)
+  , ("left + right", "true", "unsupported operator +", 2)
+  , ("-left", "false", "cannot apply - to a bool", 1)
+  , ("left << 1", "()", "cannot apply << to a unit and a Int", 2)
   ]
  where
-  check (expression, expected, count) = do
-    source <- newSource (SourceName "Main.pudu") ("module Main\nfn main() { " <> expression <> " }\n")
+  check (expression, held, expected, count) = do
+    source <- newSource (SourceName "Main.pudu") ("module Main\nfn apply[T](left: T, right: T) -> T { " <> expression
+      <> " }\nfn main() { let _ = apply(" <> held <> ", " <> held <> ") }\n")
     checked <- runCompile source
     pure $ case (hasErrors (compileDiagnostics checked), compileModule checked) of
       (False, Just parsed) -> case lowerModule "main" (nativeTypes (compileTypes checked) (compileSchemes checked)) parsed of
-        Lowered core | [entry] <- coreModuleFunctions core
-          , Just result <- coreBlockResult (coreFunctionBody entry)
-          , CoreOperatorFailure message operands <- coreExpressionShape result ->
+        Lowered core | [(result, message, operands)] <-
+            [ (result, message, operands) | function <- coreModuleFunctions core
+            , Just result <- [coreBlockResult (coreFunctionBody function)]
+            , CoreOperatorFailure message operands <- [coreExpressionShape result] ] ->
               let at = coreExpressionSpan result
                in conjoin
                     [ coreExpressionType result === CoreNeverType
@@ -221,7 +223,7 @@ testTraps = conjoin <$> mapM check
 
 testTrapFacts :: IO Property
 testTrapFacts = do
-  source <- newSource (SourceName "Main.pudu") "module Main\nfn main() { () + () }\n"
+  source <- newSource (SourceName "Main.pudu") "module Main\nfn apply[T](left: T, right: T) -> T { left + right }\nfn main() { apply((), ()) }\n"
   checked <- runCompile source
   pure $ case (hasErrors (compileDiagnostics checked), compileModule checked) of
     (False, Just parsed) -> case lowerModule "main"

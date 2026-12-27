@@ -299,8 +299,7 @@ sumRefusalPrograms =
   [ (label <> " refuses at run time", program
       [ "fn main() -> Int {", "  print(\"start\")", "  let x = " <> expression, "  print(show(x))", "  return 0", "}" ])
   | (label, expression) <-
-      [ ("ordering two options", "Some(1) < None"), ("subtracting a variant", "Circle(1) - Dot")
-      , ("adding results", "Ok(1) + Ok(2)") ]
+      [ ]
   ] <>
   [ ("an overflow inside an if let body", program
       [ "fn main() -> Int {", "  print(\"start\")", "  if let Some(n) = Some(9223372036854775807) { print(display(n + 1)) }", "  return 0", "}" ])

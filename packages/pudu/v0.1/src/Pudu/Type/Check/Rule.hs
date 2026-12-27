@@ -51,7 +51,7 @@ import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
 import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
 import Pudu.Type.Check.Receiver (bindReceiver)
-import Pudu.Type.Check.Bitwise (bitwiseOperators, bitwiseType)
+import Pudu.Type.Check.Operand (requireOperand)
 import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method (methodScheme)
 import Pudu.Type.Env
@@ -87,7 +87,7 @@ import Pudu.Type.Env
   , methodProvider
   , recordProvider
   )
-import Pudu.Type.Unify (expect, unify, zonk)
+import Pudu.Type.Unify (expect, readableOwner, unify, zonk)
 import Pudu.Type.Value
   ( Scheme (..)
   , NominalId (..)
@@ -539,11 +539,11 @@ unaryType spanValue operator operand = case operator of
   "!" -> unify spanValue boolType operand
   "-" -> do
     _ <- negateIntegerLiteral operand
-    pure operand
+    requireOperand spanValue operator operand
   "&" -> pure (ReferenceTypeValue False operand)
   "&mut" -> pure (ReferenceTypeValue True operand)
   "*" -> dereferenceType spanValue operand
-  _ -> pure operand
+  _ -> requireOperand spanValue operator operand
 
 {-| `*r` reads through a borrow. There is no implicit conversion in either
     direction, so dereferencing anything that is not a reference is a mistake
@@ -564,7 +564,7 @@ dereferenceType spanValue operand = do
       pure ErrorType
 
 {-| Operator typing follows [[grammar/pudu]]'s bands: arithmetic keeps its
-    operand type, comparison and equality produce `Bool`, boolean operators
+    operand type, and its operands belong to the operator's class; comparison and equality produce `Bool`, boolean operators
     require `Bool`, a range produces a range over its endpoints, and assignment
     produces unit. -}
 binaryType :: Span -> Text -> Type -> Type -> Checker Type
@@ -580,7 +580,7 @@ binaryType spanValue operator left right
       _ <- unify spanValue left right
       pure boolType
   | operator `elem` ["<", "<=", ">", ">="] = do
-      _ <- unify spanValue left right
+      _ <- unify spanValue left right >>= requireOperand spanValue operator
       pure boolType
   | operator == "in" = do
       _ <- unify spanValue (NominalType "Set" [left]) right
@@ -591,9 +591,8 @@ binaryType spanValue operator left right
       generic shift over the integer family impossible to write at all. -}
   | operator `elem` ["<<", ">>"] = do
       _ <- unify spanValue integerType right
-      pure left
-  | Set.member operator bitwiseOperators = bitwiseType spanValue operator left right
-  | otherwise = unify spanValue left right
+      requireOperand spanValue operator left
+  | otherwise = unify spanValue left right >>= requireOperand spanValue operator
 
 {-| Each argument is given with where it is written, which is where a mismatch
     against its parameter is reported. -}
@@ -1205,7 +1204,8 @@ methodType spanValue receiver owner member = do
     (_, Nothing)
       | member == textMember -> pure textMethodType
     (_, Nothing) -> do
-      report "E3005" spanValue (nominalName owner <> " has no field or method " <> member)
+      shown <- readableOwner owner
+      report "E3005" spanValue (shown <> " has no field or method " <> member)
         (Just "check the name against the type declaration and its implementations")
       pure ErrorType
     (_, Just scheme) -> do

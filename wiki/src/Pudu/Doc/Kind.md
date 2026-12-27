@@ -24,7 +24,7 @@ Name the forms a documented declaration takes and hold, in one table, everything
 ### Signatures
 
 ```haskell
-data DocKind = ... | DocTemplate !HeaderDoc
+data DocKind = ... | DocTemplate !HeaderDoc | DocShapedFunction !HeaderDoc | DocShapedType !HeaderDoc
 data HeaderDoc = HeaderDoc { headerText :: !Text, headerExported :: !Bool }
 data KindForm = ConstantForm | TypeForm | TemplateForm | TraitForm | DeriveForm | FunctionForm | TraitMethodForm | MethodForm | MacroForm | ForeignForm | AttributeForm
 data KindFacts = KindFacts { factLabel, factNoun, factSection, factSpace, factCallable, factMember, factOffered, factSymbol, factCompletion, factToken, factModifier }
@@ -32,12 +32,15 @@ kindForm :: DocKind -> KindForm
 kindFacts :: DocKind -> KindFacts
 formFacts :: KindForm -> KindFacts
 kindHeader :: DocKind -> Maybe Text
+headerOnly :: DocKind -> Maybe HeaderDoc
 kindOwner :: DocKind -> Maybe Text
 ```
 
 The elided constructors of `DocKind` are the forms [[Doc Index]] already produced. `DocTemplate` is the
 form of a `template` declaration; its payload is the rendered header and whether the declaration is
-exported. `KindForm` carries no payload, so it can be listed, and each field of `KindFacts` answers one
+exported. `DocShapedFunction` and `DocShapedType` are a function and a type whose parameter is bounded by a shape;
+their forms are `FunctionForm` and `TypeForm`, so every tool lists them with other functions and types.
+`headerOnly` is the description of a name that binds no symbol. `KindForm` carries no payload, so it can be listed, and each field of `KindFacts` answers one
 question a consumer asks about a form.
 
 ### Governance
@@ -87,6 +90,7 @@ DEPTH 0.40 (SHALLOW by intent). It is a table with one exhaustive function.
 
 ## Grill Log
 
+- **Q:** Why two constructors for shape-bounded declarations and no new form? **A:** A reader looks for a function among functions. Only the source of its description differs: the header its author wrote, since no scheme covers it.
 - **Q:** Why one table and not a case in each consumer? **A:** The consumers used catch-all cases, so
   a new kind was silently misclassified by whichever consumer had not been updated. _Rationale:_ one
   table makes the omission a compile error in one place. _Rejected:_ exhaustive cases repeated in

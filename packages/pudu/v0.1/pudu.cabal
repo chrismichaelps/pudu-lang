@@ -315,6 +315,7 @@ library
     Pudu.Backend.Runtime.Host.Compress
     Pudu.Backend.Runtime.Host.Concurrent
     Pudu.Backend.Runtime.Host.Desktop
+    Pudu.Backend.Runtime.Host.Webview
     Pudu.Backend.Runtime.Host.File
     Pudu.Backend.Runtime.Host.Handle
     Pudu.Backend.Runtime.Host.Input
@@ -568,6 +569,7 @@ library
     Pudu.Frontend.Expand
     Pudu.Frontend.Expand.Substitute
     Pudu.Frontend.Expand.Hygiene
+    Pudu.Frontend.Expand.Names
     Pudu.Frontend.Expand.ShapeKey
     Pudu.Frontend.Expand.Template
     Pudu.Frontend.Expand.Template.Builtin
@@ -623,6 +625,7 @@ library
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
     Pudu.Frontend.Syntax.Tree
+    Pudu.Frontend.Syntax.Rewrite
     Pudu.Frontend.Syntax.Walk
     Pudu.Frontend.Token
     Pudu.DecimalLiteral
@@ -705,9 +708,9 @@ library
     Pudu.Type.Check.Qualified
     Pudu.Type.Check.Collection
     Pudu.Type.Check.Coherence
+    Pudu.Type.Check.Conform
     Pudu.Type.Check.Derive
     Pudu.Type.Check.Iteration
-    Pudu.Type.Check.Bitwise
     Pudu.Type.Check.Subscript
     Pudu.Type.Check.Safety
     Pudu.Type.Check.Static
@@ -716,6 +719,7 @@ library
     Pudu.Type.Check.Method
     Pudu.Type.Check.Method.Binding
     Pudu.Type.Check.Pattern
+    Pudu.Type.Check.Operand
     Pudu.Type.Check.Place
     Pudu.Type.Check.Expression
     Pudu.Type.Check.Expression.Control

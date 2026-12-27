@@ -24,7 +24,7 @@ import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, refusedAlready, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
 import Pudu.Eval.Value (Closure (..), Value (..))
-import Pudu.Eval.Vm.Tagged.Qualified (namesOwner)
+import Pudu.Frontend.Syntax.Name (namesOwner)
 import qualified Pudu.Eval.Vm.Tagged as Tagged
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block, Function (..), Parameter (..))

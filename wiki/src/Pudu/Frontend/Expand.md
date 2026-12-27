@@ -38,6 +38,7 @@ expandModule :: Module -> (Module, [Diagnostic])
 - Expansion is bounded. A macro that expands into itself exhausts the depth budget and reports at the call that started it, rather than looping.
 - Expanded syntax carries the call's span. A diagnostic inside an expansion therefore points at what the reader wrote, not at a position in a body they may not have read.
 - A call that cannot expand becomes an explicit invalid node, so later phases do not explain the same defect a second time.
+- Every position an expression may stand in is reached through [[Syntax Rewrite]], the value of a `break` included.
 - When the complete walk encounters no macro call and reports no finding,
   return the original module tree. An explicit change witness records every
   call before expansion or rejection; hygiene identity allocation does not
@@ -65,7 +66,7 @@ expandModule :: Module -> (Module, [Diagnostic])
 
 ### Linkage
 
-- **Requires:** [[Syntax Tree]], [[Diagnostic Model]], [[Source]], [[Macro Design]], [[src/Pudu/Frontend/Expand/Substitute]].
+- **Requires:** [[Syntax Tree]], [[Syntax Rewrite]], [[Diagnostic Model]], [[Source]], [[Macro Design]], [[src/Pudu/Frontend/Expand/Substitute]].
 - **Consumed by:** [[Compiler Pipeline]], between parsing and [[Name Resolution]], and [[Compiler Program]] for the authored analysis documentation projection.
 
 ## Algorithm

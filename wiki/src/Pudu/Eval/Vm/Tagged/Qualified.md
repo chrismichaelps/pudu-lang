@@ -18,12 +18,11 @@ type name to the built-in type it shares.
 
 | Function | Role |
 |---|---|
-| `namesOwner` | whether a name is spelled as a module or a type is, that is, starts with a capital letter |
 | `qualifiedName` | the path `Owner.name` and the value it holds, or nothing when the owner is not a path |
 
 ## Behavior
 
-A capitalized name that holds nothing in the scope of the region is not a binding of the region. The region
+A name spelled as an owner is, by `namesOwner` in [[Syntax Name]], that holds nothing in the scope of the region is not a binding of the region. The region
 reads it as the module or type a path starts with. [[Eval Loop Tier]] drops such a name from the bindings it
 reads, so the region does not refuse on a name that carries no value.
 

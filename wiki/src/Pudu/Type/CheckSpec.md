@@ -32,7 +32,7 @@ No implementation semantics or broad exception suppression belong in the coordin
 
 - **Q:** Trust an unused per-file property list? **A:** No; the executable runner consumes this
   coordinator, so each new regression must be listed here. _Rejected:_ silently skipped tests.
-- **Q:** Where does the bitwise operator property register? **A:** Beside the system properties, in this coordinator, as the `bitwiseProperties` list from [[Type Check Bitwise Spec]]. _Rationale:_ the same executable runner consumes it, so a property outside this list would never run. _Rejected:_ a separate runner for operator properties.
+- **Q:** Where do the operand properties register? **A:** Beside the system properties, in this coordinator, as the `operandProperties` list from [[Type Check Operand Spec]]. _Rationale:_ the same executable runner consumes it, so a property outside this list would never run. _Rejected:_ a separate runner for operator properties.
 
 ## Referenced by
 

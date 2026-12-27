@@ -42,7 +42,8 @@ import Control.Monad (filterM, unless, when)
 import Pudu.Source (Span)
 import Pudu.Type.Check.Method.Binding
   ( MethodOrigin (..), MethodBinding (..), bindMethod, methodKey, implementationMethodKey )
-import Pudu.Type.Check.Inherit (inheritedMembers, renameApart, selfArguments)
+import Pudu.Type.Check.Conform (Promise (..), checkMembers, checkSignature)
+import Pudu.Type.Check.Inherit (inheritedMembers, renameApart)
 import Pudu.Type.Check.Prelude (declareBuiltinConstructors, effectSignatures)
 import Pudu.Type.Env
   ( noteStaticTrait
@@ -65,7 +66,6 @@ import Pudu.Type.Env
   , TraitObligation (..)
   , ObligationKind (..)
   )
-import Pudu.Semantic.Prelude (wiredInTypeNames)
 import Pudu.Type.Marker (isMarkerTrait)
 import Pudu.Type.Proof (TraitProof (..), implementsTrait, inferBound)
 import Pudu.Type.Substitute (substituteRigid)
@@ -191,7 +191,7 @@ declareMethodsWith rejectCollision declared traits defaults value = do
                 NominalType _ held -> held
                 _ -> []
               replacements =
-                ("Self", NominalType owner (selfArguments (map fst (implRigid value)) value))
+                ("Self", target)
                   : zip (map fst (traitRigid declaredTrait)) arguments
               inherited = inheritedMembers defaults identity declaredTrait value
           -- An inherited default is one body over `Self` and the trait's
@@ -203,6 +203,37 @@ declareMethodsWith rejectCollision declared traits defaults value = do
           mapM_
             (declareMethod rejectCollision declared value owner (Just (identity, replacements)))
             inherited
+          unless rejectCollision $ do
+            checkMembers (nominalName owner) inherited declaredTrait value
+            mapM_ (checkMember declared value owner declaredTrait identity replacements) (implFunctions value)
+
+{-| Compare a written member with the scheme its trait's member was given, the
+    trait's names replaced by what this implementation gives them. -}
+checkMember
+  :: DeclaredTypes -> Impl -> NominalId -> Trait -> NominalId -> [(Text, Type)] -> Located Function -> Checker ()
+checkMember declared value owner trait identity replacements (Located _ method) = do
+  let name = locatedValue (functionName method)
+      own = functionRigid method
+      members = [member | Located _ member <- traitMembers trait, locatedValue (functionName member) == name]
+  promised <- lookupName (methodKey identity name)
+  written <- lookupName (implementationMethodKey owner identity name)
+  case (members, promised, written) of
+    (member : _, Just promise, Just found) -> do
+      let promisedNames = map fst (functionRigid member)
+          renamed = zip promisedNames (map fst own)
+          replace = substituteRigid (replacements <> [(from, RigidType to) | (from, to) <- renamed])
+      checkSignature (locatedValue (traitName trait)) (functionName method)
+        Promise
+          { promiseArities = map snd (functionRigid member)
+          , promiseBounds = [(fromMaybe from (lookup from renamed), map replace held) | (from, held) <- schemeBounds promise, from `elem` promisedNames]
+          , promiseType = replace (schemeType promise)
+          }
+        Promise
+          { promiseArities = map snd own
+          , promiseBounds = declareBoundsWith (implAliases declared value) (implRigid value) method
+          , promiseType = schemeType found
+          }
+    _ -> pure ()
 
 implTraitName :: DeclaredTypes -> Impl -> Maybe NominalId
 implTraitName declared value = case locatedValue (implTrait value) of
@@ -256,33 +287,13 @@ declareMethod rejectCollision declared value owner inherited (Located methodSpan
       , bindingScheme = scheme
       }
 
-{-| `Self` inside an implementation is its target type, which is what lets a
-    method read the fields of the value it was called on. -}
+{-| `Self` inside an implementation is its target, formed as any written type
+    is, which is what lets a method read the fields of the value it was called
+    on. -}
 implAliases :: DeclaredTypes -> Impl -> DeclaredTypes
-implAliases declared value = case implTargetName declared value of
-  Nothing -> declared
-  Just name ->
-    declared
-      { declaredAliases =
-          Map.insert "Self" ([], NominalType name (selfArguments (map fst (implRigid value)) value)) (declaredAliases declared)
-      }
-
-{-| The nominal type an implementation is for.
-
-    A wired-in type is not in `declaredNames` — no module declared it — so a
-    name that is not there but is one the compiler wires in becomes its own
-    nominal identity. Without this, `impl Ord for Str` leaves `Self` unaliased
-    and its own body fails to check against the type it was written for. -}
-implTargetName :: DeclaredTypes -> Impl -> Maybe NominalId
-implTargetName declared value = case locatedValue (implTarget value) of
-  Tree.NamedType path _ ->
-    let name = moduleNameText path
-     in case Map.lookup name (declaredNames declared) of
-          Just found -> Just found
-          Nothing
-            | name `elem` wiredInTypeNames -> Just (NominalId Nothing name)
-            | otherwise -> Nothing
-  _ -> Nothing
+implAliases declared value = case formBoundType declared (implRigid value) (implTarget value) of
+  target@(NominalType _ _) -> declared{declaredAliases = Map.insert "Self" ([], target) (declaredAliases declared)}
+  _ -> declared
 
 functionRigid :: Function -> [(Text, Int)]
 functionRigid value = map rigidEntry (functionTypeParams value)

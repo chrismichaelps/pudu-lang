@@ -33,7 +33,8 @@ later declaration.
 
 `finishWaits` runs once, at the end of the module. It settles and finalizes integer literals until
 nothing changes, then applies the assumptions: an open index is `Int`, and an open joined element is
-`Str`. It then reports the warning `W3008` (rule `unknown-receiver`) for each member still open. `W3008`
+`Str`. The operands kept while their type was open are then judged by `finishOperands` in
+[[Type Check Operand]]. It then reports the warning `W3008` (rule `unknown-receiver`) for each member still open. `W3008`
 is not reported when the module already has an error, because the earlier error is usually why the
 type is open.
 

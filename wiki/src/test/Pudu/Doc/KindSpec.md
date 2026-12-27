@@ -13,14 +13,14 @@ aliases: [Doc Kind Spec]
 
 ## Purpose and interface
 
-Exports `testDocKind`, one property registered in [[Documentation Spec]]. It checks the kind records of
+Exports `testDocKind` and `testShapedEntries`, registered in [[Documentation Spec]]. It checks the kind records of
 [[Doc Kind]], the template entries of [[Doc Index]], the API exports of [[Cli Api]], and the built-in
 catalogue of [[Builtin Templates]]. The properties share one compiled fixture so the four consumers are
 compared on the same program.
 
 ## Governance and algorithm
 
-The property asserts five groups of facts:
+The properties assert six groups of facts:
 
 | Group | Assertion | Consumer |
 |---|---|---|
@@ -28,6 +28,7 @@ The property asserts five groups of facts:
 | Kind header and owner | `kindHeader` renders each form's header and `kindOwner` names a method's owner, and `Nothing` where a form has none | [[Doc Kind]] |
 | Template entries | an exported and a private template each carry the authored header, the comment, the source order, and the lifecycle | [[Doc Index]] |
 | API exports | an exported template appears in `pudu api --json` with its `shape` and lifecycle | [[Cli Api]] |
+| Shaped entries | a function and a type bounded by a shape carry their header, comment and lifecycle, each exactly once, and no entry has a generated name | [[Doc Index]] |
 | Built-in catalogue | every name in `builtinTemplates` is recognised by `isBuiltinTemplate` and reported by the expander, completion, hover and semantic tokens | [[Builtin Templates]] |
 
 A form added to `KindForm` without a record fails the property, because the record table is written

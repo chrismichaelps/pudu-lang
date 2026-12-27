@@ -13,6 +13,51 @@ tags: [changelog]
 
 - A program started by another no longer inherits its sockets. A closed listener's address can be used again at once, a closed connection ends for the other side, and `pudu run --watch` starts a service again that takes more than ten seconds to listen, which answered `AddressInUse`. The time a start has to listen is measured on the starts before it, so requests sent while a large program compiles wait for it. See [[Eval Listener]]. refs #1440
 
+## Unreleased — A shape-bounded declaration is documented (#1455)
+
+- `pudu doc` and `pudu api` show functions and types whose parameter is bounded by a shape, with the header their author wrote. They were left out, and the copies made for each use were listed under generated names. See [[Doc Index]] and [[Doc Kind]].
+- Fixed: the comment above a shape-bounded type was shown on the next declaration.
+- Fixed: a lifecycle attribute on a shape-bounded function was `E3110`, that it describes exported API, wherever the function was used. See [[Expand Template]].
+- Completion offers no generated names, and offers exported templates and shape-bounded declarations in an import. refs #1455
+
+## Unreleased — A shape-bounded function is imported (#1452)
+
+- `import Shapes {nameOf}`, where `Shapes` exports `fn nameOf[T extends { name: Str }]`, was `E2013`, not exported. An importer now calls it by any form of import, and its body reads the names of the module that declares it, whatever the importer declares. See [[Expand Template]], [[Template Hygiene]] and [[Expand Names]].
+- An exported shape-bounded function that reads a private name of its module, or uses a macro, is `E1071` at its declaration.
+- Fixed: `let nameOf = nameOf[User](user)` did not find the function, because a binding hid the name in the whole block. What a binding covers is stated once, in [[Syntax Rewrite]].
+- Fixed: calling a shape-bounded function with a `where` clause was `E2011`, an unresolved type name.
+- Fixed: an exported template or type that names a trait of its own module lost it in an importer. refs #1452
+
+## Unreleased — A shape-bounded body is checked where it is written (#1452)
+
+- The body of `fn f[T extends { name: Str }]` is checked against its bound, whether or not a program calls it. A mistake in a function nothing called was not reported, and a body could read a field that only the caller's type had. See [[Expand Template]].
+- A message about a missing member, a field that is not `mut` or a value that cannot be iterated shows the fields of a shape, `{ name: Str }`, where it showed a generated name. See [[Type Unify]]. refs #1452
+
+## Unreleased — A shape-bounded function is called from any position (#1451)
+
+- Fixed: a call such as `nameOf[User](user)`, where `nameOf` is declared with `T extends { name: Str }`, was an unknown name inside `if`, `match`, loops, blocks, lambdas and other positions. It works wherever an expression may stand, as a value, and in a function that calls itself. See [[Expand Template]].
+- A use without its type argument is `E1072` and says what to write. It was `E2010`, an unresolved name.
+- Fixed: a macro call in the value of a `break` was not expanded.
+- Macro and template expansion share one traversal that names every syntax form. See [[Syntax Rewrite]]. refs #1451
+
+## Unreleased — An implementation is held to its trait (#1447, #1449)
+
+- An implementation that leaves out a required member (`E3123`), writes one the trait does not declare (`E3124`), gives one another signature (`E3125`) or writes one twice (`E3126`) is refused. Each was accepted, and a call through the trait stopped the program. See [[Type Check Conform]]. refs #1447
+- Fixed: in an implementation for a type such as `Box[Key]`, `Self` did not equal `Box[Key]` when `Key` is declared by a module, so a correct method was refused with `E3001`. See [[Type Check Method]]. refs #1449
+
+## Unreleased — An operator is refused on a type it is not defined on (#1446)
+
+- Every arithmetic, shift, bitwise and ordering operator is held to the types it is defined on, and any other operand is `E3119` before the program runs. `true + true`, `-"a"` and `[1] < [2]` were accepted and stopped with `E7001`. The types of each operator are one table in [[Type Check Operand]].
+- An operand whose type is settled later, such as a closure parameter, is judged once its type is known. An operator on a type parameter is still judged by its use.
+- Fixed: `Std.App.Otlp.send` joined two arrays with `+`, which stopped the program when it sent spans. See [[Std App Otlp]].
+- The runtime refusals are held by one table of operators and kinds of value, [[Backend Operand Programs]]. refs #1446
+- A constructor held as a function, such as `A.Start`, no longer has an order. `==` and `!=` still compare it. refs #1446
+
+## Unreleased — Native web view host (#1306)
+- A native program emits the web view host calls (send, pump, events, body, respond) and links the macOS web view adapter, so `pudu build --native` builds a web view program on macOS. The interpreter and the native program share one adapter. A pump waits in slices of at most 250 milliseconds and ends the wait at once on an event; other platforms answer `unsupported:`. See [[Native Host Webview]] and [[Pudu Webview macOS Native]]. refs #1306
+- Events asked for away from the main thread are refused with a `thread:` message in the interpreter and in native programs, where they answered no events. The check runs on macOS without opening a window. See [[Native Host Webview]] and [[Eval Webview]].
+- Native programs also call `modifiedTime` (file modification time in milliseconds since the epoch) and `executablePath` (the file the process was started from, links followed). Measured on the same window program: 26 MB of memory as a native executable of 0.6 MB, against 188 MB under the interpreter.
+
 ## Unreleased — The inspector check waits as long as the adapter
 
 - The desktop harness allows an inspector window fifteen seconds to report, where it allowed three and the adapter itself looks for ten. See [[Webview Drive Harness]]. refs #1444
@@ -657,7 +702,7 @@ Each row is one item of its workload. refs #1379
 
 - The binary operator table is regrouped: bitwise operators bind tighter than comparisons, with `|` above `^` above `&`, and ranges bind looser than all of them. `1 | 2 == 3` now means `(1 | 2) == 3`. See [[grammar/pudu]].
 - Comparisons no longer chain: `a < b < c`, `a == b == c` and `a < b in c` are refused with `E1076`, whose help joins the comparisons with `&&` or parenthesizes one of them. See [[Parser Expression]].
-- Bitwise operators (`|`, `&`, `^`) refuse non-integer operands with `E3119`, including `Bool`, which gets a hint naming `||`, `&&` or `!=`. A type parameter is left to its use. See [[Type Check Bitwise]] and [[Type Check Rule]]. refs #1239, #1240
+- Bitwise operators (`|`, `&`, `^`) refuse non-integer operands with `E3119`, including `Bool`, which gets a hint naming `||`, `&&` or `!=`. A type parameter is left to its use. See [[Type Check Operand]] and [[Type Check Rule]]. refs #1239, #1240
 
 ## Unreleased — Native indexing through Std.Index (#1237)
 

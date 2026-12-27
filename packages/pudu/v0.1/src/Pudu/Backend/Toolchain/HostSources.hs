@@ -4,7 +4,7 @@
     selected by the generated program. -}
 module Pudu.Backend.Toolchain.HostSources
   ( androidHostSources, androidJavaSources, androidManifest, audioSourceMarker, desktopSourceMarker, iosHostSources
-  , liveScreenSource, loaderSourceLines, sqliteSourceMarker, sqliteSources, stageSources, sysConstantLines, sysSourceMarker, sysSources, withHostSourceArguments ) where
+  , liveScreenSource, loaderSourceLines, sqliteSourceMarker, sqliteSources, stageSources, sysConstantLines, sysSourceMarker, sysSources, webviewSourceMarker, withHostSourceArguments ) where
 
 import qualified Data.ByteString.Char8 as ByteString
 import Data.Text (Text)
@@ -17,6 +17,9 @@ import System.IO.Temp (withSystemTempDirectory)
 
 desktopSourceMarker :: Text
 desktopSourceMarker = "/* pudu host source: desktop */"
+
+webviewSourceMarker :: Text
+webviewSourceMarker = "/* pudu host source: webview */"
 
 audioSourceMarker :: Text
 audioSourceMarker = "/* pudu host source: audio */"
@@ -35,20 +38,21 @@ withHostSourceArguments system source compile
   | otherwise = withSystemTempDirectory "pudu-host" $ \directory -> do
       stageSources directory sources
       compile
-        (["-I", directory] <> ["-fobjc-arc" | apple, desktop]
+        (["-I", directory] <> ["-fobjc-arc" | apple, desktop || webview]
           <> [directory </> file | (file, _) <- sources, takeExtension file /= ".h"]
           <> concat [["-framework", framework] | framework <- frameworks])
  where
   desktop = desktopSourceMarker `Text.isInfixOf` source
+  webview = webviewSourceMarker `Text.isInfixOf` source
   audio = audioSourceMarker `Text.isInfixOf` source
   apple = system == "darwin"
   sqlite = sqliteSourceMarker `Text.isInfixOf` source
   sys = sysSourceMarker `Text.isInfixOf` source
-  -- The desktop and audio hosts exist only on Apple platforms; the SQLite and
-  -- systems shims are portable C.
-  sources = (if apple && desktop then desktopSources else []) <> (if apple && audio then audioSources else [])
+  -- The desktop, web view and audio hosts exist only on Apple platforms; the
+  -- SQLite and systems shims are portable C.
+  sources = (if apple && desktop then desktopSources else []) <> (if apple && webview then webviewSources else []) <> (if apple && audio then audioSources else [])
     <> (if sqlite then sqliteSources else []) <> (if sys then sysSources else [])
-  frameworks = concat [["AppKit", "CoreGraphics"] | apple, desktop] <> ["AudioToolbox" | apple, audio]
+  frameworks = concat [["AppKit", "CoreGraphics"] | apple, desktop || webview] <> concat [["WebKit", "LocalAuthentication", "Security"] | apple, webview] <> ["AudioToolbox" | apple, audio]
 
 {-| Packaged files written under `directory` at their own relative paths. -}
 stageSources :: FilePath -> [(FilePath, String)] -> IO ()
@@ -61,6 +65,18 @@ desktopSources = $(do
   let files =
         [ "pudu_desktop.h", "pudu_desktop_host.h", "pudu_desktop.m"
         , "pudu_desktop_access.m", "pudu_desktop_menu.m", "pudu_desktop_window.m"
+        ]
+  paths <- traverse (makeRelativeToProject . ("cbits" </>)) files
+  mapM_ addDependentFile paths
+  contents <- runIO (traverse ByteString.readFile paths)
+  lift (zip files (map ByteString.unpack contents)))
+
+webviewSources :: [(FilePath, String)]
+webviewSources = $(do
+  let files =
+        [ "pudu_webview.h", "pudu_webview_records.h", "pudu_webview_records.c", "pudu_webview_macos.h"
+        , "pudu_webview_macos.m", "pudu_webview_macos_view.m", "pudu_webview_macos_window.m"
+        , "pudu_webview_macos_os.m", "pudu_webview_macos_native.m"
         ]
   paths <- traverse (makeRelativeToProject . ("cbits" </>)) files
   mapM_ addDependentFile paths

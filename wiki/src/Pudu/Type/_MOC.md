@@ -58,7 +58,8 @@ tags: [moc, module]
 - [[Type Check Iteration]] — what a `for` loop's binder takes, from the value beside it.
 - [[Type Check Method]] — trait and implementation methods, `Self`, and inherited defaults.
 - [[Type Check Subscript]] — `[]` through `Std.Index`, key shapes, one-index and several-index reads, and open receivers that queue.
-- [[Type Check Bitwise]] — `|`, `&` and `^` on two integers of one type; `Bool` gets a logical-operator hint (E3119).
+- [[Type Check Conform]] — an implementation provides what its trait declares, with the same signatures.
+- [[Type Check Operand]] — the types each operator is defined on; any other operand is `E3119`.
 - [[Type Check Inherit]] — which defaults an implementation inherits, `Self`'s arguments, and renaming a default's parameters apart.
 - [[Type Check Import]] — body-free canonical interface installation and trait-scope filtering.
 - [[Type Check Prelude]] — wired-in constructors and the signatures of runtime-provided effects.

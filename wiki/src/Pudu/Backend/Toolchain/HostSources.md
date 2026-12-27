@@ -78,6 +78,10 @@ The iOS host sources also stage `pudu_ios_nodes.h` ([[pudu_ios_nodes.h]]) betwee
 
 The reader header [[iOS Host Stream]], pudu_ios_stream.h, is staged with the same private headers.
 
+## Web view source (#1306)
+
+The web view marker selects the packaged macOS web view adapter sources. The program links WebKit, LocalAuthentication and Security with it. The interpreter links the same adapter, so both engines share one implementation. See [[Native Host Webview]].
+
 ## Device sources (#983)
 
 The iOS host sources stage `pudu_ios_device.h` ([[pudu-ios-device]]) with the other private headers, and the host translation unit includes it once. The Android sources stage `PuduDevice.java` ([[PuduDevice]]) with the other platform classes.

@@ -6,7 +6,6 @@ module Pudu.Eval.Compile
   , blockIntroducesBindings
   ) where
 
-import Data.Char (isUpper)
 import Data.IORef (newIORef)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.IntMap.Strict as IntMap
@@ -55,6 +54,7 @@ import Pudu.Eval.Operator (applyUnary, readIndex, readMemberValue, unwrapTry)
 import Pudu.Eval.Place (Lent (..), exclusiveParameters, noneLent, plainPlace, storePlace)
 import Pudu.Eval.State (Prepared (..))
 import Pudu.Eval.Value (Captured (..), Closure (..), Value (..))
+import Pudu.Frontend.Syntax.Name (namesOwner)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
@@ -126,7 +126,7 @@ compileExpression walker located@(Located spanValue expression) = case expressio
     let written = Text.intercalate "." (first : rest)
     global <- lookupModule written
     case global of
-      Just value | settledName walker first, constantName first || isFunction value -> pure (pure value)
+      Just value | settledName walker first, namesOwner first || isFunction value -> pure (pure value)
       Just function@(FunctionValue _) -> pure $ do
         local <- lookupLocal first
         case local of
@@ -286,9 +286,6 @@ compileExpression walker located@(Located spanValue expression) = case expressio
           _ -> compileCall walker spanValue callee arguments
   CallExpression callee arguments -> compileCall walker spanValue callee arguments
   _ -> pure (walkExpression walker located)
-
-constantName :: Text -> Bool
-constantName = maybe False (isUpper . fst) . Text.uncons
 
 isFunction :: Value -> Bool
 isFunction value = case value of

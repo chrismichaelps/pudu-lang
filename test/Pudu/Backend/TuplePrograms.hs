@@ -115,12 +115,6 @@ tupleSuccessPrograms =
 {-| Held to the interpreter's rendered diagnostics. -}
 tupleRefusalPrograms :: [(String, Text)]
 tupleRefusalPrograms =
-  [ (label <> " refuses at run time", program
-      [ "fn main() -> Int {", "  print(\"start\")", "  let x = " <> expression, "  print(show(x))", "  return 0", "}" ])
-  | (label, expression) <-
-      [ ("tuple addition", "(1, 2) + (3, 4)"), ("tuple multiplication", "(\"a\", 1) * (\"b\", 2)")
-      , ("tuple negation", "-(1, 2)"), ("tuple remainder", "((1, 2), 3) % ((1, 2), 3)") ]
-  ] <>
   [ ("a tuple pattern subject can stop before binding its names", program
       [ "fn main() -> Int {"
       , "  print(\"before\")"
@@ -141,16 +135,6 @@ tupleRefusalPrograms =
       , "  let second = { print(\"right\")\n (1, [present]) }"
       , "  print(display(first < second))"
       , "  return 0", "}" ])
-  , ("tuple operands finish before the refusal", program
-      [ "fn side(label: Str) -> (Str, Int) {"
-      , "  print(label)"
-      , "  (label, 1)"
-      , "}"
-      , "fn main() -> Int {"
-      , "  let x = side(\"left\") - side(\"right\")"
-      , "  print(show(x))"
-      , "  return 0"
-      , "}" ])
   ]
 
 program :: [Text] -> Text

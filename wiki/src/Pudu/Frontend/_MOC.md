@@ -11,6 +11,7 @@ tags: [moc, module, frontend]
 - [[Macro Expansion]] — hygienic expansion of macro calls before name resolution.
 - [[Macro Expansion Spec]] — executable hygiene, lambda traversal and derive surface evidence.
 - [[Expand Template]] — compile-time template, extends, and type-algebra expansion before resolution.
+- [[Expand Names]] — the names a type or a function reads from around it, found and replaced by one traversal.
 - [[Template Hygiene]] — rewrites exported template and type names to their declaring module so importers resolve them the same way.
 - [[Builtin Templates]] — the one catalogue of templates the compiler provides without an import.
 - [[Expand Template Rest]] — pure helpers splitting a tuple against one `..` in a template condition.

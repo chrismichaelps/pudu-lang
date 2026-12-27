@@ -51,8 +51,8 @@ exportsOf program = case (programRoot program, rootCompileResult program) of
           , DocDerive metadata <- [docKind entry]
           , docDeriveExported metadata
           ]
-        {-| A template or an attribute binds no symbol, so its export is read
-            from the documentation index. -}
+        {-| A template, an attribute or a declaration bounded by a shape binds no
+            symbol, so its export is read from the documentation index. -}
         unbound =
           [ export owner (docName entry) (Just entry) (docLifecycle entry) []
           | entry <- entries
