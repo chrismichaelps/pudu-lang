@@ -66,6 +66,9 @@ testShapeBoundNames :: IO Property
 testShapeBoundNames = judged
   [ ("a use as a value", ["fn run(u: User) -> Str { let f = nameOf[User]", "  f(u) }"], [])
   , ("a use without its type argument", ["fn run(u: User) -> Str { nameOf(u) }"], ["E1072"])
+  , ("a value bound to its own name", ["fn run(u: User) -> Str { let nameOf = nameOf[User](u)", "  nameOf }"], [])
+  , ("a where clause", ["trait Tag { fn tag(self: &Self) -> Str }", "impl Tag for User { fn tag(self: &User) -> Str { self.name } }"
+      , "fn tagged[T extends { name: Str }](x: T) -> Str where T: Tag { x.tag() }", "fn run(u: User) -> Str { tagged[User](u) }"], [])
   , ("a type without the shape", ["type Age = { age: Int }", "fn run(a: Age) -> Int { if true { nameOf[Age](a)", "  1 } else { 2 } }"], ["E1072"])
   , ("a parameter of the same name", ["fn run(nameOf: fn(Int) -> Str) -> Str { nameOf(1) }"], [])
   , ("a binding of the same name", ["fn run() -> Str { let nameOf = |n: Int| \"a\"", "  nameOf(1) }"], [])

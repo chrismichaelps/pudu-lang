@@ -129,7 +129,9 @@ macroRewriter macros depth = rewriter
   rewriter = Rewriter
     { onExpression = expandExpression macros depth
     , onType = pure
+    , onPattern = pure
     , onFunction = rewriteFunction rewriter
+    , under = const rewriter
     }
 
 {-| Expand one call: check that the macro exists, that the argument count and

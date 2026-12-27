@@ -48,6 +48,8 @@ moduleQualifier :: ModuleName -> Text
 
 Join segments with `.` only for display; identity remains segmented.
 
+`namesOwner` says whether a name is spelled as a module or a type is: with a capital, or with `qualifierPrefix`, which begins every qualifier the compiler generates for a module ([[Template Hygiene]]). The evaluator's walker, its compiler and the region compiler ask it to read `A.b` as a path.
+
 ## Negative Logic (Prohibited Paths)
 
 - No symbol IDs, import resolution, normalization, or empty constructor.
@@ -67,6 +69,7 @@ DEPTH 0.48 (MEDIUM). A narrow nominal contract prevents stringly module paths.
   and none in the evaluator is what let `import Std.Map` check clean and then fail at run time with
   an undefined `Map`. A rule two sides must agree on belongs in one place, and the segments are
   already here, so the last one needs no splitting to find.
+- **Q:** Let each evaluator decide what an owner looks like? **A:** No. Four copies tested for a capital, and a generated qualifier has none, so a program that checked clean found no such name when it ran.
 
 ## Variants
 

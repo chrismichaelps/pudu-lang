@@ -3,16 +3,22 @@
     A pass that replaces expressions states what it does to one expression and
     asks for the children of every other. Each syntax form is named here once,
     without a default case, so a form added to the tree does not compile until
-    its children are stated. -}
+    its children are stated.
+
+    What a form binds is stated here as well, and reaches exactly the parts the
+    binding covers: the value of a `let` is outside the name it introduces. -}
 module Pudu.Frontend.Syntax.Rewrite
   ( Rewriter (..)
   , rewriteChildren
   , rewriteDeclaration
   , rewriteFunction
   , rewriteFunctionBody
+  , traverseLocated
   ) where
 
-import Pudu.Frontend.Syntax.Located (Located (..))
+import Data.Text (Text)
+import Pudu.Frontend.Syntax.Located (Located (..), locatedValue)
+import Pudu.Frontend.Syntax.Pattern (patternBindings)
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , ComptimeFor (..)
@@ -25,6 +31,7 @@ import Pudu.Frontend.Syntax.Tree
   , Impl (..)
   , MatchArm (..)
   , Parameter (..)
+  , Pattern
   , Statement (..)
   , Trait (..)
   , TypeSyntax
@@ -32,11 +39,14 @@ import Pudu.Frontend.Syntax.Tree
 
 {-| What a pass does to each part. `onExpression` meets every expression and
     calls `rewriteChildren` to go inside one; `onFunction` meets every
-    function, a lambda included. -}
+    function, a lambda included; `under` answers the step for what the named
+    bindings cover. -}
 data Rewriter f = Rewriter
   { onExpression :: Located Expression -> f (Located Expression)
   , onType :: Located TypeSyntax -> f (Located TypeSyntax)
+  , onPattern :: Located Pattern -> f (Located Pattern)
   , onFunction :: Function -> f Function
+  , under :: [Text] -> Rewriter f
   }
 
 rewriteDeclaration :: Applicative f => Rewriter f -> Located Declaration -> f (Located Declaration)
@@ -61,18 +71,27 @@ rewriteDeclaration rewriter located@(Located at declaration) = case declaration 
  where
   functions = traverse (traverseLocated (onFunction rewriter))
 
-{-| A function's parameter types and defaults, its result, then its body. -}
+{-| A function's parameter types and defaults, its result, then its body. A
+    default reads the parameters before it. -}
 rewriteFunction :: Applicative f => Rewriter f -> Function -> f Function
 rewriteFunction rewriter function =
   (\parameters result body -> function{functionParameters = parameters, functionReturn = result, functionBody = body})
-    <$> traverse (traverseLocated parameter) (functionParameters function)
+    <$> sequenceUnder parameterNames (traverseLocated . parameter) rewriter (functionParameters function)
     <*> traverse (onType rewriter) (functionReturn function)
-    <*> traverse (rewriteFunctionBody rewriter) (functionBody function)
+    <*> traverse (rewriteFunctionBody (under rewriter (concatMap parameterNames (functionParameters function))))
+      (functionBody function)
  where
-  parameter value =
+  parameterNames (Located _ value) = [locatedValue (parameterName value)]
+  parameter inner value =
     (\written initial -> value{parameterType = written, parameterDefault = initial})
-      <$> traverse (onType rewriter) (parameterType value)
-      <*> traverse (onExpression rewriter) (parameterDefault value)
+      <$> traverse (onType inner) (parameterType value)
+      <*> traverse (onExpression inner) (parameterDefault value)
+
+{-| Rewrite each item under the names the items before it bind. -}
+sequenceUnder :: Applicative f => (a -> [Text]) -> (Rewriter f -> a -> f a) -> Rewriter f -> [a] -> f [a]
+sequenceUnder _ _ _ [] = pure []
+sequenceUnder names step rewriter (item : rest) =
+  (:) <$> step rewriter item <*> sequenceUnder names step (under rewriter (names item)) rest
 
 rewriteFunctionBody :: Applicative f => Rewriter f -> Located FunctionBody -> f (Located FunctionBody)
 rewriteFunctionBody rewriter = traverseLocated $ \body -> case body of
@@ -81,8 +100,19 @@ rewriteFunctionBody rewriter = traverseLocated $ \body -> case body of
 
 rewriteBlock :: Applicative f => Rewriter f -> Located Block -> f (Located Block)
 rewriteBlock rewriter = traverseLocated $ \block ->
-  Block <$> traverse (traverseLocated (rewriteStatement rewriter)) (blockStatements block)
-    <*> traverse (onExpression rewriter) (blockResult block)
+  Block <$> sequenceUnder statementNames (traverseLocated . rewriteStatement) rewriter (blockStatements block)
+    <*> traverse (onExpression (under rewriter (concatMap statementNames (blockStatements block)))) (blockResult block)
+
+{-| The names a statement binds for the rest of its block. -}
+statementNames :: Located Statement -> [Text]
+statementNames (Located _ statement) = case statement of
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ _ _)) -> [locatedValue name]
+  LetElseStatement pattern' _ _ -> patternNames pattern'
+  LetPatternStatement _ pattern' _ _ -> patternNames pattern'
+  _ -> []
+
+patternNames :: Located Pattern -> [Text]
+patternNames = map locatedValue . patternBindings
 
 rewriteStatement :: Applicative f => Rewriter f -> Statement -> f Statement
 rewriteStatement rewriter statement = case statement of
@@ -92,9 +122,9 @@ rewriteStatement rewriter statement = case statement of
   BreakStatement label value -> BreakStatement label <$> traverse expression value
   ContinueStatement _ -> pure statement
   LetElseStatement pattern' subject fallback ->
-    LetElseStatement pattern' <$> expression subject <*> rewriteBlock rewriter fallback
+    LetElseStatement <$> onPattern rewriter pattern' <*> expression subject <*> rewriteBlock rewriter fallback
   LetPatternStatement kind pattern' annotation subject ->
-    LetPatternStatement kind pattern' <$> traverse (onType rewriter) annotation <*> expression subject
+    LetPatternStatement kind <$> onPattern rewriter pattern' <*> traverse (onType rewriter) annotation <*> expression subject
   InvalidStatement -> pure statement
  where
   expression = onExpression rewriter
@@ -130,26 +160,33 @@ rewriteChildren rewriter = traverseLocated $ \value -> case value of
   BlockExpression body -> BlockExpression <$> block body
   IfExpression condition yes no -> IfExpression <$> expression condition <*> block yes <*> traverse expression no
   IfLetExpression pattern' subject yes no ->
-    IfLetExpression pattern' <$> expression subject <*> block yes <*> traverse expression no
+    IfLetExpression <$> matched pattern' <*> expression subject <*> within (patternNames pattern') yes <*> traverse expression no
   MatchExpression subject arms -> MatchExpression <$> expression subject <*> traverse (traverseLocated arm) arms
   WhileExpression label condition body -> WhileExpression label <$> expression condition <*> block body
   WhileLetExpression label pattern' subject body ->
-    WhileLetExpression label pattern' <$> expression subject <*> block body
+    WhileLetExpression label <$> matched pattern' <*> expression subject <*> within (patternNames pattern') body
   LoopExpression label body -> LoopExpression label <$> block body
-  ForExpression label pattern' values body -> ForExpression label pattern' <$> expression values <*> block body
+  ForExpression label pattern' values body ->
+    ForExpression label <$> matched pattern' <*> expression values <*> within (patternNames pattern') body
   ComptimeForExpression loop ->
     (\source body -> ComptimeForExpression loop{comptimeForSource = source, comptimeForBody = body})
-      <$> expression (comptimeForSource loop) <*> block (comptimeForBody loop)
+      <$> expression (comptimeForSource loop) <*> within [locatedValue (comptimeForElement loop)] (comptimeForBody loop)
   InvalidExpression -> pure value
  where
   expression = onExpression rewriter
   expressions = traverse expression
+  matched = onPattern rewriter
   block = rewriteBlock rewriter
+  within = rewriteBlock . under rewriter
   field = traverseLocated $ \written ->
     (\value -> written{fieldInitValue = value}) <$> traverse expression (fieldInitValue written)
   arm written =
-    (\guard body -> written{armGuard = guard, armBody = body})
-      <$> traverse expression (armGuard written) <*> expression (armBody written)
+    (\pattern' guard body -> written{armPattern = pattern', armGuard = guard, armBody = body})
+      <$> matched (armPattern written)
+      <*> traverse (onExpression covered) (armGuard written)
+      <*> onExpression covered (armBody written)
+   where
+    covered = under rewriter (patternNames (armPattern written))
 
 traverseLocated :: Functor f => (a -> f b) -> Located a -> f (Located b)
 traverseLocated step (Located at value) = Located at <$> step value

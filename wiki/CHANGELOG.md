@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A shape-bounded function is imported (#1452)
+
+- `import Shapes {nameOf}`, where `Shapes` exports `fn nameOf[T extends { name: Str }]`, was `E2013`, not exported. An importer now calls it by any form of import, and its body reads the names of the module that declares it, whatever the importer declares. See [[Expand Template]], [[Template Hygiene]] and [[Expand Names]].
+- An exported shape-bounded function that reads a private name of its module, or uses a macro, is `E1071` at its declaration.
+- Fixed: `let nameOf = nameOf[User](user)` did not find the function, because a binding hid the name in the whole block. What a binding covers is stated once, in [[Syntax Rewrite]].
+- Fixed: calling a shape-bounded function with a `where` clause was `E2011`, an unresolved type name.
+- Fixed: an exported template or type that names a trait of its own module lost it in an importer. refs #1452
+
 ## Unreleased — A shape-bounded body is checked where it is written (#1452)
 
 - The body of `fn f[T extends { name: Str }]` is checked against its bound, whether or not a program calls it. A mistake in a function nothing called was not reported, and a body could read a field that only the caller's type had. See [[Expand Template]].

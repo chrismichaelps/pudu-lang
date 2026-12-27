@@ -49,10 +49,23 @@ collectRefinements :: Module -> Set Text
 A use of `fn f[T extends ...]` names its type argument, `f[User]`, and becomes a copy of the function for that type. The use is found in every position through [[Syntax Rewrite]], and brackets after the name are read as a type argument where the parser took them for an index.
 
 - A copy is named before its body is expanded, so a recursive call finds it.
-- A name a parameter, a statement or a pattern binds hides the function. A copy's body sees the module's functions, whatever the caller binds.
+- A name a parameter, a statement or a pattern binds hides the function in what that binding covers. A copy's body sees the module's functions, whatever the caller binds.
 - A use without its type argument is `E1072`, whose help shows what to write.
 - `checkAtBound` makes a copy of each function for its own bounds, so the body is checked where it is written, used or not. It runs once, after every declaration of the pass is resolved.
 - No such copy is made when a parameter has no `extends` bound, has a trait bound beside it, or has a bound with something left to match (`_`, `infer`), or when the function has a `where` clause. No single type stands for those parameters, so the body is checked for the types it is used with.
+
+### Across modules
+
+`collectShapeFunctions` gives the functions a module exports as written, and the import pass receives them by the name each import gives, `nameOf` or `Shapes.nameOf`. [[Template Hygiene]] has already made what they read resolve in their own module, so the copy an importer makes means what it meant there.
+
+- `checkExportedShapeFunction` reports `E1071` where an exported function reads a private name of its module or uses a macro, which is expanded only where it is declared. The report is at the declaration, not in each importer.
+- `shapeAmbient` holds the names left to the language, such as `print`. A module that declares one of them gets `E1072` at the call, because the copy would read the module's own.
+- The copy has no type parameters, so it has no `where` clause either. Its body is checked for the types themselves.
+
+Grill Log, #1452:
+
+- **Q:** Why copy the function into the importer rather than compile it once in its own module? **A:** The type it is used for is the importer's, and a module cannot depend on the modules that import it.
+- **Q:** Why must a private name it reads be exported? **A:** The copy is compiled among the importer's names and reads its module as any importer does. An exported template has the same rule.
 
 ## Import-layer deferral
 

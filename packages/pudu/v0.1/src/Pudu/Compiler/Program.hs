@@ -58,7 +58,7 @@ import Pudu.Compiler.Program.Kept
   , keptGraph
   , keptResult
   )
-import Pudu.Compiler.Program.Templates (expandImportedTemplates)
+import Pudu.Compiler.Program.Templates (Supplied (..), expandImportedTemplates)
 import Pudu.Compiler.Constants (foldingInputs)
 import Pudu.Compiler.Reach (Unit (..), observedKeys)
 import Pudu.Compiler.Library
@@ -73,7 +73,9 @@ import Pudu.Compiler.Library
 import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
 import Pudu.Frontend.Expand.Hygiene
-  ( declarationScope
+  ( DeclarationScope
+  , declarationScope
+  , hygienicFunction
   , hygienicTemplate
   , hygienicTypeDecl
   )
@@ -94,7 +96,8 @@ import Pudu.Diagnostic
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree (Declaration (..), Import (..), Module (..), TypeDeclarationValue (..))
-import Pudu.Semantic.Interface (exportIndex)
+import Pudu.Semantic.Interface (exportIndex, moduleExportKeys, moduleExports)
+import Pudu.Semantic.Symbol (Namespace (..))
 import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource, sourceName)
 import Pudu.Type.Interface (interfaceSkeleton)
 import Pudu.Type.Interface.Graph (emptyInterfaceGraph, prepareInterfaces)
@@ -357,26 +360,26 @@ finish rebinds kept products cache settings rootName Discovery{discoveredFronten
   let reused = kept >>= keptGraph rootName settings discoveredSources
       declared = Map.mapMaybe frontendModule discoveredFrontends
       ownTypes = Map.map collectExportedTypes declared
-      scopes =
-        Map.mapWithKey
-          (\name modVal ->
-            declarationScope
-              (Map.keysSet (Map.findWithDefault Map.empty name ownTypes) <> foldMap (Map.keysSet . frontendTemplates) (Map.lookup name discoveredFrontends))
-              modVal)
-          declared
-      exportedTemplates =
-        Map.mapWithKey
-          (\name frontend -> maybe id (Map.map . hygienicTemplate) (Map.lookup name scopes) (frontendTemplates frontend))
-          discoveredFrontends
-      exportedTypes =
-        Map.mapWithKey
-          (\name _ -> maybe id (Map.map . hygienicTypeDecl) (Map.lookup name scopes) (Map.findWithDefault Map.empty name ownTypes))
-          discoveredFrontends
-      exportedRefinements =
-        Map.mapWithKey
-          (\name frontend -> Set.filter (`Map.member` Map.findWithDefault Map.empty name ownTypes) (frontendRefinements frontend))
-          discoveredFrontends
-      expandImported = expandImportedTemplates exportedTemplates exportedTypes exportedRefinements
+      scopes = Map.mapWithKey scopeOf declared
+      scopeOf name modVal =
+        let exported space = Set.fromList [key | (held, key) <- moduleExportKeys (moduleExports modVal), held == space]
+            given :: (FrontendResult -> Map Text.Text a) -> Set.Set Text.Text
+            given select = foldMap (Map.keysSet . select) (Map.lookup name discoveredFrontends)
+         in declarationScope
+              (exported TypeSpace <> given frontendTemplates)
+              (exported ValueSpace <> given frontendShapeFunctions)
+              modVal
+      supplied name frontend =
+        let types = Map.findWithDefault Map.empty name ownTypes
+            scoped :: (DeclarationScope -> a -> a) -> Map Text.Text a -> Map Text.Text a
+            scoped hygienic = maybe id (Map.map . hygienic) (Map.lookup name scopes)
+         in Supplied
+              { suppliedTemplates = scoped hygienicTemplate (frontendTemplates frontend)
+              , suppliedTypes = scoped hygienicTypeDecl types
+              , suppliedFunctions = scoped hygienicFunction (frontendShapeFunctions frontend)
+              , suppliedRefinements = Set.filter (`Map.member` types) (frontendRefinements frontend)
+              }
+      expandImported = expandImportedTemplates (Map.mapWithKey supplied discoveredFrontends)
       expandedFrontends = case reused of
         Just whole -> Map.union (keptExpanded whole)
           (expandImported (Map.restrictKeys discoveredFrontends (Set.singleton rootName)))

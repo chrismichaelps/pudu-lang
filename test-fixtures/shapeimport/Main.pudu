@@ -1,0 +1,24 @@
+module Main
+
+import Lib as L
+import Lib {nameOf}
+
+type User = { name: Str, age: Int }
+
+type Car = { held: L.Color }
+
+impl L.Tag for User {
+  fn tag(self: &User) -> Str { "user" }
+}
+
+fn shout(x: Int) -> Int { x }
+
+const LIMIT: Str = "local"
+
+fn main() -> Str {
+  let user = User{name: "Ana", age: 9}
+  let car = Car{held: L.colour[User](user)}
+  let _ = shout(1)
+  let _ = LIMIT
+  "{nameOf[User](user)} {L.rebound[User](user)} {L.shade[Car](car)} {L.down[User](user)} {L.tagged[User](user)}"
+}

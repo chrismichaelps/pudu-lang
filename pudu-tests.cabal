@@ -206,6 +206,7 @@ test-suite pudu-test
     Pudu.Frontend.MutFieldPatternSpec
     Pudu.Frontend.TemplatePatternSpec
     Pudu.Frontend.ShapeBoundSpec
+    Pudu.Frontend.ShapeImportSpec
     Pudu.Frontend.TemplateScopeSpec
     Pudu.Frontend.TemplateSpec
     Pudu.Frontend.LexerSpec

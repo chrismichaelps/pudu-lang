@@ -21,13 +21,14 @@ import Pudu.Frontend.Parser (ParseResult (..), parseModule)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..), Template)
+import Pudu.Frontend.Syntax.Tree
+  (Declaration (..), Function, Module (..), Template, Visibility (Exported), functionVisibility)
 import Pudu.Frontend.Token (Token)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Eval.Program (foldModuleWith)
 import Pudu.Frontend.Expand (expandModule)
-import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, expandTemplates)
+import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, collectShapeFunctions, expandTemplates)
 import Pudu.Semantic
   ( ExportIndex
   , Resolution
@@ -58,6 +59,9 @@ data FrontendResult = FrontendResult
   , frontendAuthoredTemplates :: ![Located Declaration]
   -- ^ The template declarations as written. Expansion removes them from the
   -- module, and documentation describes them from here.
+  , frontendShapeFunctions :: !(Map Text Function)
+  -- ^ The exported functions whose type parameter is bounded by a shape, as
+  -- written: importers make their own copies of them.
   }
   deriving stock (Eq, Show)
 
@@ -284,6 +288,10 @@ runFrontend source =
         if hasErrors frontDiagnostics
           then Set.empty
           else maybe Set.empty collectRefinements parseModuleValue
+      shapeFunctions =
+        if hasErrors frontDiagnostics
+          then Map.empty
+          else maybe Map.empty (Map.filter ((== Exported) . functionVisibility) . collectShapeFunctions . moduleDeclarations) parseModuleValue
       authoredTemplates =
         [ declaration
         | Just parsed <- [parseModuleValue]
@@ -306,4 +314,5 @@ runFrontend source =
         , frontendTemplates = exportedTemplates
         , frontendRefinements = refinements
         , frontendAuthoredTemplates = authoredTemplates
+        , frontendShapeFunctions = shapeFunctions
         }

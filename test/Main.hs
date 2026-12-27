@@ -116,6 +116,7 @@ import Pudu.Frontend.StdTypesGapsSpec (stdTypesGapsProperties)
 import Pudu.Frontend.MutFieldPatternSpec (mutFieldPatternProperties)
 import Pudu.Frontend.TemplatePatternSpec (templatePatternProperties)
 import Pudu.Frontend.ShapeBoundSpec (shapeBoundProperties)
+import Pudu.Frontend.ShapeImportSpec (shapeImportProperties)
 import Pudu.Frontend.TemplateScopeSpec (templateScopeProperties)
 import Pudu.Frontend.TemplateSpec (templateProperties)
 import Pudu.Frontend.LexerSpec (lexerProperties)
@@ -220,7 +221,7 @@ runTests = do
   numberSymbolOutcomes <- traverse (uncurry check) numberSymbolProperties
   quotedOutcomes <- traverse (uncurry check) quotedProperties
   expandOutcomes <- traverse (uncurry check) expandProperties
-  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templatePatternProperties <> templateScopeProperties <> shapeBoundProperties <> deepTemplateProperties
+  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templatePatternProperties <> templateScopeProperties <> shapeBoundProperties <> shapeImportProperties <> deepTemplateProperties
       <> stdTypesGapsProperties
       <> mutFieldPatternProperties)
   lexerOutcomes <- traverse (uncurry check) lexerProperties

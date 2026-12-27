@@ -84,7 +84,7 @@ compileProgramSourceKeeping :: Maybe Text -> Maybe KeptProgram -> Map FilePath T
 - Dependency order is deterministic and published as `programOrder` for tooling/test evidence. `Data.Graph.stronglyConnComp` classifies cycles and orders SCCs; modules inside an SCC are ordered by canonical module name.
 - Cycles are allowed for declaration signatures. Interface skeletons for an SCC are available before bodies in that SCC are checked; no module-scope runtime initialization is introduced.
 - The graph compiles through [[Semantic Interface]] and [[Type Interface]]. It never concatenates ASTs or pretends dependency declarations belong to the root module.
-- Imported templates, types and refinements are expanded by [[Compiler Program Templates]].
+- Imported templates, types, refinements and shape-bounded functions are expanded by [[Compiler Program Templates]].
 - Diagnostics retain their original source identities and are stable-sorted once across the program.
 - `compileProgramCached` reuses stored products from the [[Compiler Cache]]: a module whose text
   was parsed before is not lexed or parsed, and one checked before in a program whose observed modules present the
@@ -215,8 +215,8 @@ The lifecycle settings are read once per program by `lifecycleSettingsFor` from 
 
 ## Template hygiene wiring (#1153)
 
-- `finish` makes each exported template and type hygienic for its declaring module before any importer receives it, using [[Template Hygiene]].
-- Import-time expansion of exported templates, types and refinements, including the hidden dependency imports that keep an importer's aliases from changing what an export resolves to, is described in [[Compiler Program Templates]].
+- `finish` makes each exported template, type and shape-bounded function hygienic for its declaring module before any importer receives it, using [[Template Hygiene]].
+- Import-time expansion of exported templates, types, refinements and shape-bounded functions, including the hidden dependency imports that keep an importer's aliases from changing what an export resolves to, is described in [[Compiler Program Templates]].
 
 Resolved Grill Log: rewrite at export rather than resolving template bodies in the declaring module's scope at expansion time. A rewritten name carries its meaning with it, and the import pass only adds the hidden imports. _Rejected:_ requiring every Std.Types caller to import std modules under fixed aliases.
 
