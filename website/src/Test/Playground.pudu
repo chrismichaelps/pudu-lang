@@ -113,7 +113,7 @@ fn serving(playground: &Playground.Playground, runs: &Admission.Gate) -> Playgro
     reader: Admission.peerReader,
     mediator: mediator,
     kinds: kinds,
-    missing: fn(path: Str) -> Http.Response { Http.Response{status: Http.status(404), headers: [], body: "missing " + path, binaryBody: None} }
+    missing: fn(path: Str) -> Http.Response { Http.Response{status: Http.status(404), headers: [], body: "missing " + path, stream: None, binaryBody: None} }
   }
 }
 
@@ -318,10 +318,10 @@ export fn main() -> Int {
   let problemsOnly = answeredWith(&Language.answerIn(published, &Play.Question{method: "diagnostics", line: 0, character: 0, trigger: ""}))
 
   // What a runner's answer means to the site.
-  let busy = Remote.read(&Http.Response{status: Http.status(503), headers: [], body: "", binaryBody: None})
-  let tooMany = Remote.read(&Http.Response{status: Http.status(429), headers: [("retry-after", "7")], body: "", binaryBody: None})
-  let garbage = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: "<html>", binaryBody: None})
-  let relayed = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: Wire.encode(&finished), binaryBody: None})
+  let busy = Remote.read(&Http.Response{status: Http.status(503), headers: [], body: "", stream: None, binaryBody: None})
+  let tooMany = Remote.read(&Http.Response{status: Http.status(429), headers: [("retry-after", "7")], body: "", stream: None, binaryBody: None})
+  let garbage = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: "<html>", stream: None, binaryBody: None})
+  let relayed = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: Wire.encode(&finished), stream: None, binaryBody: None})
   let unreachable = Remote.run(&Remote.Endpoint{url: "http://127.0.0.1:9/run", token: "t"}, &submission, &small, "reader")
 
   // The runner service.

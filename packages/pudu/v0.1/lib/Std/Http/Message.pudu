@@ -93,7 +93,7 @@ export fn parseResponse(source: Str) -> Result[Http.Response, MessageError] {
   if lines.length() == 0 { Err(NoStatusLine) } else {
     let status = parseStatusLine(lines[0])?
     let headers = parseHeaders(&lines)?
-    Ok(Http.Response{binaryBody: None, status: status, headers: headers, body: split[1]})
+    Ok(Http.Response{stream: None, binaryBody: None, status: status, headers: headers, body: split[1]})
   }
 }
 
@@ -112,6 +112,7 @@ export fn renderRequestBytes(value: &Http.Request) -> Bytes {
 /// A response written as the protocol writes it.
 export fn renderResponse(value: &Http.Response) -> Str {
   if let Some(_) = value.binaryBody { panic("binary responses require renderResponseBytes") }
+  if let Some(_) = value.stream { panic("a response written while it is sent has no text form") }
   var out = Http.renderStatusLine(&value.status) + "\r\n"
   for pair in value.headers { out = out + pair[0] + ": " + pair[1] + "\r\n" }
   out + "\r\n" + value.body
@@ -120,7 +121,7 @@ export fn renderResponse(value: &Http.Response) -> Str {
 /// A response built from a status and a body, with the headers that describe it.
 export fn respond(code: Int, mediaType: Str, body: Str) -> Http.Response {
   Http.Response {
-    binaryBody: None, status: Http.status(code),
+    stream: None, binaryBody: None, status: Http.status(code),
     headers: [("content-type", mediaType), ("content-length", show(body.toBytes().length()))],
     body: body
   }
@@ -128,13 +129,13 @@ export fn respond(code: Int, mediaType: Str, body: Str) -> Http.Response {
 
 /// A response with no body, for the statuses that carry none.
 export fn respondEmpty(code: Int) -> Http.Response {
-  Http.Response{binaryBody: None, status: Http.status(code), headers: [], body: ""}
+  Http.Response{stream: None, binaryBody: None, status: Http.status(code), headers: [], body: ""}
 }
 
 /// A redirect to a target, with the status a caller chooses.
 export fn redirect(code: Int, target: Str) -> Http.Response {
   Http.Response {
-    binaryBody: None, status: Http.status(code),
+    stream: None, binaryBody: None, status: Http.status(code),
     headers: [("location", target)],
     body: ""
   }
@@ -425,7 +426,7 @@ export fn renderResponseBytes(value: &Http.Response) -> Bytes {
 export fn respondBytes(code: Int, mediaType: Str, payload: &Bytes) -> Http.Response {
   Http.Response{status: Http.status(code),
     headers: [("content-type", mediaType), ("content-length", show(payload.length()))],
-    body: "", binaryBody: Some(*payload) }
+    body: "", stream: None, binaryBody: Some(*payload) }
 }
 
 /// Remove chunk framing in octets, refusing truncated or malformed data.

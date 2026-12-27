@@ -9,7 +9,7 @@ fn answer(code: Int, reason: Str) -> Http.Response {
     status: Http.Status{code: code, reason: reason},
     headers: [],
     body: "",
-    binaryBody: None
+    stream: None, binaryBody: None
   }
 }
 

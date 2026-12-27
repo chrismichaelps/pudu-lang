@@ -208,7 +208,7 @@ fn cached(response: Http.Response, mediaType: Str) -> Http.Response {
     status: response.status,
     headers: [("content-type", mediaType), ("cache-control", "public, max-age=3600")],
     body: response.body,
-    binaryBody: response.binaryBody
+    stream: response.stream, binaryBody: response.binaryBody
   }
 }
 
@@ -217,6 +217,6 @@ fn noIndex(response: Http.Response) -> Http.Response {
     status: response.status,
     headers: response.headers.push(("X-Robots-Tag", "noindex")),
     body: response.body,
-    binaryBody: response.binaryBody
+    stream: response.stream, binaryBody: response.binaryBody
   }
 }

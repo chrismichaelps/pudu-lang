@@ -190,6 +190,6 @@ fn noIndex(response: Http.Response) -> Http.Response {
     status: response.status,
     headers: response.headers.push(("X-Robots-Tag", "noindex")),
     body: response.body,
-    binaryBody: response.binaryBody
+    stream: response.stream, binaryBody: response.binaryBody
   }
 }

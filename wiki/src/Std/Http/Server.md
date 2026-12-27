@@ -30,6 +30,13 @@ Repeating 100000 requests reached 138149888 bytes; the repository probe with exa
 assertions reached 138264576. These are local retention measurements, without
 transport or concurrent production traffic; they establish neither capacity nor a global memory bound.
 
+## Delivery moved to Deliver
+
+Writing an answer, including its framing and a body written while it is sent, is
+[[Std Http Server Deliver]]. This module hands it the answer, the request's terms and the connection.
+Answers written while sent are made by [[Std Http Server Flow]], and WebSocket conversations by
+[[Std Http Server Talk]].
+
 ## Failed handler log line (#1336)
 
 A handler that fails is still answered 500. The line written to the error stream beside its request

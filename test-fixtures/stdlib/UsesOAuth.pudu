@@ -19,7 +19,7 @@ fn attempt() -> OAuth.Attempt {
 }
 
 fn answer(code: Int, body: Str) -> Http.Response {
-  Http.Response{status: Http.Status{code: code, reason: ""}, headers: [], body: body, binaryBody: None}
+  Http.Response{status: Http.Status{code: code, reason: ""}, headers: [], body: body, stream: None, binaryBody: None}
 }
 
 fn granted(expiresAt: Int) -> OAuth.Tokens {

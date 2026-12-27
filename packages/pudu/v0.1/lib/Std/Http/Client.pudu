@@ -560,7 +560,7 @@ fn plainFailure(problem: Net.NetError, millis: Int) -> Result[Http.Response, Cli
 }
 
 fn emptyResponse() -> Http.Response {
-  Http.Response{binaryBody: None, status: Http.Status{code: 0, reason: ""}, headers: [], body: ""}
+  Http.Response{stream: None, binaryBody: None, status: Http.Status{code: 0, reason: ""}, headers: [], body: ""}
 }
 
 fn emptyUrl() -> Url.Url {

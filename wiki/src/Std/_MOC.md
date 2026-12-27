@@ -177,6 +177,9 @@ tags: [moc, module, stdlib]
 - [[Std Http Server Guard]] — the steps that make a service safe before anyone asks.
 - [[Std Http Server Socket]] — a connection that stays open, and who may open one.
 - [[Std Http Server Route]] — which handler answers a request, and what it is given.
+- [[Std Http Server Deliver]] — how an answer reaches a connection, and how its body is framed.
+- [[Std Http Server Flow]] — bodies written while they are sent: a producer, server-sent events, and a file.
+- [[Std Http Server Talk]] — a WebSocket conversation a route answers with.
 - [[Std Http Server Reply]] — the answers a handler gives.
 - [[Std Http]] — pure HTTP protocol values and transformations.
 - [[Std Http Message]] — HTTP message parsing, rendering, length validation, and chunk decoding.

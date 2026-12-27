@@ -1,0 +1,291 @@
+module UsesServerFlow
+
+import Std.Bytes as ByteSeq
+import Std.Concurrent as Concurrent
+import Std.Env as Env
+import Std.Fs as Fs
+import Std.Http as Http
+import Std.Http.Server.Flow as Flow
+import Std.Http.Server.Guard as Guard
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Http.Server.Talk as Talk
+import Std.Http.WebSocket as WebSocket
+import Std.Io as Io
+import Std.Net as Net
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+const ORIGIN: Str = "https://app.example"
+
+const KEY: Str = "dGhlIHNhbXBsZSBub25jZQ=="
+
+/// The size of the file sent: larger than one read of it.
+const FILE_BYTES: Int = 200000
+
+type Stand = { port: Int, slow: Sync.AtomicBool }
+
+fn routesOf(folder: Str, slow: Sync.AtomicBool) -> Route.Router {
+  Route.routing(
+      &[
+      Route.get("/plain", fn(request: Route.Request) -> Http.Response { Reply.text(200, "plain") }),
+      Route.get("/lines", fn(request: Route.Request) -> Http.Response {
+          Flow.body(200, "text/plain", fn(sink: Http.Sink) -> Result[(), Str] {
+              Flow.written(&sink, "one\n".toBytes())?
+              Flow.written(&sink, ByteSeq.empty())?
+              Flow.written(&sink, "two\n".toBytes())
+            })
+        }),
+      Route.get("/early", fn(request: Route.Request) -> Http.Response {
+          Flow.body(200, "text/plain", fn(sink: Http.Sink) -> Result[(), Str] {
+              Flow.written(&sink, "first".toBytes())?
+              while !Result.unwrapOr(Sync.atomicBoolLoad(&slow), true) { let _slept = Concurrent.sleep(5) }
+              Flow.written(&sink, "second".toBytes())
+            })
+        }),
+      Route.get("/cut", fn(request: Route.Request) -> Http.Response {
+          Flow.body(200, "text/plain", fn(sink: Http.Sink) -> Result[(), Str] {
+              Flow.written(&sink, "half".toBytes())?
+              Err("the source ended")
+            })
+        }),
+      Route.get("/broken", fn(request: Route.Request) -> Http.Response {
+          Flow.body(200, "text/plain", fn(sink: Http.Sink) -> Result[(), Str] { panic("the producer failed") })
+        }),
+      Route.get("/counted/:size", fn(request: Route.Request) -> Http.Response {
+          let answer = Flow.body(200, "text/plain", fn(sink: Http.Sink) -> Result[(), Str] { Flow.written(&sink, "12345".toBytes()) })
+          Http.Response{..answer, headers: answer.headers.push(("Content-Length", Option.unwrapOr(Route.param(&request, "size"), "")))}
+        }),
+      Route.get("/events", fn(request: Route.Request) -> Http.Response {
+          Flow.events(fn(out: Flow.Events) -> Result[(), Str] {
+              out.say("a\nb")?
+              out.pause(20)?
+              out.say("c")
+            })
+        }),
+      Route.get("/endless", fn(request: Route.Request) -> Http.Response {
+          Flow.events(fn(out: Flow.Events) -> Result[(), Str] {
+              out.say("on")?
+              loop { out.pause(1000)? }
+            })
+        }),
+      Route.get("/file", fn(request: Route.Request) -> Http.Response { Flow.file(folder + "/data.bin") }),
+      Route.get("/nofile", fn(request: Route.Request) -> Http.Response { Flow.file(folder + "/none.bin") }),
+      Route.get("/folder", fn(request: Route.Request) -> Http.Response { Flow.file(folder) }),
+      Route.get("/talk", fn(request: Route.Request) -> Http.Response {
+          Talk.over(&request, &[ORIGIN], fn(talk: Talk.Talk) -> () {
+              while let Some(message) = talk.receive() {
+                let _said = match message {
+                  case Talk.Text(content) => talk.say("heard " + content)
+                  case Talk.Binary(content) => talk.send(content)
+                }
+              }
+            })
+        })
+    ]
+  )
+}
+
+fn opened(stand: &Stand) -> Net.Connection {
+  match Net.connectWithin("127.0.0.1", stand.port, 5000) {
+    case Ok(connection) => connection
+    case Err(problem) => panic("no connection: " + show(problem))
+  }
+}
+
+fn asking(connection: &Net.Connection, method: Str, path: Str, version: Str, extra: Str) -> () {
+  let _sent = Net.sendTextWithin(connection, "{method} {path} HTTP/{version}\r\nHost: a\r\n{extra}\r\n", 5000)
+}
+
+/// What arrives until `enough` holds of it, or the connection ends.
+fn hearing(connection: &Net.Connection, enough: fn(Bytes) -> Bool) -> Bytes {
+  var held = ByteSeq.empty()
+  while !enough(held) {
+    match Net.receiveWithin(connection, 65536, 5000) {
+      case Ok(Some(found)) => { held = held.concat(found) }
+      case _ => { return held }
+    }
+  }
+  held
+}
+
+fn textOf(found: &Bytes) -> Str { Option.unwrapOr(found.toText(), "") }
+
+/// The whole of an answer that closes its connection.
+fn whole(stand: &Stand, path: Str, version: Str) -> Str {
+  let connection = opened(stand)
+  asking(&connection, "GET", path, version, "Connection: close\r\n")
+  let found = hearing(&connection, fn(_held: Bytes) -> Bool { false })
+  let _closed = Net.close(&connection)
+  textOf(&found)
+}
+
+fn framed(opcode: WebSocket.Opcode, fin: Bool, payload: Bytes) -> Bytes {
+  let frame = WebSocket.Frame{fin: fin, opcode: opcode, masked: true, maskKey: bytesOf([1u8, 2u8, 3u8, 4u8]), payload: payload}
+  Result.unwrapOr(WebSocket.encodeFrame(&frame), ByteSeq.empty())
+}
+
+fn upgrade(origin: Str) -> Str {
+  "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {KEY}\r\n{origin}"
+}
+
+/// The next frame the server sends, after what `held` already carries.
+fn nextOf(connection: &Net.Connection, held: Bytes) -> Option[(WebSocket.Frame, Bytes)] {
+  var arrived = held
+  loop {
+    if let Ok((frame, used)) = WebSocket.decodeFrame(&arrived, false, 1048576) { return Some((frame, arrived.drop(used))) }
+    match Net.receiveWithin(connection, 65536, 5000) {
+      case Ok(Some(found)) => { arrived = arrived.concat(found) }
+      case _ => { return None }
+    }
+  }
+}
+
+/// How many statements about one conversation hold.
+fn conversing(stand: &Stand) -> Int {
+  var held = 0
+  let connection = opened(stand)
+  // The first message arrives with the handshake, before its answer.
+  asking(&connection, "GET", "/talk", "1.1", upgrade("Origin: {ORIGIN}\r\n"))
+  let _first = Net.sendWithin(&connection, &framed(WebSocket.Text, true, "hello".toBytes()), 5000)
+  let answer = hearing(&connection, fn(found: Bytes) -> Bool { textOf(&found.take(400)).contains("\r\n\r\n") || found.length() > 160 })
+  let ending = ByteSeq.indexOf(&answer, &"\r\n\r\n".toBytes()) + 4
+  let head = textOf(&answer.take(ending))
+  if head.startsWith("HTTP/1.1 101 ") && head.contains("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") { held = held + 1 }
+  if head.contains("Connection: Upgrade\r\n") && !head.contains("Content-Length") { held = held + 1 }
+  let Some((spoken, rest)) = nextOf(&connection, answer.drop(ending)) else { return held }
+  if textOf(&spoken.payload) == "heard hello" { held = held + 1 }
+
+  // Fragments are joined, with a ping answered between them.
+  let pieces = ByteSeq.join(
+      &[
+      framed(WebSocket.Text, false, "ab".toBytes()),
+      framed(WebSocket.Ping, true, "p".toBytes()),
+      framed(WebSocket.Continuation, true, "cd".toBytes())
+    ]
+  )
+  let _pieces = Net.sendWithin(&connection, &pieces, 5000)
+  let Some((pong, afterPong)) = nextOf(&connection, rest) else { return held }
+  if pong.opcode == WebSocket.Pong && textOf(&pong.payload) == "p" { held = held + 1 }
+  let Some((joined, afterJoined)) = nextOf(&connection, afterPong) else { return held }
+  if textOf(&joined.payload) == "heard abcd" { held = held + 1 }
+
+  // Bytes larger than one read come back whole.
+  let large = ByteSeq.repeat(&bytesOf([7u8, 0u8, 255u8]), 50000)
+  let _large = Net.sendWithin(&connection, &framed(WebSocket.Binary, true, large), 5000)
+  let Some((echoed, afterEchoed)) = nextOf(&connection, afterJoined) else { return held }
+  if echoed.opcode == WebSocket.Binary && echoed.payload == large { held = held + 1 }
+
+  // A silence longer than one read leaves the conversation open.
+  let _silent = Concurrent.sleep(700)
+  let _again = Net.sendWithin(&connection, &framed(WebSocket.Text, true, "still".toBytes()), 5000)
+  let Some((answered, afterSilence)) = nextOf(&connection, afterEchoed) else { return held }
+  if textOf(&answered.payload) == "heard still" { held = held + 1 }
+
+  // A frame that is not masked ends the conversation as a protocol error.
+  let _bare = Net.sendWithin(&connection, &bytesOf([129u8, 1u8, 65u8]), 5000)
+  let Some((goodbye, _)) = nextOf(&connection, afterSilence) else { return held }
+  if goodbye.opcode == WebSocket.Close && goodbye.payload.take(2) == bytesOf([3u8, 234u8]) { held = held + 1 }
+  let _closed = Net.close(&connection)
+  held
+}
+
+fn checks(stand: &Stand) -> Int {
+  var held = 0
+
+  // Chunks, a connection kept for the next request, and none for an empty write.
+  let kept = opened(stand)
+  asking(&kept, "GET", "/lines", "1.1", "")
+  let lines = textOf(&hearing(&kept, fn(found: Bytes) -> Bool { textOf(&found).endsWith("0\r\n\r\n") }))
+  if lines.contains("Transfer-Encoding: chunked\r\n") && !lines.contains("Content-Length") { held = held + 1 }
+  if lines.endsWith("\r\n\r\n4\r\none\n\r\n4\r\ntwo\n\r\n0\r\n\r\n") { held = held + 1 }
+  if lines.contains("X-Request-Id") && lines.contains("X-Content-Type-Options") { held = held + 1 }
+  asking(&kept, "GET", "/plain", "1.1", "Connection: close\r\n")
+  if textOf(&hearing(&kept, fn(_held: Bytes) -> Bool { false })).endsWith("\r\n\r\nplain") { held = held + 1 }
+  let _kept = Net.close(&kept)
+
+  // The first bytes arrive while the producer is still waiting.
+  let early = opened(stand)
+  asking(&early, "GET", "/early", "1.1", "Connection: close\r\n")
+  let begun = textOf(&hearing(&early, fn(found: Bytes) -> Bool { textOf(&found).contains("first") }))
+  if begun.contains("first") && !begun.contains("second") { held = held + 1 }
+  let _go = Sync.atomicBoolStore(&stand.slow, true)
+  if textOf(&hearing(&early, fn(_held: Bytes) -> Bool { false })).contains("second") { held = held + 1 }
+  let _early = Net.close(&early)
+
+  // An older client reads until the connection closes.
+  let older = whole(stand, "/lines", "1.0")
+  if older.endsWith("\r\n\r\none\ntwo\n") && !older.contains("Transfer-Encoding") && older.contains("Connection: close") { held = held + 1 }
+
+  // The head alone.
+  let head = opened(stand)
+  asking(&head, "HEAD", "/lines", "1.1", "Connection: close\r\n")
+  if textOf(&hearing(&head, fn(_held: Bytes) -> Bool { false })).endsWith("\r\n\r\n") { held = held + 1 }
+  let _head = Net.close(&head)
+
+  // A body that is cut short never has its end.
+  let cut = whole(stand, "/cut", "1.1")
+  if cut.contains("4\r\nhalf\r\n") && !cut.contains("0\r\n\r\n") { held = held + 1 }
+  if !whole(stand, "/broken", "1.1").contains("0\r\n\r\n") { held = held + 1 }
+
+  // A stated length is kept to.
+  let counted = whole(stand, "/counted/5", "1.1")
+  if counted.endsWith("\r\n\r\n12345") && counted.contains("Content-Length: 5\r\n") && !counted.contains("chunked") { held = held + 1 }
+  if whole(stand, "/counted/3", "1.1").endsWith("\r\n\r\n") { held = held + 1 }
+  if whole(stand, "/counted/-1", "1.1").startsWith("HTTP/1.1 500 ") { held = held + 1 }
+
+  let events = whole(stand, "/events", "1.1")
+  if events.contains("text/event-stream") && events.contains("data: a\ndata: b\n\n") && events.contains("data: c\n\n") { held = held + 1 }
+
+  // A file larger than one read of it, whole.
+  let filed = opened(stand)
+  asking(&filed, "GET", "/file", "1.1", "Connection: close\r\n")
+  let sent = hearing(&filed, fn(_held: Bytes) -> Bool { false })
+  let start = ByteSeq.indexOf(&sent, &"\r\n\r\n".toBytes()) + 4
+  if sent.drop(start) == ByteSeq.repeat(&bytesOf([9u8]), FILE_BYTES) { held = held + 1 }
+  if textOf(&sent.take(start)).contains("Content-Length: {FILE_BYTES}\r\n") { held = held + 1 }
+  let _filed = Net.close(&filed)
+  if whole(stand, "/nofile", "1.1").startsWith("HTTP/1.1 404 ") { held = held + 1 }
+  if whole(stand, "/folder", "1.1").startsWith("HTTP/1.1 404 ") { held = held + 1 }
+
+  // A socket from another origin, and a request that is no upgrade.
+  let foreign = opened(stand)
+  asking(&foreign, "GET", "/talk", "1.1", upgrade("Origin: https://evil.example\r\n"))
+  if textOf(&hearing(&foreign, fn(found: Bytes) -> Bool { found.length() > 12 })).startsWith("HTTP/1.1 403 ") { held = held + 1 }
+  let _foreign = Net.close(&foreign)
+  if whole(stand, "/talk", "1.1").startsWith("HTTP/1.1 426 ") { held = held + 1 }
+
+  held + conversing(stand)
+}
+
+/// How many statements about bodies written while they are sent hold.
+export fn main() -> Int {
+  let Ok(folder) = Fs.temporaryDirectoryIn(Env.temporaryDirectory(), "pudu-fixture-flow-") else { return 0 }
+  let _file = Io.writeAllBytes(folder + "/data.bin", &ByteSeq.repeat(&bytesOf([9u8]), FILE_BYTES))
+  let slow = Sync.atomicBool(false)
+  let Ok(running) = Server.start("127.0.0.1", 0) else { return 0 }
+  var server = Server.server(&routesOf(folder, slow)).withDrainDeadline(5000)
+  for step in Guard.strict() { server = server.using(step) }
+  let ended: Sync.Cell[Bool] = Sync.cell(false)
+  let serving = Concurrent.start(fn() -> () { let _kept = Sync.set(&ended, Result.isOk(&Server.run(&server, &running, 0))) })
+  let stand = Stand{port: Server.portOf(&running), slow: slow}
+  var held = checks(&stand)
+
+  // Stopping ends an open list of events and an open conversation.
+  let listening = opened(&stand)
+  asking(&listening, "GET", "/endless", "1.1", "")
+  let _on = hearing(&listening, fn(found: Bytes) -> Bool { textOf(&found).contains("data: on") })
+  let talking = opened(&stand)
+  asking(&talking, "GET", "/talk", "1.1", upgrade(""))
+  let _open = hearing(&talking, fn(found: Bytes) -> Bool { textOf(&found).contains("\r\n\r\n") })
+  let _stopped = Server.stop(&running)
+  if let Some((goodbye, _)) = nextOf(&talking, ByteSeq.empty()) {
+    if goodbye.payload.take(2) == bytesOf([3u8, 233u8]) { held = held + 1 }
+  }
+  if let Ok(worker) = serving { let _joined = Concurrent.join(&worker) }
+  if Result.unwrapOr(Sync.get(&ended), false) { held = held + 1 }
+  let _removed = Fs.removeTree(folder)
+  held
+}

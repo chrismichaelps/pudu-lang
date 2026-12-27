@@ -131,7 +131,7 @@ export fn main() -> Int {
     status: Http.status(302),
     headers: [("location", "/elsewhere")],
     body: "",
-    binaryBody: None
+    stream: None, binaryBody: None
   }
   if Option.unwrapOr(Http.redirectTarget(&moved), "") == "/elsewhere" { held = held + 1 }
   // The body alone, which is what a `Content-Length` counts.
@@ -140,7 +140,7 @@ export fn main() -> Int {
     status: Http.status(200),
     headers: [],
     body: "abc",
-    binaryBody: None
+    stream: None, binaryBody: None
   }
   if Http.responseBytes(&carrying).length() == 3 { held = held + 1 }
 

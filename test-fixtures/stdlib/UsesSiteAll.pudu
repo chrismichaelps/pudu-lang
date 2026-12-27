@@ -7,7 +7,7 @@ import Std.Io as Io
 import Std.Site as Site
 
 fn page(code: Int, body: Str) -> Http.Response {
-  Http.Response{status: Http.status(code), headers: [], body: body, binaryBody: None}
+  Http.Response{status: Http.status(code), headers: [], body: body, stream: None, binaryBody: None}
 }
 
 fn render(path: Str) -> Http.Response {
@@ -16,7 +16,7 @@ fn render(path: Str) -> Http.Response {
   } else if path == "/404" {
     page(404, "<p>/404</p>")
   } else if path == "/logo.png" {
-    Http.Response{status: Http.status(200), headers: [], body: "", binaryBody: Some(bytesOf([137u8, 80u8, 78u8, 71u8]))}
+    Http.Response{status: Http.status(200), headers: [], body: "", stream: None, binaryBody: Some(bytesOf([137u8, 80u8, 78u8, 71u8]))}
   } else {
     page(200, "<p>" + path + "</p>")
   }

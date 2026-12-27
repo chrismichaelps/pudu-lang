@@ -7,6 +7,7 @@ import Std.Concurrent as Concurrent
 import Std.Http as Http
 import Std.Http.Message as Message
 import Std.Http.Safe as Safe
+import Std.Http.Server.Deliver as Deliver
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Reply {text}
 import Std.Http.Server.Route as Route
@@ -52,9 +53,6 @@ export type Running = {
 /// server hold everything it did send, and enough such clients are the whole
 /// of the attack.
 const HEAD_LIMIT: Int = 65536
-
-/// The status of an answer that changes the protocol of its connection.
-const SWITCHING_PROTOCOLS: Int = 101
 
 /// What ends a request's head.
 const HEAD_END: Bytes = bytesOf([13u8, 10u8, 13u8, 10u8])
@@ -204,7 +202,7 @@ fn readRequest(
 /// body ends without the connection closing to tell it.
 export fn serveConnection(target: &Server, connection: &Net.Connection) -> Bool {
   let peer = Result.unwrapOr(Net.peerOf(connection), "")
-  Option.isSome(&serveWith(target, connection, handlerOf(target), &ByteSeq.empty(), target.readMillis, peer))
+  Option.isSome(&serveWith(target, connection, handlerOf(target), &ByteSeq.empty(), target.readMillis, peer, fn() -> Bool { false }))
 }
 
 /// Serve one request, and answer what arrived after it while the connection may
@@ -216,11 +214,13 @@ fn serveWith(
   handle: Route.Handler,
   arrived: &Bytes,
   idleMillis: Int,
-  peer: Str
+  peer: Str,
+  stopping: fn() -> Bool
 ) -> Option[Bytes] {
   match readRequest(target, connection, arrived, idleMillis, peer) {
     case Err(refusal) => {
-      let _sent = Net.sendWithin(connection, &answerBytes(&refusal, false, Some("close")), target.writeMillis)
+      let terms = Deliver.Terms{headOnly: false, chunks: true, keeping: false, writeMillis: target.writeMillis, stopping: stopping}
+      let _sent = Deliver.deliver(connection, &refusal, &ByteSeq.empty(), &terms)
       None
     }
     case Ok(read) => {
@@ -229,61 +229,15 @@ fn serveWith(
       // again only when it holds middleware of its own that could fail.
       let answer = if target.middleware.length() == 0 { handle(request) } else { contained(handle, request) }
       let keeping = wantsKeepAlive(&request.message.headers, read.keeping) && wantsKeepAlive(&answer.headers, true)
-      let written = answerBytes(&answer, request.message.method == Http.Head, stated(keeping, read.keeping))
-      let sent = Net.sendWithin(connection, &written, target.writeMillis)
-      if keeping && Result.isOk(&sent) { Some(read.after) } else { None }
+      let terms = Deliver.Terms {
+        headOnly: request.message.method == Http.Head,
+        chunks: read.keeping,
+        keeping: keeping,
+        writeMillis: target.writeMillis,
+        stopping: stopping
+      }
+      if Deliver.deliver(connection, &answer, &read.after, &terms) { Some(read.after) } else { None }
     }
-  }
-}
-
-/// A response as the bytes sent, having first refused one that could not be
-/// written.
-///
-/// A line break in a header value would end the header and begin whatever
-/// followed it, which is a response this program did not write. A response
-/// carrying one is replaced rather than escaped: escaping guesses at an intent
-/// no legitimate value has.
-///
-/// The length is stated here rather than left to a handler, because a response
-/// without it leaves the client reading until the connection closes: the body
-/// arrives, but only after a wait that looks like the server being slow.
-///
-/// The connection is stated here too, once, whatever the handler wrote. An
-/// answer that switches protocols keeps its own words for it.
-fn answerBytes(answer: &Http.Response, headOnly: Bool, connection: Option[Str]) -> Bytes {
-  let code = answer.status.code
-  let reason = answer.status.reason
-  if reason.contains("\r") || reason.contains("\n") || code < 100 || code > 599 {
-    return answerBytes(&text(500, "invalid response status"), headOnly, connection)
-  }
-  var lines = [Http.renderStatusLine(&answer.status)]
-  for entry in answer.headers {
-    if let Err(_) = Safe.headerWritable(entry[0], entry[1]) {
-      return answerBytes(&text(500, "the response could not be written"), headOnly, connection)
-    }
-    let name = entry[0].toLower()
-    let settled = name == "connection" && code != SWITCHING_PROTOCOLS
-    if name != "content-length" && name != "transfer-encoding" && !settled { lines = lines.push(entry[0] + ": " + entry[1]) }
-  }
-  let bodiless = code < 200 || code == 204 || code == 304
-  let payload = if bodiless || code == 205 { ByteSeq.empty() } else { Http.responseBytes(answer) }
-  if !bodiless { lines = lines.push("Content-Length: " + show(payload.length())) }
-  if code != SWITCHING_PROTOCOLS {
-    if let Some(option) = connection { lines = lines.push("Connection: " + option) }
-  }
-  let head = (lines.join("\r\n") + "\r\n\r\n").toBytes()
-  if headOnly { head } else { head.concat(payload) }
-}
-
-/// What the answer says of the connection: nothing when it does what the
-/// request's version does by default, since a client assumes that.
-fn stated(keeping: Bool, byDefault: Bool) -> Option[Str] {
-  if !keeping {
-    Some("close")
-  } else if byDefault {
-    None
-  } else {
-    Some("keep-alive")
   }
 }
 
@@ -393,7 +347,7 @@ fn work(shared: &Shared) -> () {
     var arrived = if stopped(shared) { None } else { Some(ByteSeq.empty()) }
     var waits = shared.server.readMillis
     while let Some(held) = arrived {
-      arrived = serveWith(&shared.server, &connection, handle, &held, waits, peer)
+      arrived = serveWith(&shared.server, &connection, handle, &held, waits, peer, fn() -> Bool { stopped(shared) })
       if stopped(shared) { arrived = None }
       waits = idleShare(shared)
     }

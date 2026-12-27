@@ -1,0 +1,248 @@
+@since("0.1.6")
+module Std.Http.Server.Talk
+
+import Std.Bytes as ByteSeq
+import Std.Http as Http
+import Std.Http.Server.Flow as Flow
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.WebSocket as WebSocket
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// A WebSocket from a route: the handler answers with a conversation, and the
+/// server runs it once the handshake is sent.
+
+/// A whole message from the client.
+export type Message
+  = Text(Str)
+  | Binary(Bytes)
+
+/// One open conversation. It may be used from several threads: each message is
+/// sent whole.
+export type Talk = {
+  wire: Http.Wire,
+  sending: Sync.Mutex,
+  arrived: Sync.Cell[Bytes],
+  over: Sync.AtomicBool,
+  limit: Int
+}
+
+/// How long one read waits before asking whether the server is stopping.
+const WATCH_MILLIS: Int = 500
+
+/// How long a client may be silent before it is asked whether it is there, and
+/// how long before it is taken to have left.
+const PING_MILLIS: Int = 30000
+
+const SILENCE_MILLIS: Int = 60000
+
+/// Why this side ends a conversation.
+type EndingKind
+  = Finished
+  | Leaving
+  | Malformed
+  | TooLarge
+
+/// The code and the reason a close frame carries.
+type Ending = { code: Int, reason: Str }
+
+const ENDINGS: Map[EndingKind, Ending] = mapOf(
+  [
+    (Finished, Ending{code: 1000, reason: ""}),
+    (Leaving, Ending{code: 1001, reason: "the server is stopping"}),
+    (Malformed, Ending{code: 1002, reason: "the message is malformed"}),
+    (TooLarge, Ending{code: 1009, reason: "the message is too large"})
+  ]
+)
+
+fn finish(talk: &Talk, kind: EndingKind) -> () {
+  if let Some(ending) = ENDINGS.get(kind) { talk.end(ending.code, ending.reason) }
+}
+
+/// Answer an upgrade with a conversation.
+///
+/// A page of any site can open a WebSocket to any server, carrying the viewer's
+/// cookies, so the origin has to be one of those listed; a request that names
+/// none is not from a page and passes. A request that is no upgrade is answered
+/// 426, one from another origin 403.
+export fn over(request: &Route.Request, origins: &Array[Str], run: fn(Talk) -> ()) -> Http.Response {
+  let headers = request.message.headers
+  let stated = if Http.header(&headers, "origin") == None { headers.push(("Origin", NO_ORIGIN)) } else { headers }
+  match WebSocket.validateHandshake(&stated, &origins.push(NO_ORIGIN)) {
+    case Ok(accepted) => Http.Response {
+      status: Http.Status{code: 101, reason: "Switching Protocols"},
+      headers: [("Upgrade", "websocket"), ("Connection", "Upgrade"), ("Sec-WebSocket-Accept", accepted)],
+      body: "",
+      binaryBody: None,
+      stream: Some(Http.Carried(fn(wire: Http.Wire) -> () { held(wire, run) }))
+    }
+    case Err(WebSocket.UntrustedOrigin(_)) => Reply.text(403, "this origin may not open a socket")
+    case Err(WebSocket.InvalidHandshake(_)) => {
+      let answer = Reply.text(426, "this address answers a WebSocket")
+      Http.Response{..answer, headers: answer.headers.push(("Upgrade", "websocket")).push(("Sec-WebSocket-Version", "13"))}
+    }
+    case Err(_) => Reply.text(400, "the handshake is malformed")
+  }
+}
+
+/// Stands for the origin of a request that names none. No browser sends it.
+const NO_ORIGIN: Str = "(none)"
+
+fn held(wire: Http.Wire, run: fn(Talk) -> ()) -> () {
+  let talk = Talk {
+    wire: wire,
+    sending: Sync.mutex(),
+    arrived: Sync.cell(ByteSeq.empty()),
+    over: Sync.atomicBool(false),
+    limit: WebSocket.DEFAULT_MAX_PAYLOAD
+  }
+  run(talk)
+  finish(&talk, Finished)
+  let _cell = Sync.disposeCell(&talk.arrived)
+  let _flag = Sync.disposeAtomicBool(&talk.over)
+  let _lock = Sync.disposeMutex(&talk.sending)
+}
+
+/// What a conversation does.
+export trait Conversing {
+  /// The next message, or `None` once the conversation is over. Pings are
+  /// answered and fragments joined here, so one thread has to keep receiving.
+  fn receive(self: &Self) -> Option[Message]
+  /// Send text.
+  fn say(self: &Self, content: Str) -> Result[(), Str]
+  /// Send bytes.
+  fn send(self: &Self, content: Bytes) -> Result[(), Str]
+  /// End the conversation, with a code and a reason. Only the first call sends.
+  fn end(self: &Self, code: Int, reason: Str) -> ()
+}
+
+impl Conversing for Talk {
+  fn receive(self: &Self) -> Option[Message] {
+    var pieces: Array[WebSocket.Frame] = []
+    var size = 0
+    loop {
+      let frame = nextPiece(self)?
+      pieces = pieces.push(frame)
+      size = size + frame.payload.length()
+      if size > self.limit || pieces.length() > WebSocket.DEFAULT_MAX_FRAGMENTS { return ended(self, TooLarge) }
+      if frame.fin { return settled(self, &pieces) }
+    }
+  }
+
+  fn say(self: &Self, content: Str) -> Result[(), Str] { put(self, WebSocket.Text, &content.toBytes()) }
+
+  fn send(self: &Self, content: Bytes) -> Result[(), Str] { put(self, WebSocket.Binary, &content) }
+
+  fn end(self: &Self, code: Int, reason: Str) -> () {
+    if Result.unwrapOr(Sync.atomicBoolSwap(&self.over, true), true) { return () }
+    let high = Option.unwrapOr(convertInteger[UInt8](code / 256), 3u8)
+    let low = Option.unwrapOr(convertInteger[UInt8](code % 256), 232u8)
+    let _said = framed(self, WebSocket.Close, &bytesOf([high, low]).concat(reason.toBytes()))
+  }
+}
+
+/// The next frame that carries part of a message. A ping is answered on the
+/// way, and a close ends the conversation.
+fn nextPiece(talk: &Talk) -> Option[WebSocket.Frame] {
+  loop {
+    let frame = nextFrame(talk)?
+    match frame.opcode {
+      case WebSocket.Ping => { let _answered = put(talk, WebSocket.Pong, &frame.payload) }
+      case WebSocket.Pong => {}
+      case WebSocket.Close => { return ended(talk, Finished) }
+      case _ => { return Some(frame) }
+    }
+  }
+}
+
+/// End a conversation from inside a read, which then has nothing to answer.
+fn ended[T](talk: &Talk, kind: EndingKind) -> Option[T] {
+  finish(talk, kind)
+  None
+}
+
+/// The message of a finished list of fragments. One that makes none ends the
+/// conversation.
+fn settled(talk: &Talk, pieces: &Array[WebSocket.Frame]) -> Option[Message] {
+  let whole = joined(pieces, talk.limit)
+  if Option.isNone(&whole) { finish(talk, Malformed) }
+  whole
+}
+
+/// The message a list of fragments makes, or `None` when they make none.
+fn joined(pieces: &Array[WebSocket.Frame], limit: Int) -> Option[Message] {
+  match WebSocket.reassemble(pieces, limit, WebSocket.DEFAULT_MAX_FRAGMENTS) {
+    case Ok((WebSocket.Text, payload)) => Option.map(payload.toText(), fn(content: Str) -> Message { Text(content) })
+    case Ok((_, payload)) => Some(Binary(payload))
+    case Err(_) => None
+  }
+}
+
+fn isOver(talk: &Talk) -> Bool { Result.unwrapOr(Sync.atomicBoolLoad(&talk.over), true) }
+
+fn put(talk: &Talk, opcode: WebSocket.Opcode, payload: &Bytes) -> Result[(), Str] {
+  if isOver(talk) { return Err("the conversation is over") }
+  if (talk.wire.stopping)() {
+    finish(talk, Leaving)
+    return Err(Flow.explain(&Http.Stopping))
+  }
+  framed(talk, opcode, payload)
+}
+
+fn framed(talk: &Talk, opcode: WebSocket.Opcode, payload: &Bytes) -> Result[(), Str] {
+  let frame = WebSocket.Frame{fin: true, opcode: opcode, masked: false, maskKey: ByteSeq.empty(), payload: *payload}
+  let bytes = Result.mapErr(WebSocket.encodeFrame(&frame), fn(problem: WebSocket.WsError) -> Str { show(problem) })?
+  let write = talk.wire.write
+  let Ok(Ok(_)) = Sync.withLock(&talk.sending, fn() -> Result[(), Http.WriteError] { write(bytes) }) else {
+    let _marked = Sync.atomicBoolStore(&talk.over, true)
+    return Err("the client has left")
+  }
+  Ok(())
+}
+
+/// The next frame off the connection, or `None` once there is nothing to wait
+/// for.
+fn nextFrame(talk: &Talk) -> Option[WebSocket.Frame] {
+  var buffered = Result.unwrapOr(Sync.get(&talk.arrived), ByteSeq.empty())
+  while !isOver(talk) {
+    match WebSocket.decodeFrame(&buffered, true, talk.limit) {
+      case Ok((frame, used)) => {
+        let _kept = Sync.set(&talk.arrived, buffered.drop(used))
+        return Some(frame)
+      }
+      case Err(WebSocket.IncompleteFrame) => { buffered = buffered.concat(moreFrom(talk)?) }
+      case Err(WebSocket.FrameTooLarge(_)) => { return ended(talk, TooLarge) }
+      case Err(_) => { return ended(talk, Malformed) }
+    }
+  }
+  None
+}
+
+/// The next bytes of the client, however long it is quiet, up to the silence
+/// that means it has left.
+fn moreFrom(talk: &Talk) -> Option[Bytes] {
+  let began = clock()
+  var asked = false
+  loop {
+    if (talk.wire.stopping)() { return ended(talk, Leaving) }
+    match (talk.wire.read)(WATCH_MILLIS) {
+      case Http.Came(found) => { return Some(found) }
+      case Http.Ended => { return lost(talk) }
+      case Http.Quiet => {}
+    }
+    let silent = clock() - began
+    if silent >= SILENCE_MILLIS { return lost(talk) }
+    if silent >= PING_MILLIS && !asked {
+      asked = true
+      let _pinged = put(talk, WebSocket.Ping, &ByteSeq.empty())
+    }
+  }
+}
+
+/// A conversation whose client is not there to hear that it ended.
+fn lost[T](talk: &Talk) -> Option[T] {
+  let _marked = Sync.atomicBoolStore(&talk.over, true)
+  None
+}

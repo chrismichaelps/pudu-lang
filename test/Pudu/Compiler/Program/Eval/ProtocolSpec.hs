@@ -53,6 +53,7 @@ testProtocolEvaluation = do
   secured <- runEntry "test-fixtures/stdlib/UsesTls.pudu"
   lasting <- runEntry "test-fixtures/stdlib/UsesSocket.pudu"
   endpoints <- runEntry "test-fixtures/stdlib/UsesNet.pudu"
+  flow <- runEntry "test-fixtures/stdlib/UsesServerFlow.pudu"
   uploaded <- runEntry "test-fixtures/stdlib/UsesMultipart.pudu"
   posted <- runEntry "test-fixtures/stdlib/UsesMail.pudu"
   smtping <- runEntry "test-fixtures/stdlib/UsesSmtp.pudu"
@@ -164,6 +165,11 @@ testProtocolEvaluation = do
     , counterexample
         "a connection carries a message and the reply comes back"
         (endpoints === Just "27")
+    {-| Bodies written while they are sent, files, lists of events and
+        WebSocket conversations, read off the connection by a client of its
+        own, and both kinds of open answer ended by stopping the server. -}
+    , counterexample "a body written while it is sent arrives framed, and an open one ends with its server"
+        (flow === Just "30")
     {-| Routing, the chain of steps, and the method that carries its terms in
         its own body are checked by calling the handler directly; a request
         arriving and a reply going back are checked over a real socket. -}

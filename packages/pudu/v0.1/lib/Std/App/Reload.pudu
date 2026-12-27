@@ -91,7 +91,7 @@ export fn middleware(revision: Str) -> Result[Route.Middleware, Str] {
       let answer = next(request)
       let media = Option.unwrapOr(Http.header(&answer.headers, "content-type"), "").split(";")[0].trim().toLower()
       if request.message.method != Http.Get || answer.status.code != 200 || media != "text/html"
-        || Option.isSome(&answer.binaryBody) || Option.isSome(&Http.header(&answer.headers, "content-encoding"))
+        || Option.isSome(&answer.binaryBody) || Option.isSome(&answer.stream) || Option.isSome(&Http.header(&answer.headers, "content-encoding"))
         || Option.isSome(&Http.header(&answer.headers, "content-range")) { return answer }
       var headers: Array[(Str, Str)] = []
       for pair in answer.headers {

@@ -1,0 +1,146 @@
+@since("0.1.6")
+module Std.Http.Server.Flow
+
+import Std.Concurrent as Concurrent
+import Std.Http as Http
+import Std.Http.Server.Reply as Reply
+import Std.Http.Sse as Sse
+import Std.Io as Io
+import Std.Mime as Mime
+import Std.Path as Path
+import Std.Result as Result
+
+/// Answers whose body is written while it is sent.
+///
+/// A handler returns one like any other answer, so the steps around it see its
+/// status and its headers. The body starts once they have all returned.
+
+/// How long a quiet list of events waits before it writes a comment, which
+/// keeps proxies from closing it and finds a client that has left.
+const HEARTBEAT_MILLIS: Int = 15000
+
+/// The longest sleep before asking whether the server is stopping.
+const WATCH_MILLIS: Int = 250
+
+/// How much of a file is held at once.
+const FILE_CHUNK: Int = 65536
+
+/// The media type of a file whose name says nothing of it.
+const UNKNOWN_TYPE: Str = "application/octet-stream"
+
+/// An answer whose body a producer writes, sent in chunks.
+///
+/// With a `Content-Length` header the body has that length and is not sent in
+/// chunks. A producer that answers `Err`, or writes another length, leaves the
+/// body without its end and the connection closes.
+export fn body(code: Int, mediaType: Str, producer: Http.Producer) -> Http.Response {
+  Http.Response {
+    status: Http.status(code),
+    headers: [("Content-Type", mediaType)],
+    body: "",
+    binaryBody: None,
+    stream: Some(Http.Produced(producer))
+  }
+}
+
+/// Where the events of an answer are written.
+export type Events = { sink: Http.Sink }
+
+/// What a list of events is written with. Each answers `Err` once the client
+/// has left or the server is stopping, which is when a producer returns.
+export trait Emitting {
+  /// One event whose data is the text.
+  fn say(self: &Self, data: Str) -> Result[(), Str]
+  /// One event, with its name, identity and retry time.
+  fn emit(self: &Self, event: &Sse.Event) -> Result[(), Str]
+  /// Wait, keeping the connection awake.
+  fn pause(self: &Self, millis: Int) -> Result[(), Str]
+}
+
+impl Emitting for Events {
+  fn say(self: &Self, data: Str) -> Result[(), Str] {
+    self.emit(&Sse.Event{id: None, event: None, data: data, retry: None})
+  }
+
+  fn emit(self: &Self, event: &Sse.Event) -> Result[(), Str] {
+    let text = Result.mapErr(Sse.formatEvent(event), fn(problem: Sse.SseError) -> Str { show(problem) })?
+    put(&self.sink, text)
+  }
+
+  fn pause(self: &Self, millis: Int) -> Result[(), Str] {
+    let ends = clock() + millis
+    var beat = clock() + HEARTBEAT_MILLIS
+    while clock() < ends {
+      if (self.sink.stopping)() { return Err(explain(&Http.Stopping)) }
+      if clock() >= beat {
+        put(&self.sink, ":\n\n")?
+        beat = clock() + HEARTBEAT_MILLIS
+      }
+      let left = ends - clock()
+      if left > 0 { let _slept = Concurrent.sleep(if left < WATCH_MILLIS { left } else { WATCH_MILLIS }) }
+    }
+    Ok(())
+  }
+}
+
+fn put(sink: &Http.Sink, text: Str) -> Result[(), Str] {
+  if (sink.stopping)() { return Err(explain(&Http.Stopping)) }
+  written(sink, text.toBytes())
+}
+
+/// Write bytes to a sink, with the reason as text.
+export fn written(sink: &Http.Sink, chunk: Bytes) -> Result[(), Str] {
+  Result.mapErr((sink.write)(chunk), fn(problem: Http.WriteError) -> Str { explain(&problem) })
+}
+
+/// A list of server-sent events, open until the producer returns.
+export fn events(producer: fn(Events) -> Result[(), Str]) -> Http.Response {
+  let answer = body(200, "text/event-stream", fn(sink: Http.Sink) -> Result[(), Str] { producer(Events{sink: sink}) })
+  Http.Response{..answer, headers: answer.headers.push(("Cache-Control", "no-cache")).push(("X-Accel-Buffering", "no"))}
+}
+
+/// A file, read as it is sent. A path that is not a readable file is a 404.
+///
+/// The path is taken as given: `Std.Fs.resolveInside` keeps one that came from a
+/// request inside its directory.
+export fn file(path: Str) -> Http.Response {
+  let Ok(size) = sizeOf(path) else { return Reply.text(404, "not found") }
+  let answer = body(200, mediaTypeOf(path), fn(sink: Http.Sink) -> Result[(), Str] { copied(path, sink) })
+  Http.Response{..answer, headers: answer.headers.push(("Content-Length", show(size)))}
+}
+
+/// The size of a file this program may read.
+fn sizeOf(path: Str) -> Result[Int, Str] {
+  let opened = Io.withReader(path, fn(_reader: Io.Reader) -> Result[(), Io.IoError] { Ok(()) })
+  if let Err(problem) = opened { return Err(show(problem)) }
+  fileSize(path)
+}
+
+fn mediaTypeOf(path: Str) -> Str {
+  let Some(extension) = Path.extensionOf(path) else { return UNKNOWN_TYPE }
+  Mime.fromExtension(extension)
+}
+
+/// The outer result is whether the file was read, the inner one whether what
+/// was read could be sent.
+fn copied(path: Str, sink: Http.Sink) -> Result[(), Str] {
+  let sent = Io.withReader(path, fn(reader: Io.Reader) -> Result[Result[(), Str], Io.IoError] { drained(&reader, &sink) })
+  if let Err(problem) = sent { return Err(show(problem)) }
+  Result.unwrapOr(sent, Ok(()))
+}
+
+fn drained(reader: &Io.Reader, sink: &Http.Sink) -> Result[Result[(), Str], Io.IoError] {
+  while let Some(chunk) = Io.readFrom(reader, FILE_CHUNK)? {
+    if let Err(reason) = written(sink, chunk) { return Ok(Err(reason)) }
+  }
+  Ok(Ok(()))
+}
+
+/// Why bytes were not taken, as a sentence.
+export fn explain(problem: &Http.WriteError) -> Str {
+  match problem {
+    case Http.Gone(reason) => "the client has left: {reason}"
+    case Http.Overrun(count) => "the body is longer than the {count} bytes it states"
+    case Http.Stopping => "the server is stopping"
+  }
+}

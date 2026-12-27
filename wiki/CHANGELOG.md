@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Answers written while they are sent (#1479)
+
+- A route can answer with a body written while it is sent: `Flow.body`, a list of server-sent events with `Flow.events`, or a file read 64 KiB at a time with `Flow.file`. Framing is stated once by the server, and a producer that fails or is short leaves the body without its end and closes the connection. See [[Std Http Server Deliver]] and [[Std Http Server Flow]]. refs #1479
+- A route can answer an upgrade with a WebSocket conversation through `Talk.over`, which checks the origin and runs the conversation once the handshake is sent. Messages are at most 1 MiB and 128 fragments; a ping is sent after 30 s of silence. See [[Std Http Server Talk]]. refs #1479
+- `Response` has a `stream: Option[Stream]` field. A program that writes every field of a `Response` adds `stream: None`, or uses record update from `Reply`. See [[Std Http]]. refs #1479
+- `Std.Net.awaitWithin` waits for something to read without taking it, and leaves the connection open when time runs out. The host operation is `socketAwait`. See [[Std Net]] and [[Eval Socket]]. refs #1479
+- A body written while it is sent is not compressed, not given the reload script, and not stored for replay; its idempotency key is released. See [[Std Compress Gzip]], [[Std App Reload]] and [[Std App Idempotency]]. refs #1479
+
 ## Unreleased — Steps around one route or a group of routes (#1477)
 
 - `route.through(steps)` and `router.through(steps)` put steps around one route or around every route of a router. The first of the list is the outermost, and the steps of an outer group run before those of a group inside it. A step sees what the pattern captured, and does not run for a request the group does not answer. See [[Std Http Server Route]]. refs #1477
