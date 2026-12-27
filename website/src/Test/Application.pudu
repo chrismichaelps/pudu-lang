@@ -62,7 +62,7 @@ export fn main() -> Int {
     case Ok(found) => Site.Site{..found, playground: Playground.using(&Playground.disabled("not in this suite"), &found.playground.examples, &Play.defaultLimits()), gates: Playground.openGates()}
     case Err(problem) => {
       let _said = Io.writeErrorLine(SiteError.explain(&problem))
-      return 1
+      return -1
     }
   }
   let requests = Memory.create()
@@ -72,7 +72,7 @@ export fn main() -> Int {
     case Ok(built) => built
     case Err(problem) => {
       let _said = Io.writeErrorLine(SiteError.explain(&problem))
-      return 1
+      return -1
     }
   }
 
