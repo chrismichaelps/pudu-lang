@@ -51,6 +51,45 @@ export fn parse(source: Str) -> Result[Url, UrlError] {
   }
 }
 
+/// The address `stated` names when it is read on the page at `from`, or
+/// `None` when `from` is not an address. Parts keep the encoding they have.
+@since("0.1.6")
+export fn resolve(from: Str, stated: Str) -> Option[Str] {
+  let schemeEnd = from.indexOf("://")
+  if schemeEnd < 0 { return None }
+  let named = stated.indexOf(":")
+  if named > 0 && isScheme(stated.slice(0, named)) { return Some(stated) }
+  if stated.startsWith("//") { return Some(from.slice(0, schemeEnd + 1) + stated) }
+  let rest = from.drop(schemeEnd + 3)
+  let authorityEnd = firstOf(rest, "/?#")
+  let origin = from.slice(0, schemeEnd + 3 + authorityEnd)
+  let local = rest.drop(authorityEnd)
+  let page = local.slice(0, firstOf(local, "?#"))
+  if stated.isEmpty() || stated.startsWith("#") { return Some(origin + local.slice(0, firstOf(local, "#")) + stated) }
+  if stated.startsWith("?") { return Some(origin + page + stated) }
+  let split = firstOf(stated, "?#")
+  let path = stated.slice(0, split)
+  let whole = if path.startsWith("/") { path } else { folderOf(page) + path }
+  Some(origin + withoutDots(whole) + stated.drop(split))
+}
+
+fn folderOf(page: Str) -> Str {
+  let steps = page.split("/")
+  steps.slice(0, steps.length() - 1).join("/") + "/"
+}
+
+/// A path with its `.` and `..` steps taken. A step above the root stays there.
+fn withoutDots(path: Str) -> Str {
+  let steps = path.split("/")
+  var kept: Array[Str] = []
+  for step in steps {
+    if step == ".." { kept = kept.slice(0, kept.length() - 1) } else if step != "." && !(step.isEmpty() && kept.isEmpty()) { kept = kept.push(step) }
+  }
+  let final = steps[steps.length() - 1]
+  let trailing = if (final == "." || final == "..") && !kept.isEmpty() { "/" } else { "" }
+  "/" + kept.join("/") + trailing
+}
+
 /// A URL written back as text, with every part encoded again.
 export fn render(value: &Url) -> Str {
   var out = value.scheme + "://" + value.host
