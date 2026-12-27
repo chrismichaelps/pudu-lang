@@ -8,54 +8,61 @@ import View.Banner as Banner
 import View.Layout as Layout
 
 export fn page(siteUrl: Str) -> Html.Html {
-  let shown = Layout.listed("About Pudu", "What Pudu is, what it is built around, where it stands before its first release, and who makes it.", "/about")
+  let shown = Layout.listed("About Pudu", "What Pudu is, what comes with it, where it stands before 1.0, and who makes it.", "/about")
   Layout.page(siteUrl, &Layout.Page {
       ..shown,
       structured: Some(Seo.aboutSchema(siteUrl)),
-      banner: Banner.banner(Banner.Stage, "", "About Pudu", "Statically typed, easy to read, safe to change, and honest about failure.", []),
+      banner: Banner.banner(Banner.Stage, "", "About Pudu", "A programming language made to be read again a year later.", []),
       content: H.article().class("doc about").holding([
-          H.p().class("section-lead").says("A function's signature says what it takes, what it gives back, whether it can fail, and whether it changes what it was given, so a reader can tell what code promises without reading its body."),
-          H.h2().says("What Pudu is built around"),
-          H.ul().holding([
-              point("Failure is a value.", "A function that can fail returns Result[T, E], and the caller decides what happens. There are no exceptions to forget to catch."),
-              point("Absence is a value.", "Option[T] holds Some(value) or None. Ordinary types never hold null."),
-              point("Change is visible.", "let never changes, var may, and &mut T in a signature marks a function that may change what it was lent."),
-              point("Patterns are checked.", "A match must cover every shape a value can have, and an arm that can never run is reported."),
-              point("Imports are explicit.", "There are no wildcard imports, so the origin of every name is in the import list.")
-            ]),
-          H.h2().says("What ships with it"),
-          H.p().says("One command, pudu, runs, checks, tests, formats, lints, and documents programs, and speaks the language server protocol for editors. The standard library ships with the compiler: collections, text, files and processes, JSON, CSV, TOML, YAML and XML, HTTP clients and servers, TLS, SQLite and PostgreSQL, cryptography, concurrency, and a native interface, audio, and video layer written in Pudu itself."),
+          H.p().class("section-lead").says("You write a function once and then read it many times, usually long after you have forgotten why it looks the way it does. Pudu is a statically typed language designed for that second reading. The first line of a function tells you what it needs, what it gives back, whether it can go wrong, and whether it will touch the value you handed it."),
           H.p().holding([
-              H.span().says("This website is a Pudu program too: its pages, search, and documentation are rendered by the language it describes. Start with the "),
+              H.span().says("Take failure. Opening a file can go wrong, so in Pudu the function that does it returns a "),
+              H.code().says("Result"),
+              H.span().says(", and whoever called it has to say what happens next. A value that may be missing works the same way. It comes wrapped in an "),
+              H.code().says("Option"),
+              H.span().says(" that you open before using it, which is why an ordinary piece of text or number is never secretly empty.")
+            ]),
+          H.p().holding([
+              H.span().says("Change gets the same care. A name made with "),
+              H.code().says("let"),
+              H.span().says(" keeps its value for good, and one made with "),
+              H.code().says("var"),
+              H.span().says(" can be given another. A function that wants to alter something it borrowed has to write "),
+              H.code().says("&mut"),
+              H.span().says(" in its signature, where everyone can see it. When you "),
+              H.code().says("match"),
+              H.span().says(" on a value, the compiler makes sure you thought of every shape it can take, and it tells you about the branch that could never run.")
+            ]),
+          H.h2().says("What you get"),
+          H.p().says("Installing Pudu gives you a single command. It runs your program, checks it, tests it, formats it, and turns it into a native executable, and it is also what your editor talks to when it completes a name or underlines a mistake. The standard library comes along with it, so reading JSON, serving a website, querying PostgreSQL, or opening a window on the desktop does not have to begin with a search for a package."),
+          H.p().holding([
+              H.span().says("This website is a Pudu program too, from the page you are reading to the documentation behind it. If you are new here, the "),
               H.a().href("/docs").says("documentation"),
-              H.span().says(" or browse the "),
+              H.span().says(" is the place to begin, and the "),
               H.a().href("/modules").says("standard library"),
-              H.span().says(".")
+              H.span().says(" is worth a wander once you have written your first few lines.")
             ]),
           H.h2().says("Where Pudu stands"),
-          H.p().says("Pudu is pre-release, at version 0.1.5. Programs run on a bytecode virtual machine with a just-in-time compiler or are built natively, dependencies are GitHub packages or local directories, and the language and its standard library may still change before 1.0. macOS, Linux x86-64, and Windows x86-64 are tested."),
-          H.h2().says("About the author"),
-          H.p().says(Constants.AUTHOR_NAME + " created Pudu and writes its compiler, standard library, documentation, and programming book."),
-          H.ul().class("profile-links").holding([
-              H.li().holding([
-                  H.a().href(Constants.AUTHOR_LINKEDIN_URL).at("rel", "external noopener noreferrer me").says("LinkedIn")
-                ]),
-              H.li().holding([
-                  H.a().href(Constants.AUTHOR_GITHUB_URL).at("rel", "external noopener noreferrer me").says("GitHub")
-                ])
-            ]),
-          H.h2().says("Take part"),
           H.p().holding([
-              H.span().says("The source, issues, and discussion live on "),
-              H.a().href(Constants.REPOSITORY_URL).at("rel", "external noopener noreferrer").says("GitHub"),
-              H.span().says(". If Pudu is useful to you, you can "),
+              H.span().says("Pudu is young. The current version, 0.1.5, is a pre-release, and both the language and its library may still change before 1.0. Every version is tested on macOS, Linux x86-64, and Windows x86-64. If you start a project today, expect to adjust some code when a new version arrives, and look at the "),
+              H.a().href("/releases").says("release notes"),
+              H.span().says(" to see what moved.")
+            ]),
+          H.h2().says("Who makes it"),
+          H.p().holding([
+              H.span().says("Pudu was created by " + Constants.AUTHOR_NAME + ", who writes the compiler, the standard library, the documentation, and the book, and who can be found on "),
+              H.a().href(Constants.AUTHOR_LINKEDIN_URL).at("rel", "external noopener noreferrer me").says("LinkedIn"),
+              H.span().says(" and "),
+              H.a().href(Constants.AUTHOR_GITHUB_URL).at("rel", "external noopener noreferrer me").says("GitHub"),
+              H.span().says(".")
+            ]),
+          H.p().holding([
+              H.span().says("The "),
+              H.a().href(Constants.REPOSITORY_URL).at("rel", "external noopener noreferrer").says("source code"),
+              H.span().says(" is open, and so are the list of known problems and the discussions around them. That is the best place to report something broken or to suggest something better. If Pudu has been useful to you, you can also "),
               H.a().href("/donate").says("support its development"),
               H.span().says(".")
             ])
         ])
     })
-}
-
-fn point(title: Str, explanation: Str) -> H.Node {
-  H.li().holding([H.strong().says(title), H.span().says(" " + explanation)])
 }
