@@ -1,0 +1,188 @@
+module Test.Lessons
+
+import Std.App.Secret as Secret
+import Std.Env as Env
+import Std.Fs as Fs
+import Std.Html as Html
+import Std.Http as Http
+import Std.Io as Io
+import Std.List as List
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+import Std.Test as Test
+import Api.Storage as Storage
+import Api.Supabase.Carriage as Carriage
+import Api.Supabase.Gateway as Gateway
+import Constants.Media as Media
+import Domain.Article as Articles
+import Domain.Captions as Captions
+import Domain.Lesson as Lesson
+import Error as SiteError
+import Script.Player as Script
+import Service.Lessons as Lessons
+import Service.Lessons.Preparing as Preparing
+import Service.Lessons.Storing as Storing
+import View.Lessons as View
+
+const SITE: Str = "https://pudu.example"
+const MEDIA: Str = "https://media.example/lessons"
+const BUCKET: Str = "lessons"
+
+const SPOKEN: Str = "1\r\n00:00:00,500 --> 00:00:02,000\r\nA first, line.\r\n\r\n2\r\n00:00:02,100 --> 00:00:04,000\r\nIt goes on.\r\n\r\n3\r\n00:01:07,000 --> 00:01:09,250\r\nA new chapter.\r\n"
+const DESCRIPTION: Str = "Words.\n\nCHAPTERS\n0:00 The <start>\n1:07 Next\n\nLINKS\n2:00 Not a chapter"
+
+fn recording(slug: Str) -> Lesson.Recording {
+  Lesson.Recording {
+    slug: slug,
+    version: "abc",
+    seconds: 125,
+    captions: ["en", "es"],
+    chapters: Option.unwrapOr(Captions.chapters(DESCRIPTION), []),
+    transcript: Captions.transcript(&Option.unwrapOr(Captions.cues(SPOKEN), []), &Option.unwrapOr(Captions.chapters(DESCRIPTION), []))
+  }
+}
+
+/// A lesson written with `header` between its fences.
+fn written(slug: Str, header: Str) -> Articles.Source {
+  Articles.Source{address: "lessons/" + slug, file: slug + ".md", text: "---\n" + header + "\n---\n\n# " + slug + "\n\nWords.\n"}
+}
+
+fn published(source: &Articles.Source) -> Articles.Article {
+  Articles.Article{address: source.address, file: source.file, title: "About <" + source.file + ">", summary: "Words & more.", body: "<p>Words.</p>", sections: []}
+}
+
+fn courseOf(sources: &Array[Articles.Source], mediaUrl: Str) -> Result[Lessons.Lessons, SiteError.SiteError] {
+  Lessons.among(sources, &sources.map(|source: Articles.Source| published(&source)), &[recording("first"), recording("second")], mediaUrl)
+}
+
+/// Why a lesson is refused, or nothing when it is not.
+fn refusal(slug: Str, header: Str) -> Str {
+  match courseOf(&[written(slug, header)], MEDIA) {
+    case Ok(_) => ""
+    case Err(problem) => SiteError.explain(&problem)
+  }
+}
+
+fn opened(held: &Lessons.Lessons, slug: Str) -> Str {
+  match View.page(SITE, held, slug) {
+    case Some(page) => Html.render(&page)
+    case None => ""
+  }
+}
+
+/// A storage that keeps what it is sent, and refuses the files named.
+type Stub = { gateway: Gateway.Gateway, calls: Sync.Cell[Array[Str]] }
+
+fn storage(kept: Array[Str], refused: Str) -> Stub {
+  let calls: Sync.Cell[Array[Str]] = Sync.cell([])
+  let names = Sync.cell(kept)
+  let guard = Sync.mutex()
+  let carry: Gateway.Carrier = |asked: Gateway.Call| {
+    note(&calls, &guard, asked.path)
+    if !refused.isEmpty() && asked.path.endsWith(refused) { return Ok(Gateway.Answer{status: 400, content: "\{\"statusCode\":\"413\",\"message\":\"too large\"\}"}) }
+    let file = asked.path.split("/lessons/")
+    match asked.method {
+      case Http.Get => Ok(Gateway.Answer{status: if listed(&names).contains(file[1]) { 200 } else { 404 }, content: ""})
+      case _ => {
+        if file.length() == 2 {
+          if listed(&names).contains(file[1]) { return Ok(Gateway.Answer{status: 400, content: "\{\"statusCode\":\"409\",\"message\":\"The resource already exists\"\}"}) }
+          note(&names, &guard, file[1])
+        }
+        Ok(Gateway.Answer{status: 200, content: "\{\}"})
+      }
+    }
+  }
+  Stub{gateway: Gateway.Gateway{carry: carry}, calls: calls}
+}
+
+/// What a shared list holds.
+fn listed(names: &Sync.Cell[Array[Str]]) -> Array[Str] { Result.unwrapOr(Sync.get(names), []) }
+
+/// Adds to a shared list. The calls arrive from several workers at once.
+fn note(names: &Sync.Cell[Array[Str]], guard: &Sync.Mutex, name: Str) -> () {
+  let _noted = Sync.withLock(guard, || Sync.set(names, listed(names).push(name)))
+  ()
+}
+
+/// A prepared recording of three files, in a directory of its own.
+fn prepared(root: Str) -> Result[(), Str] {
+  Io.makeDirectory(root + "/first/abc/720")?
+  Io.write(root + "/first/abc/" + Media.STREAM, "#EXTM3U")?
+  Io.write(root + "/first/abc/720/" + Media.PLAYLIST, "#EXTM3U")?
+  Io.write(root + "/first/abc/720/000.m4s", "piece")
+}
+
+fn main() -> Int {
+  let header = "date: 2026-12-26\ncover: Hello"
+  let held = match courseOf(&[written("first", header), written("second", header)], MEDIA) {
+    case Ok(found) => found
+    case Err(problem) => {
+      let _said = Io.writeErrorLine(SiteError.explain(&problem))
+      return 1
+    }
+  }
+  let page = opened(&held, "first")
+  let bare = opened(&Lessons.Lessons{..held, mediaUrl: ""}, "first")
+  let index = Html.render(&View.index(SITE, &held))
+  let measured = recording("first")
+  let root = match Fs.temporaryDirectoryIn(Env.temporaryDirectory(), "pudu-lessons") {
+    case Ok(path) => path
+    case Err(_) => { return 1 }
+  }
+  let _made = prepared(root)
+  let document = root + "/lessons.json"
+  let _saved = Io.write(document, Preparing.document(&[measured], Lessons.SCHEMA_VERSION))
+  let _other = Io.write(root + "/other.json", Preparing.document(&[measured], Lessons.SCHEMA_VERSION + 1))
+  let empty = storage([], "")
+  let sent = Storing.store(&empty.gateway, BUCKET, root, &measured)
+  let again = Storing.store(&empty.gateway, BUCKET, root, &measured)
+  let resumed = storage(["first/abc/720/000.m4s"], "")
+  let failing = storage([], "000.m4s")
+  let failed = Storing.store(&failing.gateway, BUCKET, root, &measured)
+  let encoding = Preparing.encoding("in.mp4", "out").join(" ")
+  let suite = Test.suite("lessons", &[
+      Test.that("captions are read with their times", Captions.cues(SPOKEN) == Some([Captions.Cue{start: 500, end: 2000, text: "A first, line."}, Captions.Cue{start: 2100, end: 4000, text: "It goes on."}, Captions.Cue{start: 67000, end: 69250, text: "A new chapter."}])),
+      Test.that("a caption without a time is refused", Option.isNone(&Captions.cues("1\nno time\n"))),
+      Test.that("browsers' captions keep the commas that are spoken", Captions.webVtt(SPOKEN).startsWith("WEBVTT\n\n1\n00:00:00.500 --> 00:00:02.000\nA first, line.\n")),
+      Test.that("chapters end where their list does", measured.chapters == [Lesson.Mark{start: 0, text: "The <start>"}, Lesson.Mark{start: 67, text: "Next"}]),
+      Test.that("a description without chapters is refused", Option.isNone(&Captions.chapters("Words.")) && Option.isNone(&Captions.chapters("CHAPTERS\nnone"))),
+      Test.that("the transcript joins what is said together and parts at a chapter", measured.transcript == [Lesson.Mark{start: 0, text: "A first, line. It goes on."}, Lesson.Mark{start: 67, text: "A new chapter."}]),
+      Test.that("the site reads back the document that is written", match Lessons.recordings(document) {
+          case Ok(found) => found == [measured]
+          case Err(_) => false
+        }),
+      Test.that("a document of another shape is refused", Result.isErr(&Lessons.recordings(root + "/other.json")) && Result.isErr(&Lessons.recordings(root + "/missing.json"))),
+      Test.that("a lesson needs a date, a cover, and a recording", refusal("first", "cover: Hello").contains("no date") && refusal("first", "date: 2026-12-26").contains("no cover") && refusal("third", header).contains("no recording") && refusal("first", "date: soon\ncover: Hello").contains("2026-12-26")),
+      Test.that("lessons are numbered in order and lead to the next", Lessons.paths(&held) == ["/lessons/first", "/lessons/second"] && match Lessons.after(&held, &held.lessons[0]) {
+          case Some(lesson) => lesson.number == 2
+          case None => false
+        }),
+      Test.that("the course lists every lesson with its length", index.contains("href=\"/lessons/first\"") && index.contains("href=\"/lessons/second\"") && index.contains("2:05") && index.contains("2 lessons")),
+      Test.that("the page is complete without a script", page.contains(" controls") && page.contains("<source src=\"" + MEDIA + "/first/abc/master.m3u8\"") && page.contains("<source src=\"" + MEDIA + "/first/abc/video.mp4\"") && page.contains("srclang=\"es\"") && page.contains("A first, line.")),
+      Test.that("nothing of a recording is fetched before it is played", page.contains("preload=\"none\"") && !page.contains(" autoplay") && !page.contains(" poster=")),
+      Test.that("a chapter is shown as text and leads to its moment", page.contains(">The &lt;start&gt;</a>") && page.contains("href=\"#t=67\"")),
+      Test.that("a lesson is described to search engines", page.contains("VideoObject") && page.contains("PT2M5S") && page.contains("first/abc/poster.jpg")),
+      Test.that("a site without recordings still shows the lesson", bare.contains("no recordings") && bare.contains("<p>Words.</p>") && !bare.contains("<video")),
+      Test.that("an address with no lesson has no page", opened(&held, "none").isEmpty()),
+      Test.that("the player's script wires every control on the page", List.all(&["play", "toggle", "seek", "clock", "captions", "mute", "speed", "fullscreen", "cover"], |name: Str| Script.SOURCE.contains("[data-player=" + name + "]") && page.contains("data-player=\"" + name + "\""))),
+      Test.that("every size is encoded with its own ceiling", List.all(&Media.RENDITIONS, |size: Media.Rendition| encoding.contains("name:" + size.name) && encoding.contains(show(size.peakKilobits) + "k")) && encoding.contains("split=3[s0][s1][s2]")),
+      Test.that("every file is stored, the playlist that names them last", sent == Ok(3) && match List.findIndex(&listed(&empty.calls), |path: Str| path.endsWith("object/lessons/first/abc/master.m3u8")) {
+          case Some(at) => at == 3
+          case None => false
+        }),
+      Test.that("a stored lesson is not sent again", again == Ok(0)),
+      Test.that("a stopped upload goes on past what is there", Storing.store(&resumed.gateway, BUCKET, root, &measured) == Ok(3)),
+      Test.that("a refused file stops the lesson before it can be found", match failed {
+          case Ok(_) => false
+          case Err(reason) => reason.contains("too large") && !List.any(&listed(&failing.calls), |path: Str| path.endsWith("object/lessons/first/abc/master.m3u8"))
+        }),
+      Test.that("a bucket that is there is used", Storing.open(&storage([], "").gateway, BUCKET) == Ok(Storage.Created)),
+      Test.that("a secret key travels alone and an older one also as a token", Carriage.identity(&Secret.secret("sb_secret_x")).length() == 1 && Carriage.identity(&Secret.secret("eyJ")).length() == 2),
+      Test.that("only a recording's kinds of file are stored", Storing.mediaTypeOf("a/000.m4s") == Some("video/iso.segment") && Option.isNone(&Storing.mediaTypeOf("notes.txt")) && Option.isNone(&Storing.mediaTypeOf("a")))
+    ])
+  let _removed = Fs.removeTree(root)
+  let report = Test.run(&suite)
+  for failure in report.failures { let _shown = Io.writeErrorLine(failure) }
+  Test.report(&report)
+}

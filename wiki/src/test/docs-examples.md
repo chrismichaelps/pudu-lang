@@ -10,6 +10,8 @@ aliases: [Docs Examples Script]
 
 # Docs Examples Script
 
+Added in the video lessons work: the check also reads the fenced Pudu blocks in `website/lessons/`, and reports each one as `lessons/<file>`, so a lesson's example must compile and run like a documentation example.
+
 ## Purpose and interface
 
 Checks that every Pudu example in the documentation and the playground is a complete program that compiles and runs as written.

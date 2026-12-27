@@ -1,0 +1,282 @@
+/* The home page's editor, with a recording where the program is. */
+.player {
+  margin: 24px 0 0;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: #0c0c0e;
+}
+.player-bar,
+.player-controls {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+}
+.player-tabs {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.player-tabs a,
+.player-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.player-tabs a:hover,
+.player-action:hover,
+.player-tool:hover {
+  color: rgba(255, 255, 255, .7);
+}
+.player-tabs a[aria-current="true"] {
+  box-shadow: inset 0 -2px #fff;
+}
+.player-tabs a:focus-visible,
+.player-action:focus-visible,
+.player-tool:focus-visible {
+  outline-offset: -3px;
+}
+.player-run path {
+  fill: currentColor;
+}
+.player-run[aria-pressed="false"] .player-on,
+.player-run[aria-pressed="true"] .player-off,
+.player-run[aria-pressed="true"] .icon {
+  display: none;
+}
+.player-stage {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.player-stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.player-absent {
+  place-self: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--muted);
+}
+.player-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  width: 100%;
+  padding: clamp(18px, 4vw, 44px);
+  border: 0;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.player-cover-words {
+  max-width: 11em;
+  font-size: clamp(1.75rem, 6vw, 4.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+}
+.player-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px 12px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0c0c0e;
+  font-weight: 600;
+}
+.player-start path {
+  fill: currentColor;
+}
+.player-cover:hover .player-start {
+  background: rgba(255, 255, 255, .85);
+}
+.player-cover:focus-visible {
+  outline-offset: -4px;
+}
+.player-captions {
+  position: absolute;
+  right: 6%;
+  bottom: 5%;
+  left: 6%;
+  width: fit-content;
+  max-width: 88%;
+  margin: 0 auto;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .8);
+  color: #fff;
+  font-size: clamp(.875rem, 2vw, 1.375rem);
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+.player-status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .8);
+  color: #fff;
+  font-size: .875rem;
+}
+.player-status:empty,
+.player-captions:empty {
+  display: none;
+}
+.player-controls {
+  gap: 4px;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+}
+.player-tool {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.player-tool[aria-pressed="false"] .icon + .icon,
+.player-tool[aria-pressed="true"] .icon:first-child {
+  display: none;
+}
+.player-timeline {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 80px;
+  height: 44px;
+}
+.player-timeline input {
+  --played: 0%;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(90deg, #fff var(--played), var(--line-strong) var(--played)) no-repeat center / 100% 4px;
+  cursor: pointer;
+}
+.player-timeline input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  appearance: none;
+  border-radius: 50%;
+  background: #fff;
+}
+.player-timeline input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.player-tick {
+  position: absolute;
+  z-index: 1;
+  width: 3px;
+  height: 4px;
+  background: #0c0c0e;
+  pointer-events: none;
+}
+.player-clock {
+  flex: 0 0 auto;
+  padding: 0 8px;
+  color: var(--ink);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.player-length {
+  color: var(--muted);
+}
+.player-choice {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: #0c0c0e;
+  color: #fff;
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.player-choice:hover {
+  background: var(--soft);
+}
+/* Without the script the browser draws its own controls over the recording. */
+.player:not(.is-ready) .player-controls,
+.player:not(.is-ready) .player-cover,
+.player:not(.is-ready) .player-run,
+.player:not(.is-ready) .player-tabs {
+  display: none;
+}
+.player.is-ready:not([data-state="idle"]) .player-cover {
+  display: none;
+}
+.player:fullscreen {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-radius: 0;
+}
+.player:fullscreen .player-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+@media (max-width: 860px) {
+  .player-controls {
+    flex-wrap: wrap;
+    padding-bottom: 6px;
+  }
+  .player-timeline {
+    order: -1;
+    flex-basis: 100%;
+    margin: 0 8px;
+  }
+  .player-clock {
+    margin-right: auto;
+  }
+}
+@media (max-width: 520px) {
+  .player-bar,
+  .player-controls {
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+  /* A phone has its own volume buttons. */
+  .player-run,
+  .player-length,
+  .player-tool[data-player="mute"] {
+    display: none;
+  }
+  .player-choice {
+    max-width: 104px;
+  }
+}

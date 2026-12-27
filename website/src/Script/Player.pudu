@@ -1,0 +1,270 @@
+module Script.Player
+
+import Std.Web.Script as S
+
+/// What the page calls the player and its parts.
+const PLAYER_SELECTOR: Str = "#player"
+const READY_CLASS: Str = "is-ready"
+
+/// The states the page is styled by.
+const IDLE: Str = "idle"
+const LOADING: Str = "loading"
+const PLAYING: Str = "playing"
+const PAUSED: Str = "paused"
+const FAILED: Str = "failed"
+
+const SEEK_SECONDS: Int = 5
+const VOLUME_STEP: Float64 = 0.1
+
+const LOADING_WORDS: Str = "Loading…"
+const FAILED_WORDS: Str = "The video could not be loaded. Check your connection and press Play again."
+
+/// The names the program gives what it holds.
+const ROOT: S.Expr = S.ident("root")
+const VIDEO: S.Expr = S.ident("video")
+const EVENT: S.Expr = S.ident("event")
+const TIME: S.Expr = S.prop(VIDEO, "currentTime")
+const NOTHING: S.Expr = S.nullExpr()
+
+/// The lesson player's script, written once while the site is compiled.
+///
+/// It draws the site's controls over the browser's own player. The browser
+/// chooses what to fetch and when, and fetches nothing of a recording before
+/// it is played. Without the script its own controls stay in place.
+export const SOURCE: Str = S.render(&S.wire(PLAYER_SELECTOR, held().concat(playback()).concat(timeline()).concat(captions()).concat(chapters()).concat(buttons()).concat(keys()).concat(opened())))
+
+/// The parts of the player, found once.
+fn held() -> Array[S.Stmt] {
+  [
+    S.constDecl("video", S.query(ROOT, "video")),
+    S.constDecl("status", S.query(ROOT, ".player-status")),
+    S.constDecl("line", S.query(ROOT, ".player-captions")),
+    S.constDecl("toggles", S.arrayExpr([part("play"), part("toggle")])),
+    S.constDecl("seek", part("seek")),
+    S.constDecl("clock", part("clock")),
+    S.constDecl("language", part("captions")),
+    S.constDecl("tabs", list(S.queryAll(ROOT, ".player-tabs a"))),
+    S.constDecl("tracks", list(S.prop(VIDEO, "textTracks"))),
+    S.letDecl("dragging", S.litBool(false)),
+    S.letDecl("shown", NOTHING),
+    S.letDecl("reached", NOTHING)
+  ]
+}
+
+/// Playing and pausing, and what the page says about it.
+fn playback() -> Array[S.Stmt] {
+  let state = S.prop(S.prop(ROOT, "dataset"), "state")
+  let button = S.ident("button")
+  let words = S.ident("words")
+  [
+    S.fnDecl("enter", ["next", "words"], [
+        S.assign(state, S.ident("next")),
+        S.setText(S.ident("status"), words),
+        S.constDecl("playing", S.binOp("||", is(S.ident("next"), PLAYING), is(S.ident("next"), LOADING))),
+        S.forOfLoop("button", S.ident("toggles"), [
+            S.setAttr(button, "aria-pressed", text(S.ident("playing"))),
+            S.setAttr(button, "aria-label", S.ternary(S.ident("playing"), S.litStr("Pause"), S.litStr("Play")))
+          ])
+      ]),
+    S.fnDecl("fail", [], [S.exprStmt(run("enter", [S.litStr(FAILED), S.litStr(FAILED_WORDS)]))]),
+    S.fnDecl("play", [], [
+        S.ifStmt(is(state, FAILED), [S.constDecl("moment", TIME), act(VIDEO, "load", []), S.assign(TIME, S.ident("moment"))]),
+        S.exprStmt(run("enter", [S.litStr(LOADING), S.litStr(LOADING_WORDS)])),
+        // A pause that arrives before playing began is not a failure.
+        S.exprStmt(S.method(S.method(VIDEO, "play", []), "catch", [S.arrow(["problem"], [
+                  S.ifStmt(S.binOp("!==", S.prop(S.ident("problem"), "name"), S.litStr("AbortError")), [S.exprStmt(run("fail", []))])
+                ])]))
+      ]),
+    // A recording that failed is still marked as playing by the browser.
+    S.fnDecl("toggle", [], [S.ifElse(S.binOp("||", S.prop(VIDEO, "paused"), is(state, FAILED)), [S.exprStmt(run("play", []))], [act(VIDEO, "pause", [])])]),
+    S.fnDecl("go", ["moment"], [S.assign(TIME, math("max", [S.litInt(0), math("min", [number(S.prop(S.ident("seek"), "max")), S.ident("moment")])])), S.exprStmt(run("follow", []))]),
+    S.on(VIDEO, "click", "event", [S.exprStmt(run("toggle", []))]),
+    S.on(VIDEO, "playing", "event", [S.exprStmt(run("enter", [S.litStr(PLAYING), S.litStr("")]))]),
+    S.on(VIDEO, "waiting", "event", [S.ifStmt(S.notExpr(S.prop(VIDEO, "paused")), [S.exprStmt(run("enter", [S.litStr(LOADING), S.litStr(LOADING_WORDS)]))])]),
+    S.on(VIDEO, "pause", "event", [S.ifStmt(S.binOp("!==", state, S.litStr(FAILED)), [S.exprStmt(run("enter", [S.litStr(PAUSED), S.litStr("")]))])]),
+    S.on(VIDEO, "error", "event", [S.exprStmt(run("fail", []))]),
+    // The browser tries each source in turn, so only the last one's failure is the recording's.
+    S.on(S.query(VIDEO, "source:last-of-type"), "error", "event", [S.exprStmt(run("fail", []))])
+  ]
+}
+
+/// The position: where the recording is, and where the reader drags it.
+fn timeline() -> Array[S.Stmt] {
+  let seek = S.ident("seek")
+  let moment = S.ident("moment")
+  let minute = S.litInt(60)
+  [
+    S.fnDecl("written", ["moment"], [
+        S.returnStmt(Some(S.template(["", ":", ""], [
+                math("floor", [S.binOp("/", moment, minute)]),
+                S.method(text(math("floor", [S.binOp("%", moment, minute)])), "padStart", [S.litInt(2), S.litStr("0")])
+              ])))
+      ]),
+    S.fnDecl("show", ["moment"], [
+        S.setText(S.ident("clock"), run("written", [moment])),
+        act(S.prop(seek, "style"), "setProperty", [S.litStr("--played"), S.template(["", "%"], [S.binOp("/", S.binOp("*", moment, S.litInt(100)), S.prop(seek, "max"))])])
+      ]),
+    S.fnDecl("follow", [], [
+        S.ifStmt(S.ident("dragging"), [S.returnStmt(None)]),
+        S.setValue(seek, TIME),
+        S.setAttr(seek, "aria-valuetext", run("written", [TIME])),
+        S.exprStmt(run("show", [TIME])),
+        S.exprStmt(run("mark", []))
+      ]),
+    S.on(VIDEO, "timeupdate", "event", [S.exprStmt(run("follow", []))]),
+    S.on(seek, "input", "event", [S.assign(S.ident("dragging"), S.litBool(true)), S.exprStmt(run("show", [number(S.getValue(seek))]))]),
+    S.on(seek, "change", "event", [S.assign(S.ident("dragging"), S.litBool(false)), S.exprStmt(run("go", [number(S.getValue(seek))]))])
+  ]
+}
+
+/// The captions, drawn by the page. A language is fetched when it is first
+/// asked for.
+fn captions() -> Array[S.Stmt] {
+  let shown = S.ident("shown")
+  let track = S.ident("track")
+  let language = S.ident("language")
+  let isAsked = is_(S.prop(track, "language"), S.getValue(language))
+  [
+    S.fnDecl("draw", [], [
+        S.constDecl("cues", list(S.binOp("??", S.optProp(shown, "activeCues"), S.arrayExpr([])))),
+        S.setText(S.ident("line"), S.method(S.method(S.ident("cues"), "map", [S.arrowOf([S.bind("cue")], S.prop(S.ident("cue"), "text"))]), "join", [S.litStr(" ")]))
+      ]),
+    S.fnDecl("speak", [], [
+        S.assign(shown, NOTHING),
+        S.forOfLoop("track", S.ident("tracks"), [
+            S.assign(S.prop(track, "mode"), S.ternary(isAsked, S.litStr("hidden"), S.litStr("disabled"))),
+            S.ifStmt(isAsked, [S.assign(shown, track)])
+          ]),
+        S.exprStmt(run("draw", []))
+      ]),
+    S.forOfLoop("track", S.ident("tracks"), [S.on(track, "cuechange", "event", [S.exprStmt(run("draw", []))])]),
+    S.on(language, "change", "event", [S.exprStmt(run("speak", []))]),
+    // A phone may show the recording in a player of its own, over this one.
+    S.on(VIDEO, "webkitbeginfullscreen", "event", [S.ifStmt(shown, [S.assign(S.prop(shown, "mode"), S.litStr("showing"))])]),
+    S.on(VIDEO, "webkitendfullscreen", "event", [S.ifStmt(shown, [S.assign(S.prop(shown, "mode"), S.litStr("hidden"))])])
+  ]
+}
+
+/// The moments the page links to, in the player's tabs and in the transcript.
+fn chapters() -> Array[S.Stmt] {
+  let reached = S.ident("reached")
+  let found = S.ident("found")
+  let link = S.ident("link")
+  let tab = S.ident("tab")
+  let row = S.prop(reached, "parentElement")
+  let middle = S.binOp("-", S.prop(reached, "offsetLeft"), S.binOp("/", S.binOp("-", S.prop(row, "clientWidth"), S.prop(reached, "offsetWidth")), S.litInt(2)))
+  [
+    S.fnDecl("momentOf", ["address"], [S.returnStmt(Some(number(S.method(S.ident("address"), "slice", [S.litInt("#t=".length())]))))]),
+    S.fnDecl("mark", [], [
+        S.constDecl("found", S.binOp("??", S.method(S.ident("tabs"), "findLast", [S.arrowOf([S.bind("tab")], S.binOp("<=", number(S.prop(S.prop(tab, "dataset"), "start")), TIME))]), NOTHING)),
+        S.ifStmt(S.binOp("===", found, reached), [S.returnStmt(None)]),
+        S.exprStmt(S.optCall(S.optProp(reached, "removeAttribute"), [S.litStr("aria-current")])),
+        S.assign(reached, found),
+        S.ifStmt(reached, [S.setAttr(reached, "aria-current", S.litStr("true")), act(row, "scrollTo", [S.objLit([("left", middle)])])])
+      ]),
+    S.onDelegated(S.ident("document"), "click", "a[href^=\"#t=\"]", "link", [
+        S.ifStmt(S.binOp("||", S.prop(EVENT, "metaKey"), S.binOp("||", S.prop(EVENT, "ctrlKey"), S.prop(EVENT, "shiftKey"))), [S.returnStmt(None)]),
+        S.preventDefault("event"),
+        act(S.ident("history"), "replaceState", [NOTHING, S.litStr(""), S.getAttr(link, "href")]),
+        S.ifStmt(S.notExpr(S.method(ROOT, "contains", [link])), [act(ROOT, "scrollIntoView", [S.objLit([("block", S.litStr("center"))])])]),
+        S.exprStmt(run("go", [run("momentOf", [S.getAttr(link, "href")])])),
+        S.exprStmt(run("play", []))
+      ])
+  ]
+}
+
+/// The rest of the row of controls.
+fn buttons() -> Array[S.Stmt] {
+  let page = S.ident("document")
+  let muted = S.prop(VIDEO, "muted")
+  let filling = S.prop(page, "fullscreenElement")
+  [
+    S.fnDecl("hush", [], [S.assign(muted, S.notExpr(muted))]),
+    S.fnDecl("fill", [], [
+        S.ifElse(filling, [act(page, "exitFullscreen", [])], [
+            S.ifElse(S.prop(ROOT, "requestFullscreen"), [act(ROOT, "requestFullscreen", [])], [S.exprStmt(S.optCall(S.optProp(VIDEO, "webkitEnterFullscreen"), []))])
+          ])
+      ]),
+    S.forOfLoop("button", S.method(S.ident("toggles"), "concat", [part("cover")]), [S.on(S.ident("button"), "click", "event", [S.exprStmt(run("toggle", []))])]),
+    S.on(part("mute"), "click", "event", [S.exprStmt(run("hush", []))]),
+    S.on(VIDEO, "volumechange", "event", [S.setAttr(part("mute"), "aria-pressed", text(muted))]),
+    S.on(part("speed"), "change", "event", [S.assign(S.prop(VIDEO, "playbackRate"), number(S.getValue(S.prop(EVENT, "target"))))]),
+    S.on(part("fullscreen"), "click", "event", [S.exprStmt(run("fill", []))]),
+    S.on(page, "fullscreenchange", "event", [S.setAttr(part("fullscreen"), "aria-pressed", text(is_(filling, ROOT)))])
+  ]
+}
+
+/// The keys the player answers while the focus is inside it. A focused button
+/// keeps Space, and a list and the timeline keep their own keys.
+fn keys() -> Array[S.Stmt] {
+  let key = S.ident("key")
+  let target = S.prop(EVENT, "target")
+  let volume = S.prop(VIDEO, "volume")
+  let language = S.ident("language")
+  let actions = S.objLit([
+      (" ", S.ident("toggle")),
+      ("k", S.ident("toggle")),
+      ("m", S.ident("hush")),
+      ("f", S.ident("fill")),
+      ("c", S.arrow([], [
+            S.setValue(language, S.ternary(S.ident("shown"), S.litStr(""), S.prop(S.index(S.ident("tracks"), S.litInt(0)), "language"))),
+            S.exprStmt(run("speak", []))
+          ])),
+      ("arrowleft", S.arrow([], [S.exprStmt(run("go", [S.binOp("-", TIME, S.litInt(SEEK_SECONDS))]))])),
+      ("arrowright", S.arrow([], [S.exprStmt(run("go", [S.binOp("+", TIME, S.litInt(SEEK_SECONDS))]))])),
+      ("arrowup", S.arrow([], [S.assign(volume, math("min", [S.litInt(1), S.binOp("+", volume, S.litFloat(VOLUME_STEP))]))])),
+      ("arrowdown", S.arrow([], [S.assign(volume, math("max", [S.litInt(0), S.binOp("-", volume, S.litFloat(VOLUME_STEP))]))]))
+    ])
+  [
+    S.constDecl("actions", actions),
+    S.on(ROOT, "keydown", "event", [
+        S.constDecl("key", S.method(S.prop(EVENT, "key"), "toLowerCase", [])),
+        S.constDecl("kept", S.binOp("||", matches(target, "select, a"), S.binOp("||", S.binOp("&&", is(key, " "), matches(target, "button")), S.binOp("&&", S.method(key, "startsWith", [S.litStr("arrow")]), matches(target, "input"))))),
+        S.ifStmt(S.binOp("||", S.ident("kept"), S.binOp("||", S.prop(EVENT, "metaKey"), S.binOp("||", S.prop(EVENT, "ctrlKey"), S.prop(EVENT, "altKey")))), [S.returnStmt(None)]),
+        S.ifStmt(S.method(S.ident("Object"), "hasOwn", [S.ident("actions"), key]), [
+            S.preventDefault("event"),
+            S.exprStmt(S.call(S.index(S.ident("actions"), key), []))
+          ])
+      ])
+  ]
+}
+
+/// The page as it is first shown, at the moment its address names.
+fn opened() -> Array[S.Stmt] {
+  let hash = S.prop(S.ident("location"), "hash")
+  [
+    S.assign(S.prop(VIDEO, "controls"), S.litBool(false)),
+    S.fnDecl("arrive", [], [S.ifStmt(S.method(S.regex("^#t=\\d+$", ""), "test", [hash]), [S.exprStmt(run("go", [run("momentOf", [hash])]))])]),
+    S.on(S.ident("window"), "hashchange", "event", [S.exprStmt(run("arrive", []))]),
+    S.exprStmt(run("arrive", [])),
+    S.exprStmt(run("mark", [])),
+    S.exprStmt(run("speak", [])),
+    S.assign(S.prop(S.prop(ROOT, "dataset"), "state"), S.litStr(IDLE)),
+    act(S.prop(ROOT, "classList"), "add", [S.litStr(READY_CLASS)])
+  ]
+}
+
+/// A control by the name the page gives it.
+fn part(name: Str) -> S.Expr { S.query(ROOT, "[data-player=" + name + "]") }
+
+/// A call to one of the program's own functions.
+fn run(name: Str, given: Array[S.Expr]) -> S.Expr { S.call(S.ident(name), given) }
+
+/// A method called for what it does.
+fn act(target: S.Expr, name: Str, given: Array[S.Expr]) -> S.Stmt { S.exprStmt(S.method(target, name, given)) }
+
+fn math(name: Str, given: Array[S.Expr]) -> S.Expr { S.method(S.ident("Math"), name, given) }
+
+fn number(value: S.Expr) -> S.Expr { S.call(S.ident("Number"), [value]) }
+
+fn text(value: S.Expr) -> S.Expr { S.call(S.ident("String"), [value]) }
+
+fn list(value: S.Expr) -> S.Expr { S.arrayExpr([S.spread(value)]) }
+
+fn matches(target: S.Expr, selector: Str) -> S.Expr { S.method(target, "matches", [S.litStr(selector)]) }
+
+/// Whether an expression is the given text.
+fn is(value: S.Expr, written: Str) -> S.Expr { is_(value, S.litStr(written)) }
+
+/// Whether two expressions are the same value.
+fn is_(left: S.Expr, right: S.Expr) -> S.Expr { S.binOp("===", left, right) }

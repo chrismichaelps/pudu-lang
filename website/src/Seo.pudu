@@ -6,12 +6,15 @@ import Std.Map as Map
 import Std.Option as Option
 import Std.Url as Url
 import Constants as Constants
+import Constants.Media as Media
 import Domain.Article as Articles
 import Domain.Entry as Domain
+import Domain.Lesson as Lesson
 import Domain.Post as Posts
 import Service.Blog as Blog
 import Service.Catalog as Catalog
 import Service.Docs as Docs
+import Service.Lessons as Lessons
 import Service.Packages as Packages
 import Service.Playground.Examples as Examples
 
@@ -21,9 +24,11 @@ export fn head(
   description: Str,
   path: Str,
   indexable: Bool,
+  image: Str,
   structured: Option[Json.Json]
 ) -> Array[H.Node] {
   let canonical = siteUrl + path
+  let preview = if image.isEmpty() { siteUrl + Constants.SOCIAL_IMAGE_PATH } else { image }
   var nodes = [
     H.tag("title").says(title + " | " + Constants.SITE_NAME),
     H.meta().name("description").at("content", description),
@@ -34,14 +39,14 @@ export fn head(
     property("og:title", title + " | " + Constants.SITE_NAME),
     property("og:description", description),
     property("og:url", canonical),
-    property("og:image", siteUrl + Constants.SOCIAL_IMAGE_PATH),
-    property("og:image:width", "1200"),
-    property("og:image:height", "630"),
-    property("og:image:alt", "The Pudu logo"),
+    property("og:image", preview),
+    property("og:image:width", if image.isEmpty() { "1200" } else { "1280" }),
+    property("og:image:height", if image.isEmpty() { "630" } else { "720" }),
+    property("og:image:alt", if image.isEmpty() { "The Pudu logo" } else { title }),
     H.meta().name("twitter:card").at("content", "summary_large_image"),
     H.meta().name("twitter:title").at("content", title + " | " + Constants.SITE_NAME),
     H.meta().name("twitter:description").at("content", description),
-    H.meta().name("twitter:image").at("content", siteUrl + Constants.SOCIAL_IMAGE_PATH)
+    H.meta().name("twitter:image").at("content", preview)
   ]
   if let Some(value) = structured {
     let safe = Json.encode(&value).replace("</", "<\\/")
@@ -130,6 +135,59 @@ export fn postSchema(siteUrl: Str, post: &Posts.Post) -> Json.Json {
     ])
 }
 
+/// What a search engine is told about one lesson: the recording, where each
+/// chapter of it begins, and every word said in it.
+export fn lessonSchema(siteUrl: Str, held: &Lessons.Lessons, lesson: &Lesson.Lesson) -> Json.Json {
+  let page = siteUrl + Lesson.path(lesson)
+  let recording = lesson.recording
+  var fields = [
+    ("@context", Json.Text("https://schema.org")),
+    ("@type", Json.Text("VideoObject")),
+    ("name", Json.Text(lesson.article.title)),
+    ("description", Json.Text(lesson.article.summary)),
+    ("url", Json.Text(page)),
+    ("uploadDate", Json.Text(lesson.date)),
+    ("duration", Json.Text(Lesson.stamped(recording.seconds))),
+    ("inLanguage", Json.Text("en")),
+    ("transcript", Json.Text(recording.transcript.map(|mark: Lesson.Mark| mark.text).join(" "))),
+    ("hasPart", Json.list(&chapterSchemas(page, &recording)))
+  ]
+  if let Some(poster) = Lessons.address(held, lesson, Media.POSTER) { fields = fields.push(("thumbnailUrl", Json.Text(poster))) }
+  if let Some(file) = Lessons.address(held, lesson, Media.SINGLE) { fields = fields.push(("contentUrl", Json.Text(file))) }
+  Json.object(&fields)
+}
+
+fn chapterSchemas(page: Str, recording: &Lesson.Recording) -> Array[Json.Json] {
+  let marks = recording.chapters
+  var found: Array[Json.Json] = []
+  for index in 0..marks.length() {
+    let ends = if index + 1 < marks.length() { marks[index + 1].start } else { recording.seconds }
+    found = found.push(Json.object(&[
+          ("@type", Json.Text("Clip")),
+          ("name", Json.Text(marks[index].text)),
+          ("startOffset", Json.Number(marks[index].start)),
+          ("endOffset", Json.Number(ends)),
+          ("url", Json.Text(page + Lesson.moment(marks[index].start)))
+        ]))
+  }
+  found
+}
+
+/// What a search engine is told about the course: its lessons, in order.
+export fn courseSchema(siteUrl: Str, held: &Lessons.Lessons) -> Json.Json {
+  let items = held.lessons.map(|lesson: Lesson.Lesson| Json.object(&[
+        ("@type", Json.Text("ListItem")),
+        ("position", Json.Number(lesson.number)),
+        ("url", Json.Text(siteUrl + Lesson.path(&lesson)))
+      ]))
+  Json.object(&[
+      ("@context", Json.Text("https://schema.org")),
+      ("@type", Json.Text("ItemList")),
+      ("name", Json.Text(Constants.LESSONS_NAME)),
+      ("itemListElement", Json.list(&items))
+    ])
+}
+
 export fn robots(siteUrl: Str) -> Str {
   "User-agent: *\nAllow: /\nSitemap: " + siteUrl + "/sitemap.xml\n"
 }
@@ -144,14 +202,14 @@ export fn robots(siteUrl: Str) -> Str {
 /// A symbol can be reached by more than one declaration sharing a name, so the
 /// paths are deduplicated here: rendering one twice is work done twice, and
 /// listing it twice is a sitemap a crawler reports as containing duplicates.
-export fn paths(catalog: &Catalog.Catalog, docs: &Docs.Docs, blog: &Blog.Blog, examples: &Examples.Examples, packages: &Packages.Packages) -> Array[Str] {
-  STANDING.concat(docs.pages.map(|page: Articles.Article| "/" + page.address)).concat(Blog.paths(blog)).concat(reference(catalog, examples)).concat(packagePaths(packages))
+export fn paths(catalog: &Catalog.Catalog, docs: &Docs.Docs, blog: &Blog.Blog, lessons: &Lessons.Lessons, examples: &Examples.Examples, packages: &Packages.Packages) -> Array[Str] {
+  STANDING.concat(docs.pages.map(|page: Articles.Article| "/" + page.address)).concat(Blog.paths(blog)).concat(Lessons.paths(lessons)).concat(reference(catalog, examples)).concat(packagePaths(packages))
 }
 
 /// The pages that are always there.
 const STANDING: Array[Str] = [
   "/", "/docs", "/playground", "/download", "/releases", "/multiplatform", "/about", "/conduct", "/contributing", "/security",
-  "/community", "/privacy", "/brand", "/donate", "/modules", "/packages", Posts.PATH
+  "/community", "/privacy", "/brand", "/donate", "/modules", "/packages", Lesson.PATH, Posts.PATH
 ].concat(Posts.CATEGORIES.map(Posts.categoryPath))
 
 /// The pages an article may link to that are not articles: the standing pages,
@@ -227,9 +285,9 @@ fn packagePaths(packages: &Packages.Packages) -> Array[Str] {
   found
 }
 
-export fn sitemap(siteUrl: Str, catalog: &Catalog.Catalog, docs: &Docs.Docs, blog: &Blog.Blog, examples: &Examples.Examples, packages: &Packages.Packages) -> Str {
+export fn sitemap(siteUrl: Str, catalog: &Catalog.Catalog, docs: &Docs.Docs, blog: &Blog.Blog, lessons: &Lessons.Lessons, examples: &Examples.Examples, packages: &Packages.Packages) -> Str {
   var body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-  for path in paths(catalog, docs, blog, examples, packages) { body = body + "  <url><loc>" + siteUrl + path + "</loc></url>\n" }
+  for path in paths(catalog, docs, blog, lessons, examples, packages) { body = body + "  <url><loc>" + siteUrl + path + "</loc></url>\n" }
   body + "</urlset>\n"
 }
 

@@ -17,6 +17,8 @@ no script.
 
 External destinations are fixed constants, shown in full in the text, and never taken from request data.
 
+Added in the video lessons work: the footer links to the video lessons at `/lessons`.
+
 ## Interface
 
 | Item | Purpose |

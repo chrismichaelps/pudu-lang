@@ -31,6 +31,8 @@ Delivery surfaces: [[Vercel output builder]] · [[Linux Pudu renderer builder]] 
 
 Blog, community and PUDA: [[website Domain Post]] · [[website Service Blog]] · [[website Service Feed]] · [[website Service Folder]] · [[website View Blog]] · [[website View Posts]] · [[website View Community]] · [[website View Contents]] · [[website View Puda]] · [[website Art Puda]] · [[website blog suite]].
 
+Lessons: [[website Domain Lesson]] · [[website Domain Captions]] · [[website Service Lessons]] · [[website Service Lessons Preparing]] · [[website Service Lessons Storing]] · [[website Constants Media]] · [[website Constants Supabase]] · [[website Api Storage]] · [[website Api Supabase Gateway]] · [[website Api Supabase Carriage]] · [[website Script Player]] · [[website View Lessons]] · [[website View Lessons Player]] · [[website LessonPrepare]] · [[website LessonUpload]] · [[website LessonServe]] · [[website lessons suite]].
+
 All modules follow [[architecture/WEBSITE]].
 
 ## Mirrored source pages

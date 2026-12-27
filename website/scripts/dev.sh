@@ -13,10 +13,19 @@
 #   PUDU            the compiler to run the site with (default: pudu on PATH)
 #   PUDU_SITE_PORT  the port to listen on (default: 8080)
 #   and any setting `website/src/Config.pudu` reads, which is passed through.
+#
+# A name written in `website/.env` is used when the environment does not set it.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
+
+if [[ -f website/.env ]]; then
+  while IFS='=' read -r name value || [[ -n "$name" ]]; do
+    # The site has no use for the storage's secret, so it is not handed one.
+    [[ "$name" =~ ^PUDU_[A-Z_]+$ && -n "$value" && -z "${!name+set}" ]] && export "$name=$value"
+  done < website/.env
+fi
 
 compiler="${PUDU:-pudu}"
 if ! command -v "$compiler" >/dev/null 2>&1; then
@@ -45,6 +54,7 @@ export PUDU_SITE_LOG_FORMAT="${PUDU_SITE_LOG_FORMAT:-console}"
 exec "$compiler" run --watch \
   --also website/docs \
   --also website/pages \
+  --also website/lessons \
   --also website/data \
   --also website/public \
   --also website/playground/examples \

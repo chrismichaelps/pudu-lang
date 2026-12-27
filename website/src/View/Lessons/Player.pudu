@@ -1,0 +1,90 @@
+module View.Lessons.Player
+
+import Std.Html.Build as H
+import Art.Icon as Icon
+import Constants.Media as Media
+import Domain.Lesson as Lesson
+import Service.Lessons as Lessons
+
+/// How fast a recording can be played, as it is asked for and as it is shown.
+const SPEEDS: Array[(Str, Str)] = [("0.75", "0.75×"), ("1", "1×"), ("1.25", "1.25×"), ("1.5", "1.5×"), ("2", "2×")]
+const NORMAL_SPEED: Str = "1"
+
+const PERCENT: Int = 10000
+
+/// A lesson's recording in the site's own player.
+///
+/// The element is complete without a script: the browser then shows its own
+/// controls, and the player's are hidden. Nothing of the recording is fetched
+/// until it is played.
+export fn player(held: &Lessons.Lessons, lesson: &Lesson.Lesson, coverClass: Str) -> H.Node {
+  match Lessons.address(held, lesson, "") {
+    case Some(base) => H.section().class("player on-dark").id("player").label("Lesson video").holding([
+        bar(lesson),
+        stage(lesson, base, coverClass),
+        controls(lesson)
+      ])
+    case None => H.div().class("player on-dark").holding([H.div().class("player-stage").holding([H.p().class("player-absent").says("This copy of the site has no recordings. The whole lesson is written below.")])])
+  }
+}
+
+/// The chapters as tabs. Each is a link to its moment.
+fn bar(lesson: &Lesson.Lesson) -> H.Node {
+  let tabs = lesson.recording.chapters.map(|mark: Lesson.Mark| H.a().href(Lesson.moment(mark.start)).at("data-start", show(mark.start)).says(mark.text))
+  H.div().class("player-bar").holding([
+      H.nav().class("player-tabs").label("Chapters").holding(tabs),
+      H.button().kind("button").class("player-action player-run").at("data-player", "play").at("aria-pressed", "false").label("Play").holding([H.nothing().raw(Icon.icon(Icon.Run)), H.span().class("player-off").says("Play"), H.span().class("player-on").says("Pause")])
+    ])
+}
+
+/// The recording, as the stream a browser adapts to its connection and, for
+/// one that cannot, as a single file.
+fn stage(lesson: &Lesson.Lesson, base: Str, coverClass: Str) -> H.Node {
+  let sources = [(Media.STREAM, Media.STREAM_TYPE), (Media.SINGLE, Media.SINGLE_TYPE)].map(|offered: (Str, Str)| H.tag("source").src(base + offered[0]).kind(offered[1]))
+  let tracks = lesson.recording.captions.map(|code: Str| H.tag("track").at("kind", "captions").at("srclang", code).at("label", Lesson.languageName(code)).src(base + code + Media.CAPTION_EXTENSION))
+  H.div().class("player-stage").holding([
+      H.tag("video").at("controls", "").at("playsinline", "").at("preload", "none").at("crossorigin", "anonymous").at("width", "1920").at("height", "1080").holding(sources.concat(tracks)),
+      H.button().kind("button").class("player-cover " + coverClass).at("data-player", "cover").label("Play the lesson, " + Lesson.clock(lesson.recording.seconds)).holding([
+          H.span().class("player-cover-words").says(lesson.cover),
+          H.span().class("player-start").holding([H.nothing().raw(Icon.icon(Icon.Run)), H.span().says(Lesson.clock(lesson.recording.seconds))])
+        ]),
+      H.p().class("player-captions").at("aria-hidden", "true"),
+      H.p().class("player-status").at("role", "status")
+    ])
+}
+
+fn controls(lesson: &Lesson.Lesson) -> H.Node {
+  let seconds = lesson.recording.seconds
+  let captions = [("", "Captions off")].concat(lesson.recording.captions.map(|code: Str| (code, Lesson.languageName(code))))
+  H.div().class("player-controls").holding([
+      tool("toggle", "Play", Icon.Run, Icon.Pause),
+      H.div().class("player-timeline").holding(ticks(lesson).push(H.input().kind("range").at("data-player", "seek").at("min", "0").at("max", show(seconds)).at("step", "1").value("0").label("Position"))),
+      H.span().class("player-clock").holding([H.span().at("data-player", "clock").says(Lesson.clock(0)), H.span().class("player-length").says(" / " + Lesson.clock(seconds))]),
+      tool("mute", "Mute", Icon.Sound, Icon.Muted),
+      choice("captions", "Captions", &captions, ""),
+      choice("speed", "Speed", &SPEEDS, NORMAL_SPEED),
+      tool("fullscreen", "Full screen", Icon.Enlarge, Icon.Shrink)
+    ])
+}
+
+/// Where each chapter after the first begins, along the timeline.
+fn ticks(lesson: &Lesson.Lesson) -> Array[H.Node] {
+  let seconds = lesson.recording.seconds
+  lesson.recording.chapters.filter(|mark: Lesson.Mark| mark.start > 0 && mark.start < seconds).map(fn(mark: Lesson.Mark) -> H.Node {
+      let place = mark.start * PERCENT / seconds
+      H.span().class("player-tick").at("aria-hidden", "true").at("style", "left:" + show(place / 100) + "." + (if place % 100 < 10 { "0" } else { "" }) + show(place % 100) + "%")
+    })
+}
+
+/// A button with two states. The page shows `on` in place of `off` while the
+/// button is pressed.
+fn tool(name: Str, label: Str, off: Icon.IconKind, on: Icon.IconKind) -> H.Node {
+  H.button().kind("button").class("player-tool").at("data-player", name).at("aria-pressed", "false").label(label).title(label).holding([H.nothing().raw(Icon.icon(off)), H.nothing().raw(Icon.icon(on))])
+}
+
+fn choice(name: Str, label: Str, offered: &Array[(Str, Str)], chosen: Str) -> H.Node {
+  H.tag("select").class("player-choice").at("data-player", name).label(label).holding(offered.map(fn(option: (Str, Str)) -> H.Node {
+        let built = H.tag("option").value(option[0]).says(option[1])
+        if option[0] == chosen { built.at("selected", "") } else { built }
+      }))
+}

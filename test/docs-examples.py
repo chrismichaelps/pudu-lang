@@ -2,7 +2,7 @@
 """Check every Pudu example in the documentation and the playground.
 
 The documentation promises that each example is a complete program that runs as
-written, so each fenced `pudu` block in `website/docs/` is written to a file
+written, so each fenced `pudu` block in `website/docs/` and `website/lessons/` is written to a file
 named for its module and put through the compiler, then run. Each program in
 `website/playground/examples/` is a whole example of its own and is held to the
 same promise, run confined as the playground runs it: it is what a reader
@@ -25,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "website" / "docs"
+LESSONS = ROOT / "website" / "lessons"
 PLAYGROUND = ROOT / "website" / "playground" / "examples"
 BLOCK = re.compile(r"^```pudu\n(.*?)^```\n(?:[ \t]*\n)*(?:^```output\n(.*?)^```)?", re.S | re.M)
 MODULE = re.compile(r"^module\s+([A-Za-z_][A-Za-z0-9_.]*)", re.M)
@@ -40,6 +41,9 @@ def examples():
   for chapter in sorted(DOCS.glob("*.md")):
     for index, match in enumerate(BLOCK.finditer(chapter.read_text()), start=1):
       found.append((chapter.name, index, module_of(match.group(1)), match.group(1), match.group(2)))
+  for lesson in sorted(LESSONS.glob("*.md")):
+    for index, match in enumerate(BLOCK.finditer(lesson.read_text()), start=1):
+      found.append(("lessons/" + lesson.name, index, module_of(match.group(1)), match.group(1), match.group(2)))
   for program in sorted(PLAYGROUND.glob("*.pudu")):
     source = program.read_text()
     found.append(("playground/" + program.name, 1, module_of(source), source, None))
