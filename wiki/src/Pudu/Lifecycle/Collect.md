@@ -69,6 +69,10 @@ Version arguments are parsed as `MAJOR.MINOR.PATCH`. The E3108 ordering checks c
 
 Deep: the collector owns the attribute table, three-level inheritance, version ordering and five diagnostic codes. It is kept to one pass per module so each declaration and member is visited once, with no second traversal for checks.
 
+## Marks on copied members
+
+`shapeOf` keeps on a type's members only the lifecycle marks written within that declaration or sharing its origin, through `ownMarks`. A member copied from another declaration does not carry that declaration's marks.
+
 ## Grill Log
 
 - **Q:** Why is collection generic over the reporter? **A:** A module under check reports its own E3107 to E3111 through the checker. A loaded module is collected again when its interface is formed, and its diagnostics were already reported when it was checked. `lifecycleTable` passes a reporter that discards, so the same reader serves both without a second copy.
@@ -76,6 +80,7 @@ Deep: the collector owns the attribute table, three-level inheritance, version o
 - **Q:** Why does collection run in the checker beside attribute admission? **A:** Collection needs each attribute's declaring module to know it is a lifecycle attribute, and it needs the imports' exports to resolve `@use_instead` targets. Both are in the checker's environment. Running it in the parser would need those tables earlier than the parser has them, and running it later would split admission and reading across two passes that must agree.
 - **Q:** Why is the map sparse? **A:** Most declarations are unannotated. Storing every one would make the map as large as the module for a feature most declarations do not use. A missing key means `unannotated`, so readers use one lookup rule and the common case costs nothing.
 - **Q:** Why does E3111 check local deprecation only? **A:** A target's deprecation is known only from its own module's lifecycle. Imported lifecycle arrives with the interface of the imported module in the use-site phase. Checking an imported target's status here would need that interface, which the checker does not yet have for the same module.
+- **Q:** Which lifecycle marks does a type's member keep? **A:** Only those written in the declaration the member belongs to. A mark speaks for the declaration it was written in.
 
 ## Referenced by
 

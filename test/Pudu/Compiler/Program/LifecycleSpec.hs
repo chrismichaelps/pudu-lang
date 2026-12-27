@@ -10,6 +10,7 @@ import Test.QuickCheck (Property, conjoin, counterexample, (===))
 testLifecycleDeclarations :: IO Property
 testLifecycleDeclarations = do
   inherited <- codes "test-fixtures/lifecycle/Inherited.pudu"
+  copied <- codes "test-fixtures/lifecycle/Copied.pudu"
   badVersion <- codes "test-fixtures/lifecycle/BadVersion.pudu"
   outOfOrder <- codes "test-fixtures/lifecycle/OutOfOrder.pudu"
   conflicting <- codes "test-fixtures/lifecycle/Conflicting.pudu"
@@ -23,6 +24,7 @@ testLifecycleDeclarations = do
   required <- codes "test-fixtures/lifecycle/required/Main.pudu"
   pure $ conjoin
     [ counterexample "inheritance through header, declarations and members is accepted" (inherited === [])
+    , counterexample "a type made from another one does not answer for the marks its copied fields carry" (copied === [])
     , counterexample "a version that is no release is E3107" (badVersion === ["E3107"])
     , counterexample "versions out of order are E3108" (outOfOrder === ["E3108", "E3108", "E3108"])
     , counterexample "contradicting or repeated attributes are E3109"
