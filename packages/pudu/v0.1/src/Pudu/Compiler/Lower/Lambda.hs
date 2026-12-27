@@ -23,7 +23,7 @@ import Pudu.Compiler.Lower.Generic (admitCallee, runtimeCallSignature)
 import Pudu.Compiler.Lower.Intrinsic (specializeIntrinsicValue)
 import Pudu.Compiler.Lower.Loan (Callee (..), Operand (..), closeLoaned, loanedType, lowerLoanedOperands, valueSignature, withLoanedParameters)
 import Pudu.Compiler.Lower.MethodValue (isBuiltinTraversal, registerMethodValue, specializeTraversalMethod)
-import Pudu.Compiler.Lower.Signature (taskResultKey, taskSignatureResult)
+import Pudu.Compiler.Lower.Signature (expansionMark, taskResultKey, taskSignatureResult)
 import Pudu.Compiler.Lower.Scalar (namedFailure)
 import Pudu.Compiler.Lower.Sum (registerConstructor)
 import Pudu.Compiler.Lower.State
@@ -517,4 +517,4 @@ registered key lifted info context
       }
 
 siteOf :: Span -> Text
-siteOf at = unSourceName (spanSource at) <> ":" <> Text.pack (show (unOffset (spanStart at))) <> "-" <> Text.pack (show (unOffset (spanEnd at)))
+siteOf at = unSourceName (spanSource at) <> ":" <> Text.pack (show (unOffset (spanStart at))) <> "-" <> Text.pack (show (unOffset (spanEnd at))) <> expansionMark at
