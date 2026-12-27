@@ -26,6 +26,12 @@ export fn tabPath(project: &Packages.Project, which: ProjectTab.TabKind) -> Str 
   if segment.isEmpty() { projectPath(project) } else { projectPath(project) + "/" + segment }
 }
 
+/// The address of the tree of every file in the source tab.
+export fn treePath(project: &Packages.Project) -> Str { projectPath(project) + "/" + TREE_SEGMENT }
+
+/// The segment after a project's address that names its whole file tree.
+export const TREE_SEGMENT: Str = "tree"
+
 /// The address of a file in the source tab.
 export fn sourcePath(project: &Packages.Project, file: Str) -> Str {
   var encoded: Array[Str] = []

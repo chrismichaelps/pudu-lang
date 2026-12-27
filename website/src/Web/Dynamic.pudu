@@ -16,6 +16,7 @@ import Service.LivePackages as LivePackages
 import Service.Packages as Packages
 import Service.Playground.Admission as Admission
 import View.Dynamic as DynamicView
+import View.Packages.Frame as Frame
 import View.Packages.Suggest as PackageSuggest
 import Web.Access as Access
 import Web.Answers as Answers
@@ -38,11 +39,12 @@ export fn routes(app: &DynamicApp.App) -> Route.Router {
     reader: Admission.forwardedReader,
     mediator: held.mediator,
     kinds: held.kinds,
-    missing: fn(path: Str) -> Http.Response { missing(siteUrl, path) }
+    missing: fn(path: Str) -> Http.Response { unknown(siteUrl, path) }
   }
   let search = Route.get("/search", fn(asked: Route.Request) -> Http.Response {
       let query = Messages.SearchQuery{query: Option.unwrapOr(Route.queryParam(&asked, "q"), "")}
-      Answers.page(&askedFor(siteUrl, asked.path), &Mediator.send(&held.mediator, &held.kinds.search, query))
+      let answered = Answers.page(&askedFor(siteUrl, asked.path), &Mediator.send(&held.mediator, &held.kinds.search, query))
+      if answered.status.code == 200 { cached(answered, DEPLOYED_CACHE) } else { answered }
     })
   let packageSearch = Route.get("/packages/search", fn(asked: Route.Request) -> Http.Response {
       let query = Messages.PackageQuery {
@@ -62,12 +64,12 @@ export fn routes(app: &DynamicApp.App) -> Route.Router {
   let listing = Route.get("/packages", fn(asked: Route.Request) -> Http.Response { listed(&held, asked.path, 1) })
   let listingPage = Route.get("/packages/page/:page", fn(asked: Route.Request) -> Http.Response {
       let page = Option.unwrapOr(Text.wholeOf(Option.unwrapOr(Route.param(&asked, "page"), "")), 0)
-      if page < 2 { return missing(siteUrl, asked.path) }
+      if page < 2 { return unknown(siteUrl, asked.path) }
       listed(&held, asked.path, page)
     })
   Route.withFallback(&Route.routing(&PlaygroundWeb.routes(&playground).concat([search, packageSearch, packageSuggest, listing, listingPage])), fn(asked: Route.Request) -> Http.Response {
       if asked.path.startsWith("/@") { return packagePage(&held, asked) }
-      missing(siteUrl, asked.path)
+      unknown(siteUrl, asked.path)
     })
 }
 
@@ -106,16 +108,21 @@ fn shown(siteUrl: Str, path: Str, outcome: Messaging.Outcome[Messages.Shown, Mes
 
 /// How this router answers a failure at `path`.
 fn askedFor(siteUrl: Str, path: Str) -> Answers.Asked {
-  Answers.Asked{siteUrl: siteUrl, path: path, missing: fn(missed: Str) -> Http.Response { missing(siteUrl, missed) }}
+  Answers.Asked{siteUrl: siteUrl, path: path, missing: fn(missed: Str) -> Http.Response { unknown(siteUrl, missed) }}
 }
 
 /// The response with the edge cache policy its freshness calls for.
 fn fresh(freshness: &Messages.Freshness, response: Http.Response) -> Http.Response {
   match freshness {
-    case Messages.Live => Http.Response{..response, headers: response.headers.push(("cache-control", LIVE_CACHE))}
-    case Messages.Snapshot => Http.Response{..response, headers: response.headers.push(("cache-control", SNAPSHOT_CACHE))}
+    case Messages.Live => cached(response, LIVE_CACHE)
+    case Messages.Snapshot => cached(response, SNAPSHOT_CACHE)
     case Messages.Fixed => response
   }
+}
+
+/// The response, kept by the edge as `policy` says.
+fn cached(response: Http.Response, policy: Str) -> Http.Response {
+  Http.Response{..response, headers: response.headers.push(("cache-control", policy))}
 }
 
 /// Every page under `/@owner`. The platform sends all of them here rather
@@ -133,7 +140,18 @@ fn packagePage(app: &DynamicApp.App, asked: Route.Request) -> Http.Response {
     missing: fn(path: Str) -> Http.Response { packageMissing(held.siteUrl, path) }
   }
   let answered = Route.dispatch(&Route.withFallback(&Route.routing(&PackagePages.routes(&pages)), fn(other: Route.Request) -> Http.Response { packageMissing(held.siteUrl, other.path) }), asked)
-  if answered.status.code == 200 { fresh(&DynamicApp.freshnessOf(&view), answered) } else { answered }
+  if answered.status.code != 200 { return answered }
+  match DynamicApp.freshnessOf(&view) {
+    case Messages.Live => cached(answered, if showsFiles(asked.path) { FILES_CACHE } else { LIVE_CACHE })
+    case freshness => fresh(&freshness, answered)
+  }
+}
+
+/// Whether a package address shows the files of a release, which are the same
+/// until the next one.
+fn showsFiles(path: Str) -> Bool {
+  let segments = path.split("/")
+  segments.length() > 3 && FILE_SEGMENTS.contains(segments[3])
 }
 
 /// The CDN keeps a package answer and refreshes it in the background, so
@@ -144,11 +162,24 @@ export const LIVE_CACHE: Str = "public, max-age=0, s-maxage=300, stale-while-rev
 export const SNAPSHOT_CACHE: Str = "public, max-age=0, s-maxage=60, stale-while-revalidate=600"
 export const MISSING_CACHE: Str = "public, max-age=0, s-maxage=60"
 
+/// A package has one address for each of its files, and whoever walks them all
+/// asks for each once, so the edge keeps them for a day.
+export const FILES_CACHE: Str = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"
+
+/// An answer made only of what was deployed. A deployment empties the edge, so
+/// it is never older than the site.
+export const DEPLOYED_CACHE: Str = "public, max-age=0, s-maxage=86400"
+
+/// What follows a project's address where its files are shown.
+const FILE_SEGMENTS: Array[Str] = [ProjectTab.tabOf(ProjectTab.Source).segment, Frame.TREE_SEGMENT]
+
 /// A package page that does not exist yet may exist in a minute.
 fn packageMissing(siteUrl: Str, path: Str) -> Http.Response {
-  let response = missing(siteUrl, path)
-  Http.Response{..response, headers: response.headers.push(("cache-control", MISSING_CACHE))}
+  cached(missing(siteUrl, path), MISSING_CACHE)
 }
+
+/// An address the site does not have until it is deployed again.
+fn unknown(siteUrl: Str, path: Str) -> Http.Response { cached(missing(siteUrl, path), DEPLOYED_CACHE) }
 
 fn missing(siteUrl: Str, path: Str) -> Http.Response {
   noIndex(Reply.page(404, DynamicView.missing(siteUrl, path)))

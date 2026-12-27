@@ -131,8 +131,12 @@ export fn postSchema(siteUrl: Str, post: &Posts.Post) -> Json.Json {
 }
 
 export fn robots(siteUrl: Str) -> Str {
-  "User-agent: *\nAllow: /\nSitemap: " + siteUrl + "/sitemap.xml\n"
+  ["User-agent: *", "Allow: /"].concat(UNCRAWLED.map(|pattern: Str| "Disallow: " + pattern)).concat(["Sitemap: " + siteUrl + "/sitemap.xml", ""]).join("\n")
 }
+
+/// What a crawler is asked to leave alone: searches, and a page for every file
+/// of every package, which are copies of what the repository shows.
+const UNCRAWLED: Array[Str] = ["/search", "/packages/search", "/packages/suggest", "/@*/source", "/@*/tree"]
 
 /// Every page the site has, as the paths a request arrives on.
 ///
@@ -204,7 +208,7 @@ fn packagePaths(packages: &Packages.Packages) -> Array[Str] {
         }
       }
       let base = "/" + project.name
-      found = found.concat([base, base + "/source", base + "/docs", base + "/releases", base + "/tickets", base + "/contributions"])
+      found = found.concat([base, base + "/docs", base + "/releases", base + "/tickets", base + "/contributions"])
       var ticketPage = 2
       while ticketPage <= Packages.listPages(project.tickets.length()) {
         found = found.push(base + "/tickets/page/" + show(ticketPage))
@@ -217,11 +221,6 @@ fn packagePaths(packages: &Packages.Packages) -> Array[Str] {
       }
       for ticket in project.tickets { found = found.push(base + "/tickets/" + show(ticket.number)) }
       for contribution in project.contributions { found = found.push(base + "/contributions/" + show(contribution.number)) }
-      for file in project.files {
-        var segments: Array[Str] = []
-        for segment in file.split("/") { segments = segments.push(Url.encodeComponent(segment)) }
-        found = found.push(base + "/source/" + segments.join("/"))
-      }
     }
   }
   found

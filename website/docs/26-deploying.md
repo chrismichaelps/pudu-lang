@@ -75,7 +75,10 @@ fn main() {
 
 A pattern is a path, optionally ending in `*` to match everything beneath it. Redirects are answered
 first, then headers are added, then requests for the function go to it before any file is looked for.
-A request that names no file and no rule reaches the fallback function. A pattern, header, or method
+A request that names no file and no rule reaches the fallback function. When every address the
+function answers is named by a rule, `Site.NotFound{pattern: "/*"}` gives the others the site's own
+`404.html` with status 404, and the function is not started for them; render `/404` with the other pages
+to write it. A pattern, header, or method
 a host could not accept is refused when the build starts, with a sentence saying which one, rather
 than failing silently after deployment.
 

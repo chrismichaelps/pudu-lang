@@ -45,6 +45,16 @@ See [[architecture/PACKAGES]] · [[website Service Packages]].
 
 Resolved Grill Log: source browsing uses registry-mirrored release bytes, so moved or deleted GitHub tags cannot change the page's content until a new snapshot.
 
+## The tree a page carries
+
+A page lists the files beside the open one and beside each directory above it (`Beside`). A closed
+directory is a link to the first file in it, which works without script. `wholeTree` renders every file
+(`Whole`) at the project's `/tree` address, and [[Package source tree]] asks for it when a reader opens a
+directory or filters.
+
+- **Q:** Why not list every file on every page? **A:** The list of a package with 421 files was 158 of the
+  page's 184 kilobytes, repeated on each of its 421 pages. The page is now 32.
+
 ## Referenced by
 
 [[Architecture Map]] · [[Handoff — Frontend Foundation]] · [[Product Cache Handoff]] · [[Backend Emit]] · [[Backend Emit State]] · [[Pudu Bundle]] · [[Cache Persist]] · [[Pudu CLI]] · [[Compiler Pipeline]] · [[Compiler Cache]] · [[Compiler Lower]] · [[Compiler Lower Types]] · [[Compiler Manifest]] · [[Compiler Program]] · [[Pudu Core]] · [[Derive Capture Inference]] · [[Derive Residual State]] · [[Derive Syntax]] · [[Diagnostic Model]] · [[Native Diagnostic Contracts]] · [[Diagnostic Render]] · [[Eval Data Tests]] · [[Eval Range]] · [[Macro Expansion]] · [[Lexer Cursor]] · [[Parser]] · [[src/Pudu/Frontend/Syntax]] · [[Syntax Located]] · [[Token]] · [[src/Pudu/Lsp/Context]] · [[src/Pudu/Lsp/Receiver]] · [[Repl Session]] · [[Resolve Canonical]] · [[Scope Index]] · [[Symbol Model]] · [[Type Boundary]] · [[Pudu Module Map]] · [[Module Map]] · [[Native Solved Types Tests]] · [[Derive Catalogue Spec]] · [[Derive Graph Spec]] · [[Generated Identity Spec]] · [[Website Package Highlight]] · [[Website source]] · [[src/website/public/package-file-icons]] · [[src/website/public/packages-source-navigate]]

@@ -3,6 +3,7 @@ module Test.LivePages
 import Std.Http as Http
 import Std.Io as Io
 import Std.Option as Option
+import Std.Site as Build
 import Std.Test as Test
 import Prerender as Prerender
 import Service.LiveDiscussions as LiveDiscussions
@@ -10,9 +11,18 @@ import Service.LiveFiles as LiveFiles
 import Service.LivePackages as LivePackages
 import Service.Packages as Packages
 import Test.LiveStand as Stand
+import View.Playground as PlaygroundView
 import Web.Dynamic as DynamicWeb
 
 fn cacheOf(response: &Http.Response) -> Str { Option.unwrapOr(Http.header(&response.headers, "cache-control"), "") }
+
+/// Whether the host sends an address to the function.
+fn reachesFunction(path: Str) -> Bool {
+  !Prerender.rules("v1").filter(|rule: Build.Route| match rule {
+      case Build.ToFunction{pattern, ..} => if pattern.endsWith("*") { path.startsWith(pattern.take(pattern.length() - 1)) } else { path == pattern }
+      case _ => false
+    }).isEmpty()
+}
 
 export fn main() -> Int {
   let snapshot = match Packages.loadCompact("website/test/fixtures/packages") {
@@ -48,6 +58,8 @@ export fn main() -> Int {
   Stand.answer(&reading, "https://raw.githubusercontent.com/bruno/fresh-pkg/c2/src/FreshPkg.pudu", "module FreshPkg\n\nexport fn freshness() -> Int \{ 1 \}\n")
   let read = Stand.edge(&snapshot, &Stand.live(&reading))
   let liveFile = DynamicWeb.render(&read, "/@bruno/fresh-pkg/source/src/FreshPkg.pudu")
+  let liveTree = DynamicWeb.render(&read, "/@bruno/fresh-pkg/tree")
+  let foundApi = DynamicWeb.render(&read, "/search?q=map")
   let liveSource = DynamicWeb.render(&read, "/@bruno/fresh-pkg/source")
   let liveHidden = DynamicWeb.render(&read, "/@bruno/fresh-pkg/source/.github/ci.yml")
   // A release published without a catalogue is described from its own sources.
@@ -90,6 +102,11 @@ export fn main() -> Int {
       Test.equals("a repository address reads as its owner and name", &LiveDiscussions.pathOf("https://github.com/alice/json-kit"), &"alice/json-kit"),
       Test.equals("an address outside GitHub has no path", &LiveDiscussions.pathOf("https://example.com/a/b"), &""),
       Test.that("a file the release lacks is missing and briefly cached", snapshotMissingFile.status.code == 404 && cacheOf(&snapshotMissingFile) == DynamicWeb.MISSING_CACHE),
+      Test.that("a release's files are kept at the edge for a day", cacheOf(&liveFile) == DynamicWeb.FILES_CACHE && cacheOf(&liveTree) == DynamicWeb.FILES_CACHE && cacheOf(&page) == DynamicWeb.LIVE_CACHE),
+      Test.that("a search is kept until the next deployment", foundApi.status.code == 200 && cacheOf(&foundApi) == DynamicWeb.DEPLOYED_CACHE),
+      Test.that("an address the site lacks is kept until the next deployment", notHandle.status.code == 404 && cacheOf(&notHandle) == DynamicWeb.DEPLOYED_CACHE),
+      Test.that("every address the function answers is sent to it", ["/search", "/search/", "/packages", "/packages/", "/packages/search", "/packages/suggest", "/packages/page/2", "/@alice", "/@alice/json-kit/tree", PlaygroundView.PAGE_PATH, PlaygroundView.SHARED_PATH, PlaygroundView.OPEN_PATH, PlaygroundView.RUN_API_PATH, PlaygroundView.ASSIST_API_PATH].filter(|path: Str| !reachesFunction(path)).isEmpty()),
+      Test.that("any other address gets the written missing page", !reachesFunction("/wp-login.php") && Prerender.rules("v1").contains(Build.NotFound{pattern: "/*"})),
       Test.that("package pages and the listing are answered by the function, not written", Prerender.answeredLive("/@alice/json-kit/source") && Prerender.answeredLive("/@alice") && Prerender.answeredLive("/packages") && Prerender.answeredLive("/packages/page/2") && !Prerender.answeredLive("/packages/avatars/a.png") && !Prerender.answeredLive("/docs"))
     ])
   let report = Test.run(&suite)

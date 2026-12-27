@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Unknown addresses start no function (#1466)
+
+- `Site.NotFound{pattern}` gives addresses no page answers the site's `404.html` with status 404, on a site that also has a function. A site without the rule is laid out as before. See [[Std Site]].
+- `Site.build` writes a `/404` page that answers with status 404, which it refused.
+- The website asks crawlers to leave searches and package files alone, and names no package file in its sitemap. The edge keeps a release's files for a day, and searches and unknown addresses until the next deployment.
+- A package's source page lists the files beside the one it shows, and reads the whole tree when a reader opens a directory or filters. The page of a package with 421 files went from 184 kilobytes to 32. See [[website View Packages Source]]. refs #1466
+
 ## Unreleased — Waiting threads cost a native program nothing
 
 - A native program wakes only the threads that wait for what changed. A server kept 577 requests per second with 1000 threads waiting and keeps 30970 now. See [[Native Host State]]. refs #1442

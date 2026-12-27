@@ -71,6 +71,15 @@ The paths of every post come from `Seo.paths`, so the prerender renders each pos
 - **Q:** What happens when a route does not answer with HTTP 200? **A:** The build fails instead of publishing an error page.
 - **Q:** Why is the file write delegated to the standard site builder? **A:** It writes eight pages at a time and leaves a file whose bytes are already current untouched, so a rebuild with no changes writes nothing.
 
+## Unknown addresses
+
+`rules(assetVersion)` lists the host's rules. Every address the function answers is named there, and
+`NotFound{pattern: "/*"}` closes the list, so any other address gets the written `/404` page and starts
+nothing. The missing page names no address, since one file answers them all.
+
+- **Q:** How is a new function route kept from being closed by accident? **A:** [[website live pages suite]]
+  checks each address the function answers against `rules`.
+
 ## Referenced by
 
 [[website Site]]

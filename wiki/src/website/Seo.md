@@ -30,8 +30,8 @@ renders every documentation page and every post the sitemap names. The old `/gui
 listed, because its canonical address is `/docs`. The blog's feed is a file, not a page, so the sitemap leaves it out.
 
 Package paths include the catalog and its numbered pages, handle profiles and their numbered pages, project tabs, numbered
-ticket and contribution lists and their details, and each latest-release file with encoded path segments. The same path list
-drives prerendering, and each source file and discussion detail is its own canonical page. Symbol paths include the
+ticket and contribution lists and their details. The files of a release have pages and no sitemap entry. The same path list
+drives prerendering, and each discussion detail is its own canonical page. Symbol paths include the
 declaration kind to remain distinct on case-insensitive filesystems. It uses absolute UTF-8 URLs and stays one file while the
 catalogue remains below 50,000 URLs.
 
@@ -39,8 +39,10 @@ catalogue remains below 50,000 URLs.
 
 - **Q:** Add every search query to the sitemap? **A:** No. _Rationale:_ query combinations create duplicate thin pages and
   unbounded crawl space. _Rejected:_ indexing internal search results.
-- **Q:** Block search in robots.txt as well as using `noindex`? **A:** No. _Rationale:_ a crawler must fetch the page to read
-  `noindex`. _Rejected:_ conflicting crawl and index controls.
+- **Q:** Block search in robots.txt as well as using `noindex`? **A:** Yes, with package files (`UNCRAWLED`). _Rationale:_ each
+  fetch starts the function, and crawlers reading thousands of file pages used most of what the host allows. A blocked address
+  can still be listed by its link alone, which costs nothing. _Superseded:_ leaving search open so `noindex` is read.
+- **Q:** Why are package files not in the sitemap? **A:** They repeat what the repository already shows, and were a third of it.
 - **Q:** Why did search results show a globe for the site? **A:** Its only icon was 64 pixels, and Google shows a favicon only
   at a multiple of 48 pixels, ideally with `/favicon.ico` at the root. _Resolution:_ the icon set in [[website View Layout]].
 - **Q:** Add hreflang? **A:** Not until a translated canonical page exists. _Rationale:_ hreflang must identify real alternates,

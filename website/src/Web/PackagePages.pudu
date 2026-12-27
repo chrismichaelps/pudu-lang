@@ -10,6 +10,7 @@ import Domain.ProjectTab as ProjectTab
 import Service.Packages as Packages
 import View.Packages.Catalog as PackageCatalog
 import View.Packages.Discussion as PackageDiscussion
+import View.Packages.Frame as Frame
 import View.Packages.Project as PackageProject
 import View.Packages.Reference as PackageReference
 import View.Packages.Source as PackageSource
@@ -42,6 +43,10 @@ fn tabRoutes(pages: &Pages) -> Array[Route.Route] {
         source(&held, &asked, Url.decodeComponent(Option.unwrapOr(Route.param(&asked, "file"), "")))
       }),
     Route.get("/:handle/:project/source", fn(asked: Route.Request) -> Http.Response { source(&held, &asked, "") }),
+    Route.get("/:handle/:project/" + Frame.TREE_SEGMENT, fn(asked: Route.Request) -> Http.Response {
+        let Some(project) = found(&held, &asked, ProjectTab.Source, "") else { return missing(&held, &asked) }
+        Reply.view(200, PackageSource.wholeTree(&project))
+      }),
     Route.get("/:handle/:project/docs", fn(asked: Route.Request) -> Http.Response {
         let Some(project) = found(&held, &asked, ProjectTab.Docs, "") else { return missing(&held, &asked) }
         Reply.page(200, PackageReference.page(held.siteUrl, &held.packages, &project))
