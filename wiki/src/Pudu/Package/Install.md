@@ -36,3 +36,5 @@ Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
 ## Referenced by
 
 [[src/Pudu/_MOC]]
+
+Reads `pudu.toml` and `pudu.lock` through [[Package Project File]].

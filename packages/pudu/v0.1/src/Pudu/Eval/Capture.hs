@@ -19,6 +19,7 @@
     that name is a key too. -}
 module Pudu.Eval.Capture
   ( callsItself
+  , expressionNames
   , reachableNames
   ) where
 
@@ -51,6 +52,10 @@ reachableNames function =
   fromBody (Located _ body) = case body of
     BlockBody block -> fromBlock block
     ExpressionBody expression -> fromExpression expression
+
+{-| Every name an expression could look up. -}
+expressionNames :: Located Expression -> Set Text
+expressionNames = fromExpression
 
 fromBlock :: Located Block -> Set Text
 fromBlock (Located _ block) =
@@ -116,7 +121,8 @@ fromExpression (Located _ expression) = case expression of
     Set.insert (locatedValue name) (foldMap fromExpression arguments)
   ScopeExpression body -> fromBlock body
   LambdaExpression value -> reachableNames value
-  TypeApplication target _ -> fromExpression target
+  {-| A type parameter is looked up by name when a call passes it on. -}
+  TypeApplication target written -> fromExpression target <> foldMap fromType written
   RecordExpression path fields -> pathKeys (segmentsOf path) <> foldMap fromFieldInit fields
   RecordUpdateExpression path source fields ->
     pathKeys (segmentsOf path) <> fromExpression source <> foldMap fromFieldInit fields
@@ -133,6 +139,18 @@ fromExpression (Located _ expression) = case expression of
   ComptimeForExpression loop ->
     fromExpression (comptimeForSource loop) <> fromBlock (comptimeForBody loop)
   InvalidExpression -> Set.empty
+
+fromType :: Located TypeSyntax -> Set Text
+fromType (Located _ written) = case written of
+  NamedType path arguments -> pathKeys (segmentsOf path) <> foldMap fromType arguments
+  TupleType members -> foldMap fromType members
+  ReferenceType _ target -> fromType target
+  FunctionType _ inputs result -> foldMap fromType (result : inputs)
+  UnsafeType _ target -> fromType target
+  DynamicType _ -> Set.empty
+  UnitType -> Set.empty
+  TemplateType _ -> Set.empty
+  InvalidType -> Set.empty
 
 {-| A field written without a value takes the binding of its own name. -}
 fromFieldInit :: Located FieldInit -> Set Text

@@ -46,6 +46,7 @@ declareBuiltinConstructors = do
     (polytype [("T", 0), ("E", 0)] [] (FunctionTypeValue False [RigidType "T"] resultOf))
   bindConstructorName "Result" "Err"
     (polytype [("T", 0), ("E", 0)] [] (FunctionTypeValue False [RigidType "E"] resultOf))
+  bindName "panic" (monotype (FunctionTypeValue False [stringType] NeverType))
   {-| The one conversion that cannot be written in the language: a scalar value
       is an integer, and a character is not a one-element string, so nothing in
       the language relates them. It answers with `Option` because not every

@@ -197,3 +197,8 @@ Resolved Grill Log: protocol bytes must remain bytes; verified transport cannot 
 `readRequest` uses `Message.parseHead` directly on the delimited head string, avoiding re-concatenating and re-scanning `\r\n\r\n`. In persistent keep-alive connections (`serveWith`), `Net.peerOf(connection)` is cached per connection rather than invoking the `getpeername()` system call on every request.
 
 Resolved Grill Log: the server read loop must not reconstruct delimiters that the byte transport already split; peer identity is static for the lifetime of a connection and must not incur repeated OS context switches.
+
+## Connection header in an answer
+
+The connection stays open only when both the request and the answer want it, so a `Connection:
+close` in the answer closes it. The header is written once.

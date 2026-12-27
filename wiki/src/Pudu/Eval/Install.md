@@ -365,3 +365,8 @@ Resolved Grill Log: the binding is made with the other builtins, so a callable r
 ## Variant parts
 
 - `carriedVariant` records every variant of a declared sum with positional parts. A part the declaration writes as a scalar has that kind, and any other part is pending. A variant with named fields is not carried.
+
+## Constant order (uses Eval Constant Order)
+
+Constants are evaluated in the order [[Eval Constant Order]] gives: a constant comes after the
+constants its initialiser reads, directly or through a function. A cycle keeps source order.

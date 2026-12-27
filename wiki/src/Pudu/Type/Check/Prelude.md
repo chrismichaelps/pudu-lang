@@ -336,3 +336,8 @@ Resolved Grill Log: `htmlRender` takes a reference to a `Std.Html.Html` page and
 The prelude binds `httpHeaderPairs` as a function from `Str` to an array of `(Str, Str)`, matching the lowering and evaluator entries.
 
 Resolved Grill Log: the checked signature and the runtime answer agree, so a misuse is a checker diagnostic and never a runtime refusal.
+
+## Panic signature (#634)
+
+`panic` is bound as `fn(Str) -> Never`, an ordinary typed value. Checking gives it no special case,
+so `let x: Int = panic` is a type mismatch, `E3001`.

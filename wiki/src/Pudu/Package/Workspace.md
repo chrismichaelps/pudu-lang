@@ -34,3 +34,5 @@ Resolved Grill Log: behaviour covered by `test/Pudu/Package/WorkspaceSpec.hs` an
 ## Referenced by
 
 [[Package Install]] · [[Compiler Manifest]] · [[Package GitHubIndex]] · [[Pudu CLI Publish]] · [[Pudu CLI Workspace Tests]]
+
+Reads its manifest through [[Package Project File]].

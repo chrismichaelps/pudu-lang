@@ -281,3 +281,8 @@ Resolved Grill Log: `htmlRender` is a prelude name.
 `httpHeaderPairs` is in the prelude name list beside `urlEncodeComponent`, so a program names it without an import.
 
 Resolved Grill Log: the name appears in every layer that lists prelude names, so resolution and checking cannot disagree.
+
+## Trait names exported
+
+The module exports `preludeTraitNames`: `Copy`, `Drop`, `Send`, `Sync`, `Iterator`, `IntoIterator`
+and `From`.

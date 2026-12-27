@@ -79,7 +79,7 @@ import Pudu.Frontend.Expand.Hygiene
   , hygienicTemplate
   , hygienicTypeDecl
   )
-import Pudu.Frontend.Expand.Template (collectExportedTypes)
+import Pudu.Frontend.Expand.Template (collectExportedTypes, exportedTraits)
 import Pudu.Lifecycle.Ledger (explainRemoved)
 import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
 import Pudu.Derive.Graph (Guests (..), elaborateGraph)
@@ -379,6 +379,7 @@ finish rebinds kept products cache settings rootName Discovery{discoveredFronten
               , suppliedTypes = scoped hygienicTypeDecl types
               , suppliedFunctions = scoped hygienicFunction (frontendShapeFunctions frontend)
               , suppliedRefinements = Set.filter (`Map.member` types) (frontendRefinements frontend)
+              , suppliedTraits = foldMap exportedTraits (frontendModule frontend)
               }
       expandImported = expandImportedTemplates (Map.mapWithKey supplied discoveredFrontends)
       expandedFrontends = case reused of

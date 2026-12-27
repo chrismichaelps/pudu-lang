@@ -5,6 +5,17 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Repairs before 0.1.6
+
+- `panic` is `fn(Str) -> Never` to the checker. `let x: Int = panic` was accepted, and is `E3001`. See [[Type Check Prelude]]. refs #634
+- A closure keeps a type argument written only on a call inside it. The interpreter stopped with `E7001`. See [[Eval Capture]]. refs #834
+- A module constant may read one declared after it, directly or through a function. See [[Eval Constant Order]]. refs #1387
+- A template is checked where it is written, used or not: a name declared twice is `E2001`, a name with no meaning is `E2011`, and `extends` against a trait is `E1081`. See [[Expand Template]]. refs #1257 refs #1268 refs #1270
+- `Guard.identified` gives the handler the identity its answer carries. See [[Std Http Server Guard]]. refs #547
+- `Connection: close` in an answer closes the connection, and the header is written once. See [[Std Http Server]]. refs #1375
+- A `pudu.toml` or `pudu.lock` that is not UTF-8 is refused by name. It stopped the tool. See [[Package Project File]]. refs #1331
+- A native program may open, read and write a named pipe while its other threads run. It waited forever. See [[Native Host Handles]]. refs #1318
+
 ## Unreleased — A repository can hold several packages (#1462)
 
 - `[workspace] packages = ["packages/*"]` in the top `pudu.toml` gives the packages of a repository one `pudu.lock` and one `deps/`. A package is named `@owner/repo/package`, and those beside it use it in place through the requirement they would publish. Each may import only what its own dependencies lead to. See [[Package Workspace]] and [[architecture/PACKAGES]].

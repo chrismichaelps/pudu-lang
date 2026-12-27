@@ -15,6 +15,7 @@ tags: [moc, module, frontend]
 - [[Template Hygiene]] — rewrites exported template and type names to their declaring module so importers resolve them the same way.
 - [[Builtin Templates]] — the one catalogue of templates the compiler provides without an import.
 - [[Expand Template Rest]] — pure helpers splitting a tuple against one `..` in a template condition.
+- [[Expand Template Written]] — mistakes a template holds as it is written: unresolved names, and `extends` against a trait.
 - [[Shape Key]] — position-free key of a record shape, used to name nested shapes.
 - [[Deep Template Spec]] — `DeepOptional` and `DeepRequired` through array fields, single `Option` wrapping, and round trips.
 - [[Std Types Gaps Spec]] — `T[K]` inside a conditional in field comprehensions, and the `Std.Types` gap templates giving their documented types.

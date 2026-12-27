@@ -11,8 +11,8 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Manifest (findManifestRoot)
+import Pudu.Package.ProjectFile (readProjectFile)
 import Pudu.Package.Version (Version (..))
 import System.FilePath (takeDirectory, (</>))
 
@@ -29,13 +29,16 @@ data LifecycleSettings = LifecycleSettings
 noSettings :: LifecycleSettings
 noSettings = LifecycleSettings Set.empty Nothing False
 
-{-| Settings of the manifest above a root file. -}
+{-| Settings of the manifest above a root file. A manifest that cannot be read
+    gives none here, and is reported where the project is loaded. -}
 lifecycleSettingsFor :: FilePath -> IO LifecycleSettings
 lifecycleSettingsFor rootPath = do
   found <- findManifestRoot (takeDirectory rootPath)
   case found of
     Nothing -> pure noSettings
-    Just root -> lifecycleSettings <$> TextIO.readFile (root </> "pudu.toml")
+    Just root -> do
+      loaded <- readProjectFile (root </> "pudu.toml")
+      pure (either (const noSettings) lifecycleSettings loaded)
 
 lifecycleSettings :: Text -> LifecycleSettings
 lifecycleSettings contents =

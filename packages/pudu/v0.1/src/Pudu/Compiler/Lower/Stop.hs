@@ -17,8 +17,8 @@ type LowerExpression = LowerState -> Located Expression -> (LowerState, Maybe (C
 type Lowered = (LowerState, Maybe (CoreExpression, CoreType))
 
 {-| `panic(message)`: E7007 with the message as written, and no help.
-    Checking gives panic no signature, so anything else gets through to here
-    and refuses as the interpreter does, once every argument has run. -}
+    A message whose carrier is not text refuses as the interpreter does, once
+    every argument has run. -}
 lowerPanic :: LowerExpression -> LowerState -> Span -> [Located Expression] -> Lowered
 lowerPanic lower state at arguments = case collect lower state arguments of
   (after, Nothing) -> refused after

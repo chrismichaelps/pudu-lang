@@ -1,6 +1,7 @@
 {-| @Semantic.Prelude.Module — names wired-in types and the implicit prelude -}
 module Pudu.Semantic.Prelude
   ( isPreludeModule
+  , preludeTraitNames
   , preludeTypeNames
   , preludeValueNames
   , wiredInTypeNames
@@ -35,6 +36,10 @@ preludeTypeNames =
   [ "Drop", "Send", "Sync", "Iterator", "IntoIterator", "From"
   , "Overflow", "DivisionByZero"
   ]
+
+{-| The traits among the names above and the wired-in ones. -}
+preludeTraitNames :: [Text]
+preludeTraitNames = ["Copy", "Drop", "Send", "Sync", "Iterator", "IntoIterator", "From"]
 
 {-| Value-namespace names the implicit prelude module supplies, including the
     constructors of the wired-in `Option` and `Result` sums: their types exist

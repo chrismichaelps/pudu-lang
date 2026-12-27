@@ -53,6 +53,7 @@ import Pudu.Package.Identity
   , renderPackageId
   , reservedRoots
   )
+import Pudu.Package.ProjectFile (readProjectFile)
 import Pudu.Package.Lock (Lock (..), LockEntry (..), emptyLock, lockFileName, parseLock, renderLock)
 import Pudu.Package.Progress (Event (..), Progress, emit, silentProgress)
 import Pudu.Package.Solve
@@ -105,14 +106,17 @@ openProject = do
   case found of
     Nothing -> pure (Left "there is no pudu.toml here or above; run pudu init to start a project")
     Just root -> do
-      text <- TextIO.readFile (root </> "pudu.toml")
+      loaded <- readProjectFile (root </> "pudu.toml")
+      either (pure . Left) (openAt root) loaded
+ where
+  openAt root text = do
       let manifest = parseManifest text
       workspace <- enclosingWorkspace root manifest
       let lockPath = maybe root workspaceRoot workspace </> lockFileName
       present <- doesFileExist lockPath
       locked <-
         if present
-          then parseLock <$> TextIO.readFile lockPath
+          then (>>= parseLock) <$> readProjectFile lockPath
           else pure (Right emptyLock)
       pure $ case locked of
         Left problem -> Left (problem <> "; delete pudu.lock and run pudu install to write a new one")

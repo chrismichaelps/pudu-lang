@@ -397,15 +397,3 @@ export template MutableKeys[T, K] {
 export template ReadonlyKeys[T, K] {
   SetReadonly[T, K]
 }
-
-/// Wrap `T` in `Option[T]` idempotently without producing `Option[Option[T]]`.
-@since("0.1.5")
-export template Nullable[T] {
-  WrapOption[T]
-}
-
-/// Unwrap one `Option[U]` layer into `U`, leaving non-optional types unchanged.
-@since("0.1.5")
-export template NonNullable[T] {
-  T extends Option[infer U] ? U : T
-}

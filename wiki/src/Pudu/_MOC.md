@@ -97,6 +97,7 @@ tags: [moc, module]
 - [[Package Install]] — makes `pudu.lock` and `deps/` match the manifest.
 - [[Package Solve]] — chooses one version per package.
 - [[Package Workspace]] — the packages of one repository.
+- [[Package Project File]] — reads `pudu.toml` and `pudu.lock` as UTF-8, and says so by name when a file is not.
 - [[Pudu CLI Workspace Tests]] — which of them `pudu test` runs.
 - [[Package Git]] — the shared git cache, checkouts and locks.
 - [[Package GitHubIndex]] — GitHub repositories as a registry.

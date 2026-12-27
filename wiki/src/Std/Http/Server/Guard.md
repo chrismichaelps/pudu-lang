@@ -122,3 +122,8 @@ Grill Log:
 
 Text response literals initialize binaryBody: None. Header-only response copies preserve binaryBody. Reply.bytes constructs an exact binary payload.
 Resolved Grill Log: changing headers must not discard encoded bytes; text replacement must clear the binary override.
+
+## Identity seen by the handler
+
+`identified` gives the handler the identity its answer carries: the handler receives the request
+with that identity set. If the answer has no identity header, the identity is added to it.

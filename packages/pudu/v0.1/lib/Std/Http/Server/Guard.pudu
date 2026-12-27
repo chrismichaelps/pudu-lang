@@ -177,7 +177,7 @@ export fn sameSiteOnly() -> Route.Middleware {
 export fn identified() -> Route.Middleware {
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
     let identity = identityOf(&request)
-    let answer = next(request)
+    let answer = next(carrying(request, identity))
     if hasHeader(&answer.headers, IDENTITY_HEADER) {
       answer
     } else {
@@ -192,13 +192,24 @@ export fn identified() -> Route.Middleware {
 
 /// The identity a request carries, or one made for it.
 export fn identityOf(request: &Route.Request) -> Str {
-  if let Some(carried) = Route.header(request, "x-request-id") {
+  if let Some(carried) = Route.header(request, IDENTITY_HEADER) {
     // A value from outside is written into a header, so it is held to what a
     // header may hold rather than trusted for having arrived.
     if let Ok(_) = Safe.headerWritable(IDENTITY_HEADER, carried) { carried } else { madeIdentity() }
   } else {
     madeIdentity()
   }
+}
+
+/// The request with its identity in its own header, so all that runs after
+/// reads the one that was chosen.
+fn carrying(request: Route.Request, identity: Str) -> Route.Request {
+  if Route.header(&request, IDENTITY_HEADER) == Some(identity) { return request }
+  var headers = [(IDENTITY_HEADER, identity)]
+  for entry in request.message.headers {
+    if entry[0].toLower() != IDENTITY_HEADER.toLower() { headers = headers.push(entry) }
+  }
+  Route.Request{..request, message: Http.Request{..request.message, headers: headers}}
 }
 
 /// An identity for a request that arrived without one.
@@ -212,7 +223,7 @@ fn madeIdentity() -> Str { show(clock()) }
 export fn quiet(report: fn(Str) -> ()) -> Route.Middleware {
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
     let identity = identityOf(&request)
-    let answer = next(request)
+    let answer = next(carrying(request, identity))
     if answer.status.code >= 500 {
       report(
         identity + " " + Http.methodName(&request.message.method) + " " + request.path + " -> "

@@ -69,7 +69,46 @@ hostLibraryPrograms =
 
 hostSuccessPrograms :: [(String, Text, Text)]
 hostSuccessPrograms = hostCountedPrograms <>
-  [ ( "every float kernel, direct and as a value", program
+  [ ( "threads of one program meet at a named pipe", program
+      [ "fn receives(path: Str) -> () {"
+      , "  match openReader(path) {"
+      , "    case Ok(handle) => {"
+      , "      print(show(readChunk(handle, 4)))"
+      , "      print(show(readChunk(handle, 4)))"
+      , "      print(show(closeHandle(handle)))"
+      , "    }"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "}"
+      , "fn sends(path: Str) -> () {"
+      , "  match openWriter(path) {"
+      , "    case Ok(handle) => {"
+      , "      let _sent = writeChunk(handle, bytesOf([65, 66, 67, 68]))"
+      , "      let _closed = closeHandle(handle)"
+      , "    }"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "}"
+      , "fn main() -> Int {"
+      , "  let base = temporaryPath()"
+      , "  let path = (if base.endsWith(\"/\") { base.take(base.length() - 1) } else { base }) + \"/pudu-pipe-\" + display(clockNanos())"
+      , "  match spawnProgram(\"mkfifo\", [path]) {"
+      , "    case Ok(made) => print(show(childWait(made)))"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "  match spawnThread(fn() -> () { receives(path) }) {"
+      , "    case Ok(reader) => {"
+      , "      sends(path)"
+      , "      let _joined = joinThread(reader)"
+      , "    }"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "  print(show(removeFile(path)))"
+      , "  0"
+      , "}"
+      ]
+    , "Ok(0)\nOk(Some(0x41424344))\nOk(None)\nOk(())\nOk(())\n" )
+  , ( "every float kernel, direct and as a value", program
       [ "fn main() -> Int {"
       , "  print(display(floatSqrt(2.0)) + \" \" + display(floatRound(floatCbrt(27.0) * 1048576.0) / 1048576.0) + \" \" + display(floatFloor(-1.5)) + \" \" + display(floatCeil(-1.5)) + \" \" + display(floatTrunc(-1.5)) + \" \" + display(floatRound(2.5)))"
       , "  print(display(floatSin(0.0)) + \" \" + display(floatCos(0.0)) + \" \" + display(floatTan(0.0)) + \" \" + display(floatAsin(0.0)) + \" \" + display(floatAcos(1.0)) + \" \" + display(floatAtan(0.0)) + \" \" + display(floatAtan2(0.0, 1.0)))"

@@ -228,6 +228,7 @@ library
     Pudu.Package.Lock
     Pudu.Package.ManifestEdit
     Pudu.Package.Progress
+    Pudu.Package.ProjectFile
     Pudu.Package.Solve
     Pudu.Package.Version
     Pudu.Package.Workspace
@@ -491,6 +492,7 @@ library
     Pudu.Eval.Bytes
     Pudu.Eval.Call
     Pudu.Eval.Capture
+    Pudu.Eval.ConstantOrder
     Pudu.Eval.Csv
     Pudu.Eval.HtmlRender
     Pudu.Eval.HttpHeaders
@@ -577,6 +579,7 @@ library
     Pudu.Frontend.Expand.Template
     Pudu.Frontend.Expand.Template.Builtin
     Pudu.Frontend.Expand.Template.Rest
+    Pudu.Frontend.Expand.Template.Written
     Pudu.Frontend.Lexer
     Pudu.Frontend.Lexer.Cursor
     Pudu.Frontend.Lexer.Identifier

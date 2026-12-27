@@ -22,7 +22,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
-import Pudu.Compiler.Manifest (Dependency (..), DependencySource (..), Manifest (..), parseManifest)
+import Pudu.Compiler.Manifest (Dependency (..), DependencySource (..), Manifest (..), parseManifest, readManifest)
 import Data.Time.Clock (getCurrentTime)
 import GHC.Conc (getNumProcessors)
 import Pudu.Cli.Progress
@@ -386,7 +386,7 @@ nameOfDirectoryOr directory fallback = do
   if not hasManifest
     then pure fallback
     else do
-      manifest <- parseManifest <$> TextIO.readFile (directory </> "pudu.toml")
+      manifest <- readManifest directory
       pure $ case manifestName manifest >>= either (const Nothing) Just . parsePackageId of
         Just (Registered _ name) -> name
         Just package@(Member _ _ _) -> renderPackageId package

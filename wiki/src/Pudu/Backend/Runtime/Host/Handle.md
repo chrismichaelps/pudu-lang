@@ -22,3 +22,8 @@ table made again is sized to hold the next token, not a fixed first size.
 ## Referenced by
 
 [[Native Host Runtime]] · [[Native Host Services]]
+
+## Files that are not regular
+
+A file that is not a regular file, such as a named pipe, is opened, read and written with the run
+gate free. `busy` counts such calls. The last of them closes a handle that was closed while in use.
