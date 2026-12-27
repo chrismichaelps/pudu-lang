@@ -271,11 +271,12 @@ export fn routing(
 fn checked(held: &Guarded, identify: fn(Route.Request) -> Principal) -> Route.Route {
   let requirement = held.requirement
   let handler = held.route.handler
-  Route.on(held.route.method, held.route.pattern, fn(request: Route.Request) -> Http.Response {
-      let who = identify(request)
-      let decided = decide(&requirement, &who)
-      if permits(&decided) { handler(request) } else { refusal(&decided) }
-    })
+  let decided = fn(request: Route.Request) -> Http.Response {
+    let who = identify(request)
+    let decision = decide(&requirement, &who)
+    if permits(&decision) { handler(request) } else { refusal(&decision) }
+  }
+  Route.Route{..held.route, handler: decided}
 }
 
 /// What every route requires, in the order the routes were given.

@@ -1,0 +1,342 @@
+@since("0.1.6")
+module Std.Json.Rules
+
+/// Rules a field states where it is declared, checked once the value is read.
+///
+/// `derives Json.Decode, Rules.Checked` gives a type both, and `read` answers
+/// the value or everything that is wrong with it: what did not have the
+/// field's type and what had it and broke a rule.
+
+import Std.Json as Json
+import Std.List as List
+import Std.Meta as Meta
+
+/// `@atLeast(n)`: a number no smaller, a text or a list no shorter.
+export attribute atLeast(Int)
+
+/// `@atMost(n)`: a number no greater, a text or a list no longer.
+export attribute atMost(Int)
+
+/// `@filled`: a text holding something besides spaces, or a list holding
+/// anything.
+export attribute filled
+
+/// What a rule on a value is about.
+export type Measure
+  = Amount(Decimal)
+  | Length(Int, Str)
+  | Unmeasured
+
+/// What one field states of its value.
+export type Limits = { least: Option[Int], most: Option[Int], filled: Bool }
+
+/// What a type reads from JSON, for a source that holds only text and has to
+/// know what the text stands for. `Choice` is a sum, by the names of its
+/// variants that carry nothing.
+export type Shape
+  = Whole
+  | Fraction
+  | Truth
+  | Words
+  | Anything
+  | Choice(Array[Str])
+  | Many(fn() -> Shape)
+  | Maybe(fn() -> Shape)
+  | Group(Array[Part])
+
+/// One field of a `Group`. Its shape is asked for when it is needed, since a
+/// type may hold itself.
+export type Part = { name: Str, shape: fn() -> Shape }
+
+/// A type whose values can break a rule.
+///
+/// ## Examples
+///
+/// ```
+/// type Draft = { @filled @atMost(80) title: Str, @atLeast(1) copies: Int }
+///   derives Json.Decode, Rules.Checked
+/// ```
+export trait Checked {
+  /// What a rule stated on a field of this type is about.
+  fn measure(self: &Self) -> Measure { Unmeasured }
+  /// Whether the value holds nothing, which is what `@filled` refuses.
+  fn isBlank(self: &Self) -> Bool { false }
+  /// Every rule broken inside the value.
+  fn broken(self: &Self) -> Array[Json.DecodeError] { [] }
+  /// What is wrong inside JSON that does not read as the whole: the parts that
+  /// do not read, and the rules broken by those that do. Empty when there is
+  /// nothing to say beyond where `decode` stopped.
+  fn problems(_json: &Json.Json) -> Array[Json.DecodeError] { [] }
+  /// What the type reads from JSON.
+  fn shape() -> Shape { Words }
+}
+
+/// The most problems one reading answers.
+const MOST_REPORTED: Int = 100
+
+impl Checked for Bool {
+  fn shape() -> Shape { Truth }
+}
+
+impl Checked for Json.Json {
+  fn shape() -> Shape { Anything }
+}
+
+impl Checked for Int {
+  fn measure(self: &Self) -> Measure { Amount(decimalFromInt(*self)) }
+  fn shape() -> Shape { Whole }
+}
+
+impl Checked for Decimal {
+  fn measure(self: &Self) -> Measure { Amount(*self) }
+  fn shape() -> Shape { Fraction }
+}
+
+impl Checked for Float64 {
+  fn measure(self: &Self) -> Measure {
+    match decimalOf(show(*self)) {
+      case Some(number) => Amount(number)
+      case None => Unmeasured
+    }
+  }
+  fn shape() -> Shape { Fraction }
+}
+
+impl Checked for Str {
+  fn measure(self: &Self) -> Measure { Length(self.length(), "characters") }
+  fn isBlank(self: &Self) -> Bool { self.trim().isEmpty() }
+}
+
+/// An absent value breaks no rule; a present one is held to them.
+impl [A: Json.Decode + Checked] Checked for Option[A] {
+  fn measure(self: &Self) -> Measure {
+    match *self {
+      case Some(held) => held.measure()
+      case None => Unmeasured
+    }
+  }
+  fn isBlank(self: &Self) -> Bool {
+    match *self {
+      case Some(held) => held.isBlank()
+      case None => false
+    }
+  }
+  fn broken(self: &Self) -> Array[Json.DecodeError] {
+    match *self {
+      case Some(held) => held.broken()
+      case None => []
+    }
+  }
+  fn problems(json: &Json.Json) -> Array[Json.DecodeError] { A.problems(json) }
+  fn shape() -> Shape { Maybe(fn() -> Shape { A.shape() }) }
+}
+
+impl [A: Json.Decode + Checked] Checked for Array[A] {
+  fn measure(self: &Self) -> Measure { Length(self.length(), "items") }
+  fn isBlank(self: &Self) -> Bool { self.isEmpty() }
+  fn broken(self: &Self) -> Array[Json.DecodeError] {
+    var found: Array[Json.DecodeError] = []
+    var index = 0
+    for item in *self {
+      if found.length() >= MOST_REPORTED { return found }
+      let inside = item.broken()
+      if !inside.isEmpty() { found = found.concat(beneath(Json.Index(index), &inside)) }
+      index = index + 1
+    }
+    found
+  }
+  fn problems(json: &Json.Json) -> Array[Json.DecodeError] {
+    let Some(members) = Json.asList(json) else { return [] }
+    var found: Array[Json.DecodeError] = []
+    var index = 0
+    for member in members {
+      if found.length() >= MOST_REPORTED { return found }
+      let inside = readable[A](&FREE, &member)
+      if !inside.isEmpty() { found = found.concat(beneath(Json.Index(index), &inside)) }
+      index = index + 1
+    }
+    found
+  }
+  fn shape() -> Shape { Many(fn() -> Shape { A.shape() }) }
+}
+
+/// Every field is held to its own rules, and to those inside it.
+export derive Checked for T: Record {
+  fn broken(self: &T) -> Array[Json.DecodeError] {
+    gathered(&Meta.collect[T](fn(member: Meta.Field[T, F]) -> Option[Array[Json.DecodeError]] where F: Checked {
+          let inside = judged(&limits(if member.has("atLeast") { Some(member.attributeOr("atLeast", 0)) } else { None }, if member.has("atMost") { Some(member.attributeOr("atMost", 0)) } else { None }, member.has("filled")), &member.get(self))
+          if inside.isEmpty() { None } else { Some(beneath(Json.Key(member.uniqueName("json")), &inside)) }
+        }))
+  }
+  fn problems(json: &Json.Json) -> Array[Json.DecodeError] {
+    let Json.Object(_) = json else { return [] }
+    gathered(&Meta.collect[T](fn(member: Meta.Field[T, F]) -> Option[Array[Json.DecodeError]] where F: Json.Decode + Checked {
+          if member.has("skip") { return None }
+          let key = member.uniqueName("json")
+          Some(beneath(Json.Key(key), &part[F](&limits(if member.has("atLeast") { Some(member.attributeOr("atLeast", 0)) } else { None }, if member.has("atMost") { Some(member.attributeOr("atMost", 0)) } else { None }, member.has("filled")), Json.field(json, key), member.has("default"))))
+        }))
+  }
+  fn shape() -> Shape {
+    Group(Meta.collect[T](fn(member: Meta.Field[T, F]) -> Option[Part] where F: Checked {
+          if member.has("skip") { None } else { Some(Part{name: member.uniqueName("json"), shape: fn() -> Shape { F.shape() }}) }
+        }))
+  }
+}
+
+/// The payload of the variant a sum holds is held to its rules.
+export derive Checked for T: Sum {
+  fn broken(self: &T) -> Array[Json.DecodeError] {
+    comptime for variant: Meta.Variant[T] in Meta.variants[T]() {
+      if variant.matches(self) {
+        return beneath(Json.Key(variant.uniqueName("json")), &gathered(&variant.collect(fn(member: Meta.Field[T, F]) -> Option[Array[Json.DecodeError]] where F: Checked {
+                let inside = judged(&limits(if member.has("atLeast") { Some(member.attributeOr("atLeast", 0)) } else { None }, if member.has("atMost") { Some(member.attributeOr("atMost", 0)) } else { None }, member.has("filled")), &member.get(self))
+                let step = if variant.positional { Json.Index(member.index) } else { Json.Key(member.uniqueName("json")) }
+                if inside.isEmpty() { None } else { Some(beneath(step, &inside)) }
+              })))
+      }
+    }
+    []
+  }
+  fn problems(json: &Json.Json) -> Array[Json.DecodeError] {
+    let Json.Object(entries) = json else { return [] }
+    if entries.length() != 1 { return [] }
+    let (tag, payload) = entries[0]
+    comptime for variant: Meta.Variant[T] in Meta.variants[T]() {
+      if tag == variant.uniqueName("json") {
+        return beneath(Json.Key(tag), &gathered(&variant.collect(fn(member: Meta.Field[T, F]) -> Option[Array[Json.DecodeError]] where F: Json.Decode + Checked {
+                if member.has("skip") { return None }
+                let (step, held) = if variant.positional { positioned(&payload, member.index) } else { (Json.Key(member.uniqueName("json")), Json.field(&payload, member.uniqueName("json"))) }
+                if !holdsParts(&payload) { return None }
+                Some(beneath(step, &part[F](&limits(if member.has("atLeast") { Some(member.attributeOr("atLeast", 0)) } else { None }, if member.has("atMost") { Some(member.attributeOr("atMost", 0)) } else { None }, member.has("filled")), held, member.has("default"))))
+              })))
+      }
+    }
+    []
+  }
+  fn shape() -> Shape {
+    var names: Array[Str] = []
+    comptime for variant: Meta.Variant[T] in Meta.variants[T]() {
+      let parts = variant.collect(fn(member: Meta.Field[T, F]) -> Option[Str] where F: Checked { Some(member.name) })
+      if parts.isEmpty() { names = names.push(variant.uniqueName("json")) }
+    }
+    Choice(names)
+  }
+}
+
+/// The value, or everything wrong with it, at most a hundred problems.
+///
+/// ## Examples
+///
+/// ```
+/// let draft: Result[Draft, Array[Json.DecodeError]] = Rules.read(&json)
+/// ```
+export fn read[T: Json.Decode + Checked](json: &Json.Json) -> Result[T, Array[Json.DecodeError]] {
+  match T.decode(json) {
+    case Ok(value) => obeying(value)
+    case Err(first) => Err(List.take(&unread[T](json, first), MOST_REPORTED))
+  }
+}
+
+fn obeying[T: Checked](value: T) -> Result[T, Array[Json.DecodeError]] {
+  let broken = value.broken()
+  if broken.isEmpty() { Ok(value) } else { Err(List.take(&broken, MOST_REPORTED)) }
+}
+
+/// A field that states nothing.
+const FREE: Limits = Limits{least: None, most: None, filled: false}
+
+/// The rules a field states.
+fn limits(least: Option[Int], most: Option[Int], full: Bool) -> Limits {
+  Limits{least: least, most: most, filled: full}
+}
+
+/// What is wrong with one part of JSON: the rules its value breaks when it
+/// reads, and why it does not when it does not.
+fn readable[F: Json.Decode + Checked](
+  stated: &Limits,
+  json: &Json.Json
+) -> Array[Json.DecodeError] {
+  match F.decode(json) {
+    case Ok(value) => judged(stated, &value)
+    case Err(first) => unread[F](json, first)
+  }
+}
+
+/// Everything wrong inside JSON that does not read, or where reading stopped.
+fn unread[F: Checked](json: &Json.Json, first: Json.DecodeError) -> Array[Json.DecodeError] {
+  let found = F.problems(json)
+  if found.isEmpty() { [first] } else { found }
+}
+
+/// What is wrong with a field: with what it holds, or that nothing is there.
+fn part[F: Json.Decode + Checked](
+  stated: &Limits,
+  held: Option[Json.Json],
+  defaulted: Bool
+) -> Array[Json.DecodeError] {
+  if let Some(json) = held { return readable[F](stated, &json) }
+  if defaulted { return [] }
+  let Err(problem) = F.decode(&Json.Null) else { return [] }
+  [Json.DecodeError{path: [], expected: problem.expected, found: "nothing"}]
+}
+
+/// A positional part of a payload, written as a list or under its number.
+fn positioned(payload: &Json.Json, index: Int) -> (Json.DecodeStep, Option[Json.Json]) {
+  match Json.asList(payload) {
+    case Some(members) => (Json.Index(index), members.at(index))
+    case None => (Json.Key(show(index)), Json.field(payload, show(index)))
+  }
+}
+
+fn holdsParts(payload: &Json.Json) -> Bool {
+  match payload {
+    case Json.Object(_) => true
+    case Json.List(_) => true
+    case _ => false
+  }
+}
+
+/// Problems found inside one step, located beneath it.
+export fn beneath(step: Json.DecodeStep, problems: &Array[Json.DecodeError]) -> Array[Json.DecodeError] {
+  problems.map(fn(problem: Json.DecodeError) -> Json.DecodeError { Json.DecodeError{..problem, path: [step].concat(problem.path)} })
+}
+
+/// The problems of every group, in order.
+fn gathered(groups: &Array[Array[Json.DecodeError]]) -> Array[Json.DecodeError] {
+  var found: Array[Json.DecodeError] = []
+  for group in *groups { found = found.concat(group) }
+  found
+}
+
+/// The rules a value breaks: its field's, then its own.
+fn judged[F: Checked](stated: &Limits, value: &F) -> Array[Json.DecodeError] {
+  if stated.filled && value.isBlank() { return [refused("something", "nothing")].concat(value.broken()) }
+  let past = match (stated.least, stated.most) {
+    case (None, None) => []
+    case _ => measured(stated, value.measure())
+  }
+  past.concat(value.broken())
+}
+
+fn measured(stated: &Limits, measure: Measure) -> Array[Json.DecodeError] {
+  match measure {
+    case Unmeasured => []
+    case Amount(number) => outside(stated, number, "", show(number))
+    case Length(count, unit) => outside(stated, decimalFromInt(count), " " + unit, "{count} {unit}")
+  }
+}
+
+/// The bound a number is past, if it is past one.
+fn outside(stated: &Limits, number: Decimal, unit: Str, found: Str) -> Array[Json.DecodeError] {
+  if let Some(least) = stated.least {
+    if number < decimalFromInt(least) { return [refused("at least {least}{unit}", found)] }
+  }
+  if let Some(most) = stated.most {
+    if number > decimalFromInt(most) { return [refused("at most {most}{unit}", found)] }
+  }
+  []
+}
+
+fn refused(expected: Str, found: Str) -> Json.DecodeError {
+  Json.DecodeError{path: [], expected: expected, found: found}
+}

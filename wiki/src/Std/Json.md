@@ -70,6 +70,10 @@ A number follows RFC 8259 exactly: an optional `-`, then `0` or digits not start
 optionally `.` with at least one digit, then optionally `e`/`E`, an optional sign, and at least one
 digit. Anything else is `Unexpected` at the first position that breaks the grammar.
 
+## Where a problem is
+
+`placeOf` gives where a problem is, as `lines[2].price`, and `mismatchOf` gives what was wanted and what was there without the place. `explainDecode` is the two together. Every problem of a value at once, and what a type reads from text, belong to [[Std Json Rules]].
+
 ## Evidence
 
 - A positional variant payload decodes in 1.2 µs in a native build, where it took 2.0 µs.
@@ -129,4 +133,4 @@ Declares `export attribute json(Str)` and `export attribute default(Field)`. A `
 - **Q:** Search the object for every field of a record? **A:** Only when its keys do not follow the fields. One pass counts the leading entries that match the field names in order; when it reaches the last entry, the keys are some of the names, each once, because the names are distinct. A field found at its own position is then the only one of its name. Six fields decode in 26 µs in the interpreter where the searches took 145 µs. _Rejected:_ dropping the check for a repeated key; building a map for each object.
 
 ## Referenced by
-[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Json]] · [[Std Json Pointer]] · [[Std Json Patch]]
+[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Json]] · [[Std Json Pointer]] · [[Std Json Patch]] · [[Std Json Rules]]

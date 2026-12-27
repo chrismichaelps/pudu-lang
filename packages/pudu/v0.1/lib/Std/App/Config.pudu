@@ -101,6 +101,8 @@ export trait Layering {
   fn withFile(self: &Self, path: Str) -> Result[Self, ConfigError]
   fn withEnvironment(self: &Self) -> Self
   fn withArguments(self: &Self) -> Self
+  @since("0.1.6")
+  fn consulting(self: &Self, keys: &Array[Str]) -> Self
   fn withProfile(self: &Self, name: Str) -> Self
 }
 
@@ -145,13 +147,7 @@ impl Layering for Config {
   /// configuration already knows are looked for, so the whole environment does
   /// not become configuration.
   fn withEnvironment(self: &Self) -> Self {
-    var found: Array[(Str, Str)] = []
-    for key in Map.keys(&self.settings) {
-      if let Some(held) = Env.variable(environmentName(key)) {
-        found = found.push((key, held))
-      }
-    }
-    layered(self, &found, Environment)
+    layered(self, &written(&Map.keys(&self.settings), inEnvironment), Environment)
   }
 
   /// A configuration with this invocation's arguments written over it.
@@ -159,11 +155,14 @@ impl Layering for Config {
   /// An argument is `--server.port 8080`, spelled with the key itself, so
   /// nothing has to be learned to override a setting from the command line.
   fn withArguments(self: &Self) -> Self {
-    var found: Array[(Str, Str)] = []
-    for key in Map.keys(&self.settings) {
-      if let Some(held) = Env.option("--" + key) { found = found.push((key, held)) }
-    }
-    layered(self, &found, Argument)
+    layered(self, &written(&Map.keys(&self.settings), inArguments), Argument)
+  }
+
+  /// A configuration with the named keys looked for in the environment and the
+  /// arguments, whether or not a document or a default mentions them.
+  fn consulting(self: &Self, keys: &Array[Str]) -> Self {
+    let machine = layered(self, &written(keys, inEnvironment), Environment)
+    layered(&machine, &written(keys, inArguments), Argument)
   }
 
   /// The profile a configuration selects, chosen before the document is read
@@ -304,6 +303,19 @@ fn malformed(key: Str, layer: &Source, expected: Str, held: Str) -> Str {
   key + " from " + sourceName(layer) + " is not " + expected + ": " + held
 }
 
+/// The keys a layer states, with what it says for each.
+fn written(keys: &Array[Str], stated: fn(Str) -> Option[Str]) -> Array[(Str, Str)] {
+  var found: Array[(Str, Str)] = []
+  for key in *keys {
+    if let Some(held) = stated(key) { found = found.push((key, held)) }
+  }
+  found
+}
+
+fn inEnvironment(key: Str) -> Option[Str] { Env.variable(environmentName(key)) }
+
+fn inArguments(key: Str) -> Option[Str] { Env.option("--" + key) }
+
 /// Write one layer's settings over what is already held.
 fn layered(base: &Config, found: &Array[(Str, Str)], layer: Source) -> Config {
   var settings = base.settings
@@ -395,7 +407,8 @@ fn joined(items: &Array[Toml.Toml]) -> Str {
 }
 
 /// The machine's name for a dotted key.
-fn environmentName(key: Str) -> Str {
+@since("0.1.6")
+export fn environmentName(key: Str) -> Str {
   var built = ""
   var index = 0
   while index < key.length() {

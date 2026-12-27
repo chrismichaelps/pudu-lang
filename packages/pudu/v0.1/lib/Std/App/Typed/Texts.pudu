@@ -1,0 +1,117 @@
+@since("0.1.6")
+module Std.App.Typed.Texts
+
+/// Named texts read as the JSON a type decodes.
+///
+/// A query, a form, a path and a configuration hold text alone, so what a text
+/// stands for comes from the type that reads it. A text that does not read as
+/// what the type wants stays text, and decoding says what it had to be.
+
+import Std.Json as Json
+import Std.Json.Rules as Rules
+import Std.Option as Option
+
+/// A place holding texts by name: the one under a name, every one under it,
+/// and whether any name begins so.
+export type Texts = {
+  one: fn(Str) -> Option[Str],
+  many: fn(Str) -> Array[Str],
+  begins: fn(Str) -> Bool
+}
+
+/// The spellings of a truth.
+const TRUTHS: Map[Str, Bool] = mapOf([
+    ("true", true),
+    ("yes", true),
+    ("on", true),
+    ("1", true),
+    ("false", false),
+    ("no", false),
+    ("off", false),
+    ("0", false)
+  ])
+
+/// The most levels of optional records whose names are listed. A type may hold
+/// itself through one, and its names have no end.
+const DEEPEST: Int = 4
+
+/// The JSON a place holds for a shape. A record's field is under its own name,
+/// and a field of a record inside it under both, as `address.city`.
+export fn document(shape: &Rules.Shape, texts: &Texts) -> Json.Json {
+  match *shape {
+    case Rules.Group(parts) => group(&parts, "", texts)
+    case _ => Json.Null
+  }
+}
+
+/// Every name a shape reads, for a place that has to be asked by name.
+export fn names(shape: &Rules.Shape) -> Array[Str] { namesUnder(shape, "", 0) }
+
+fn namesUnder(shape: &Rules.Shape, prefix: Str, depth: Int) -> Array[Str] {
+  match *shape {
+    case Rules.Group(parts) => {
+      var found: Array[Str] = []
+      for part in parts { found = found.concat(namesUnder(&(part.shape)(), under(prefix, part.name), depth)) }
+      found
+    }
+    case Rules.Maybe(inner) => if depth >= DEEPEST { [] } else { namesUnder(&inner(), prefix, depth + 1) }
+    case _ => [prefix]
+  }
+}
+
+fn under(prefix: Str, name: Str) -> Str { if prefix.isEmpty() { name } else { prefix + "." + name } }
+
+fn group(parts: &Array[Rules.Part], prefix: Str, texts: &Texts) -> Json.Json {
+  var entries: Array[(Str, Json.Json)] = []
+  for part in *parts {
+    if let Some(held) = written(&(part.shape)(), under(prefix, part.name), texts) {
+      entries = entries.push((part.name, held))
+    }
+  }
+  Json.Object(entries)
+}
+
+/// What a place holds under one name, absent when it holds nothing.
+fn written(shape: &Rules.Shape, name: Str, texts: &Texts) -> Option[Json.Json] {
+  match *shape {
+    case Rules.Group(parts) => Some(group(&parts, name, texts))
+    case Rules.Maybe(inner) => optional(&inner(), name, texts)
+    case Rules.Many(inner) => several(&inner(), &(texts.many)(name))
+    case _ => Option.map((texts.one)(name), |text: Str| scalar(shape, text))
+  }
+}
+
+/// An optional record is there when any name of its is, and an optional value
+/// written empty is absent.
+fn optional(shape: &Rules.Shape, name: Str, texts: &Texts) -> Option[Json.Json] {
+  match *shape {
+    case Rules.Group(_) => if (texts.begins)(name + ".") { written(shape, name, texts) } else { None }
+    case Rules.Many(_) => written(shape, name, texts)
+    case _ => if Option.unwrapOr((texts.one)(name), "").isEmpty() { None } else { written(shape, name, texts) }
+  }
+}
+
+fn several(shape: &Rules.Shape, held: &Array[Str]) -> Option[Json.Json] {
+  if held.isEmpty() { return None }
+  Some(Json.List(held.map(fn(text: Str) -> Json.Json { scalar(shape, text) })))
+}
+
+fn scalar(shape: &Rules.Shape, text: Str) -> Json.Json {
+  match *shape {
+    case Rules.Whole => read(text.trim().toInt(), text, Json.Number)
+    case Rules.Fraction => fraction(text)
+    case Rules.Truth => read(TRUTHS.get(text.trim().toLower()), text, Json.Boolean)
+    case Rules.Choice(_) => Json.Object([(text, Json.List([]))])
+    case _ => Json.Text(text)
+  }
+}
+
+/// What a text reads as, or the text when it reads as nothing.
+fn read[A](held: Option[A], text: Str, wrap: fn(A) -> Json.Json) -> Json.Json {
+  Option.unwrapOr(Option.map(held, wrap), Json.Text(text))
+}
+
+fn fraction(text: Str) -> Json.Json {
+  let trimmed = text.trim()
+  if Option.isSome(&decimalOf(trimmed)) { Json.Fractional(trimmed) } else { Json.Text(text) }
+}
