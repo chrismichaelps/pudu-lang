@@ -2,35 +2,31 @@
 module Pudu.Doc
   ( DocEntry (..)
   , DocIndex (..)
-  , DocKind (..)
-  , DeriveDoc (..)
-  , deriveSignature
-  , deriveShapeLabel
   , entrySignature
   , buildIndex
   , buildIndexFrom
   , entriesFor
-  , kindLabel
   , renderEntry
   , renderEntryLines
   , renderEntryLinesWith
   ) where
 
+import Control.Applicative ((<|>))
 import qualified Data.List as List
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Doc.Kind (DeriveDoc (..), DocKind (..), HeaderDoc (..), kindHeader, kindLabel)
 import Pudu.Doc.Signature (SigType (..), Signature (..), renderSignature, schemeSignature)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (moduleNameText)
-import Pudu.Frontend.Syntax.Print (printType)
+import Pudu.Frontend.Syntax.Print (printTemplateHeader, printType)
 import Pudu.Frontend.Syntax.Tree
   ( AttributeDeclarationValue (..)
   , Declaration (..)
   , Derive (..)
-  , DeriveShape (..)
   , Visibility (..)
   , Foreign (..)
   , ForeignFunction (..)
@@ -38,6 +34,7 @@ import Pudu.Frontend.Syntax.Tree
   , Impl (..)
   , Macro (..)
   , Module (..)
+  , Template (..)
   , Trait (..)
   , TypeDeclarationValue (..)
   , TypeSyntax (..)
@@ -48,41 +45,6 @@ import Pudu.Lifecycle.Collect (lifecycleTable)
 import Pudu.Lifecycle.Value (Lifecycle, LifecycleKey (..), unannotated)
 import Pudu.Source (spanEnd, spanStart, unOffset)
 import Pudu.Type (ModuleTypes (..), Scheme)
-
-{-| @Doc.Kind — what a documented name is.
-
-    The kind is what a reader filters on and what an editor draws an icon for,
-    so it names the declaration form rather than the internal representation. -}
-data DocKind
-  = DocFunction
-  | DocTraitMethod !Text
-  | DocMethod !Text
-  | DocConstant
-  | DocType
-  | DocTrait
-  | DocMacro
-  | DocDerive !DeriveDoc
-  {-| A function of a library written elsewhere, and the library it is in.
-
-      Kept apart from an ordinary function because the difference matters to
-      whoever is reading: its type was asserted by whoever wrote the
-      declaration and proved by nothing, and a reader deciding how carefully to
-      check a call wants to be told that without having to go and look. -}
-  | DocForeign !Text
-  {-| An attribute a module declares, with its declaration as written. It names
-      no value, so it is documented and outlined but never offered where a
-      value or type is completed. -}
-  | DocAttribute !Text
-  deriving stock (Eq, Ord, Show)
-
-{-| @Doc.Derive — declaration metadata, independent of callable schemes. -}
-data DeriveDoc = DeriveDoc
-  { docDeriveTrait :: !Text
-  , docDeriveParameter :: !Text
-  , docDeriveShape :: !DeriveShape
-  , docDeriveExported :: !Bool
-  }
-  deriving stock (Eq, Ord, Show)
 
 {-| @Doc.Entry — one documented name.
 
@@ -127,15 +89,17 @@ buildIndex tokens types = buildIndexFrom tokens (moduleSchemes types)
     those schemes were checked from but declaring the same names. -}
 buildIndexFrom :: [Token] -> [(Text, Scheme)] -> Module -> DocIndex
 buildIndexFrom tokens settled moduleValue =
-  DocIndex (concat (snd (List.mapAccumL step moduleStart (moduleDeclarations moduleValue))))
+  DocIndex (concat (snd (List.mapAccumL step moduleStart inSourceOrder)))
  where
   moduleStart = unOffset (spanStart (moduleSpan moduleValue))
+
+  inSourceOrder = List.sortOn (spanStart . locatedSpan) (moduleDeclarations moduleValue)
 
   {-| Declarations are walked in source order so each one knows where the
       previous one ended. That bound is what makes "the documentation just above
       this declaration" a precise notion rather than a guess. -}
   step previousEnd located@(Located declarationSpan _) =
-    ( unOffset (spanEnd declarationSpan)
+    ( max previousEnd (unOffset (spanEnd declarationSpan))
     , entry previousEnd located
     )
 
@@ -235,8 +199,13 @@ buildIndexFrom tokens settled moduleValue =
     InvalidDeclaration -> []
     AttributeDeclaration value ->
       let name = locatedValue (attributeDeclarationName value)
-       in [make lowerBound name (DocAttribute (attributeSignature value)) declarationSpan name]
-    TemplateDeclaration _ -> []
+       in [make lowerBound name (DocAttribute (HeaderDoc (attributeSignature value) (attributeDeclarationVisibility value == Exported))) declarationSpan name]
+    TemplateDeclaration value ->
+      let name = locatedValue (templateName value)
+          described = HeaderDoc
+            (printTemplateHeader (locatedValue (moduleName moduleValue)) value)
+            (templateVisibility value == Exported)
+       in [make lowerBound name (DocTemplate described) declarationSpan name]
 
   {-| A member's documentation is bounded by its enclosing declaration rather
       than by the previous top-level one, so the first member cannot claim the
@@ -285,9 +254,10 @@ buildIndexFrom tokens settled moduleValue =
       { docName = name
       , docKind = kind
       , docModule = owner
-      , docSignature = case kind of
-          DocDerive _ -> Nothing
-          _ -> concreteSelf kind . schemeSignature <$> lookupScheme key name
+      , docSignature =
+          if isJust (kindHeader kind)
+            then Nothing
+            else concreteSelf kind . schemeSignature <$> lookupScheme key name
       , docComment = case docsBefore lowerBound (unOffset (spanStart spanValue)) of
           [] -> inherited
           direct -> direct
@@ -426,43 +396,17 @@ entriesFor name = filter matches . indexEntries
     docName entry == name
       || (docModule entry <> "." <> docName entry) == name
 
-kindLabel :: DocKind -> Text
-kindLabel kind = case kind of
-  DocFunction -> "fn"
-  DocTraitMethod holder -> "fn (trait " <> holder <> ")"
-  DocMethod holder -> "fn (" <> holder <> ")"
-  DocConstant -> "const"
-  DocType -> "type"
-  DocTrait -> "trait"
-  DocMacro -> "macro"
-  DocDerive _ -> "derive"
-  DocForeign _ -> "foreign"
-  DocAttribute _ -> "attribute"
-
 {-| One line, the way a search result lists it: the name, its type, and where it
     came from. -}
 renderEntry :: DocEntry -> Text
-renderEntry value = case docKind value of
-  DocDerive metadata -> deriveSignature metadata
-  DocAttribute signature -> signature
-  _ -> docName value
-    <> maybe Text.empty (\signature -> " :: " <> renderSignature signature) (docSignature value)
-
-deriveShapeLabel :: DeriveShape -> Text
-deriveShapeLabel shape = case shape of
-  RecordShape -> "Record"
-  SumShape -> "Sum"
-
-deriveSignature :: DeriveDoc -> Text
-deriveSignature metadata =
-  "derive " <> docDeriveTrait metadata <> " for " <> docDeriveParameter metadata
-    <> ": " <> deriveShapeLabel (docDeriveShape metadata)
+renderEntry value = fromMaybe named (kindHeader (docKind value))
+ where
+  named =
+    docName value
+      <> maybe Text.empty (\signature -> " :: " <> renderSignature signature) (docSignature value)
 
 entrySignature :: DocEntry -> Maybe Text
-entrySignature entry = case docKind entry of
-  DocDerive metadata -> Just (deriveSignature metadata)
-  DocAttribute signature -> Just signature
-  _ -> renderSignature <$> docSignature entry
+entrySignature entry = kindHeader (docKind entry) <|> (renderSignature <$> docSignature entry)
 
 {-| The full description, the way a documentation listing shows it. -}
 renderEntryLines :: DocEntry -> [Text]

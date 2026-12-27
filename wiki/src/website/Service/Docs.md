@@ -11,7 +11,7 @@ Loads the language documentation. `read` gives the chapters of one directory thr
 reading order: each `.md` file is one source, its `address` is `docs/` and the name without its extension or its
 leading number, its `file` is the repository path `website/docs/<name>` that the page's source link uses, and its
 `text` is the file as written. A file is named `NN-slug.md`; the number orders the chapters and is left out of the
-address, so a chapter can move without its address changing.
+address, so a chapter can move without its address changing. The chapter "Types from types" is `29-type-templates.md`, served at `/docs/type-templates`. Two documents at one address are refused by `publish` in [[website Service Articles]], not by this service.
 
 `among` keeps the published articles whose address starts with `docs/` as a `Docs` value. `find` answers the chapter
 at a slug, and `neighbours` answers the chapters before and after an address as a pair of options, for reading the
