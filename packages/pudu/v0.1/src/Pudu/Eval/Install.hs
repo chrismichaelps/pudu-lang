@@ -20,7 +20,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.IntMap.Strict as IntMap
-import Pudu.Eval.Capture (callsItself)
+import Pudu.Eval.Capture (callsItself, reachableNames)
 import Pudu.Eval.ConstantOrder (initializationOrder)
 import Pudu.Eval.ImplementationHead (HeadSelection (..), ImplementationHead (..))
 import Pudu.FloatKernel (floatKernelName, floatKernels)
@@ -47,6 +47,7 @@ import Pudu.Eval.Env
   , markModuleScope
   )
 import Pudu.Eval.Operator (declaredOwner)
+import Pudu.Eval.TypeWitness (withTarget)
 import Pudu.Eval.Value
   ( Builtin (..)
   , builtinName
@@ -540,14 +541,20 @@ installMethods traits declared value = case ownerKey <$> traitNameOf (implTarget
   Nothing -> pure ()
   Just owner -> do
     mapM_ (installMethod owner . declaredClosure) (implFunctions value)
-    inheritedDefaults traits value >>= mapM_ (installMethod owner)
+    inheritedDefaults traits value >>= mapM_ (installMethod owner . naming)
  where
   ownerKey name
     | Set.member name declared = declaredOwner name
     | otherwise = name
-  metadata = Just (ImplementationHead
+  target = ImplementationHead
     (map (locatedValue . typeParamName . locatedValue) (implTypeParams value))
-    (implTarget value) PendingHead)
+    (implTarget value) PendingHead
+  metadata = Just target
+  -- A default is written before its `Self` is known. One that names it is told
+  -- here, since a call by the type's name brings no receiver to read it from.
+  naming closure
+    | Set.member "Self" (reachableNames (closureFunction closure)) = withTarget Map.empty target closure
+    | otherwise = closure
   -- The implementation's own parameters lead the method's, the order a
   -- static selection lists the types it chose for them.
   installMethod owner closure = do
