@@ -259,6 +259,7 @@ Compiler, evaluator, and harness test modules.
 - [[Runtime Series Map Tests]]
 - [[Type Check Common]]
 - [[Type Check Bitwise Spec]]
+- [[Type Check Conform Spec]]
 - [[Type Check Control Flow Spec]]
 - [[Type Check Discard Spec]]
 - [[Test Eval Compound Assignment]]

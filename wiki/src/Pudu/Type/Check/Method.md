@@ -58,6 +58,8 @@ traitTable :: DeclaredTypes -> [Located Declaration] -> Map NominalId Trait
 - `Self` inside an implementation is its target type. That is what lets a method read the fields of the value it was called on, and it is why the alias is installed before the body is checked.
 - `Self` inside a trait member body is a rigid parameter added to the rigid list, so `formType` produces `RigidType "Self"` and method calls route through `rigidMethod` and the trait bound `selfBoundAsBound` installs. The implementing type is unknown while the trait is checked, so `Self` cannot be aliased to a nominal type there.
 - A trait member that carries a body is a default. An implementation that does not provide its own gets it, bound at the target type exactly as an overriding method would be.
+- `Self` inside an implementation is its target, formed as any written type is, so the two spellings name one type whatever module declares its arguments and whichever name a built-in type is written by.
+- A written method is compared with the scheme of the trait member it provides, in the implementation's own names, by [[Type Check Conform]].
 - An inherited default takes the scheme its trait member was declared with — formed once, in the trait module's own names, with `Self` and the trait's parameters rigid — and then all of them are replaced at once: `Self` by the target with the implementation's arguments, and each trait parameter by the argument the implementation's trait reference gives it. `twice` from `trait Holds[T]` is `(Int, Int)` on `impl Holds[Int] for Box`. A default's own parameter that shares a name with one of the implementation's is renamed apart first ([[Type Check Inherit]]). The trait table therefore carries each whole `Trait`, parameters included (#528).
 - An implementation that inherits a trait default records an instantiation at its own target, with `Self` and the trait's parameters, because the default is one body written for any type. [[Type Ownership]] refuses that instantiation when the target needs drop (E4011). An implementation that overrides the default inherits no body and records nothing.
 - `declareTraitMembers` binds a trait's own members under the trait's name with `Self` rigid, so a call on a parameter bounded by that trait finds them through `methodScheme`'s rigid path.
@@ -77,7 +79,7 @@ traitTable :: DeclaredTypes -> [Located Declaration] -> Map NominalId Trait
 
 ### Linkage
 
-- **Requires:** [[Type Env]], [[Type Interface]], [[Type Formation]], [[Type Value]], [[Syntax Tree]], [[Type Check Inherit]], [[architecture/SEMANTICS]].
+- **Requires:** [[Type Env]], [[Type Interface]], [[Type Formation]], [[Type Value]], [[Syntax Tree]], [[Type Check Inherit]], [[Type Check Conform]], [[architecture/SEMANTICS]].
 - **Consumed by:** [[Type Check]].
 
 ## Algorithm
@@ -109,6 +111,7 @@ DEPTH 0.55 (MEDIUM). It hides method keying, `Self` aliasing, and default inheri
 
 ## Grill Log
 
+- **Q:** Why not build `Self` from the target's name and its written arguments? **A:** That loses the module that declares an argument, and keeps `Float` where the target is `Float64`, so a correct method was refused (#1449).
 - **Q:** Form an inherited default again in the implementing module's scope? **A:** No. An imported trait's default is written in its own module's names: `Std.Iter`'s `map` returns `Mapped[Self, T, B]`, and the importing module need not see `Mapped`. Reusing the member's declared scheme keeps the trait module's resolution and forms each signature once. A local implementation now sees its module's traits and every imported one (`consumerTraits`), with imported defaults known from the interfaces (`consumerDefaults`), and the module's traits are declared before its other signatures so an implementation above its trait still finds the member schemes (#530).
 
 - **Q:** Alias the trait's parameters to the implementation's arguments while forming the default? **A:** No. A rigid name wins over an alias during formation, so `impl [T] Holds[Array[T]] for Wrap[T]` would read the trait's `T` as the implementation's. Forming in the trait's terms and substituting every rigid name at once has no such collision. _Rejected:_ alias insertion (#528).
