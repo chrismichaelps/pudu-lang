@@ -36,6 +36,9 @@ export type App = {
   config: Config.Config,
   router: Route.Router,
   stages: Array[Stage],
+  /// The protections every service starts with, outside every other step.
+  guards: Array[Route.Middleware],
+  /// The steps the program added, the first outermost.
   steps: Array[Route.Middleware]
 }
 
@@ -108,7 +111,8 @@ export fn web(name: Str, routes: &Route.Router) -> Result[App, AppError] {
         config: Result.unwrapOr(found, Config.empty()),
         router: *routes,
         stages: [],
-        steps: Guard.strict()
+        guards: Guard.strict(),
+        steps: []
       }
     )
   }
@@ -117,7 +121,7 @@ export fn web(name: Str, routes: &Route.Router) -> Result[App, AppError] {
 /// An application over settings the caller already has, for a program whose
 /// configuration comes from somewhere this module does not know about.
 export fn over(name: Str, settings: &Config.Config, routes: &Route.Router) -> App {
-  App{name: name, config: *settings, router: *routes, stages: [], steps: Guard.strict()}
+  App{name: name, config: *settings, router: *routes, stages: [], guards: Guard.strict(), steps: []}
 }
 
 /// An application with one more thing to start.
@@ -132,13 +136,14 @@ export fn using(base: &App, step: Stage) -> App {
 /// An application with different routes.
 export fn serving(base: &App, routes: &Route.Router) -> App { App{..*base, router: *routes} }
 
-/// The application, permitting the named origins to read its answers.
+/// The application, permitting the named origins to read its answers. The steps
+/// a program added stay as they are.
 export fn sharing(base: &App, origins: &Array[Str]) -> App {
-  App{..*base, steps: Guard.standard(&Guard.shareWith(origins))}
+  App{..*base, guards: Guard.standard(&Guard.shareWith(origins))}
 }
 
-/// The application with one more step around every handler, outside the ones
-/// already there.
+/// The application with one more step around every handler, inside the ones
+/// already there: the first added sees a request first and its answer last.
 export fn wrapping(base: &App, step: Route.Middleware) -> App {
   App{..*base, steps: base.steps.push(step)}
 }
@@ -149,11 +154,11 @@ export fn wrapping(base: &App, step: Route.Middleware) -> App {
 /// somebody wrote rather than a line nobody wrote — which is the same reason
 /// a route states what it requires.
 export fn steppedBy(base: &App, steps: &Array[Route.Middleware]) -> App {
-  App{..*base, steps: *steps}
+  App{..*base, guards: [], steps: *steps}
 }
 
-/// The steps wrapped around this application's handlers.
-export fn stepsOf(base: &App) -> Array[Route.Middleware] { base.steps }
+/// The steps wrapped around this application's handlers, the outermost first.
+export fn stepsOf(base: &App) -> Array[Route.Middleware] { base.guards.concat(base.steps) }
 
 /// The application answering what it is asked about itself.
 ///
@@ -352,7 +357,7 @@ export fn run(target: &App) -> Result[Int, AppError] {
   listening = listening.withWriteDeadline(writeMillis)
   listening = listening.withDrainDeadline(drainMillis)
   listening = listening.withWorkers(workers, queueCapacity).withConnections(openConnections)
-  for step in target.steps { listening = listening.using(step) }
+  for step in stepsOf(target) { listening = listening.using(step) }
   for step in refresh { listening = listening.using(step) }
   let served = Server.listenAndServe(&listening, host, port, limit)
   let stopped = stop(target)

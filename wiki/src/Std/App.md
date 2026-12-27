@@ -194,3 +194,7 @@ allowed a bounded draining window before server shutdown terminates.
 
 Resolved Grill Log:
 - **Q:** Should draining be unlimited if `server.drainMillis` is omitted? **A:** No; defaulting to 10000ms prevents hanging processes during orchestrator rolling updates.
+- 2026-12-27 **Q:** Does `sharing` start the steps over? **A:** No; the protections (`guards`) and
+  the steps a program added (`steps`) are separate fields, and `sharing` changes only the first.
+  `steppedBy` replaces both. _Rationale:_ a rate limit written above a `sharing` line stopped running
+  and nothing said so (#1476). _Rejected:_ asking programs to call `sharing` first.

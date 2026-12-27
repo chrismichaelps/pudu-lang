@@ -179,7 +179,8 @@ unknown declared at name =
   nearest = minimumBy (comparing (distance name))
 
 -- Whether an argument of a kind can stand where a fallback of a type does. Text
--- reads the written form of any kind; a type not settled yet is not judged.
+-- reads the written form of any kind; a type not settled yet is not judged, and a
+-- fallback that never answers stands for any kind.
 suits :: AttributeParameter -> Type -> Bool
 suits kind held = case held of
   NominalType (NominalId Nothing name) []
@@ -193,6 +194,7 @@ suits kind held = case held of
         TextParameter -> False
         FieldParameter -> False
   VariableType _ -> True
+  NeverType -> True
   ErrorType -> True
   _ -> False
 

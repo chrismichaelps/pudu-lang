@@ -15,6 +15,8 @@ tags: [changelog]
 - `Connection: close` in an answer closes the connection, and the header is written once. See [[Std Http Server]]. refs #1375
 - A `pudu.toml` or `pudu.lock` that is not UTF-8 is refused by name. It stopped the tool. See [[Package Project File]]. refs #1331
 - A native program may open, read and write a named pipe while its other threads run. It waited forever. See [[Native Host Handles]]. refs #1318
+- `App.sharing` keeps the steps a program added; it replaced them with the standard ones, so a rate limit or a measurement written before it stopped running. The protections and the added steps are separate fields of `App`, and `stepsOf` answers both, the outermost first. The comment on `App.wrapping` states the order that runs. See [[Std App]]. refs #1476
+- `attributeOr` takes a fallback of type `Never`, such as `panic("...")`. See [[Type Check Attribute]]. refs #634
 
 ## Unreleased — Attributes are checked where they are written
 

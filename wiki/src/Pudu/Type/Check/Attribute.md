@@ -30,7 +30,7 @@ Check declared attributes for [[Type Check]]. `checkAttributes` requires every a
 - Inside a derive definition, `has("name")` or `attributeOr("name", fallback)` on an undeclared name is `E3104` at the name.
 - Literal kinds are `Str`, `Int`, `Float` (an integer literal is accepted), `Decimal`, `Bool`, `Char` and `Field`.
 - A `Field` argument is refused with `E3105` at the literal when [[Type Field Literal]] answers `Unfit` for the field's type, "cannot give a field of type T this value".
-- Inside a derive definition, `attributeOr` must read an attribute declared with exactly one argument and a fallback of its kind; `Str` reads the written form of any kind. `uniqueName` needs one argument and `literal` needs a `Field` attribute. A mismatch is `E3105` where the derive is written, whether or not a type uses it.
+- Inside a derive definition, `attributeOr` must read an attribute declared with exactly one argument and a fallback of its kind; `Str` reads the written form of any kind. A fallback of type `Never` stands for any kind. `uniqueName` needs one argument and `literal` needs a `Field` attribute. A mismatch is `E3105` where the derive is written, whether or not a type uses it.
 
 Lifecycle attributes are the only attributes admitted on functions, traits, trait members, impls and their methods, macros, foreign libraries and module headers. Each such declaration accepts only attributes whose declaring module is `Std.Lifecycle`; any other attribute there is `E1064` "attribute not admitted here", reported by this checker. The reserved names and the owner test live in [[Lifecycle Constants]].
 

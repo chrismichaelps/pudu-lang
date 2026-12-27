@@ -189,6 +189,10 @@ export fn main() -> Int {
   // A step a program adds is outside the ones already there.
   let extra = App.wrapping(&base, stamping())
   if App.stepsOf(&extra).length() == App.stepsOf(&base).length() + 1 { held = held + 1 }
+
+  // Sharing answers with an origin keeps a step the program added.
+  let sharedLater = App.sharing(&extra, &["https://friend.example"])
+  if App.stepsOf(&sharedLater).length() == App.stepsOf(&extra).length() { held = held + 1 }
   if headerOf(&guarded(&extra, requestFor("/health")), "X-Step") == "yes" { held = held + 1 }
 
   // A service without the ordinary protections is a line somebody wrote.
