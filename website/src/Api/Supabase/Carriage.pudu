@@ -1,0 +1,40 @@
+module Api.Supabase.Carriage
+
+import Std.App.Secret as Secret
+import Std.Http.Client as Client
+import Std.Http.Client {Limiting}
+import Std.Http as Http
+import Std.Http.Retry as Retry
+import Api.Supabase.Gateway as Gateway
+import Constants.Supabase as Supabase
+
+/// The gateway to a project over HTTPS, holding its secret key.
+///
+/// Every call made through it stores something at an address of its own, so
+/// making one twice leaves what making it once does, and one that met a
+/// passing failure is made again.
+export fn over(address: Str, key: Secret.Secret) -> Gateway.Gateway {
+  let bounds = Client.limits().within(Supabase.CALL_TIMEOUT_MILLIS).following(0)
+  let held = key
+  let carry: Gateway.Carrier = |asked: Gateway.Call| {
+    let request = Http.Request {
+      method: asked.method,
+      target: address + asked.path,
+      headers: identity(&held).concat(asked.headers).push(("idempotency-key", asked.path)),
+      body: "",
+      binaryBody: Some(asked.content)
+    }
+    match Retry.send(&request, &bounds, &Retry.backoff(), asked.content.length()) {
+      case Ok(response) => Ok(Gateway.Answer{status: response.status.code, content: response.body})
+      case Err(problem) => Err(Client.explain(&problem))
+    }
+  }
+  Gateway.Gateway{carry: carry}
+}
+
+/// The headers that say who is asking.
+export fn identity(key: &Secret.Secret) -> Array[(Str, Str)] {
+  let written = Secret.reveal(key)
+  let named = [(Supabase.API_KEY_HEADER, written)]
+  if written.startsWith(Supabase.SECRET_KEY_PREFIX) { named } else { named.push(("authorization", "Bearer " + written)) }
+}

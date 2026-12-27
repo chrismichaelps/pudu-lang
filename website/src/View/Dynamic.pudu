@@ -58,7 +58,7 @@ export fn failed(siteUrl: Str, path: Str) -> Html.Html {
 /// The shared dynamic fallback page.
 export fn missing(siteUrl: Str, path: Str) -> Html.Html {
   let shown = Layout.unlisted("Not found", "The requested Pudu page does not exist.", path)
-  Layout.page(siteUrl, &Layout.Page{..shown, banner: Banner.banner(Banner.Plain, "404", "That page is not here.", "No page matches " + path + ". Check the address, or search for what you need.", [wayBack()])})
+  Layout.page(siteUrl, &Layout.Page{..shown, banner: Banner.banner(Banner.Plain, "404", "That page is not here.", "No page has this address. Check it, or search for what you need.", [wayBack()])})
 }
 
 fn wayBack() -> H.Node {

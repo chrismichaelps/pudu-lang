@@ -80,6 +80,7 @@ export fn documentation(kinds: &Messages.Kinds) -> Array[Registration.Registrati
     Validation.register(&kinds.doc, slug()),
     Validation.register(&kinds.document, slug()),
     Validation.register(&kinds.category, category()),
-    Validation.register(&kinds.post, slug())
+    Validation.register(&kinds.post, slug()),
+    Validation.register(&kinds.lesson, slug())
   ]
 }

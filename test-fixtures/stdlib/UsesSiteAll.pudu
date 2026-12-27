@@ -13,6 +13,8 @@ fn page(code: Int, body: Str) -> Http.Response {
 fn render(path: Str) -> Http.Response {
   if path == "/missing" {
     page(404, "not here")
+  } else if path == "/404" {
+    page(404, "<p>/404</p>")
   } else if path == "/logo.png" {
     Http.Response{status: Http.status(200), headers: [], body: "", binaryBody: Some(bytesOf([137u8, 80u8, 78u8, 71u8]))}
   } else {
@@ -125,6 +127,13 @@ fn main() -> Int {
   if text(hosted + "/static/docs/index.html") == "<p>/docs</p>" && config.contains("\"handle\": \"filesystem\"") && config.contains("\"dest\": \"/dynamic\"") { held = held + 1 }
   if Site.vercelConfig(None, true, &[]).contains("\"status\": 404, \"dest\": \"/404.html\"") && !Site.vercelConfig(None, false, &[]).contains("404") { held = held + 1 }
   if Site.vercelConfig(None, false, &[]).contains("\"version\": 3") && Site.vercelConfig(Some("api"), true, &[]).contains("\"dest\": \"/api\"") { held = held + 1 }
+  // Unknown addresses get the site's own page, and the rest still reach the function.
+  let unknown = [Site.NotFound{pattern: "/*"}, Site.ToFunction{pattern: "/api/*", methods: []}]
+  let answered = Site.vercelConfig(Some("dynamic"), true, &unknown)
+  let missAt = answered.indexOf("\"src\": \"^/(.*)$\", \"status\": 404, \"dest\": \"/404.html\"")
+  if missAt > answered.indexOf("/$1/index.html") && missAt < answered.indexOf("\"src\": \"/(.*)\", \"dest\": \"/dynamic\"") && answered.indexOf("^/api/(.*)$") < answered.indexOf("filesystem") { held = held + 1 }
+  if Site.vercelConfig(Some("dynamic"), false, &unknown) == Site.vercelConfig(Some("dynamic"), false, &[unknown[1]]) && Site.headersFile(&unknown) == "" && Site.redirectsFile(&unknown) == "" { held = held + 1 }
+  if refusal(&Site.Options{..settingsFor(scratch + "/x", Site.Vercel, 1), routes: [Site.NotFound{pattern: "docs"}]}).contains("is not a route pattern") { held = held + 1 }
 
   // Defaults, host detection, and options that cannot work.
   let defaults = Site.options()

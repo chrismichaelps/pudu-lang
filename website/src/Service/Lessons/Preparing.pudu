@@ -1,0 +1,122 @@
+module Service.Lessons.Preparing
+
+import Std.Fs as Fs
+import Std.Hex as Hex
+import Std.Io as Io
+import Std.Json as Json
+import Std.Process as Process
+import Std.Result as Result
+import Constants.Media as Media
+import Domain.Captions as Captions
+import Domain.Lesson as Lesson
+
+/// The languages a recording is captioned in, and the file each is kept in.
+/// The first is the one spoken.
+const CAPTIONS: Array[(Str, Str)] = [("en", "subtitulos-en.srt"), ("es", "subtitulos-es.srt")]
+const COVER: Str = "miniatura.png"
+const DESCRIPTION: Str = "descripcion.txt"
+
+const ENCODER: Str = "ffmpeg"
+const PROBE: Str = "ffprobe"
+const QUIET: Array[Str] = ["-nostdin", "-y", "-v", "error"]
+
+/// Prepares the recording kept in `source`, named `slug`, below `output`:
+/// every encoding of it, its captions, and its cover. What is already there is not made again.
+export fn prepare(source: Str, output: Str, slug: Str) -> Result[Lesson.Recording, Str] {
+  let recording = source + "/" + Io.nameOf(source) + ".mp4"
+  let originals = [recording, source + "/" + COVER].concat(CAPTIONS.map(|caption: (Str, Str)| source + "/" + caption[1]))
+  let version = versionOf(&originals)?
+  let target = [output, slug, version].join("/")
+  if !Io.exists(target + "/" + Media.UNIVERSAL) { make(source, recording, target)? }
+  let chapters = match Captions.chapters(Io.read(source + "/" + DESCRIPTION)?) {
+    case Some(found) => found
+    case None => { return Err(slug + ": its description lists no chapters") }
+  }
+  let spoken = match Captions.cues(Io.read(source + "/" + CAPTIONS[0][1])?) {
+    case Some(found) => found
+    case None => { return Err(slug + ": a caption has no time") }
+  }
+  Ok(Lesson.Recording {
+      slug: slug,
+      version: version,
+      seconds: secondsOf(recording)?,
+      captions: CAPTIONS.map(|caption: (Str, Str)| caption[0]),
+      chapters: chapters,
+      transcript: Captions.transcript(&spoken, &chapters)
+    })
+}
+
+/// The recordings as the document the site reads.
+export fn document(recordings: &Array[Lesson.Recording], schemaVersion: Int) -> Str {
+  let lessons = recordings.map(|held: Lesson.Recording| Json.object(&[
+        ("slug", Json.Text(held.slug)),
+        ("version", Json.Text(held.version)),
+        ("seconds", Json.Number(held.seconds)),
+        ("captions", Json.list(&held.captions.map(|code: Str| Json.Text(code)))),
+        ("chapters", Captions.encoded(&held.chapters)),
+        ("transcript", Captions.encoded(&held.transcript))
+      ]))
+  Json.encodePretty(&Json.object(&[("schemaVersion", Json.Number(schemaVersion)), ("lessons", Json.list(&lessons))])) + "\n"
+}
+
+/// The version of what is made from `files`: a digest of how it is made and
+/// of every byte of them.
+fn versionOf(files: &Array[Str]) -> Result[Str, Str] {
+  var digests = encoding("", "").join(" ")
+  for file in *files {
+    match Io.readAllBytes(file) {
+      case Ok(content) => { digests = digests + "\n" + Hex.encode(&sha256Of(content).toArray()) }
+      case Err(_) => { return Err(file + " could not be read") }
+    }
+  }
+  Ok(Hex.encode(&sha256Of(digests.toBytes()).toArray()).take(Media.VERSION_LENGTH))
+}
+
+/// Everything is made beside its place and moved there whole, so a stopped run
+/// leaves nothing that looks finished.
+fn make(source: Str, recording: Str, target: Str) -> Result[(), Str] {
+  let partial = target + ".partial"
+  if Io.exists(partial) { moved(Fs.removeTree(partial), partial)? }
+  Io.makeDirectory(partial)?
+  ran(ENCODER, &encoding(recording, partial))?
+  ran(ENCODER, &QUIET.concat(["-i", source + "/" + COVER, "-vf", "scale=1280:-2:flags=lanczos", "-q:v", "4", partial + "/" + Media.POSTER]))?
+  for (language, file) in CAPTIONS { Io.write(partial + "/" + language + Media.CAPTION_EXTENSION, Captions.webVtt(Io.read(source + "/" + file)?))? }
+  moved(Fs.rename(partial, target), target)
+}
+
+fn moved(outcome: Result[(), Fs.FsError], path: Str) -> Result[(), Str] { Result.mapErr(outcome, |_problem: Fs.FsError| path + " could not be put in place") }
+
+/// One run that makes every encoding. What a player reads first is put at the
+/// start of each file, so it plays while it arrives.
+export fn encoding(recording: Str, target: Str) -> Array[Str] {
+  let count = show(Media.ENCODINGS.length())
+  let distance = show(Media.FRAME_RATE * Media.KEYFRAME_SECONDS)
+  var parted = ""
+  var filters: Array[Str] = []
+  var outputs: Array[Str] = []
+  for index in 0..Media.ENCODINGS.length() {
+    let made = Media.ENCODINGS[index]
+    let part = "[s" + show(index) + "]"
+    let picture = "[v" + show(index) + "]"
+    parted = parted + part
+    filters = filters.push(part + "scale=-2:" + show(made.height) + ":flags=lanczos" + picture)
+    outputs = outputs.concat(["-map", picture, "-map", "0:a:0"]).concat(made.video).concat(["-g", distance]).concat(Media.AUDIO).concat(["-map_metadata", "-1", "-movflags", "+faststart", target + "/" + made.file])
+  }
+  let shared = "[0:v]fps=" + show(Media.FRAME_RATE) + ",format=yuv420p,split=" + count + parted
+  QUIET.concat(["-i", recording, "-filter_complex", [shared].concat(filters).join(";")]).concat(outputs)
+}
+
+/// How long a recording runs, to the nearest second.
+fn secondsOf(recording: Str) -> Result[Int, Str] {
+  let parts = ran(PROBE, &["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", recording])?.trim().split(".")
+  match parts[0].toInt() {
+    case Some(whole) => Ok(if parts.length() > 1 && parts[1].take(1) >= "5" { whole + 1 } else { whole })
+    case None => Err(recording + " has no length")
+  }
+}
+
+/// What a program printed, or what it said was wrong.
+fn ran(program: Str, arguments: &Array[Str]) -> Result[Str, Str] {
+  let finished = Process.run(program, arguments)?
+  if finished.status == 0 { Ok(finished.output) } else { Err(program + " stopped: " + finished.errors.trim()) }
+}

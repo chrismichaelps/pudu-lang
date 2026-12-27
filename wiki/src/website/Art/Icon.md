@@ -20,6 +20,8 @@ project kinds mark the playground and the channels.
 `icon` returns the markup of a kind from a const map built once. Each icon is marked `aria-hidden`, since the text beside it
 names the action.
 
+Added in the video lessons work: five icons for the lesson player, `Pause`, `Sound`, `Muted`, `Enlarge` and `Shrink`, which the player swaps between as its state changes. See [[website View Lessons Player]].
+
 ## Interface
 
 | Item | Kind | Purpose |

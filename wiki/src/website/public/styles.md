@@ -69,6 +69,8 @@ list folds in the same way at the narrow width (`docs-nav-mobile`).
 `download.css` numbers each install step with a counter (`download-steps`, `download-step`), sets the commands of a
 step beside its text (`download-commands`), and lays the archive table out as cards on a narrow screen.
 
+Added in the video lessons work: two stylesheets, `lessons.css` for the course and the lesson pages and `player.css` for the video player, are built as the `Lessons` sheet and the player's layer.
+
 ## Invariants
 
 - Every colour is a custom property defined in `tokens.css`.

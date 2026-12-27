@@ -18,6 +18,13 @@ tags: [changelog]
 - `pudu test` remembers a suite that passed without reading a file, a clock or anything else outside its program, and shows it as `unchanged` until its text, a module it reaches, a manifest, the lock or the compiler changes. Any other suite always runs. `--rerun` runs everything, and naming a file runs that file. See [[Pudu CLI Test Run]] and [[Eval Outside]].
 - The packages of a workspace are tested side by side, each in a process of its own, with its output whole and in order. `--jobs <count>` says how many at once. refs #1464
 
+## Unreleased — Unknown addresses start no function (#1466)
+
+- `Site.NotFound{pattern}` gives addresses no page answers the site's `404.html` with status 404, on a site that also has a function. A site without the rule is laid out as before. See [[Std Site]].
+- `Site.build` writes a `/404` page that answers with status 404, which it refused.
+- The website asks crawlers to leave searches and package files alone, and names no package file in its sitemap. The edge keeps a release's files for a day, and searches and unknown addresses until the next deployment.
+- A package's source page lists the files beside the one it shows, and reads the whole tree when a reader opens a directory or filters. The page of a package with 421 files went from 184 kilobytes to 32. See [[website View Packages Source]]. refs #1466
+
 ## Unreleased — A repository can hold several packages (#1462)
 
 - `[workspace] packages = ["packages/*"]` in the top `pudu.toml` gives the packages of a repository one `pudu.lock` and one `deps/`. A package is named `@owner/repo/package`, and those beside it use it in place through the requirement they would publish. Each may import only what its own dependencies lead to. See [[Package Workspace]] and [[architecture/PACKAGES]].
@@ -123,6 +130,14 @@ tags: [changelog]
 ## Unreleased — A value lent with `&mut` is dropped once (#1438)
 
 - Fixed: the interpreter ran `drop` on a value each time a call that borrowed it with `&mut` returned, and again when its owner ended. A returned loan now drops nothing, as in native code. See [[Eval Place]]. refs #1438
+
+## Unreleased — The website has video lessons
+
+- The website has a course of video lessons at `/lessons`, each with its own page, transcript and chapters. The pages are rendered on the server, and the text of each lesson is in the first response. See [[website View Lessons]] and [[website Service Lessons]].
+- The recordings are prepared by [[website LessonPrepare]] into two whole MP4 files, `video-av1.mp4` at the recorded 1440 lines where a browser can decode it and `video.mp4` (H.264) at 1080 for every device, each with one mono sound track at 56k and a key frame every 8 seconds, and stored by [[website LessonUpload]]. Nothing of a recording is fetched before play, and each address holds a version so its files are kept a year. See [[website Service Lessons Preparing]] and [[website Service Lessons Storing]].
+- The lesson player is a script written in Pudu through `Std.Web.Script`, with a volume range beside the mute button, keys for play, mute, captions, full screen and seeking, and `#t=` addresses that open a moment. See [[website Script Player]].
+- The storage key is read only by [[website LessonUpload]], from the environment or the git-ignored `website/.env`. Without `PUDU_MEDIA_URL` the lesson pages show the text without a video. [[website LessonServe]] serves the prepared files on a developer's machine.
+- The regression suite and the documentation checks cover the lessons. See [[website lessons suite]].
 
 ## Unreleased — A match on a literal needs every value covered (#1433)
 

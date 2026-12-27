@@ -25,6 +25,8 @@ content depending on which of them rendered it.
 Resolved Grill Log: one record rather than parameters, so the router's signature does not grow with each feature. A
 partial site is refused, so a page never renders from a half-loaded value.
 
+Added in the video lessons work: the site holds `lessons`, read from the lessons directory and checked against the published articles and the recordings document at start-up by [[website Service Lessons]].
+
 ## Grill Log
 
 - **Q:** Why is the site passed as one record? **A:** So the router signature does not grow with each feature.

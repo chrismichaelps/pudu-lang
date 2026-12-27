@@ -61,6 +61,21 @@ The build step a Pudu web application calls to become files a host serves
 - Depends on [[Std Concurrent]], [[Std Env]], [[Std Http]], [[Std Io]].
 - Consumed by [[website Prerender]]; reached by [[Uses Site All]].
 
+## Unknown addresses (#1466)
+
+- `NotFound{pattern}` answers a matching request that no page answers with the site's `404.html` and
+  status 404. It is the one rule placed after the pages, before the fallback function.
+- Without a written `/404` page the rule is left out, and the fallback answers as before.
+- `build` accepts status 404 for `/404` itself, the status that page should have.
+
+## Grill Log: unknown addresses
+
+- **Q:** Send every unknown address to `404.html` whenever the page exists? **A:** No, only where the
+  site says so. _Rationale:_ a site whose function renders pages the build did not write would lose them.
+- **Q:** Say it with a field of `Options`? **A:** A rule beside the others. _Rationale:_ it has a pattern,
+  so a site can keep its function for `/shop/*` and close the rest; programs that name every field of
+  `Options` still compile.
+
 ## Referenced by
 
 [[src/Std/_MOC]] · [[architecture/STDLIB]] · [[ADR-0024-building-a-web-application-for-any-host]]
