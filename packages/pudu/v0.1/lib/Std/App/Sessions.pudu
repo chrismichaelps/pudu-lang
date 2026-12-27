@@ -1,0 +1,266 @@
+@since("0.1.6")
+module Std.App.Sessions
+
+import Std.App.Problem as Problem
+import Std.App.Session as Session
+import Std.App.Shared as Shared
+import Std.Bytes as ByteSeq
+import Std.Crypto as Crypto
+import Std.Http as Http
+import Std.Http.Server.Route as Route
+import Std.Json as Json
+import Std.Random as Random
+import Std.Result as Result
+import Std.Time as Time
+
+/// Somebody a request came from: who they are, and what the service keeps for
+/// them. A visitor nobody has identified has an empty `identity`.
+export type Visitor = { identity: Str, began: Int, values: Map[Str, Str] }
+
+/// How the browser holds the name of a session.
+export type Carrier = { name: Str, secure: Bool, sameSite: Str, domain: Option[Str] }
+
+/// Sessions kept in a store. The browser holds a random name, and the store
+/// holds the rest under a digest of it, so reading the store signs in nobody.
+export type Sessions = {
+  store: Shared.Store,
+  bounds: Session.Bounds,
+  carrier: Carrier,
+  refusal: Route.Handler
+}
+
+/// Why a session could not be read or kept.
+export type SessionError
+  = NoEntropy
+  | NotKept(Shared.StoreError)
+  | Contended
+
+/// What is stored for one session. `era` is the identity's era when it began.
+type Held = { identity: Str, began: Int, era: Str, values: Array[Entry] } derives Json.Encode, Json.Decode
+type Entry = { name: Str, value: Str } derives Json.Encode, Json.Decode
+
+/// A session as a request found it: its place, the exact text there, and the
+/// milliseconds that text has left.
+type Standing = { place: Str, text: Str, held: Held, remaining: Int }
+
+/// Bytes of a name: 256 bits from the secure source.
+const NAME_BYTES: Int = 32
+
+const SECOND: Int = 1000
+
+/// How many times a change is tried against others to the same session.
+const CHANGE_TRIES: Int = 16
+
+/// A session is given its idle time again once an eighth of it has passed, so
+/// a busy one is written a few times in that time and not at every request.
+const EXTEND_AFTER: Int = 8
+
+/// Sessions in `store`, with the ordinary bounds and a cookie that is sent
+/// over TLS, hidden from scripts, and left out of requests other sites make.
+export fn over(store: &Shared.Store) -> Sessions {
+  Sessions {
+    store: *store,
+    bounds: Session.bounds(),
+    carrier: Carrier{name: Session.cookieName(), secure: true, sameSite: "Lax", domain: None},
+    refusal: unidentified
+  }
+}
+
+/// What a service does with its sessions.
+export trait Remembering {
+  /// Sessions with these bounds, in seconds; zero is no bound.
+  fn lasting(self: &Self, bounds: &Session.Bounds) -> Self
+  /// Sessions whose name the browser holds this way.
+  fn carriedBy(self: &Self, carrier: &Carrier) -> Self
+  /// What a route behind `identified` answers to someone with no session.
+  fn refusing(self: &Self, refusal: Route.Handler) -> Self
+  /// Who a request came from, when it carries a session that still stands.
+  fn visitor(self: &Self, request: &Route.Request) -> Result[Option[Visitor], SessionError]
+  /// Begin a session, and put its name in the answer. The session the request
+  /// carried ends: a name known before somebody signed in is worth nothing after.
+  fn begin(self: &Self, request: &Route.Request, identity: Str, values: &Map[Str, Str], answer: &Http.Response) -> Result[Http.Response, SessionError]
+  /// Change what is kept for the visitor, from what is there at the moment of
+  /// the change; nothing when the request carries no session.
+  fn change(self: &Self, request: &Route.Request, change: fn(Map[Str, Str]) -> Map[Str, Str]) -> Result[Option[Visitor], SessionError]
+  /// End the request's session, and take its name out of the browser.
+  fn finish(self: &Self, request: &Route.Request, answer: &Http.Response) -> Result[Http.Response, SessionError]
+  /// End every session of an identity on every instance.
+  fn endAll(self: &Self, identity: Str) -> Result[(), SessionError]
+  /// A handler for identified visitors, given who it is.
+  fn identified(self: &Self, handler: fn(Route.Request, Visitor) -> Http.Response) -> Route.Handler
+}
+
+impl Remembering for Sessions {
+  fn lasting(self: &Self, bounds: &Session.Bounds) -> Self { Sessions{..*self, bounds: *bounds} }
+
+  fn carriedBy(self: &Self, carrier: &Carrier) -> Self { Sessions{..*self, carrier: *carrier} }
+
+  fn refusing(self: &Self, refusal: Route.Handler) -> Self { Sessions{..*self, refusal: refusal} }
+
+  fn visitor(self: &Self, request: &Route.Request) -> Result[Option[Visitor], SessionError] {
+    let Some(standing) = standingOf(self, request)? else { return Ok(None) }
+    if !extended(self, &standing)? { return Ok(None) }
+    Ok(Some(visitorOf(&standing.held)))
+  }
+
+  fn begin(self: &Self, request: &Route.Request, identity: Str, values: &Map[Str, Str], answer: &Http.Response) -> Result[Http.Response, SessionError] {
+    let name = freshText()?
+    let held = Held{identity: identity, began: nowMillis(), era: eraOf(self, identity)?, values: entriesOf(values)}
+    if !kept(self.store.add(placeOf(name), textOf(&held), timeFor(self, &held)))? { return Err(NoEntropy) }
+    leave(self, request)?
+    Ok(carrying(self, answer, name, self.bounds.lifetime))
+  }
+
+  fn change(self: &Self, request: &Route.Request, change: fn(Map[Str, Str]) -> Map[Str, Str]) -> Result[Option[Visitor], SessionError] {
+    for _turn in 0..CHANGE_TRIES {
+      let Some(standing) = standingOf(self, request)? else { return Ok(None) }
+      let after = Held{..standing.held, values: entriesOf(&change(valuesOf(&standing.held)))}
+      if kept(self.store.swap(standing.place, standing.text, textOf(&after), timeFor(self, &after)))? {
+        return Ok(Some(visitorOf(&after)))
+      }
+    }
+    Err(Contended)
+  }
+
+  fn finish(self: &Self, request: &Route.Request, answer: &Http.Response) -> Result[Http.Response, SessionError] {
+    leave(self, request)?
+    Ok(carrying(self, answer, "", 0))
+  }
+
+  fn endAll(self: &Self, identity: Str) -> Result[(), SessionError] {
+    kept(self.store.write(eraPlace(identity), freshText()?, longest(self)))
+  }
+
+  fn identified(self: &Self, handler: fn(Route.Request, Visitor) -> Http.Response) -> Route.Handler {
+    let sessions = *self
+    fn(request: Route.Request) -> Http.Response { answering(&sessions, request, handler) }
+  }
+}
+
+/// What a problem says.
+export fn explain(problem: &SessionError) -> Str {
+  match problem {
+    case NoEntropy => "the machine could not supply randomness for a session name"
+    case NotKept(why) => Shared.explain(&why)
+    case Contended => "the session is being changed by too many requests at once"
+  }
+}
+
+fn answering(sessions: &Sessions, request: Route.Request, handler: fn(Route.Request, Visitor) -> Http.Response) -> Http.Response {
+  let Ok(found) = sessions.visitor(&request) else { return Problem.respond(&Problem.status(503)) }
+  let Some(visitor) = found else { return (sessions.refusal)(request) }
+  if visitor.identity.isEmpty() { return (sessions.refusal)(request) }
+  handler(request, visitor)
+}
+
+fn unidentified(_request: Route.Request) -> Http.Response { Problem.respond(&Problem.status(401)) }
+
+/// The session a request carries, when it is kept and within its bounds.
+fn standingOf(sessions: &Sessions, request: &Route.Request) -> Result[Option[Standing], SessionError] {
+  let Some(name) = carriedName(sessions, request) else { return Ok(None) }
+  let place = placeOf(name)
+  let Some(found) = kept(sessions.store.read(place))? else { return Ok(None) }
+  let Some(held) = heldFrom(found.value) else { return Ok(None) }
+  if lifeLeft(sessions, &held) <= 0 { return Ok(None) }
+  if overtaken(sessions, &held)? { return Ok(None) }
+  Ok(Some(Standing{place: place, text: found.value, held: held, remaining: found.remaining}))
+}
+
+/// Whether the identity's sessions were ended after this one began. An era is
+/// kept for as long as a session can live, so its absence ends nothing.
+fn overtaken(sessions: &Sessions, held: &Held) -> Result[Bool, SessionError] {
+  let era = eraOf(sessions, held.identity)?
+  Ok(!era.isEmpty() && era != held.era)
+}
+
+fn eraOf(sessions: &Sessions, identity: Str) -> Result[Str, SessionError] {
+  if identity.isEmpty() { return Ok("") }
+  let Some(era) = kept(sessions.store.read(eraPlace(identity)))? else { return Ok("") }
+  Ok(era.value)
+}
+
+/// Whether the session is still there, given its idle time again when due.
+fn extended(sessions: &Sessions, standing: &Standing) -> Result[Bool, SessionError] {
+  let whole = timeFor(sessions, &standing.held)
+  if whole - standing.remaining <= whole / EXTEND_AFTER { return Ok(true) }
+  kept(sessions.store.extend(standing.place, whole))
+}
+
+fn leave(sessions: &Sessions, request: &Route.Request) -> Result[(), SessionError] {
+  let Some(name) = carriedName(sessions, request) else { return Ok(()) }
+  Result.map(kept(sessions.store.remove(placeOf(name))), fn(_there: Bool) -> () { () })
+}
+
+fn carriedName(sessions: &Sessions, request: &Route.Request) -> Option[Str] {
+  let written = Route.header(request, Http.headerCookie())?
+  for cookie in Http.parseCookies(written) {
+    if cookie.name == sessions.carrier.name && !cookie.value.isEmpty() { return Some(cookie.value) }
+  }
+  None
+}
+
+fn carrying(sessions: &Sessions, answer: &Http.Response, name: Str, seconds: Int) -> Http.Response {
+  let carrier = &sessions.carrier
+  let cookie = Http.SetCookie {
+    name: carrier.name,
+    value: name,
+    path: Some("/"),
+    domain: carrier.domain,
+    maxAge: if seconds > 0 || name.isEmpty() { Some(seconds) } else { None },
+    secure: carrier.secure,
+    httpOnly: true,
+    sameSite: Some(carrier.sameSite)
+  }
+  let headers = answer.headers.push((Http.headerSetCookie(), Http.renderSetCookie(&cookie))).push(("Cache-Control", "no-store"))
+  Http.Response{..*answer, headers: headers}
+}
+
+/// Milliseconds a session may still go without being used.
+fn timeFor(sessions: &Sessions, held: &Held) -> Int {
+  let left = lifeLeft(sessions, held)
+  let idle = if sessions.bounds.idle > 0 { sessions.bounds.idle * SECOND } else { left }
+  let time = if idle < left { idle } else { left }
+  if time < 1 { 1 } else { time }
+}
+
+fn lifeLeft(sessions: &Sessions, held: &Held) -> Int { longest(sessions) - (nowMillis() - held.began) }
+
+fn longest(sessions: &Sessions) -> Int {
+  if sessions.bounds.lifetime > 0 { sessions.bounds.lifetime * SECOND } else { Shared.LONGEST }
+}
+
+fn nowMillis() -> Int { Time.toMillis(&Time.currentInstant()) }
+
+fn placeOf(name: Str) -> Str { "session:" + Crypto.sha256Hex(name) }
+
+fn eraPlace(identity: Str) -> Str { "session-era:" + Crypto.sha256Hex(identity) }
+
+fn freshText() -> Result[Str, SessionError] {
+  let Ok(drawn) = Random.secureBytes(NAME_BYTES) else { return Err(NoEntropy) }
+  if drawn.length() != NAME_BYTES { return Err(NoEntropy) }
+  Ok(ByteSeq.encodeBase64Url(&drawn))
+}
+
+fn kept[T](outcome: Result[T, Shared.StoreError]) -> Result[T, SessionError] { Result.mapErr(outcome, NotKept) }
+
+fn textOf(held: &Held) -> Str { Json.encode(&held.encode()) }
+
+fn heldFrom(text: Str) -> Option[Held] {
+  let Ok(json) = Json.decode(text) else { return None }
+  let Ok(held) = Held.decode(&json) else { return None }
+  Some(held)
+}
+
+fn visitorOf(held: &Held) -> Visitor { Visitor{identity: held.identity, began: held.began, values: valuesOf(held)} }
+
+fn entriesOf(values: &Map[Str, Str]) -> Array[Entry] {
+  var entries: Array[Entry] = []
+  for (name, value) in *values { entries = entries.push(Entry{name: name, value: value}) }
+  entries
+}
+
+fn valuesOf(held: &Held) -> Map[Str, Str] {
+  var values: Map[Str, Str] = mapOf([])
+  for entry in held.values { values = values.insert(entry.name, entry.value) }
+  values
+}

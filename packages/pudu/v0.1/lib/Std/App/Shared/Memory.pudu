@@ -1,0 +1,126 @@
+@since("0.1.6")
+module Std.App.Shared.Memory
+
+import Std.App.Shared.Pace as Pace
+import Std.App.Shared as Shared
+import Std.LruCache as Lru
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+import Std.Time as Time
+
+/// A text and the microsecond it stops being there.
+type Entry = { value: Str, until: Int }
+
+type Entries = Lru.LruCache[Str, Entry]
+
+/// Nanoseconds in a microsecond.
+const NANOS: Int = 1000
+
+/// A store inside this process: for one instance, and for tests. It holds
+/// `capacity` names and lets go of the one used longest ago.
+export fn store(capacity: Int) -> Shared.Store { timedBy(capacity, elapsed) }
+
+/// The same over a clock of the caller's, in microseconds.
+export fn timedBy(capacity: Int, clock: fn() -> Int) -> Shared.Store {
+  let lock = Sync.mutex()
+  let none: Entries = Lru.withCapacity(if capacity < 1 { 1 } else { capacity })
+  let held = Sync.cell(none)
+  Shared.Store {
+    reading: fn(name: Str) -> Result[Option[Shared.Kept], Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, Option[Shared.Kept]) { found(&entries, name, clock()) })
+    },
+    writing: fn(name: Str, value: Str, millis: Int) -> Result[(), Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, ()) { (put(&entries, name, value, clock(), millis), ()) })
+    },
+    adding: fn(name: Str, value: Str, millis: Int) -> Result[Bool, Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, Bool) {
+          let now = clock()
+          if Option.isSome(&living(&entries, name, now)) { return (entries, false) }
+          (put(&entries, name, value, now, millis), true)
+        })
+    },
+    swapping: fn(name: Str, expected: Str, value: Str, millis: Int) -> Result[Bool, Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, Bool) {
+          let now = clock()
+          let Some(entry) = living(&entries, name, now) else { return (entries, false) }
+          if entry.value != expected { return (entries, false) }
+          (put(&entries, name, value, now, millis), true)
+        })
+    },
+    extending: fn(name: Str, millis: Int) -> Result[Bool, Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, Bool) {
+          let now = clock()
+          let Some(entry) = living(&entries, name, now) else { return (entries, false) }
+          (put(&entries, name, entry.value, now, millis), true)
+        })
+    },
+    removing: fn(name: Str) -> Result[Bool, Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, Bool) {
+          (Lru.remove(&entries, name), Option.isSome(&living(&entries, name, clock())))
+        })
+    },
+    taking: fn(name: Str, rate: Shared.Rate) -> Result[Shared.Taken, Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, Shared.Taken) { spend(&entries, name, &rate, clock()) })
+    },
+    sweeping: fn(most: Int) -> Result[Int, Shared.StoreError] {
+      changing(&lock, &held, fn(entries: Entries) -> (Entries, Int) { swept(&entries, clock(), most) })
+    }
+  }
+}
+
+fn elapsed() -> Int { Time.monotonicNanos() / NANOS }
+
+fn changing[T](
+  lock: &Sync.Mutex,
+  held: &Sync.Cell[Entries],
+  change: fn(Entries) -> (Entries, T)
+) -> Result[T, Shared.StoreError] {
+  Result.mapErr(Sync.withLock(lock, fn() -> Result[T, Shared.StoreError] {
+        let (after, answer) = change(Result.mapErr(Sync.get(held), unavailable)?)
+        Result.mapErr(Sync.set(held, after), unavailable)?
+        Ok(answer)
+      }), unavailable)?
+}
+
+fn unavailable(problem: Sync.SyncError) -> Shared.StoreError { Shared.Unavailable(show(problem)) }
+
+fn living(entries: &Entries, name: Str, now: Int) -> Option[Entry] {
+  let entry = Lru.peek(entries, name)?
+  if entry.until > now { Some(entry) } else { None }
+}
+
+fn found(entries: &Entries, name: Str, now: Int) -> (Entries, Option[Shared.Kept]) {
+  let (seen, moved) = Lru.get(entries, name)
+  let Some(entry) = seen else { return (moved, None) }
+  if entry.until <= now { return (Lru.remove(&moved, name), None) }
+  (moved, Some(Shared.Kept{value: entry.value, remaining: Pace.inMillis(entry.until - now)}))
+}
+
+fn put(entries: &Entries, name: Str, value: Str, now: Int, millis: Int) -> Entries {
+  Lru.put(entries, name, Entry{value: value, until: now + millis * Pace.MICROS})
+}
+
+fn spend(entries: &Entries, name: Str, rate: &Shared.Rate, now: Int) -> (Entries, Shared.Taken) {
+  let pace = Pace.paceOf(rate)
+  let spent = match living(entries, name, now) {
+    case Some(entry) => entry.until
+    case None => now
+  }
+  let after = spent + pace.step
+  if after - now > pace.span { return (*entries, Pace.takenAt(&pace, false, spent - now)) }
+  (Lru.put(entries, name, Entry{value: "", until: after}), Pace.takenAt(&pace, true, after - now))
+}
+
+fn swept(entries: &Entries, now: Int, most: Int) -> (Entries, Int) {
+  var kept = *entries
+  var gone = 0
+  for name in Lru.keys(entries) {
+    if gone >= most { return (kept, gone) }
+    if Option.isNone(&living(entries, name, now)) {
+      kept = Lru.remove(&kept, name)
+      gone = gone + 1
+    }
+  }
+  (kept, gone)
+}

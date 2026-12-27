@@ -1,0 +1,297 @@
+module UsesSharedStore
+
+import Std.App.Cached as Cached
+import Std.App.Database as Database
+import Std.App.Limit as Limit
+import Std.App.Session as Session
+import Std.App.Sessions as Sessions
+import Std.App.Shared.Memory as Memory
+import Std.App.Shared as Shared
+import Std.App.Shared.Table as Table
+import Std.Concurrent as Concurrent
+import Std.Env as Env
+import Std.Http as Http
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Json as Json
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+type City = { name: Str, people: Int } derives Json.Encode, Json.Decode
+
+const LONG: Int = 60000
+
+/// A store the test runs over: one in memory unless the environment names
+/// another database.
+const DATABASE: Str = "sqlite::memory:"
+
+fn count(facts: &Array[Bool], group: Str) -> Int {
+  var held = 0
+  var index = 0
+  for fact in *facts {
+    index = index + 1
+    if fact { held = held + 1 } else { print(group + " fact " + show(index) + " does not hold") }
+  }
+  held
+}
+
+fn valueAt(store: &Shared.Store, name: Str) -> Str {
+  match store.read(name) {
+    case Ok(Some(kept)) => kept.value
+    case Ok(None) => "(none)"
+    case Err(problem) => Shared.explain(&problem)
+  }
+}
+
+fn storeFacts(store: &Shared.Store) -> Int {
+  let absent = valueAt(store, "a")
+  let wrote = store.write("a", "one", LONG)
+  let first = valueAt(store, "a")
+  let remaining = match store.read("a") { case Ok(Some(kept)) => kept.remaining case _ => 0 }
+  let taken = store.add("a", "two", LONG)
+  let fresh = store.add("b", "it's \"quoted\" ñ ☃", LONG)
+  let wrong = store.swap("a", "two", "three", LONG)
+  let right = store.swap("a", "one", "three", LONG)
+  let longer = store.extend("a", 2 * LONG)
+  let after = match store.read("a") { case Ok(Some(kept)) => kept.remaining case _ => 0 }
+  let short = store.write("c", "brief", 30)
+  let _slept = Concurrent.sleep(60)
+  let gone = valueAt(store, "c")
+  let again = store.add("c", "anew", 30)
+  let _more = Concurrent.sleep(60)
+  let late = store.extend("c", LONG)
+  let stale = store.swap("c", "anew", "later", LONG)
+  let expired = store.remove("c")
+  let _gone = store.write("d", "brief", 20)
+  let _rest = Concurrent.sleep(50)
+  let swept = store.sweep()
+  count(&[
+      absent == "(none)", wrote == Ok(()), first == "one", remaining > 50000 && remaining <= LONG,
+      taken == Ok(false), fresh == Ok(true), valueAt(store, "b") == "it's \"quoted\" ñ ☃",
+      wrong == Ok(false), right == Ok(true), valueAt(store, "a") == "three",
+      longer == Ok(true), after > LONG, short == Ok(()), gone == "(none)", again == Ok(true),
+      late == Ok(false), stale == Ok(false), expired == Ok(false), swept == Ok(1),
+      store.remove("a") == Ok(true), store.remove("a") == Ok(false), valueAt(store, "a") == "(none)",
+      Result.isErr(&store.read("")), Result.isErr(&store.write("a", "x", 0)),
+      Result.isErr(&store.take("a", &Shared.Rate{most: 0, millis: 1}))
+    ], "store")
+}
+
+/// Many tasks at once on one name: one adds it, and a limit lets through
+/// exactly what it allows.
+fn contestFacts(store: &Shared.Store) -> Int {
+  let added = Sync.counter(0)
+  let allowed = Sync.counter(0)
+  let rate = Shared.Rate{most: 5, millis: LONG}
+  var actions: Array[fn() -> ()] = []
+  for _one in 0..16 {
+    actions = actions.push(fn() -> () {
+        if store.add("contest", "mine", LONG) == Ok(true) { let _count = Sync.increment(&added, 1) }
+        if let Ok(taken) = store.take("contest-rate", &rate) {
+          if taken.allowed { let _count = Sync.increment(&allowed, 1) }
+        }
+      })
+  }
+  let ran = Concurrent.parallel(&actions)
+  let refused = store.take("contest-rate", &rate)
+  let brief = Shared.Rate{most: 2, millis: 200}
+  let first = store.take("brief", &brief)
+  let _second = store.take("brief", &brief)
+  let third = store.take("brief", &brief)
+  let _slept = Concurrent.sleep(130)
+  let fourth = store.take("brief", &brief)
+  count(&[
+      ran == Ok(()), Sync.count(&added) == Ok(1), Sync.count(&allowed) == Ok(5),
+      allowedIn(&refused) == Some(false), waitIn(&refused) > 10000 && waitIn(&refused) <= 12000,
+      allowedIn(&first) == Some(true), leftIn(&first) == 1,
+      allowedIn(&third) == Some(false), waitIn(&third) > 0 && waitIn(&third) <= 100,
+      allowedIn(&fourth) == Some(true)
+    ], "contest")
+}
+
+fn allowedIn(answer: &Result[Shared.Taken, Shared.StoreError]) -> Option[Bool] {
+  match *answer { case Ok(taken) => Some(taken.allowed) case Err(_) => None }
+}
+
+fn waitIn(answer: &Result[Shared.Taken, Shared.StoreError]) -> Int {
+  match *answer { case Ok(taken) => taken.wait case Err(_) => -1 }
+}
+
+fn leftIn(answer: &Result[Shared.Taken, Shared.StoreError]) -> Int {
+  match *answer { case Ok(taken) => taken.left case Err(_) => -1 }
+}
+
+fn asking(path: Str, peer: Str, cookie: Str) -> Route.Request {
+  let base = Http.request(Http.Get, path)
+  let message = if cookie.isEmpty() { base } else { Http.withHeader(&base, "Cookie", cookie) }
+  Route.Request{message: message, path: path, params: mapOf([]), query: mapOf([]), peer: peer, arriving: None}
+}
+
+fn headerOf(answer: &Http.Response, name: Str) -> Str { Option.unwrapOr(Http.header(&answer.headers, name), "") }
+
+/// The pair a browser sends back.
+fn cookieOf(answer: &Http.Response) -> Str {
+  let written = headerOf(answer, "set-cookie")
+  written.take(written.indexOf(";"))
+}
+
+fn limitFacts(store: &Shared.Store) -> Int {
+  let rate = Shared.Rate{most: 2, millis: LONG}
+  let handler = fn(_request: Route.Request) -> Http.Response { Reply.text(200, "in") }
+  let limited = Route.stepped(&[Limit.perAddress(store, "door", &rate).step()], handler)
+  let codes = [
+    limited(asking("/", "10.0.0.1:1000", "")).status.code,
+    limited(asking("/", "10.0.0.1:1001", "")).status.code,
+    limited(asking("/", "10.0.0.1:1002", "")).status.code,
+    limited(asking("/", "10.0.0.2:1000", "")).status.code
+  ]
+  let refused = limited(asking("/", "10.0.0.1:1003", ""))
+  let byKey = Limit.perAddress(store, "keys", &Shared.Rate{most: 1, millis: LONG})
+    .by(fn(request: Route.Request) -> Option[Str] { Route.header(&request, "cookie") })
+    .step()
+  let keyed = Route.stepped(&[byKey], handler)
+  let _spent = keyed(asking("/", "10.0.0.1:1", "k=1"))
+  let broken = brokenStore()
+  let open = Route.stepped(&[Limit.perAddress(&broken, "door", &rate).step()], handler)
+  let shut = Route.stepped(&[Limit.perAddress(&broken, "door", &rate).whenFailing(Limit.Refuse).step()], handler)
+  count(&[
+      codes == [200, 200, 429, 200], headerOf(&refused, "retry-after") == "30",
+      keyed(asking("/", "10.0.0.9:1", "k=1")).status.code == 429,
+      keyed(asking("/", "10.0.0.9:1", "")).status.code == 200,
+      open(asking("/", "10.0.0.1:1", "")).status.code == 200,
+      shut(asking("/", "10.0.0.1:1", "")).status.code == 503
+    ], "limit")
+}
+
+/// A store in a database nobody started.
+fn brokenStore() -> Shared.Store {
+  let Ok(database) = Database.create(DATABASE, 1) else { return Memory.store(1) }
+  Table.store(&database)
+}
+
+fn cacheFacts(store: &Shared.Store) -> Int {
+  let made = Sync.counter(0)
+  let cities: Cached.Cached[City, Str] = Cached.cached(store, "cities", LONG)
+  let lima = City{name: "Lima", people: 10}
+  let make = fn() -> Result[City, Str] {
+    let _count = Sync.increment(&made, 1)
+    let _slept = Concurrent.sleep(20)
+    Ok(lima)
+  }
+  var actions: Array[fn() -> ()] = []
+  for _one in 0..8 { actions = actions.push(fn() -> () { let _city = cities.fetch("lima", make) }) }
+  let _ran = Concurrent.parallel(&actions)
+  let once = Sync.count(&made)
+  let other: Cached.Cached[City, Str] = Cached.cached(store, "cities", LONG)
+  let shared = other.fetch("lima", make)
+  let failed = cities.fetch("quito", fn() -> Result[City, Str] { Err("no answer") })
+  let forgotten = cities.forget("lima")
+  let remade = cities.fetch("lima", make)
+  let long = cities.keep("x".repeat(400), City{name: "Long", people: 1})
+  let longRead = cities.fetch("x".repeat(400), fn() -> Result[City, Str] { Err("absent") })
+  let turning: Cached.Cached[Int, Str] = Cached.cached(store, "turns", 40).serveStale(LONG)
+  let turns = Sync.counter(0)
+  let turn = fn() -> Result[Int, Str] { Ok(Result.unwrapOr(Sync.increment(&turns, 1), 0)) }
+  let first = turning.fetch("t", turn)
+  let _aged = Concurrent.sleep(80)
+  let old = turning.fetch("t", turn)
+  let _renewed = Concurrent.sleep(200)
+  let renewed = Sync.count(&turns)
+  let broken: Cached.Cached[Int, Str] = Cached.cached(&brokenStore(), "broken", LONG)
+  count(&[
+      once == Ok(1), shared == Ok(lima), Sync.count(&made) == Ok(2), failed == Err("no answer"),
+      forgotten == Ok(true), remade == Ok(lima), long == Ok(()), longRead == Ok(City{name: "Long", people: 1}),
+      first == old, renewed == Ok(2), broken.fetch("b", fn() -> Result[Int, Str] { Ok(7) }) == Ok(7)
+    ], "cache")
+}
+
+fn sessionFacts(store: &Shared.Store) -> Int {
+  let here = Sessions.over(store)
+  let there = Sessions.over(store)
+  let blank = Reply.text(200, "ok")
+  let Ok(visiting) = here.begin(&asking("/", "", ""), "", &mapOf([("lang", "es")]), &blank) else { return 0 }
+  let guest = cookieOf(&visiting)
+  let Ok(answer) = here.begin(&asking("/in", "", guest), "ana", &mapOf([("lang", "es")]), &blank) else { return 0 }
+  let cookie = cookieOf(&answer)
+  let written = headerOf(&answer, "set-cookie")
+  let seen = there.visitor(&asking("/", "", cookie))
+  let changed = there.change(&asking("/", "", cookie), fn(values: Map[Str, Str]) -> Map[Str, Str] { values.insert("cart", "3") })
+  let read = here.visitor(&asking("/", "", cookie))
+  var actions: Array[fn() -> ()] = []
+  for index in 0..4 {
+    actions = actions.push(fn() -> () {
+        let _made = here.change(&asking("/", "", cookie), fn(values: Map[Str, Str]) -> Map[Str, Str] { values.insert("n" + show(index), "1") })
+      })
+  }
+  let _ran = Concurrent.parallel(&actions)
+  let whole = here.visitor(&asking("/", "", cookie))
+  let page = there.identified(fn(_request: Route.Request, visitor: Sessions.Visitor) -> Http.Response { Reply.text(200, "hello " + visitor.identity) })
+  let Ok(second) = here.begin(&asking("/in", "", ""), "ana", &mapOf([]), &blank) else { return 0 }
+  let Ok(leaving) = here.finish(&asking("/out", "", cookie), &blank) else { return 0 }
+  let left = there.visitor(&asking("/", "", cookie))
+  let standing = page(asking("/", "", cookieOf(&second)))
+  let ended = here.endAll("ana")
+  let afterEnd = page(asking("/", "", cookieOf(&second)))
+  let Ok(third) = there.begin(&asking("/in", "", ""), "ana", &mapOf([]), &blank) else { return 0 }
+  let brief = here.lasting(&Session.boundedBy(1, 0))
+  let Ok(short) = brief.begin(&asking("/in", "", ""), "leo", &mapOf([]), &blank) else { return 0 }
+  let _slept = Concurrent.sleep(1100)
+  count(&[
+      identityIn(&seen) == Some("ana"), valueIn(&seen, "lang") == Some("es"),
+      written.contains("; Secure; HttpOnly; SameSite=Lax"), written.contains("Max-Age=43200"),
+      headerOf(&answer, "cache-control") == "no-store",
+      here.visitor(&asking("/", "", guest)) == Ok(None), valueIn(&changed, "cart") == Some("3"),
+      valueIn(&read, "cart") == Some("3"), sizeIn(&whole) == 6,
+      left == Ok(None), headerOf(&leaving, "set-cookie").contains("session=; Path=/; Max-Age=0"),
+      standing.body == "hello ana", ended == Ok(()), afterEnd.status.code == 401,
+      page(asking("/", "", cookieOf(&third))).status.code == 200,
+      page(asking("/", "", "session=guess")).status.code == 401, page(asking("/", "", "")).status.code == 401,
+      brief.visitor(&asking("/", "", cookieOf(&short))) == Ok(None),
+      Result.isErr(&Sessions.over(&brokenStore()).visitor(&asking("/", "", cookie)))
+    ], "session")
+}
+
+fn identityIn(answer: &Result[Option[Sessions.Visitor], Sessions.SessionError]) -> Option[Str] {
+  match *answer { case Ok(Some(visitor)) => Some(visitor.identity) case _ => None }
+}
+
+fn valueIn(answer: &Result[Option[Sessions.Visitor], Sessions.SessionError], name: Str) -> Option[Str] {
+  match *answer { case Ok(Some(visitor)) => visitor.values.get(name) case _ => None }
+}
+
+fn sizeIn(answer: &Result[Option[Sessions.Visitor], Sessions.SessionError]) -> Int {
+  match *answer { case Ok(Some(visitor)) => visitor.values.size() case _ => 0 }
+}
+
+fn everyFact(store: &Shared.Store) -> Int {
+  storeFacts(store) + contestFacts(store) + limitFacts(store) + cacheFacts(store) + sessionFacts(store)
+}
+
+/// The least recently used name leaves first when a store in memory is full.
+fn memoryFacts() -> Int {
+  let store = Memory.store(2)
+  let _one = store.write("one", "1", LONG)
+  let _two = store.write("two", "2", LONG)
+  let _seen = store.read("one")
+  let _three = store.write("three", "3", LONG)
+  count(&[valueAt(&store, "one") == "1", valueAt(&store, "two") == "(none)", valueAt(&store, "three") == "3"], "memory")
+}
+
+fn tableFacts() -> Int {
+  let Ok(database) = Database.create(Option.unwrapOr(Env.variable("PUDU_FIXTURE_DATABASE"), DATABASE), 4) else { return 0 }
+  if Result.isErr(&Database.start(&database)) { return 0 }
+  if Result.isErr(&Database.migrate(&database, &[Table.migration(1)])) { return 0 }
+  let store = Table.store(&database)
+  let sweeper = Shared.sweeping(&store, 20)
+  let held = everyFact(&store)
+  let _brief = store.write("brief", "x", 10)
+  let started = (sweeper.start)()
+  let _slept = Concurrent.sleep(150)
+  let stopped = (sweeper.stop)()
+  let left = Database.query(&database, "select name from shared_entries where name = 'brief'", &[])
+  let _closed = Database.stop(&database)
+  held + count(&[started == Ok(()), stopped == Ok(()), match left { case Ok(rows) => rows.rows.isEmpty() case Err(_) => false }], "sweeping")
+}
+
+export fn main() -> Int { everyFact(&Memory.store(1000)) + memoryFacts() + tableFacts() }
