@@ -37,6 +37,8 @@ the cost of a message or a request.
 - Every change to a queue is made under the gate's lock.
 - A waiter is taken off by whoever wakes it, or by itself when its time is up. A waiter woken as its
   time ends counts as woken, so a wake is never lost.
+- A thread waits for one thing at a time, so its place in a queue is one thread-local record. No queue
+  holds an address in a stack frame.
 - The object wakes every waiter before it is released, so no waiter refers to a queue that is gone.
 - `pudu_host_wait` and `pudu_host_changed` remain for the rare waits on foreign leases and callbacks,
   which have no object of their own to wait in.
