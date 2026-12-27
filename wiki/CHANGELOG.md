@@ -13,6 +13,10 @@ tags: [changelog]
 - The `test/playground-isolation.py` gate runs native programs through the sandbox under bubblewrap, checking that they build and answer, that their writes stay in memory, and that an unbounded program is stopped. It fails on a host that cannot create namespaces. See [[Playground Isolation Gate]].
 - [[Playground Test]] gains assertions for the native refusals at the service and the sandbox.
 
+## Unreleased — A website suite that cannot prepare its data fails (#1436)
+
+- The website suites answer `-1` when their data cannot be loaded. They answered `1`, which `pudu test` reads as one check held, so a suite that checked nothing was reported as passing. refs #1436
+
 ## Unreleased — A value lent with `&mut` is dropped once (#1438)
 
 - Fixed: the interpreter ran `drop` on a value each time a call that borrowed it with `&mut` returned, and again when its owner ended. A returned loan now drops nothing, as in native code. See [[Eval Place]]. refs #1438

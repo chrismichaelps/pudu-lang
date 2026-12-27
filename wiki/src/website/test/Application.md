@@ -27,6 +27,7 @@ environment; the renderer stops before loading anything, so the check is fast.
 
 - **Q:** Does the access log record a query string? **A:** No; every access event is written without its query string.
 - **Q:** Does a playground run record the reader's address? **A:** No; a run is audited without the reader's address.
+- **Q:** Why does a failed preparation answer `-1`? **A:** `pudu test` reads a positive answer as the number of checks that held, so any positive status would report a suite that checked nothing as passing.
 
 ## Referenced by
 
