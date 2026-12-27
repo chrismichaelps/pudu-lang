@@ -13,6 +13,7 @@ shapeBoundProperties :: [(String, IO Property)]
 shapeBoundProperties =
   [ ("a shape-bounded call is specialised in every position", testShapeBoundPositions)
   , ("a shape-bounded function is named by its scope and its type argument", testShapeBoundNames)
+  , ("a shape-bounded body is checked where it is written", testShapeBoundBodies)
   , ("a macro is expanded in every position", testMacroPositions)
   ]
 
@@ -73,4 +74,21 @@ testShapeBoundNames = judged
       , "fn run(u: User) -> Str { let nameOf = 1", "  outer[User](u) }"], [])
   , ("a recursive function", ["fn last[T extends { name: Str }](x: T, n: Int) -> Str { if n == 0 { x.name } else { last[T](x, n - 1) } }"
       , "fn run(u: User) -> Str { last[User](u, 3) }"], [])
+  ]
+
+-- | No case calls the function it declares, except where its label says so.
+testShapeBoundBodies :: IO Property
+testShapeBoundBodies = judged
+  [ ("a right body", ["fn ageOf[T extends { age: Int }](x: T) -> Int { x.age + 1 }"], [])
+  , ("a wrong result", ["fn wrong[T extends { name: Str }](x: T) -> Int { x.name }"], ["E3001"])
+  , ("a field the bound lacks", ["fn ageOf[T extends { name: Str }](x: T) -> Int { x.age }"], ["E3005"])
+  , ("a field only the type it is used for has", ["fn ageOf[T extends { name: Str }](x: T) -> Int { x.age }"
+      , "fn run(u: User) -> Int { ageOf[User](u) }"], ["E3005"])
+  , ("a declared bound", ["fn named[T extends User](x: T) -> Int { x.name }"], ["E3001"])
+  , ("a later parameter bounded by an earlier one", ["fn keep[A extends { id: Int }, B extends A](a: A, b: B) -> Str { b.id }"], ["E3001"])
+  , ("a mutable field", ["fn grow[T extends { mut age: Int }](x: &mut T) { x.age = x.age + 1 }"], [])
+  , ("a function built for each type", ["fn same[T extends _](x: T) -> T { x }"], [])
+  , ("a bound with a type of its own to find", ["fn first[T extends { held: infer H }](x: T) { let _ = x.held }"], [])
+  , ("a trait beside the shape", ["trait Loud { fn loud(self: &Self) -> Str }"
+      , "fn shout[T extends { name: Str }: Loud](x: T) -> Str { x.loud() }"], [])
   ]

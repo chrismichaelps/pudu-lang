@@ -1,6 +1,7 @@
 {-| @Type.Unify.Module — makes two types equal or explains why not -}
 module Pudu.Type.Unify
   ( expect
+  , readableOwner
   , unify
   , zonk
   ) where
@@ -15,7 +16,8 @@ import Pudu.Type.Env
 import Pudu.Type.Naming (tidyVariables)
 import Pudu.Type.Readable (readableTypeWith)
 import Pudu.Type.Value
-  ( Type (..)
+  ( NominalId
+  , Type (..)
   , TypeVar
   , integerType
   , nominalKey
@@ -291,6 +293,10 @@ readablePair :: Type -> Type -> Checker (Text, Text)
 readablePair first second = case tidyVariables [first, second] of
   [one, other] -> (,) <$> readableType one <*> readableType other
   _ -> (,) <$> readableType first <*> readableType second
+
+{-| A declared type's name, or the fields of a shape no program names. -}
+readableOwner :: NominalId -> Checker Text
+readableOwner identity = readableType (NominalType identity [])
 
 readableType :: Type -> Checker Text
 readableType = readableTypeWith lookupField

@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A shape-bounded body is checked where it is written (#1452)
+
+- The body of `fn f[T extends { name: Str }]` is checked against its bound, whether or not a program calls it. A mistake in a function nothing called was not reported, and a body could read a field that only the caller's type had. See [[Expand Template]].
+- A message about a missing member, a field that is not `mut` or a value that cannot be iterated shows the fields of a shape, `{ name: Str }`, where it showed a generated name. See [[Type Unify]]. refs #1452
+
 ## Unreleased — A shape-bounded function is called from any position (#1451)
 
 - Fixed: a call such as `nameOf[User](user)`, where `nameOf` is declared with `T extends { name: Str }`, was an unknown name inside `if`, `match`, loops, blocks, lambdas and other positions. It works wherever an expression may stand, as a value, and in a function that calls itself. See [[Expand Template]].

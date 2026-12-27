@@ -51,6 +51,8 @@ A use of `fn f[T extends ...]` names its type argument, `f[User]`, and becomes a
 - A copy is named before its body is expanded, so a recursive call finds it.
 - A name a parameter, a statement or a pattern binds hides the function. A copy's body sees the module's functions, whatever the caller binds.
 - A use without its type argument is `E1072`, whose help shows what to write.
+- `checkAtBound` makes a copy of each function for its own bounds, so the body is checked where it is written, used or not. It runs once, after every declaration of the pass is resolved.
+- No such copy is made when a parameter has no `extends` bound, has a trait bound beside it, or has a bound with something left to match (`_`, `infer`), or when the function has a `where` clause. No single type stands for those parameters, so the body is checked for the types it is used with.
 
 ## Import-layer deferral
 
@@ -88,6 +90,8 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 
 ## Grill Log
 
+- **Q:** Why check the body at the bound itself? **A:** A bound satisfies itself, and every type it admits has at least its fields with the same types. So a body is right for all admitted types exactly when it is right for the bound. Both directions were proved apart from this repository, together with the converse case: checking only the types a program uses accepts a body that reads a field the bound never promised (#1452).
+- **Q:** Why not import a shape-bounded function here too? **A:** Its copy lives in the importing module and may call private functions of the declaring one. That needs a rule for names of values across modules, so it is left open in #1452.
 - **Q:** Why not infer the type argument? **A:** The copy is made before names are resolved and types are known, because the shape decides which declarations the module has. The message says what to write.
 
 - **Q:** Why must a field's array element be reached? **A:** Otherwise `DeepOptional[{ items: Array[Item] }]` and `DeepOptional[Array[Item]]` disagree about `Item`, and the round trip back to `T` fails for records holding arrays of records. Refs #1157.

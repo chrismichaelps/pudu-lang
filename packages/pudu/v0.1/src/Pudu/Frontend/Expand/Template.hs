@@ -12,13 +12,13 @@ module Pudu.Frontend.Expand.Template
   ) where
 
 import Control.Applicative ((<|>))
-import Control.Monad (filterM, foldM)
+import Control.Monad (filterM, foldM, void, when)
 import Data.Char (isAlphaNum, isDigit, isUpper, toLower, toUpper)
 import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ord (Down (..))
 import Data.Set (Set)
 import qualified Data.Set as Set
@@ -613,6 +613,9 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
           , typeVisibility td == Private
           ]
   expanded <- go rawTypes [] decls
+  resolved <- Eval $ \s -> (not (stAnyDeferred s), s)
+  when resolved $
+    void (deferrable (mapM_ (checkAtBound (mkEnv rawTypes)) [fn | Located _ (FunctionDeclaration fn) <- decls]))
   anyDeferred <- Eval $ \s -> (stAnyDeferred s, s)
   if not anyDeferred
     then mapM_ (checkExportedTemplatePrivacy privateLocalTypes)
@@ -766,7 +769,7 @@ blockNames (Located _ block) = concat [statementNames statement | Located _ stat
 
 specializeExtFn :: EvalEnv -> Span -> Text -> Function -> [Located TypeSyntax] -> Eval Text
 specializeExtFn env callSpan fnName extFn typeArgs = do
-  evaledArgs <- mapM (evalType env) typeArgs
+  evaledArgs <- mapM (evalOpened env) typeArgs
   let sigKey = (fnName, map (Text.pack . show . locatedValue . expandedToSyntax callSpan) evaledArgs)
   existing <- Eval $ \s -> (Map.lookup sigKey (stHoistedFns s), s)
   case existing of
@@ -819,6 +822,39 @@ specializeExtFn env callSpan fnName extFn typeArgs = do
                     , stHoistedRev = decl : stHoistedRev s
                     }
                 )
+
+{-| Make the copy of a shape-bounded function for its own bounds, so its body
+    is checked where it is written, used or not. A bound satisfies itself, and
+    a body that is right for it reads only what every admitted type has. A
+    function with a parameter no single type stands for has no such copy. -}
+checkAtBound :: EvalEnv -> Function -> Eval ()
+checkAtBound env fn = case mapM boundType (functionTypeParams fn) of
+  Just bounds | not (null bounds), null (functionConstraints fn) -> do
+    let named = zip (map (locatedValue . typeParamName . locatedValue) (functionTypeParams fn)) bounds
+    held <- foldM (\known (name, bound) -> do
+      value <- evalType env{envBindings = known} bound
+      pure (Map.insert name value known)) (envBindings env) named
+    let boundEnv = env{envBindings = held}
+        admits (name, bound) = maybe False (\value -> isJust (matchTypePat boundEnv bound value held)) (Map.lookup name held)
+    when (all admits named) $
+      void (specializeExtFn boundEnv (locatedSpan (functionName fn)) (locatedValue (functionName fn)) fn bounds)
+  _ -> pure ()
+ where
+  boundType (Located _ param) = case typeParamBounds param of
+    [Located _ (TemplateType (ExtendsBoundExpr bound))] | isWhole bound -> Just bound
+    _ -> Nothing
+
+{-| Whether a bound spells one type, with nothing in it left to be matched. -}
+isWhole :: Located TypeSyntax -> Bool
+isWhole (Located _ syntax) = case syntax of
+  NamedType path args -> moduleNameText path /= "_" && all isWhole args
+  UnitType -> True
+  TupleType members -> all isWhole members
+  ReferenceType _ inner -> isWhole inner
+  FunctionType _ parameters result -> all isWhole (result : parameters)
+  TemplateType (RecordShapeExpr fields) -> all (isWhole . fieldType . locatedValue) fields
+  TemplateType (MergeTypeExpr left right) -> isWhole left && isWhole right
+  _ -> False
 
 checkExtTypeParams
   :: EvalEnv
@@ -1059,9 +1095,11 @@ evalOpened env target = evalType env target >>= openExpanded env
 openExpanded :: EvalEnv -> Expanded -> Eval Expanded
 openExpanded env expanded = case expanded of
   ExpSyntax carried
-    | Located at (NamedType path args) <- written carried
-    , Map.member (moduleNameText path) (envTypes env) ->
-        evalNamedType env{envBindings = Map.empty, envArgSyntax = Map.empty} at path args
+    | Located at (NamedType path args) <- written carried -> do
+        generated <- lookupHoistedType (moduleNameText path)
+        if Map.member (moduleNameText path) (envTypes env) || isJust generated
+          then evalNamedType env{envBindings = Map.empty, envArgSyntax = Map.empty} at path args
+          else pure (ExpSyntax (written carried))
     | otherwise -> pure (ExpSyntax (written carried))
   _ -> pure expanded
 
