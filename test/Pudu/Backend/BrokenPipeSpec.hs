@@ -41,7 +41,7 @@ testPipe
       [("continuation", "fn main() -> Int { print(\"x\")\n print(display(42))\n print(display(true))\n print(display(()))\n return 7 }", ExitFailure 7, "x\n42\ntrue\n()\n", Nothing)
       ,("later failure", "fn main() -> Int { print(\"x\")\n return 1 / 0 }", ExitFailure 1, "x\n", Just "E7004")
       ,("unit entry", "fn main() -> () { print(\"x\")\n () }", ExitSuccess, "x\n", Nothing)
-      ,("dynamic failure", "fn main() -> Int { print(\"x\")\n let invalid = -print\n print(show(invalid))\n 0 }", ExitFailure 1, "x\n", Just "E7001")
+      ,("dynamic failure", "fn negated[T](value: T) -> T { -value }\nfn main() -> Int { print(\"x\")\n let invalid = negated(print)\n print(show(invalid))\n 0 }", ExitFailure 1, "x\n", Just "E7001")
       ,("computed help", "fn main() -> Int { print(\"x\")\n let items = [1]\n print(show(items[0..2]))\n 0 }", ExitFailure 1, "x\n", Just "E7004")]
     check cc root runner (label, body, expectedStatus, expectedOutput, expectedCode) = do
       source <- newSource (SourceName "Main.pudu") ("module Main\n" <> body <> "\n")

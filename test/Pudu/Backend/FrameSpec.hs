@@ -6,6 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Pudu.Backend.ControlPrograms (controlSuccessPrograms, controlRefusalPrograms)
 import Pudu.Backend.FunctionPrograms (functionSuccessPrograms, functionRefusalPrograms)
+import Pudu.Backend.OperandPrograms (operandRefusalPrograms)
 import Pudu.Backend.IntegerPrograms (integerSuccessPrograms, integerRefusalPrograms)
 import Pudu.Compiler (CompileResult (..), runCompile)
 import Pudu.Compiler.Frame (lowerFrames)
@@ -257,7 +258,7 @@ testTransfers = do
 testCorpus :: IO Property
 testCorpus = conjoin <$> traverse check sources
   where
-    sources = functionSuccessPrograms <> functionRefusalPrograms <> controlSuccessPrograms <> controlRefusalPrograms
+    sources = functionSuccessPrograms <> functionRefusalPrograms <> operandRefusalPrograms <> controlSuccessPrograms <> controlRefusalPrograms
       <> [(name, source) | (name, source, _) <- integerSuccessPrograms] <> integerRefusalPrograms
     check (name, text) = do
       source <- newSource (SourceName "Main.pudu") text

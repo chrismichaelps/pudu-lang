@@ -12,6 +12,7 @@ import Pudu.Frontend.Syntax.Tree (Expression)
 import Pudu.Type.Check.Call (throughBorrow)
 import Pudu.Type.Check.Iteration (iterationElement)
 import Pudu.Type.Check.Method (methodScheme)
+import Pudu.Type.Check.Operand (finishOperands)
 import Pudu.Type.Check.Place (checkExclusiveReceiver, exclusiveInput)
 import Pudu.Type.Check.Receiver (bindReceiver)
 import Pudu.Type.Check.Rule (calledMemberType, callType, instantiate, joinedElement)
@@ -99,6 +100,7 @@ finishWaits = do
   failed <- hasErrorReport
   unless failed (for_ left refuse)
   finalizeIntegerLiterals
+  finishOperands
  where
   settleAll = do
     settleWaits

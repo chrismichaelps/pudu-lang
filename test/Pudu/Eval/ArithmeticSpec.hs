@@ -7,15 +7,14 @@ module Pudu.Eval.ArithmeticSpec
   ) where
 
 import Test.QuickCheck (Property, conjoin, counterexample, (===))
-import qualified Data.Text as Text
 
 import Pudu.Compiler.Program.Common (runEntry)
-import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan)
+import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticMessage)
 import Pudu.Eval (EvalOutcome (..), runWithEffects)
 import Pudu.Eval.Common (codesOf, codesOfConstant, evaluate, outcomeOf, runProgram)
 import Pudu.Eval.Operator (combine)
 import Pudu.Eval.Value (Value (BoolValue, TupleValue, UnitValue))
-import Pudu.Source (SourceName (SourceName), emptySpan, newSource, spanStart, spanEnd, unOffset)
+import Pudu.Source (SourceName (SourceName), emptySpan, newSource)
 
 arithmeticProperties :: [(String, IO Property)]
 arithmeticProperties =
@@ -46,13 +45,13 @@ testTupleOrdering = do
         , ("unchanged equality", "(1.0d, 2) == (1.00d, 2)", "true")
         , ("unchanged inequality", "(1.0d, 2) != (1.00d, 3)", "true")
         ]
-      functionExpression = "(0, fn(n: Int) -> Int { n }) < (1, fn(n: Int) -> Int { n })"
-      prefixLength = Text.length "module Eval.Spec\nfn __entry() {\n"
+      functionExpression = "less((0, fn(n: Int) -> Int { n }), (1, fn(n: Int) -> Int { n }))"
+      less = "fn less[T](left: T, right: T) -> Bool { left < right }"
   results <- mapM (\(label, expression, expected) -> do
     actual <- evaluate expression
     pure $ counterexample label (actual === expected)) cases
   folded <- codesOfConstant "(1, 2) < (1, 3)"
-  functions <- outcomeOf [] [] functionExpression
+  functions <- outcomeOf [less] [] functionExpression
   tasks <- outcomeOf ["async fn work() -> Int { 1 }"] [] "(0, work()) < (1, work())"
   methods <- codesOf "(0, \"a\".trim) < (1, \"b\".trim)"
   arithmetic <- codesOf "(1, 2) + (3, 4)"
@@ -67,15 +66,13 @@ testTupleOrdering = do
   source <- newSource (SourceName "tuple-runtime.pudu") "(false, ()) < (true, ())"
   direct <- runWithEffects True (combine (emptySpan source) "<"
     (TupleValue [BoolValue False, UnitValue]) (TupleValue [BoolValue True, UnitValue]))
-  let details = [(diagnosticCodeText (diagnosticCode finding), diagnosticMessage finding,
-          (unOffset (spanStart (diagnosticSpan finding)), unOffset (spanEnd (diagnosticSpan finding))))
+  let details = [(diagnosticCodeText (diagnosticCode finding), diagnosticMessage finding)
         | finding <- outcomeDiagnostics functions]
   pure $ conjoin (results <>
     [ folded === []
-    , details === [("E7001", "cannot apply < to a tuple and a tuple",
-        (prefixLength, prefixLength + Text.length functionExpression))]
+    , details === [("E7001", "cannot apply < to a tuple and a tuple")]
     , map (diagnosticCodeText . diagnosticCode) (outcomeDiagnostics tasks) === ["E7001"]
-    , methods === ["E7001"], arithmetic === ["E7001"]
+    , methods === ["E3119"], arithmetic === ["E3119"]
     , mismatch === ["E3001"], fieldMismatch === ["E3001"]
     , equality === "true", effects === "(12, true)", fixture === Just "0"
     , counterexample "direct operator shares the compiled relation" (outcomeValue direct === Just (BoolValue True))

@@ -99,6 +99,9 @@ module Pudu.Type.Env
   , rigidSatisfies
   , takeObligations
   , TypeWait (..)
+  , OperandUse (..)
+  , keepOperand
+  , takeOperands
   , WaitKind (..)
   , addWait
   , requeueWait
@@ -270,6 +273,13 @@ data WaitScope = WaitScope
   , scopeRegions :: ![UnsafeFrame]
   }
 
+{-| An operand whose type was open when its operator was checked. -}
+data OperandUse = OperandUse
+  { usedSpan :: !Span
+  , usedOperator :: !Text
+  , usedOperand :: !Type
+  }
+
 {-| What was read: a member, with its receiver when it is called; an
     element, with every index and the written position of a single one; what a
     loop binds; or the text a joined element holds. -}
@@ -337,6 +347,8 @@ data CheckerState = CheckerState
   , stateWaits :: ![TypeWait]
   {-| Reads still to be looked at while an earlier one is being typed. -}
   , stateWaitsBehind :: ![TypeWait]
+  {-| Operands to judge once inference has finished, latest first. -}
+  , stateOperandsRev :: ![OperandUse]
   {-| Unwritten parameters of the enclosing function literals, with the input
       type each literal's call gives them. -}
   , stateInputHints :: ![(Type, Type)]
@@ -547,6 +559,7 @@ initialState =
     , stateObligations = []
     , stateWaits = []
     , stateWaitsBehind = []
+    , stateOperandsRev = []
     , stateInputHints = []
     , stateIntegerLiterals = []
     , stateLiteralVariables = IntSet.empty
@@ -1260,6 +1273,12 @@ addWait kind spanValue receiver = do
     _ -> pure ()
   Checker $ \state ->
     (result, state{stateWaits = TypeWait kind spanValue receiver result (scopeOf state) : stateWaits state})
+
+keepOperand :: OperandUse -> Checker ()
+keepOperand use = Checker $ \state -> ((), state{stateOperandsRev = use : stateOperandsRev state})
+
+takeOperands :: Checker [OperandUse]
+takeOperands = Checker $ \state -> (reverse (stateOperandsRev state), state{stateOperandsRev = []})
 
 requeueWait :: TypeWait -> Checker ()
 requeueWait wait = Checker $ \state -> ((), state{stateWaits = wait : stateWaits state})

@@ -234,13 +234,6 @@ storeRefusalPrograms =
       , "  add(&full, 1, 2)"
       , "  0"
       , "}" ] )
-  , ( "ordering operators on stores keep the runtime refusal", program
-      [ "fn main() -> Int {"
-      , "  let left: Buckets[Int] = bucketsOf()"
-      , "  print(\"before\")"
-      , "  print(display(left < left.insert(1, 1)))"
-      , "  0"
-      , "}" ] )
   , ( "a store entry renders its entries", program
       [ "fn main() -> Buckets[Str] { bucketsOf().insert(2, \"two\").insert(-1, \"one\") }" ] )
   , ( "a mixHash entry retains its builtin rendering", program

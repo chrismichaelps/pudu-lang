@@ -125,7 +125,7 @@ export fn send(base: &Exporter, spans: &Array[Trace.Span]) -> Result[Int, Export
   let request = Http.Request {
     method: Http.Post,
     target: base.endpoint,
-    headers: [("content-type", "application/json")] + base.headers,
+    headers: [("content-type", "application/json")].concat(base.headers),
     body: render(base, &sendable),
     binaryBody: None
   }

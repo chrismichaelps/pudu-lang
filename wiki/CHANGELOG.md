@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — An operator is refused on a type it is not defined on (#1446)
+
+- Every arithmetic, shift, bitwise and ordering operator is held to the types it is defined on, and any other operand is `E3119` before the program runs. `true + true`, `-"a"` and `[1] < [2]` were accepted and stopped with `E7001`. The types of each operator are one table in [[Type Check Operand]].
+- An operand whose type is settled later, such as a closure parameter, is judged once its type is known. An operator on a type parameter is still judged by its use.
+- Fixed: `Std.App.Otlp.send` joined two arrays with `+`, which stopped the program when it sent spans. See [[Std App Otlp]].
+- The runtime refusals are held by one table of operators and kinds of value, [[Backend Operand Programs]]. refs #1446
+
 ## Unreleased — Template declarations are documented and exported (#1252)
 
 - `template` declarations appear in `pudu doc --json` and the documentation index with their header, comment, span and lifecycle. An exported template is listed by `pudu api --json` as an export. The documentation kinds are held in one table, [[Doc Kind]], so a new form cannot be misclassified by a consumer that has a catch-all case.
@@ -645,7 +652,7 @@ Each row is one item of its workload. refs #1379
 
 - The binary operator table is regrouped: bitwise operators bind tighter than comparisons, with `|` above `^` above `&`, and ranges bind looser than all of them. `1 | 2 == 3` now means `(1 | 2) == 3`. See [[grammar/pudu]].
 - Comparisons no longer chain: `a < b < c`, `a == b == c` and `a < b in c` are refused with `E1076`, whose help joins the comparisons with `&&` or parenthesizes one of them. See [[Parser Expression]].
-- Bitwise operators (`|`, `&`, `^`) refuse non-integer operands with `E3119`, including `Bool`, which gets a hint naming `||`, `&&` or `!=`. A type parameter is left to its use. See [[Type Check Bitwise]] and [[Type Check Rule]]. refs #1239, #1240
+- Bitwise operators (`|`, `&`, `^`) refuse non-integer operands with `E3119`, including `Bool`, which gets a hint naming `||`, `&&` or `!=`. A type parameter is left to its use. See [[Type Check Operand]] and [[Type Check Rule]]. refs #1239, #1240
 
 ## Unreleased — Native indexing through Std.Index (#1237)
 

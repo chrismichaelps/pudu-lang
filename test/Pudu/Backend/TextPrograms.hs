@@ -1,5 +1,5 @@
 {-| @Test.Backend.TextPrograms — owned Str source programs with independent answers. -}
-module Pudu.Backend.TextPrograms (textSuccessPrograms, textRefusalPrograms) where
+module Pudu.Backend.TextPrograms (textSuccessPrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -149,27 +149,6 @@ textSuccessPrograms =
   , ("empty Str entry result", program
       [ "fn main() -> Str { \"\" }" ]
     , "\"\"\n")
-  ]
-
-{-| Held to the interpreter's rendered diagnostics rather than an answer. -}
-textRefusalPrograms :: [(String, Text)]
-textRefusalPrograms =
-  [ (label <> " refuses at run time", program
-      [ "fn main() -> Int {", "  print(\"start\")", "  let x = " <> expression, "  print(display(x))", "  return 0", "}" ])
-  | (label, expression) <-
-      [ ("text subtraction", "\"a\" - \"b\""), ("text multiplication", "\"a\" * \"b\"")
-      , ("text remainder", "\"a\" % \"b\"")
-      , ("text wrapping add", "\"a\" &+ \"b\""), ("text negation", "-\"a\"")
-      , ("text complement", "~\"a\""), ("text shift", "\"a\" << 1") ]
-  ] <>
-  [ ("text operands finish before the trap", program
-      [ "fn main() -> Int {"
-      , "  var s = \"x\""
-      , "  let y = { s = s + \"y\""
-      , "    s } - { print(s)"
-      , "    s }"
-      , "  return 0"
-      , "}" ])
   ]
 
 program :: [Text] -> Text

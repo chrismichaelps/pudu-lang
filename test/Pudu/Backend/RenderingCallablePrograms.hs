@@ -685,12 +685,6 @@ renderingCallableRefusalPrograms =
       [ "  print(show(choose(\"λ\".toBytes()).isEmpty() && { print(\"unreached\")\n true }))" ])
   , ("an invalid held right operand fails only on the taken logical path", heldConditionProgram
       [ "  print(show({ print(\"left\")\n false } || choose(\"λ\".toBytes()).isEmpty()))" ])
-  , ("rendering builtin unary failures name builtin", program
-      [ "fn main() -> Int { let renderer: fn(Int) -> Str = show\n let invalid = -renderer\n print(display(invalid))\n 0 }" ])
-  , ("rendering builtin ordering is refused after operand effects", program
-      [ "fn left() -> fn(Int) -> Str { print(\"left\")\n display }"
-      , "fn right() -> fn(Int) -> Str { print(\"right\")\n show }"
-      , "fn main() -> Int { let invalid = left() < right()\n print(display(invalid))\n 0 }" ])
   , ("selected missing method fails before evaluating arguments", program
       (selectedReceiverTypes <>
         [ "fn main() -> Int {"
