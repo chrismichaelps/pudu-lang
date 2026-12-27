@@ -1,0 +1,320 @@
+module UsesOidc
+
+import Std.App.Jwt as Jwt
+import Std.App.Sessions as Sessions
+import Std.App.Shared.Memory as Memory
+import Std.App.Shared as Shared
+import Std.Auth.Bearer as Bearer
+import Std.Auth.ClientProof as ClientProof
+import Std.Auth.Keys as Keys
+import Std.Auth.OAuth as OAuth
+import Std.Auth.Oidc as Oidc
+import Std.Auth.SignIn as SignIn
+import Std.Bytes as ByteSeq
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Renewed as Renewed
+import Std.Crypto as Crypto
+import Std.Http.Client as Client
+import Std.Http as Http
+import Std.Http.Message as Message
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Json as Json
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+import Std.Time as Time
+import Std.Url as Url
+
+/// A provider in this program. A test changes what it says, and counts what
+/// is asked of it.
+type Far = {
+  keys: Sync.Cell[Str],
+  claims: Sync.Cell[Array[(Str, Json.Json)]],
+  signer: Sync.Cell[Str],
+  asked: Sync.Counter,
+  last: Sync.Cell[Str],
+  down: Sync.Cell[Bool]
+}
+
+const ISSUER: Str = "https://id.example"
+
+const REDIRECT: Str = "https://app.example/arrive"
+
+/// Two signing keys of thirty-two bytes each, by name.
+const SEEDS: Map[Str, Str] = mapOf([
+    ("first", "0123456789abcdef0123456789abcdef"),
+    ("second", "fedcba9876543210fedcba9876543210")
+  ])
+
+const DESCRIPTION: Str = "\{\"issuer\":\"https://id.example\",\"authorization_endpoint\":\"https://id.example/authorize\",\"token_endpoint\":\"https://id.example/token\",\"jwks_uri\":\"https://id.example/keys\",\"userinfo_endpoint\":\"https://id.example/me\",\"end_session_endpoint\":\"https://id.example/leave\"\}"
+
+fn count(facts: &Array[Bool], group: Str) -> Int {
+  var held = 0
+  var index = 0
+  for fact in *facts {
+    index = index + 1
+    if fact { held = held + 1 } else { print(group + " fact " + show(index) + " does not hold") }
+  }
+  held
+}
+
+fn now() -> Int { Time.toMillis(&Time.currentInstant()) / 1000 }
+
+fn standing() -> Far {
+  Far {
+    keys: Sync.cell(published(&["first"])),
+    claims: Sync.cell([]),
+    signer: Sync.cell("first"),
+    asked: Sync.counter(0),
+    last: Sync.cell(""),
+    down: Sync.cell(false)
+  }
+}
+
+fn put[T](cell: &Sync.Cell[T], value: T) -> () { let _set = Sync.set(cell, value) }
+
+fn seedOf(name: Str) -> Bytes { Option.unwrapOr(SEEDS.get(name), "").toBytes() }
+
+fn published(names: &Array[Str]) -> Str {
+  var keys: Array[Json.Json] = [Json.object(&[("kty", Json.Text("oct")), ("k", Json.Text("AAAA"))])]
+  for name in *names {
+    let point = Option.unwrapOr(Crypto.ed25519PublicKey(&seedOf(name)), bytesOf([]))
+    keys = keys.push(Json.object(&[
+          ("kty", Json.Text("OKP")), ("crv", Json.Text("Ed25519")), ("kid", Json.Text(name)), ("use", Json.Text("sig")),
+          ("x", Json.Text(ByteSeq.encodeBase64Url(&point)))
+        ]))
+  }
+  Json.encode(&Json.object(&[("keys", Json.list(&keys))]))
+}
+
+fn signed(name: Str, claims: &Array[(Str, Json.Json)]) -> Str {
+  let head = Json.object(&[("alg", Json.Text("EdDSA")), ("kid", Json.Text(name))])
+  let body = Json.object(claims)
+  let input = ByteSeq.encodeBase64Url(&Json.encode(&head).toBytes()) + "." + ByteSeq.encodeBase64Url(&Json.encode(&body).toBytes())
+  let signature = Option.unwrapOr(Crypto.ed25519Sign(&seedOf(name), &input.toBytes()), bytesOf([]))
+  input + "." + ByteSeq.encodeBase64Url(&signature)
+}
+
+/// The claims of a sound identity token, with some of them replaced.
+fn claimsWith(nonce: Str, changes: &Array[(Str, Json.Json)]) -> Array[(Str, Json.Json)] {
+  var claims: Array[(Str, Json.Json)] = []
+  let usual = [
+    ("iss", Json.Text(ISSUER)), ("sub", Json.Text("ana")), ("aud", Json.Text("shop")),
+    ("exp", Json.Number(now() + 300)), ("iat", Json.Number(now())), ("nonce", Json.Text(nonce)),
+    ("groups", Json.list(&[Json.Text("staff")]))
+  ]
+  for entry in usual {
+    if !changes.map(fn(change: (Str, Json.Json)) -> Str { change[0] }).contains(entry[0]) { claims = claims.push(entry) }
+  }
+  claims.concat(*changes)
+}
+
+fn json(body: Str) -> Http.Response { Message.respond(200, "application/json", body) }
+
+fn answering(far: &Far, request: &Http.Request) -> Result[Http.Response, Client.ClientError] {
+  let _count = Sync.increment(&far.asked, 1)
+  if Sync.get(&far.down) == Ok(true) { return Err(Client.Unreachable("down")) }
+  match request.target {
+    case "https://id.example/.well-known/openid-configuration" => Ok(json(DESCRIPTION))
+    case "https://id.example/keys" => Ok(json(Result.unwrapOr(Sync.get(&far.keys), "")))
+    case "https://id.example/me" => Ok(json("\{\"sub\":\"ana\",\"email\":\"ana@example.com\"\}"))
+    case "https://id.example/token" => Ok(json(tokenAnswer(far, request)))
+    case _ => Ok(Message.respondEmpty(404))
+  }
+}
+
+fn tokenAnswer(far: &Far, request: &Http.Request) -> Str {
+  put(&far.last, Option.unwrapOr(Http.header(&request.headers, "authorization"), "") + " " + request.body)
+  let token = signed(Result.unwrapOr(Sync.get(&far.signer), ""), &Result.unwrapOr(Sync.get(&far.claims), []))
+  Json.encode(&Json.object(&[
+        ("access_token", Json.Text("access-1")), ("expires_in", Json.Number(300)), ("token_type", Json.Text("Bearer")),
+        ("id_token", Json.Text(token))
+      ]))
+}
+
+fn sender(far: &Far) -> Keys.Sender {
+  let held = *far
+  fn(request: Http.Request) -> Result[Http.Response, Client.ClientError] { answering(&held, &request) }
+}
+
+fn registration(issuer: Str, proof: ClientProof.ClientProof) -> Oidc.Registration {
+  Oidc.Registration{issuer: issuer, clientId: "shop", proof: proof, redirect: REDIRECT, scopes: ["email"]}
+}
+
+fn asked(far: &Far) -> Int { Result.unwrapOr(Sync.count(&far.asked), -1) }
+
+fn requested(target: Str, cookies: Str) -> Route.Request {
+  Route.Request {
+    message: Http.withHeader(&Http.request(Http.Get, target), "Cookie", cookies),
+    path: Route.pathOf(target), params: mapOf([]), query: Route.queryOf(target), peer: "10.0.0.9", arriving: None
+  }
+}
+
+fn placeIn(answer: &Http.Response) -> Str { Option.unwrapOr(Http.header(&answer.headers, "location"), "") }
+
+fn cookieIn(answer: &Http.Response, name: Str) -> Str {
+  for written in Http.headerValues(&answer.headers, "set-cookie") {
+    if written.startsWith(name + "=") { return written.split(";")[0] }
+  }
+  ""
+}
+
+fn queryIn(address: Str, name: Str) -> Str { Option.unwrapOr(Route.queryOf(address).get(name), "") }
+
+/// Published keys: what is read, what is left out, and when they are asked for.
+fn keyFacts() -> Int {
+  let far = standing()
+  let terms = Renewed.Terms{fresh: 100, kept: 400, rest: 40}
+  let reach = sender(&far)
+  let keys = Keys.from(&terms, fn() -> Result[Array[Jwt.PublicKey], Str] { Keys.fetch("https://id.example/keys", reach) })
+  let rule = Jwt.validation().requireIssuer(ISSUER).requireAudience("shop")
+  let good = Keys.verify(&keys, signed("first", &claimsWith("n", &[])), &rule, now())
+  let again = Keys.verify(&keys, signed("first", &claimsWith("n", &[])), &rule, now())
+  let onceAsked = asked(&far)
+  let listed = Keys.verify(&keys, signed("first", &claimsWith("n", &[("aud", Json.list(&[Json.Text("other"), Json.Text("shop")]))])), &rule, now())
+  let foreign = Keys.verify(&keys, signed("first", &claimsWith("n", &[("aud", Json.list(&[Json.Text("other")]))])), &rule, now())
+  let old = Keys.verify(&keys, signed("first", &claimsWith("n", &[("exp", Json.Number(now() - 1))])), &rule, now())
+  let tooSoon = Keys.verify(&keys, signed("second", &claimsWith("n", &[])), &rule, now())
+  let _rest = Concurrent.sleep(50)
+  put(&far.keys, published(&["second"]))
+  let rotated = Keys.verify(&keys, signed("second", &claimsWith("n", &[])), &rule, now())
+  let retired = Keys.verify(&keys, signed("first", &claimsWith("n", &[])), &rule, now())
+  let patient = Keys.from(&Renewed.Terms{..terms, rest: 60000}, fn() -> Result[Array[Jwt.PublicKey], Str] { Keys.fetch("https://id.example/keys", reach) })
+  let before = asked(&far)
+  for _turn in 0..5 { let _refused = Keys.verify(&patient, signed("first", &claimsWith("n", &[])), &rule, now()) }
+  let flooded = asked(&far) - before
+  put(&far.down, true)
+  let _aged = Concurrent.sleep(150)
+  let through = Keys.verify(&keys, signed("second", &claimsWith("n", &[])), &rule, now())
+  let _gone = Concurrent.sleep(400)
+  let ended = Keys.verify(&keys, signed("second", &claimsWith("n", &[])), &rule, now())
+  let short = "\{\"keys\":[\{\"kty\":\"RSA\",\"n\":\"AQAB\",\"e\":\"AQAB\"\}]\}"
+  let claims = match &listed { case Ok(found) => found.audiences.length() case Err(_) => 0 }
+  let groups = match &good { case Ok(found) => Json.encode(&Option.unwrapOr(Json.field(&found.content, "groups"), Json.Null)) case Err(_) => "" }
+  count(&[
+      Result.isOk(&good), Result.isOk(&again), onceAsked == 1, claims == 2, foreign == Err(Keys.Refused(Jwt.AudienceMismatch)),
+      old == Err(Keys.Refused(Jwt.ExpiredToken)), tooSoon == Err(Keys.UnknownKey), Result.isOk(&rotated),
+      retired == Err(Keys.UnknownKey), flooded == 1, Result.isOk(&through),
+      match ended { case Err(Keys.Unavailable(_)) => true case _ => false },
+      Result.isErr(&Keys.parse("no")), Result.isErr(&Keys.parse("\{\}")), Result.isErr(&Keys.parse(short)), groups == "[\"staff\"]"
+    ], "keys")
+}
+
+/// Everything between the first click and the session, and what goes wrong on
+/// the way.
+fn signInFacts() -> Int {
+  let far = standing()
+  let store = Memory.store(100)
+  let provider = Oidc.reachedBy(&registration(ISSUER, ClientProof.secretInHeader("s&cret")), sender(&far))
+  let signIn = SignIn.through(&provider, &store)
+  let sessions = Sessions.over(&store)
+  let account = fn(identity: Oidc.Identity) -> Result[SignIn.Account, Http.Response] {
+    if identity.subject == "eve" { return Err(Reply.text(403, "not here")) }
+    Ok(SignIn.Account{identity: ISSUER + " " + identity.subject, values: mapOf([("access", identity.tokens.access)])})
+  }
+  let start = signIn.starting()
+  let arrive = signIn.arriving(&sessions, account)
+  let idle = asked(&far)
+  let sent = start(requested("/login?return=/orders?page=2", ""))
+  let place = placeIn(&sent)
+  let browser = cookieIn(&sent, "pudu_signin")
+  let state = queryIn(place, "state")
+  let nonce = queryIn(place, "nonce")
+  put(&far.claims, claimsWith(nonce, &[]))
+  let back = "/arrive?" + Url.renderQuery(&[("code", "c-1"), ("state", state)])
+  let stranger = arrive(requested(back, "pudu_signin=somebody"))
+  let nobody = arrive(requested(back, ""))
+  let arrived = arrive(requested(back, browser))
+  let form = Result.unwrapOr(Sync.get(&far.last), "")
+  let session = cookieIn(&arrived, sessions.carrier.name)
+  let visitor = Result.unwrapOr(sessions.visitor(&requested("/orders", session)), None)
+  let known = match visitor { case Some(found) => found.identity + " " + Option.unwrapOr(found.values.get("access"), "") case None => "" }
+  let twice = arrive(requested(back, browser))
+  let left = signIn.leaving(&sessions, "https://app.example/")(requested("/logout", session))
+  let after = Result.unwrapOr(sessions.visitor(&requested("/orders", session)), None)
+  let away = start(requested("/login?return=https://evil.example/", ""))
+  let slanted = start(requested("/login?return=/%09/evil.example/", ""))
+  let landing = fn(begun: &Http.Response) -> Str {
+    put(&far.claims, claimsWith(queryIn(placeIn(begun), "nonce"), &[]))
+    placeIn(&arrive(requested("/arrive?code=c&state=" + queryIn(placeIn(begun), "state"), cookieIn(begun, "pudu_signin"))))
+  }
+  count(&[
+      idle == 0, sent.status.code == 303, place.startsWith("https://id.example/authorize?response_type=code&client_id=shop"),
+      place.contains("code_challenge_method=S256"), queryIn(place, "scope") == "openid email", nonce.length() == 43,
+      Option.unwrapOr(Http.header(&sent.headers, "set-cookie"), "").contains("HttpOnly"),
+      stranger.status.code == 400, nobody.status.code == 400, arrived.status.code == 303, placeIn(&arrived) == "/orders?page=2",
+      form.startsWith("Basic " + ByteSeq.encodeBase64(&"shop:s%26cret".toBytes()) + " "), form.contains("code_verifier="),
+      known == "https://id.example ana access-1", twice.status.code == 400,
+      placeIn(&left).startsWith("https://id.example/leave?client_id=shop&post_logout_redirect_uri="), Option.isNone(&after),
+      landing(&away) == "/", landing(&slanted) == "/"
+    ], "sign-in")
+}
+
+/// Identity tokens that verify and still belong to nobody signing in here.
+fn refusalFacts() -> Int {
+  let far = standing()
+  let provider = Oidc.reachedBy(&registration(ISSUER, ClientProof.none()), sender(&far))
+  let refuses = fn(changes: Array[(Str, Json.Json)]) -> Bool {
+    Result.isErr(&provider.verify(signed("first", &claimsWith("n", &changes)), "n"))
+  }
+  let two = ("aud", Json.list(&[Json.Text("shop"), Json.Text("other")]))
+  let parts = signed("first", &claimsWith("n", &[])).split(".")
+  let forged = parts[0] + "." + signed("first", &claimsWith("n", &[("sub", Json.Text("eve"))])).split(".")[1] + "." + parts[2]
+  let other = Oidc.reachedBy(&registration("https://id.example/", ClientProof.none()), sender(&far))
+  let plain = Oidc.reachedBy(&registration("http://id.example", ClientProof.none()), sender(&far))
+  let secret = Oidc.reachedBy(&registration(ISSUER, ClientProof.secretInBody("s&cret")), sender(&far))
+  put(&far.claims, claimsWith("n", &[]))
+  let renewed = secret.refresh("r-1")
+  let body = Result.unwrapOr(Sync.get(&far.last), "")
+  let kept = match &renewed { case Ok(tokens) => tokens.refresh case Err(_) => None }
+  let identity = Oidc.Identity{subject: "ana", claims: Jwt.claims(), tokens: Result.unwrapOr(renewed, emptyTokens())}
+  let profile = match secret.profile(&identity) { case Ok(found) => Json.encode(&found) case Err(problem) => Oidc.explain(&problem) }
+  count(&[
+      !refuses([]), refuses([("nonce", Json.Text("m"))]), refuses([("iss", Json.Text("https://evil.example"))]),
+      refuses([("aud", Json.Text("other"))]), refuses([two]), !refuses([two, ("azp", Json.Text("shop"))]),
+      refuses([two, ("azp", Json.Text("other"))]), refuses([("sub", Json.Text(""))]), refuses([("exp", Json.Number(now() - 61))]),
+      !refuses([("exp", Json.Number(now() - 30))]), refuses([("aud", Json.Number(1))]),
+      Result.isErr(&provider.verify(forged, "n")), Result.isErr(&provider.verify("a.b", "n")),
+      Result.isErr(&other.leaving("/")), Result.isErr(&plain.leaving("/")),
+      body.contains("client_secret=s%26cret"), body.contains("grant_type=refresh_token"), kept == Some("r-1"),
+      profile.contains("ana@example.com"),
+      Result.isErr(&secret.profile(&Oidc.Identity{..identity, subject: "eve"}))
+    ], "refusal")
+}
+
+fn emptyTokens() -> OAuth.Tokens { OAuth.Tokens{access: "", refresh: None, idToken: None, granted: "", expiresAt: 0} }
+
+/// Requests that carry a token instead of a cookie.
+fn bearerFacts() -> Int {
+  let far = standing()
+  let rule = Jwt.validation().requireIssuer(ISSUER).requireAudience("shop")
+  let bearer = Bearer.tokens(&Keys.at("https://id.example/keys", sender(&far)), &rule).named("orders")
+  let greet = fn(_request: Route.Request, claims: Jwt.JwtClaims) -> Http.Response { Reply.text(200, Option.unwrapOr(claims.subject, "")) }
+  let calling = fn(handler: Route.Handler, written: Str) -> Http.Response {
+    let base = requested("/orders", "")
+    handler(Route.Request{..base, message: Http.withHeader(&base.message, "Authorization", written)})
+  }
+  let token = signed("first", &claimsWith("", &[("scope", Json.Text("read write"))]))
+  let listed = signed("first", &claimsWith("", &[("scp", Json.list(&[Json.Text("write")]))]))
+  let endless = signed("first", &claimsWith("", &[("exp", Json.Number(now() + 60))]).filter(fn(entry: (Str, Json.Json)) -> Bool { entry[0] != "exp" }))
+  let open = bearer.identified(greet)
+  let writes = bearer.granted("write", greet)
+  let absent = open(requested("/orders", ""))
+  let stepped = Route.stepped(&[bearer.step()], fn(_request: Route.Request) -> Http.Response { Reply.text(200, "in") })
+  let admin = calling(bearer.granted("admin", greet), "Bearer " + token)
+  let invalid = calling(open, "Bearer " + token + "x")
+  let challenge = fn(answer: &Http.Response) -> Str { Option.unwrapOr(Http.header(&answer.headers, "www-authenticate"), "") }
+  let cold = Bearer.tokens(&Keys.at("https://id.example/none", sender(&far)), &rule)
+  count(&[
+      calling(open, "Bearer " + token).body == "ana", calling(open, "bearer " + token).status.code == 200,
+      absent.status.code == 401, challenge(&absent) == "Bearer realm=\"orders\"", invalid.status.code == 401,
+      challenge(&invalid).contains("invalid_token"), calling(open, "Basic abc").status.code == 401,
+      calling(writes, "Bearer " + token).status.code == 200, calling(writes, "Bearer " + listed).status.code == 200,
+      admin.status.code == 403, challenge(&admin).contains("scope=\"admin\""), calling(open, "Bearer " + endless).status.code == 401,
+      calling(stepped, "Bearer " + token).body == "in", calling(stepped, "").status.code == 401,
+      calling(cold.identified(greet), "Bearer " + token).status.code == 503
+    ], "bearer")
+}
+
+export fn main() -> Int { keyFacts() + signInFacts() + refusalFacts() + bearerFacts() }

@@ -1,0 +1,257 @@
+@since("0.1.6")
+module Std.Auth.SignIn
+
+import Std.App.Problem as Problem
+import Std.App.Sessions as Sessions
+import Std.App.Shared as Shared
+import Std.Auth.OAuth as OAuth
+import Std.Auth.Oidc as Oidc
+import Std.Bytes as ByteSeq
+import Std.Crypto as Crypto
+import Std.Http as Http
+import Std.Http.Message as Message
+import Std.Http.Safe as Safe
+import Std.Http.Server.Route as Route
+import Std.Json as Json
+import Std.Option as Option
+import Std.Random as Random
+import Std.Result as Result
+
+/// Signing people in through a provider, from any instance of an application
+/// to any other: what one began in the shared store, another can finish.
+export type SignIn = {
+  provider: Oidc.Provider,
+  store: Shared.Store,
+  carrier: Sessions.Carrier,
+  answering: fn(Route.Request, SignInError) -> Http.Response
+}
+
+/// Somebody the provider sent back, and the page they were on their way to.
+export type Arrival = { identity: Oidc.Identity, landing: Str }
+
+/// Whom the application takes an identity for, and what their session keeps.
+export type Account = { identity: Str, values: Map[Str, Str] }
+
+/// Why a sign-in did not finish. `Unknown` is one that was never begun, was
+/// already used, took too long, or was begun in another browser.
+export type SignInError
+  = Unknown
+  | Declined(OAuth.OAuthError)
+  | Provider(Oidc.OidcError)
+  | NotKept(Shared.StoreError)
+  | NoSession(Sessions.SessionError)
+  | NoEntropy
+
+/// A sign-in on its way, as the store keeps it. `browser` is the digest of
+/// what the browser that began it holds.
+type Pending = { verifier: Str, redirect: Str, nonce: Str, landing: Str, browser: Str } derives Json.Encode, Json.Decode
+
+/// How long somebody may take at the provider.
+const PATIENCE_SECONDS: Int = 600
+
+/// Random bytes of a nonce, and of what the browser holds.
+const RANDOM_BYTES: Int = 32
+
+const HOME: Str = "/"
+
+/// The query name of the page to come back to.
+const RETURN: Str = "return"
+
+/// Sign-ins with a provider, kept in a store while they are on their way.
+export fn through(provider: &Oidc.Provider, store: &Shared.Store) -> SignIn {
+  SignIn {
+    provider: *provider,
+    store: *store,
+    carrier: Sessions.Carrier{name: "pudu_signin", secure: true, sameSite: "Lax", domain: None},
+    answering: plainly
+  }
+}
+
+/// What an application does with sign-ins.
+export trait Welcoming {
+  /// Keep a browser's part this way.
+  fn carriedBy(self: &Self, carrier: &Sessions.Carrier) -> Self
+  /// Answer a sign-in that did not finish this way.
+  fn whenFailing(self: &Self, answering: fn(Route.Request, SignInError) -> Http.Response) -> Self
+  /// Send somebody to the provider, to come back to `landing`.
+  fn begin(self: &Self, request: &Route.Request, landing: Str) -> Result[Http.Response, SignInError]
+  /// Who came back. Each sign-in is taken once.
+  fn complete(self: &Self, request: &Route.Request) -> Result[Arrival, SignInError]
+  /// The route that begins a sign-in. `?return=` names the page to come back
+  /// to, which must be one of this site.
+  fn starting(self: &Self) -> Route.Handler
+  /// The route a provider sends people back to: it begins their session and
+  /// takes them where they were going. `account` says whom they are to this
+  /// application, or what to answer somebody it does not take.
+  fn arriving(self: &Self, sessions: &Sessions.Sessions, account: fn(Oidc.Identity) -> Result[Account, Http.Response]) -> Route.Handler
+  /// The route that ends a session here and at the provider, and comes back
+  /// to the address `after`. For a POST, so that no link can sign anybody out.
+  fn leaving(self: &Self, sessions: &Sessions.Sessions, after: Str) -> Route.Handler
+}
+
+impl Welcoming for SignIn {
+  fn carriedBy(self: &Self, carrier: &Sessions.Carrier) -> Self { SignIn{..*self, carrier: *carrier} }
+
+  fn whenFailing(self: &Self, answering: fn(Route.Request, SignInError) -> Http.Response) -> Self {
+    SignIn{..*self, answering: answering}
+  }
+
+  fn begin(self: &Self, request: &Route.Request, landing: Str) -> Result[Http.Response, SignInError] {
+    let attempt = Result.mapErr(OAuth.begin(self.provider.registration.redirect), Declined)?
+    let nonce = freshText()?
+    let browser = match browserOf(self, request) { case Some(held) => held case None => freshText()? }
+    let address = Result.mapErr(self.provider.address(&attempt, nonce), Provider)?
+    let pending = Pending {
+      verifier: attempt.verifier,
+      redirect: attempt.redirect,
+      nonce: nonce,
+      landing: Result.unwrapOr(Safe.redirectTarget(landing, &[]), HOME),
+      browser: Crypto.sha256Hex(browser)
+    }
+    let added = kept(self.store.add(placeOf(attempt.state), Json.encode(&pending.encode()), PATIENCE_SECONDS * 1000))?
+    if added { Ok(carrying(self, &going(address), browser)) } else { Err(NoEntropy) }
+  }
+
+  fn complete(self: &Self, request: &Route.Request) -> Result[Arrival, SignInError] {
+    let state = Option.unwrapOr(Route.queryParam(request, "state"), "")
+    let pending = taken(self, request, state)?
+    let attempt = OAuth.Attempt {
+      verifier: pending.verifier,
+      challenge: OAuth.challengeOf(pending.verifier),
+      state: state,
+      redirect: pending.redirect
+    }
+    let issuer = self.provider.registration.issuer
+    if Option.unwrapOr(Route.queryParam(request, "iss"), issuer) != issuer { return Err(Unknown) }
+    let code = Result.mapErr(OAuth.callback(&attempt, queryOf(request.message.target)), Declined)?
+    let identity = Result.mapErr(self.provider.arrive(&attempt, pending.nonce, code), Provider)?
+    Ok(Arrival{identity: identity, landing: pending.landing})
+  }
+
+  fn starting(self: &Self) -> Route.Handler {
+    let signIn = *self
+    fn(request: Route.Request) -> Http.Response {
+      let landing = Option.unwrapOr(Route.queryParam(&request, RETURN), HOME)
+      answered(&signIn, request, signIn.begin(&request, landing))
+    }
+  }
+
+  fn arriving(self: &Self, sessions: &Sessions.Sessions, account: fn(Oidc.Identity) -> Result[Account, Http.Response]) -> Route.Handler {
+    let signIn = *self
+    let visits = *sessions
+    fn(request: Route.Request) -> Http.Response { answered(&signIn, request, welcomed(&signIn, &visits, &request, account)) }
+  }
+
+  fn leaving(self: &Self, sessions: &Sessions.Sessions, after: Str) -> Route.Handler {
+    let signIn = *self
+    let visits = *sessions
+    fn(request: Route.Request) -> Http.Response { answered(&signIn, request, farewell(&signIn, &visits, &request, after)) }
+  }
+}
+
+/// What a problem says, for a log.
+export fn explain(problem: &SignInError) -> Str {
+  match problem {
+    case Unknown => "the sign-in was not begun in this browser, was used already, or took too long"
+    case Declined(why) => OAuth.explain(&why)
+    case Provider(why) => Oidc.explain(&why)
+    case NotKept(why) => Shared.explain(&why)
+    case NoSession(why) => Sessions.explain(&why)
+    case NoEntropy => "the machine could not supply randomness for a sign-in"
+  }
+}
+
+/// The status a problem answers with when the application says nothing else.
+export fn statusOf(problem: &SignInError) -> Int {
+  match problem {
+    case Unknown => 400
+    case Declined(_) => 403
+    case Provider(_) => 502
+    case _ => 503
+  }
+}
+
+fn plainly(_request: Route.Request, problem: SignInError) -> Http.Response { Problem.respond(&Problem.status(statusOf(&problem))) }
+
+fn answered(signIn: &SignIn, request: Route.Request, outcome: Result[Http.Response, SignInError]) -> Http.Response {
+  match outcome {
+    case Ok(answer) => answer
+    case Err(problem) => (signIn.answering)(request, problem)
+  }
+}
+
+fn welcomed(
+  signIn: &SignIn,
+  sessions: &Sessions.Sessions,
+  request: &Route.Request,
+  account: fn(Oidc.Identity) -> Result[Account, Http.Response]
+) -> Result[Http.Response, SignInError] {
+  let arrival = signIn.complete(request)?
+  match account(arrival.identity) {
+    case Ok(known) => Result.mapErr(sessions.begin(request, known.identity, &known.values, &going(arrival.landing)), NoSession)
+    case Err(refusal) => Ok(refusal)
+  }
+}
+
+/// The session here ends even when the provider cannot say where its own does.
+fn farewell(signIn: &SignIn, sessions: &Sessions.Sessions, request: &Route.Request, after: Str) -> Result[Http.Response, SignInError] {
+  let there = Option.unwrapOr(Result.unwrapOr(signIn.provider.leaving(after), None), after)
+  Result.mapErr(sessions.finish(request, &going(there)), NoSession)
+}
+
+/// Take a sign-in out of the store, for the browser that began it. Of two
+/// requests that carry the same one, the one that removes it has it.
+fn taken(signIn: &SignIn, request: &Route.Request, state: Str) -> Result[Pending, SignInError] {
+  if state.isEmpty() { return Err(Unknown) }
+  let Some(browser) = browserOf(signIn, request) else { return Err(Unknown) }
+  let Some(found) = kept(signIn.store.read(placeOf(state)))? else { return Err(Unknown) }
+  let Some(pending) = pendingFrom(found.value) else { return Err(Unknown) }
+  if !Crypto.secretsMatch(Crypto.sha256Hex(browser), pending.browser) { return Err(Unknown) }
+  if kept(signIn.store.remove(placeOf(state)))? { Ok(pending) } else { Err(Unknown) }
+}
+
+fn pendingFrom(text: Str) -> Option[Pending] {
+  let Ok(json) = Json.decode(text) else { return None }
+  Result.ok(Pending.decode(&json))
+}
+
+fn browserOf(signIn: &SignIn, request: &Route.Request) -> Option[Str] {
+  for cookie in Http.parseCookies(Route.header(request, Http.headerCookie())?) {
+    if cookie.name == signIn.carrier.name && !cookie.value.isEmpty() { return Some(cookie.value) }
+  }
+  None
+}
+
+fn carrying(signIn: &SignIn, answer: &Http.Response, browser: Str) -> Http.Response {
+  let carrier = &signIn.carrier
+  let cookie = Http.SetCookie {
+    name: carrier.name,
+    value: browser,
+    path: Some("/"),
+    domain: carrier.domain,
+    maxAge: Some(PATIENCE_SECONDS),
+    secure: carrier.secure,
+    httpOnly: true,
+    sameSite: Some(carrier.sameSite)
+  }
+  Http.Response{..*answer, headers: answer.headers.push((Http.headerSetCookie(), Http.renderSetCookie(&cookie)))}
+}
+
+fn going(address: Str) -> Http.Response {
+  let answer = Message.redirect(303, address)
+  Http.Response{..answer, headers: answer.headers.push(("Cache-Control", "no-store"))}
+}
+
+fn queryOf(target: Str) -> Str {
+  let at = target.indexOf("?")
+  if at < 0 { "" } else { target.slice(at + 1, target.length()) }
+}
+
+fn placeOf(state: Str) -> Str { "signin:" + Crypto.sha256Hex(state) }
+
+fn freshText() -> Result[Str, SignInError] {
+  let Ok(drawn) = Random.secureBytes(RANDOM_BYTES) else { return Err(NoEntropy) }
+  Ok(ByteSeq.encodeBase64Url(&drawn))
+}
+
+fn kept[T](outcome: Result[T, Shared.StoreError]) -> Result[T, SignInError] { Result.mapErr(outcome, NotKept) }

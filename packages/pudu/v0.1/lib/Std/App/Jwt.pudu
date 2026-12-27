@@ -11,11 +11,17 @@ export type JwtClaims = {
   subject: Option[Str],
   issuer: Option[Str],
   audience: Option[Str],
+  /// Everyone the token is for; `audience` is the first.
+  @since("0.1.6")
+  audiences: Array[Str],
   expiresAt: Option[Int],
   notBefore: Option[Int],
   issuedAt: Option[Int],
   tokenId: Option[Str],
   custom: Array[(Str, Str)],
+  /// Every claim of a token that was read, as it was written.
+  @since("0.1.6")
+  content: Json.Json,
 }
 
 /// Validation parameters applied during JWT signature and claims checking.
@@ -42,11 +48,13 @@ export fn claims() -> JwtClaims {
     subject: None,
     issuer: None,
     audience: None,
+    audiences: [],
     expiresAt: None,
     notBefore: None,
     issuedAt: None,
     tokenId: None,
     custom: [],
+    content: Json.Null,
   }
 }
 
@@ -82,7 +90,7 @@ impl Claiming for JwtClaims {
 
   /// Who the token is for.
   fn withAudience(self: &Self, aud: Str) -> Self {
-    JwtClaims{..*self, audience: Some(aud)}
+    JwtClaims{..*self, audience: Some(aud), audiences: [aud]}
   }
 
   /// The second after which the token is no longer good.
@@ -423,7 +431,7 @@ fn decodePayloadClaims(payloadB64: Str) -> Result[JwtClaims, JwtError] {
   let payloadJson = parseJsonSegment(payloadB64)?
   let subject = fieldText(&payloadJson, "sub")
   let issuer = fieldText(&payloadJson, "iss")
-  let audience = fieldText(&payloadJson, "aud")
+  let audiences = audiencesOf(&payloadJson)?
   let expiresAt = fieldInt(&payloadJson, "exp")
   let notBefore = fieldInt(&payloadJson, "nbf")
   let issuedAt = fieldInt(&payloadJson, "iat")
@@ -443,7 +451,7 @@ fn decodePayloadClaims(payloadB64: Str) -> Result[JwtClaims, JwtError] {
     if key == "exp" || key == "nbf" || key == "iat" {
       if let None = Json.asInt(&entry[1]) { return Err(InvalidClaimsJson) }
     }
-    if key == "sub" || key == "iss" || key == "aud" || key == "jti" {
+    if key == "sub" || key == "iss" || key == "jti" {
       if let None = Json.asText(&entry[1]) { return Err(InvalidClaimsJson) }
     }
     if isCustomKey(key) {
@@ -457,13 +465,28 @@ fn decodePayloadClaims(payloadB64: Str) -> Result[JwtClaims, JwtError] {
   Ok(JwtClaims {
       subject: subject,
       issuer: issuer,
-      audience: audience,
+      audience: audiences.at(0),
+      audiences: audiences,
       expiresAt: expiresAt,
       notBefore: notBefore,
       issuedAt: issuedAt,
       tokenId: tokenId,
       custom: customEntries,
+      content: payloadJson,
     })
+}
+
+/// Who a token is for: one name, or a list of them.
+fn audiencesOf(payload: &Json.Json) -> Result[Array[Str], JwtError] {
+  let Some(stated) = Json.field(payload, "aud") else { return Ok([]) }
+  if let Some(one) = Json.asText(&stated) { return Ok([one]) }
+  let Some(listed) = Json.asList(&stated) else { return Err(InvalidClaimsJson) }
+  var names: Array[Str] = []
+  for entry in listed {
+    let Some(name) = Json.asText(&entry) else { return Err(InvalidClaimsJson) }
+    names = names.push(name)
+  }
+  Ok(names)
 }
 
 fn parseJsonSegment(segmentB64: Str) -> Result[Json.Json, JwtError] {
@@ -499,7 +522,7 @@ fn checkBounds(c: &JwtClaims, rule: &JwtValidation, nowSeconds: Int) -> Option[J
 
   match rule.expectedAudience {
     case Some(expected) => {
-      if c.audience != Some(expected) {
+      if !c.audiences.contains(expected) {
         return Some(AudienceMismatch)
       }
     }

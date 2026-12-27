@@ -1,0 +1,143 @@
+@since("0.1.6")
+module Std.Auth.Keys
+
+import Std.App.Jwt as Jwt
+import Std.Bytes as ByteSeq
+import Std.Concurrent.Renewed as Renewed
+import Std.Http.Client as Client
+import Std.Http as Http
+import Std.Json as Json
+import Std.Option as Option
+import Std.Result as Result
+import Std.Time as Time
+
+/// How a request reaches a provider.
+export type Sender = fn(Http.Request) -> Result[Http.Response, Client.ClientError]
+
+/// The keys a provider signs with now. A provider replaces its keys whenever
+/// it wants to; a token signed with a new one makes this ask for them again.
+export type KeySet = { published: Renewed.Renewed[Array[Jwt.PublicKey]] }
+
+/// Why a token was not believed. `Unavailable` says nothing about the token:
+/// the keys could not be had.
+export type TokenError
+  = Unavailable(Str)
+  | UnknownKey
+  | Refused(Jwt.JwtError)
+
+/// How each family of key is read, by its `kty` and `crv`.
+const FAMILIES: Map[Str, fn(&Json.Json, Str) -> Option[Jwt.PublicKey]] = mapOf([
+    ("RSA", rsaKey),
+    ("EC P-256", curveKey),
+    ("OKP Ed25519", edwardsKey)
+  ])
+
+/// The shortest RSA modulus believed, in bytes: 2048 bits.
+const RSA_LEAST: Int = 256
+
+/// Bytes of a P-256 coordinate, and of an Ed25519 key.
+const COORDINATE: Int = 32
+
+const MINUTE: Int = 60000
+
+/// An hour in use, a day at most when the provider cannot be reached, and one
+/// request in half a minute whatever tokens arrive.
+export fn terms() -> Renewed.Terms { Renewed.Terms{fresh: 60 * MINUTE, kept: 1440 * MINUTE, rest: MINUTE / 2} }
+
+/// The keys `load` answers, asked for when first needed.
+export fn from(lasting: &Renewed.Terms, load: fn() -> Result[Array[Jwt.PublicKey], Str]) -> KeySet {
+  KeySet{published: Renewed.renewed(lasting, load)}
+}
+
+/// The keys published at an address.
+export fn at(address: Str, sender: Sender) -> KeySet {
+  from(&terms(), fn() -> Result[Array[Jwt.PublicKey], Str] { fetch(address, sender) })
+}
+
+/// The keys in a published key set (RFC 7517). Keys of a family or use this
+/// does not verify with are left out, as the format asks.
+export fn parse(text: Str) -> Result[Array[Jwt.PublicKey], Str] {
+  let Ok(document) = Json.decode(text) else { return Err("the key set is not JSON") }
+  let Some(listed) = Json.asList(&Option.unwrapOr(Json.field(&document, "keys"), Json.Null)) else {
+    return Err("the key set has no list of keys")
+  }
+  var keys: Array[Jwt.PublicKey] = []
+  for entry in listed {
+    if let Some(key) = keyFrom(&entry) { keys = keys.push(key) }
+  }
+  if keys.isEmpty() { Err("the key set has no key to verify with") } else { Ok(keys) }
+}
+
+/// The claims of a token signed by one of these keys, within `rule`, at a
+/// time in seconds.
+export fn verify(source: &KeySet, token: Str, rule: &Jwt.JwtValidation, nowSeconds: Int) -> Result[Jwt.JwtClaims, TokenError] {
+  let key = keyOf(source, token)?
+  Result.mapErr(Jwt.decodeWithKey(token, &key, rule, nowSeconds), Refused)
+}
+
+/// The same, now.
+export fn verifyNow(source: &KeySet, token: Str, rule: &Jwt.JwtValidation) -> Result[Jwt.JwtClaims, TokenError] {
+  verify(source, token, rule, Time.toMillis(&Time.currentInstant()) / 1000)
+}
+
+/// What a problem says.
+export fn explain(problem: &TokenError) -> Str {
+  match problem {
+    case Unavailable(why) => "the provider's keys could not be read: " + why
+    case UnknownKey => "the token was signed with a key the provider does not publish"
+    case Refused(why) => "the token was refused: " + show(why)
+  }
+}
+
+/// The keys published at an address, asked for now.
+export fn fetch(address: Str, sender: Sender) -> Result[Array[Jwt.PublicKey], Str] {
+  let asked = Http.withHeader(&Http.request(Http.Get, address), "Accept", "application/json")
+  let answer = Result.mapErr(sender(asked), fn(problem: Client.ClientError) -> Str { Client.explain(&problem) })?
+  if answer.status.code != 200 { return Err("the key set answered " + show(answer.status.code)) }
+  parse(answer.body)
+}
+
+fn keyOf(source: &KeySet, token: Str) -> Result[Jwt.PublicKey, TokenError] {
+  let keys = Result.mapErr(Renewed.current(&source.published), Unavailable)?
+  if let Some(key) = chosen(&keys, token) { return Ok(key) }
+  let later = Result.mapErr(Renewed.newer(&source.published), Unavailable)?
+  let Some(key) = chosen(&later, token) else { return Err(UnknownKey) }
+  Ok(key)
+}
+
+/// The key a token names. A token that names none is only unambiguous when
+/// the provider has a single key.
+fn chosen(keys: &Array[Jwt.PublicKey], token: Str) -> Option[Jwt.PublicKey] {
+  if Option.isSome(&Jwt.tokenKeyId(token)) { return Jwt.keyFor(keys, token) }
+  if keys.length() == 1 { Some(keys[0]) } else { None }
+}
+
+fn keyFrom(entry: &Json.Json) -> Option[Jwt.PublicKey] {
+  if Option.unwrapOr(textOf(entry, "use"), "sig") != "sig" { return None }
+  let curve = Option.unwrapOr(Option.map(textOf(entry, "crv"), fn(named: Str) -> Str { " " + named }), "")
+  let reading = FAMILIES.get(textOf(entry, "kty")? + curve)?
+  let key = reading(entry, Option.unwrapOr(textOf(entry, "kid"), ""))?
+  let algorithm = Jwt.keyAlgorithm(&key)
+  if Option.unwrapOr(textOf(entry, "alg"), algorithm) == algorithm { Some(key) } else { None }
+}
+
+fn rsaKey(entry: &Json.Json, id: Str) -> Option[Jwt.PublicKey] {
+  let modulus = bytesOfField(entry, "n")?
+  if modulus.length() < RSA_LEAST { return None }
+  Some(Jwt.RsaKey(id, modulus, bytesOfField(entry, "e")?))
+}
+
+fn curveKey(entry: &Json.Json, id: Str) -> Option[Jwt.PublicKey] {
+  let x = bytesOfField(entry, "x")?
+  let y = bytesOfField(entry, "y")?
+  if x.length() == COORDINATE && y.length() == COORDINATE { Some(Jwt.EcdsaKey(id, x, y)) } else { None }
+}
+
+fn edwardsKey(entry: &Json.Json, id: Str) -> Option[Jwt.PublicKey] {
+  let point = bytesOfField(entry, "x")?
+  if point.length() == COORDINATE { Some(Jwt.Ed25519Key(id, point)) } else { None }
+}
+
+fn textOf(entry: &Json.Json, name: Str) -> Option[Str] { Json.asText(&Json.field(entry, name)?) }
+
+fn bytesOfField(entry: &Json.Json, name: Str) -> Option[Bytes] { Result.ok(ByteSeq.decodeBase64Url(textOf(entry, name)?)) }

@@ -208,8 +208,11 @@ export fn redirectTarget(target: Str, permitted: &Array[Str]) -> Result[Str, Uns
 /// Whether a target names a place on this site rather than another.
 ///
 /// A single leading separator is this site. Two is a target that keeps the
-/// scheme and changes the host, which reads as a path and is not one.
+/// scheme and changes the host, which reads as a path and is not one. A
+/// browser leaves tabs and line ends out of an address, so a target with one
+/// could become two separators there, and is refused.
 fn isLocalPath(target: Str) -> Bool {
+  if target.contains("\t") || target.contains("\n") || target.contains("\r") { return false }
   if target.slice(0, 1) != "/" {
     false
   } else {
