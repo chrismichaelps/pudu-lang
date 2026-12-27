@@ -1,10 +1,50 @@
 # Ownership and references
 
-A Pudu value has one owner, and what may change is written where a reader can see it: `var` on a binding, `mut` on a record field, and `&mut` in a signature and at the call. This page covers how values move, how a function borrows a value to read it or to change it, and what the checker refuses.
+Pudu writes what may change where a reader can see it: `var` on a binding, `mut` on a record field, and `&mut` in a signature and at the call. A value that must be cleaned up also has one owner. This page covers which values move, how a function borrows a value to read it or to change it, and what the checker refuses.
 
-## Owned values
+## Values with one owner
 
-Values are owned by default. Assigning a value, or passing it to a function by value, moves it. Numbers, booleans, characters, unit, and shared references are copied instead, because copying them is free and leaves nothing behind.
+Most values can be used as often as a program needs them. Assigning a number, a text, an array, or a record to another name, or passing it to a function, leaves the original usable.
+
+A type that implements `Drop` is different, because its values have work to do when they are no longer needed. Each such value has one owner, and its `drop` runs once, when that owner is done with it. Assigning the value, or passing it to a function by value, moves it to a new owner. Borrowing it with `&` leaves it where it is:
+
+```pudu
+module Owners
+
+/// A numbered seat, handed back when its owner is done with it.
+type Seat = { number: Int }
+
+impl Drop for Seat {
+  fn drop(self: &mut Self) -> () {
+    print("seat {self.number} released")
+    ()
+  }
+}
+
+/// Reads a seat it does not own.
+fn describe(seat: &Seat) { print("seat {seat.number} is taken") }
+
+/// Takes ownership of a seat, which is released when the call ends.
+fn leave(seat: Seat) { print("leaving seat {seat.number}") }
+
+fn main() {
+  let seat = Seat{number: 7}
+  describe(&seat)
+  leave(seat)
+  print("end of main")
+}
+```
+
+```output
+seat 7 is taken
+leaving seat 7
+seat 7 released
+end of main
+```
+
+`leave(seat)` moves the seat, so it is released when `leave` ends. Using `seat` after that call, even as `describe(&seat)`, is refused with `E4001`.
+
+A record, an `Option`, or a `Result` that holds such a value has one owner as well. An array cannot hold one, and is refused with `E4004`.
 
 ## let and var
 
