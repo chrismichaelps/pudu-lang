@@ -9,9 +9,17 @@ tags: [changelog]
 
 - The website suites answer `-1` when their data cannot be loaded. They answered `1`, which `pudu test` reads as one check held, so a suite that checked nothing was reported as passing. refs #1436
 
+## Unreleased — A value lent with `&mut` is dropped once (#1438)
+
+- Fixed: the interpreter ran `drop` on a value each time a call that borrowed it with `&mut` returned, and again when its owner ended. A returned loan now drops nothing, as in native code. See [[Eval Place]]. refs #1438
+
 ## Unreleased — A match on a literal needs every value covered (#1433)
 
 - A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
+
+## Unreleased — The ownership page says which values move
+
+- The ownership page of the website states that only a value that needs drop, or holds one that does, has one owner and moves. It said that every value passed to a function moves. A program that is run by the documentation checks shows a value being lent, given away and released.
 
 ## Unreleased — Threads waiting on a lock or channel are woken one at a time (#1426)
 
