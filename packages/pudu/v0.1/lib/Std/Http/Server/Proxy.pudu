@@ -1,0 +1,143 @@
+@since("0.1.6")
+module Std.Http.Server.Proxy
+
+import Std.Http as Http
+import Std.Http.Server.Route as Route
+import Std.Ip as Ip
+import Std.Option as Option
+import Std.Result as Result
+
+/// Who a request is from when a proxy stands before the server.
+///
+/// A proxy opens its own connection and writes the client's address in a
+/// header. Any client can write that header too, so it is believed only when
+/// the connection comes from a proxy the program named, and only for the hops
+/// those proxies saw.
+
+/// Which header the proxies write: `X-Forwarded-For`, with
+/// `X-Forwarded-Proto` and `X-Forwarded-Host`, or `Forwarded`, which says the
+/// three together.
+export type HeaderKind
+  = Separate
+  | Combined
+
+/// What a proxy says of the connection it received.
+type Hop = { address: Str, scheme: Str, host: Str }
+
+/// How the header of a kind is read. The last hop is the nearest proxy's.
+const HOPS: Map[HeaderKind, fn(Array[(Str, Str)]) -> Array[Hop]] = mapOf([(Separate, separateHops), (Combined, combinedHops)])
+
+const FORWARDING: Set[Str] = setOf(["forwarded", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-port", "x-real-ip"])
+
+const SCHEMES: Set[Str] = setOf(["http", "https"])
+
+/// The headers a trusted hop is passed on in.
+const SCHEME_HEADER: Str = "x-forwarded-proto"
+const HOST_HEADER: Str = "x-forwarded-host"
+
+/// A step that gives each request the address of its client.
+///
+/// `proxies` are addresses or networks, `10.0.0.0/8` or `::1`. The address is
+/// the nearest one no trusted proxy has. What a request says of its forwarding
+/// is removed unless a trusted proxy said it, so nothing behind this step reads
+/// a header a client made up. It goes before every step that asks who the
+/// client is.
+export fn trusting(proxies: &Array[Str], kind: HeaderKind) -> Result[Route.Middleware, Ip.IpError] {
+  var networks: Array[Ip.Network] = []
+  for written in *proxies { networks = networks.push(networkOf(written)?) }
+  let trusted = networks
+  let read = Option.unwrapOr(HOPS.get(kind), separateHops)
+  Ok(fn(request: Route.Request, next: Route.Handler) -> Http.Response { next(resolved(request, &trusted, read)) })
+}
+
+/// The scheme the client used: `https` when a proxy ended its secure connection.
+/// It is what the step above settled, and says `http` where there is no proxy.
+export fn schemeOf(request: &Route.Request) -> Str { Option.unwrapOr(Route.header(request, SCHEME_HEADER), "http") }
+
+/// The host the client asked for.
+export fn hostOf(request: &Route.Request) -> Str {
+  Option.unwrapOr(Option.orElse(Route.header(request, HOST_HEADER), Route.header(request, "host")), "")
+}
+
+fn networkOf(written: Str) -> Result[Ip.Network, Ip.IpError] {
+  if written.contains("/") { return Ip.parseNetwork(written) }
+  let address = Ip.unmap(&Ip.parse(written)?)
+  Ip.parseNetwork("{Ip.render(&address)}/{Ip.width(&address)}")
+}
+
+fn resolved(request: Route.Request, trusted: &Array[Ip.Network], read: fn(Array[(Str, Str)]) -> Array[Hop]) -> Route.Request {
+  let headers = request.message.headers
+  let kept = headers.filter(fn(entry: (Str, Str)) -> Bool { !FORWARDING.contains(entry[0].toLower()) })
+  let bare = Route.Request{..request, message: Http.Request{..request.message, headers: kept}}
+  if !known(Route.addressOf(&request), trusted) { return bare }
+  let Some(hop) = clientOf(&read(headers), trusted) else { return bare }
+  var said = kept
+  if SCHEMES.contains(hop.scheme) { said = said.push((SCHEME_HEADER, hop.scheme)) }
+  if !hop.host.isEmpty() { said = said.push((HOST_HEADER, hop.host)) }
+  Route.Request{..bare, message: Http.Request{..bare.message, headers: said}, peer: hop.address}
+}
+
+/// The nearest hop that is not one of the proxies, or the farthest when all
+/// are. What lies beyond a hop that names no address was not seen by anyone
+/// trusted.
+fn clientOf(hops: &Array[Hop], trusted: &Array[Ip.Network]) -> Option[Hop] {
+  var found: Option[Hop] = None
+  for hop in hops.reverse() {
+    let Ok(address) = Ip.parse(hop.address) else { return found }
+    let plain = Ip.unmap(&address)
+    found = Some(Hop{..hop, address: Ip.render(&plain)})
+    if !Ip.within(trusted, &plain) { return found }
+  }
+  found
+}
+
+fn known(address: Str, trusted: &Array[Ip.Network]) -> Bool {
+  let Ok(parsed) = Ip.parse(address) else { return false }
+  Ip.within(trusted, &Ip.unmap(&parsed))
+}
+
+/// The three lists side by side. A list shorter than the addresses says the
+/// same of every hop, which is how a proxy that replaces a header writes it.
+fn separateHops(headers: Array[(Str, Str)]) -> Array[Hop] {
+  let addresses = listed(&headers, "x-forwarded-for")
+  let schemes = listed(&headers, SCHEME_HEADER)
+  let hosts = listed(&headers, HOST_HEADER)
+  var hops: Array[Hop] = []
+  for index in 0..addresses.length() {
+    hops = hops.push(Hop {
+        address: Route.withoutPort(addresses[index]),
+        scheme: beside(&schemes, index, addresses.length()).toLower(),
+        host: beside(&hosts, index, addresses.length())
+      })
+  }
+  hops
+}
+
+fn listed(headers: &Array[(Str, Str)], name: Str) -> Array[Str] {
+  let joined = Http.headerValues(headers, name).join(",")
+  if joined.trim().isEmpty() { return [] }
+  joined.split(",").map(fn(piece: Str) -> Str { piece.trim() })
+}
+
+fn beside(values: &Array[Str], index: Int, count: Int) -> Str {
+  if values.isEmpty() { return "" }
+  if values.length() == count { values[index] } else { values[values.length() - 1] }
+}
+
+fn combinedHops(headers: Array[(Str, Str)]) -> Array[Hop] {
+  listed(&headers, "forwarded").map(fn(element: Str) -> Hop {
+      Hop {
+        address: Route.withoutPort(parameter(element, "for")),
+        scheme: parameter(element, "proto").toLower(),
+        host: parameter(element, "host")
+      }
+    })
+}
+
+fn parameter(element: Str, name: Str) -> Str {
+  for piece in element.split(";") {
+    let mark = piece.indexOf("=")
+    if mark > 0 && piece.take(mark).trim().toLower() == name { return piece.drop(mark + 1).trim().replace("\"", "") }
+  }
+  ""
+}
