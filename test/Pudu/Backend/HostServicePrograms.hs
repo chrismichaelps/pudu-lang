@@ -75,7 +75,7 @@ hostServicePrograms =
       , "        case Err(why) => print(why) }"
       , "      match server { case Ok(token) => print(show(joinThread(token)))"
       , "        case Err(why) => print(why) }"
-      , "      match tcpConnectWithin(\"127.0.0.1\", port, 2000) { case Ok(idle) => print(show(socketReceiveWithin(idle, 4, 30)) + show(socketReceive(idle, 4)) + show(socketClose(idle)))"
+      , "      match tcpConnectWithin(\"127.0.0.1\", port, 2000) { case Ok(idle) => print(show(socketAwait(idle, 30)) + show(socketAwait(idle, 0)) + show(socketReceiveWithin(idle, 4, 30)) + show(socketAwait(idle, 0)) + show(socketReceive(idle, 4)) + show(socketClose(idle)))"
       , "        case Err(why) => print(why) }"
       , "      print(show(socketClose(listener)) + show(tcpAccept(listener)))"
       , "    }"
@@ -83,7 +83,7 @@ hostServicePrograms =
       , "  0"
       , "}"
       ]
-    , "Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Ok(Some(0x))Ok(())Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\ntrue1\ntruetrueOk(())\nhello!.Err(\"operation timed out\")Err(\"the endpoint is closed\")Ok(())Ok(())\nOk(())\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Ok(())\nOk(())Err(\"the endpoint is closed\")\n" )
+    , "Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Ok(Some(0x))Ok(())Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\ntrue1\ntruetrueOk(())\nhello!.Err(\"operation timed out\")Err(\"the endpoint is closed\")Ok(())Ok(())\nOk(())\nOk(false)Ok(false)Err(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Ok(())\nOk(())Err(\"the endpoint is closed\")\n" )
   , ( "gzip and bare streams: round trips, levels, limits and refusals", program
       [ "fn back(packed: Result[Bytes, Str], bare: Bool) -> Str {"
       , "  match packed { case Ok(found) => match (if bare { inflateRaw(found, 1000000) } else { gzipDecompress(found, 1000000) }) { case Ok(plain) => match plain.toText() { case Some(text) => display(text.length()) + \":\" + text.take(12)"

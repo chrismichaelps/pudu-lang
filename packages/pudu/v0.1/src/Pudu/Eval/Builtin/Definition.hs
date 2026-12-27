@@ -74,6 +74,7 @@ data Builtin
   | SocketSendWithinBuiltin
   | SocketReceiveBuiltin
   | SocketReceiveWithinBuiltin
+  | SocketAwaitBuiltin
   | SocketCloseBuiltin
   | SocketPeerBuiltin
   | SocketPortBuiltin
@@ -355,6 +356,7 @@ builtinName value = case value of
   SocketSendWithinBuiltin -> "socketSendWithin"
   SocketReceiveBuiltin -> "socketReceive"
   SocketReceiveWithinBuiltin -> "socketReceiveWithin"
+  SocketAwaitBuiltin -> "socketAwait"
   SocketCloseBuiltin -> "socketClose"
   SocketPeerBuiltin -> "socketPeer"
   SocketPortBuiltin -> "socketPort"

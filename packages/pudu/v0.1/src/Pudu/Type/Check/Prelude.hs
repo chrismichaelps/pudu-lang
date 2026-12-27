@@ -495,6 +495,7 @@ effectSignatures =
   , ("socketSendWithin", monotype (FunctionTypeValue False [integerType, bytesType, integerType] (resultOf unitTypeValue)))
   , ("socketReceive", monotype (FunctionTypeValue False [integerType, integerType] (resultOf (NominalType "Option" [bytesType]))))
   , ("socketReceiveWithin", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf (NominalType "Option" [bytesType]))))
+  , ("socketAwait", monotype (FunctionTypeValue False [integerType, integerType] (resultOf boolType)))
   , ("socketClose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("socketFinish", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("socketPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))

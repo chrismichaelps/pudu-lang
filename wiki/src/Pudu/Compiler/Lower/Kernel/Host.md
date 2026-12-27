@@ -18,7 +18,7 @@ parameter, each described by its operands, guards and answer as
 | Process | `clock`, `clockNanos`, `now`, `zoneOffset`, `sleepMillis`, `arguments`, `environment`, `temporaryPath`, `userHome`, `executablePath`, `pathSeparators`, `searchSeparator`, `exit`, `secureRandomBytes`, `formatTime`, `parseTime`, `signalWatchStop`, `signalStopRequested` |
 | Concurrency | `cellDispose`, the mutex builtins including `mutexClose`, `channelOpen`, `channelWaiting`, `channelFinish`, `joinThread`, `forgetThread` |
 | Files | reading, writing and appending files, existence, removal, directories, renaming, sizes, modification times, permissions, symbolic links, canonical paths, listings, temporary files, atomic writes, and the open-handle builtins |
-| Sockets | `tcpListen`, `tcpAccept`, `tcpConnect`, `tcpConnectWithin`, `socketSend`, `socketSendWithin`, `socketReceive`, `socketReceiveWithin`, `socketClose`, `socketFinish`, `socketPeer`, `socketPort` |
+| Sockets | `tcpListen`, `tcpAccept`, `tcpConnect`, `tcpConnectWithin`, `socketSend`, `socketSendWithin`, `socketReceive`, `socketReceiveWithin`, `socketAwait`, `socketClose`, `socketFinish`, `socketPeer`, `socketPort` |
 | TLS | `tlsConnect`, `tlsConnectWithin`, `tlsUpgradeWithin`, `tlsSend`, `tlsSendWithin`, `tlsReceive`, `tlsReceiveWithin`, `tlsClose`, `tlsCloseWithin`, `tlsPeer` |
 | Compression | `gzipCompress`, `gzipDecompress`, `deflateRaw`, `inflateRaw` |
 | Child programs | `spawnProgram`, `spawnProgramWith`, `childReadChunk`, `childReadErrorChunk`, `childWriteChunk`, `childCloseInput`, `childWait`, `childWaitWithin`, `childStop`, `runProgram` |

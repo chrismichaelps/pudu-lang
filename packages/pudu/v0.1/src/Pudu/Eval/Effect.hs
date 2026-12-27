@@ -121,6 +121,7 @@ import Pudu.Eval.Tls
   )
 import Pudu.Eval.Socket
   ( acceptOn
+  , awaitOn
   , closeSocketAt
   , connectTo
   , connectToWithin
@@ -242,6 +243,7 @@ effectBuiltins =
   , SocketSendWithinBuiltin
   , SocketReceiveBuiltin
   , SocketReceiveWithinBuiltin
+  , SocketAwaitBuiltin
   , SocketCloseBuiltin
   , SocketPeerBuiltin
   , SocketPortBuiltin
@@ -433,6 +435,8 @@ callEffect spanValue builtin arguments = do
       (SocketReceiveWithinBuiltin, [IntValue _ token, IntValue _ count, IntValue _ timeout]) -> do
         outcome <- lift refusal (receiveFromWithin sockets (fromInteger token) (fromInteger count) timeout)
         pure (resultOf (fmap optionalBytes outcome))
+      (SocketAwaitBuiltin, [IntValue _ token, IntValue _ timeout]) ->
+        resultOf . fmap BoolValue <$> lift refusal (awaitOn sockets (fromInteger token) timeout)
       (SocketCloseBuiltin, [IntValue _ token]) ->
         effectUnit (closeSocketAt sockets (fromInteger token))
       (SocketFinishBuiltin, [IntValue _ token]) ->

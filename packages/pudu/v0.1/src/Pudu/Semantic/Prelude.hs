@@ -88,7 +88,7 @@ effectValueNames =
   , "openReader", "openWriter", "openAppender"
   , "readChunk", "writeChunk", "flushWriter", "closeHandle"
   , "tcpListen", "tcpAccept", "tcpConnect", "tcpConnectWithin"
-  , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin"
+  , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin", "socketAwait"
   , "socketClose", "socketPeer", "socketPort", "socketFinish"
   , "udpBind", "udpSendTo", "udpRecvFromWithin", "unixListen", "unixConnect", "netResolve", "socketSetNoDelay", "socketSetKeepAlive"
   , "gzipCompress", "gzipDecompress", "deflateRaw", "inflateRaw", "tlsUpgradeWithin", "tlsConnect", "tlsConnectWithin", "tlsSend", "tlsSendWithin"

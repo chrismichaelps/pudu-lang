@@ -26,6 +26,12 @@ possible and retry policy belongs to the protocol above this module.
 marker inside the limit, and never asks for more than the limit leaves, so a marker past the limit is
 an error rather than an answer. `receiveExactly` rejects a negative count and asks for at most one
 chunk per read: a length taken off the wire sizes the answer, never a single receive buffer.
+`awaitWithin(connection, millis)` waits for something to read without taking it. It answers `true` when a
+read would answer now, and `false` when the time runs out. When time runs out it leaves the connection open,
+so a program can listen to a connection that may be quiet; a `receive` whose time runs out closes it.
+[[Std Http Server Talk]] and [[Std Http Server Deliver]] wait this way between messages and while a carrier
+is quiet. The host operation is `socketAwait` in [[Eval Socket]].
+
 ## Grill Log
 - **Q:** Make `receiveAll` the primary API? **A:** No. _Rationale:_ it lets the peer select caller
   memory. _Rejected:_ inventing success on partial exact reads; leaking host exceptions.

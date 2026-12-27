@@ -142,6 +142,7 @@ netPrimitives =
   , ("socketSendWithin", Primitive [int, bytes, int] (outcome unit) [] (Outcome (host "socket_send_within" 3)))
   , ("socketReceive", Primitive [int, int] (outcome (option bytes)) [] (OutcomeOptional (host "socket_receive" 2)))
   , ("socketReceiveWithin", Primitive [int, int, int] (outcome (option bytes)) [] (OutcomeOptional (host "socket_receive_within" 3)))
+  , ("socketAwait", Primitive [int, int] (outcome CoreBoolType) [] (Outcome (host "socket_await" 2)))
   , ("socketClose", Primitive [int] (outcome unit) [] (Outcome (host "socket_close" 1)))
   , ("socketFinish", Primitive [int] (outcome unit) [] (Outcome (host "socket_finish" 1)))
   , ("socketPeer", Primitive [int] (outcome text) [] (Outcome (host "socket_peer" 1)))
