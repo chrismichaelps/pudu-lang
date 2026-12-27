@@ -146,6 +146,44 @@ export fn withFallback(base: &Router, handler: Handler) -> Router {
   Router{routes: base.routes, fallback: handler}
 }
 
+/// A handler with steps around it, the first of the list outermost.
+@since("0.1.6")
+export fn stepped(steps: &Array[Middleware], handler: Handler) -> Handler {
+  var next = handler
+  var index = steps.length() - 1
+  while index >= 0 {
+    let outer = steps[index]
+    let inner = next
+    next = fn(request: Request) -> Http.Response { outer(request, inner) }
+    index = index - 1
+  }
+  next
+}
+
+/// Steps around one route, or around every route of a router.
+///
+/// The first of the list is the outermost. A second call wraps what the first
+/// one made, so the steps of an outer group run before those of a group inside
+/// it. A step runs once a route is chosen: it reads what the pattern captured,
+/// and a request no route of the group answers does not reach it.
+@since("0.1.6")
+export trait Stepping {
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self
+}
+
+impl Stepping for Route {
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self {
+    Route{..*self, handler: stepped(steps, self.handler)}
+  }
+}
+
+impl Stepping for Router {
+  /// What answers an unmatched request is left as it is.
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self {
+    Router{..*self, routes: self.routes.map(fn(entry: Route) -> Route => entry.through(steps))}
+  }
+}
+
 /// The pieces of a path, with empty ones dropped.
 /// A path is the same place whether it was written with a trailing separator
 /// or without, so both come apart the same way.

@@ -88,15 +88,7 @@ export fn server(base: &Route.Router) -> Server {
 /// configuration inside its hot path.
 export fn handlerOf(target: &Server) -> Route.Handler {
   let routed = Route.dispatching(&target.router)
-  var next: Route.Handler = fn(request: Route.Request) -> Http.Response { contained(routed, request) }
-  var index = target.middleware.length() - 1
-  while index >= 0 {
-    let outer = target.middleware[index]
-    let inner = next
-    next = fn(request: Route.Request) -> Http.Response { outer(request, inner) }
-    index = index - 1
-  }
-  next
+  Route.stepped(&target.middleware, fn(request: Route.Request) -> Http.Response { contained(routed, request) })
 }
 
 /// A handler's answer, or a 500 when the handler failed while running.
