@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A repository can hold several packages (#1462)
+
+- `[workspace] packages = ["packages/*"]` in the top `pudu.toml` gives the packages of a repository one `pudu.lock` and one `deps/`. A package is named `@owner/repo/package`, and those beside it use it in place through the requirement they would publish. Each may import only what its own dependencies lead to. See [[Package Workspace]] and [[architecture/PACKAGES]].
+- `pudu release` in a package's directory tags `money/v1.2.0`. It is refused while a package it needs from the workspace has no release that fits. See [[Pudu CLI Publish]].
+- `pudu test` at the top of a workspace runs every package, each from its own directory. `pudu test --since <revision>` runs those a change reaches. See [[Pudu CLI Workspace Tests]].
+- `{ git = "...", rev = "...", dir = "packages/money" }` names a package in a directory of a repository, and only that directory is fetched and installed. Any other key a dependency's table does not know is refused; it was ignored, and the package at the top was installed instead. See [[Package Git]] and [[Compiler Manifest Parse]].
+- A list in `pudu.toml` may span lines. refs #1462
+
 ## Unreleased — A package is read from its source directory wherever it is named (#1460, #1461)
 
 - A dependency on a directory that has a `pudu.toml` is searched in its `source`, or `src`, or the directory itself, as an installed one is. It was searched only beside its manifest, so a package made by `pudu init --lib` was `E2014` when named by path. The packages it names by path are searched too. See [[Compiler Manifest]].

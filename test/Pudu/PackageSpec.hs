@@ -172,8 +172,8 @@ testIdentity = conjoin
   , parseInstallSpec "@alice/json@1.2.3" === Right (SpecRegistry (Registered "alice" "json") (Just "1.2.3"))
   , parseInstallSpec "@alice/json@^1.2" === Right (SpecRegistry (Registered "alice" "json") (Just "^1.2"))
   , parseInstallSpec "../geometry" === Right (SpecPath "../geometry")
-  , parseInstallSpec "https://example.org/parser.git#v1" === Right (SpecGit "https://example.org/parser.git" (Just "v1"))
-  , parseInstallSpec "git+file:///tmp/lib" === Right (SpecGit "file:///tmp/lib" Nothing)
+  , parseInstallSpec "https://example.org/parser.git#v1" === Right (SpecGit "https://example.org/parser.git" (Just "v1") "")
+  , parseInstallSpec "git+file:///tmp/lib" === Right (SpecGit "file:///tmp/lib" Nothing "")
   , refused (parseInstallSpec "json")
   , refused (parseInstallSpec "@alice/json@")
   ]
@@ -250,18 +250,20 @@ releasesFrom table =
           Nothing -> Left (render package <> " is not a project")
           Just releases ->
             Right
-              [ ReleaseInfo v ("sha256:" <> version) dependencies "Root" False False Nothing
+              [ ReleaseInfo v ("sha256:" <> version) dependencies "Root" "" False False Nothing
               | (version, dependencies) <- releases
               , Right v <- [parseVersion version]
               ]
     }
  where
+  render (Member h n m) = "@" <> h <> "/" <> n <> "/" <> m
   render (Registered h n) = "@" <> h <> "/" <> n
   render (LocalName n) = n
 
 chosen :: Either Text [Node] -> Map.Map Text Text
 chosen (Right nodes) = Map.fromList [(name (nodeId n), nodeVersion n) | n <- nodes]
  where
+  name (Member h n m) = "@" <> h <> "/" <> n <> "/" <> m
   name (Registered h n) = "@" <> h <> "/" <> n
   name (LocalName n) = n
 chosen (Left _) = Map.empty
@@ -526,7 +528,7 @@ testCredentials = withSystemTempDirectory "pudu-credentials" $ \root -> do
 testRecentReleases :: IO Property
 testRecentReleases = do
   let release text recent = case parseVersion text of
-        Right v -> [ReleaseInfo v ("sha256:" <> text) [] "Kit" False recent Nothing]
+        Right v -> [ReleaseInfo v ("sha256:" <> text) [] "Kit" "" False recent Nothing]
         Left _ -> []
       registry =
         noRegistry

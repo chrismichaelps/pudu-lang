@@ -1,7 +1,7 @@
 {-| @Program.Cli.Module — the pudu command line entry point -}
 module Main (main) where
 
-import Control.Monad (filterM, forM_, unless, when)
+import Control.Monad (forM, filterM, forM_, unless, when)
 import Data.Bits (xor)
 import Data.Char (isAlpha, isAlphaNum, isAscii, toLower, toUpper)
 import Data.Word (Word64)
@@ -21,6 +21,7 @@ import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
 import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
+import Pudu.Cli.WorkspaceTests (testDirectories)
 import Pudu.Cli.Usage (commandHelp, refusedCommand, unknownOption)
 import Pudu.Cli.Watch (Looked (..), ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
@@ -31,6 +32,8 @@ import qualified Data.Text.IO as TextIO
 import System.Directory
   ( canonicalizePath
   , copyFile
+  , getCurrentDirectory
+  , withCurrentDirectory
   , createDirectoryIfMissing
   , getPermissions
   , setOwnerExecutable
@@ -45,6 +48,7 @@ import System.Directory
   )
 import System.FilePath
   ( (</>)
+  , makeRelative
   , takeBaseName
   , takeDirectory
   , takeExtension
@@ -290,7 +294,8 @@ runCommand = do
     ("ios" : rest) -> runIosCommand style rest
     ("android" : rest) -> runAndroidCommand style rest
     ("plugin" : rest) -> runPluginCommand rest
-    ("test" : paths) -> refuseOptions "test" paths >> testPaths style paths
+    ("test" : "--since" : revision : paths) | null paths -> testPaths style (Just (Text.pack revision)) []
+    ("test" : paths) -> refuseOptions "test" paths >> testPaths style Nothing paths
     ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. The empty
@@ -1680,17 +1685,30 @@ searchPaths query paths
     because a program that panics during an assertion pass is not a passing
     program.
 
+    Without a path, a run at the top of a workspace covers every package in it,
+    each from its own directory, and `--since` only those a change reaches.
+
     The runner prints one line per file as it goes — the number held if it
     passed, or the reason it did not — and a summary line at the end. Exit
     status is 0 when every file passed, 1 otherwise. -}
-testPaths :: RenderStyle -> [FilePath] -> IO ()
-testPaths style paths = do
-  files <- discoverTestFiles paths
-  when (null files) $ do
+testPaths :: RenderStyle -> Maybe Text -> [FilePath] -> IO ()
+testPaths style since paths = do
+  places <- if null paths then either refuse pure =<< testDirectories since else pure ["."]
+  when (null places) $ do
+    TextIO.putStrLn "no package of this workspace changed"
+    exitSuccess
+  here <- getCurrentDirectory
+  suites <- forM places $ \place -> do
+    files <- withCurrentDirectory place (discoverTestFiles paths)
+    pure (place, sortOn fst files)
+  when (all (null . snd) suites) $ do
     hPutStrLn stderr "pudu test: no test files found"
     exitFailure
-  ran <- mapM (uncurry (runTestFile style)) (sortOn fst files)
-  let results = [result | Just result <- ran]
+  ran <- forM (filter (not . null . snd) suites) $ \(place, files) -> do
+    when (length places > 1) $
+      TextIO.putStrLn (Text.pack (makeRelative here place))
+    withCurrentDirectory place (mapM (uncurry (runTestFile style)) files)
+  let results = [result | Just result <- concat ran]
   when (null results) $ do
     hPutStrLn stderr "pudu test: no test programs found; every file found is a library without main"
     exitFailure
@@ -1700,6 +1718,10 @@ testPaths style paths = do
   TextIO.putStrLn ""
   TextIO.putStrLn (testSummaryLine passed total (checks True) (checks False))
   if passed == total then exitSuccess else exitFailure
+ where
+  refuse problem = do
+    hPutStrLn stderr ("pudu test: " <> Text.unpack problem)
+    exitFailure
 
 {-| Resolve the file list for `pudu test`.
 

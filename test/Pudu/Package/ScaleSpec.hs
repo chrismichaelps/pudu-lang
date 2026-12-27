@@ -60,7 +60,7 @@ registryOf :: Table -> Registry
 registryOf table = noRegistry{registryReleases = \package -> pure (maybe (Left "unknown") (Right . releasesIn) (lookup (renderPackageId package) table))}
 
 releasesIn :: [(Text, [(Text, Text)])] -> [ReleaseInfo]
-releasesIn releases = [ReleaseInfo v version dependencies "" False False Nothing | (version, dependencies) <- releases, Right v <- [parseVersion version]]
+releasesIn releases = [ReleaseInfo v version dependencies "" "" False False Nothing | (version, dependencies) <- releases, Right v <- [parseVersion version]]
 
 fresh :: Preference
 fresh = Preference Map.empty (const False)

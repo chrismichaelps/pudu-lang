@@ -34,15 +34,16 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
 import qualified Data.Text.IO as TextIO
 import Pudu.Cli.ReleaseCatalogue (catalogueAsset, releaseCatalogue)
-import Pudu.Compiler.Manifest (Manifest (..), findManifestRoot, readManifest, sourceDirectoryIn)
+import Pudu.Compiler.Manifest (Dependency (..), DependencySource (..), Manifest (..), findManifestRoot, readManifest, sourceDirectoryIn)
 import Pudu.Lsp.Json (Json (..), lookupField, textOf)
 import qualified Pudu.Lsp.Json as Json
 import Pudu.Package.Credentials (Credential (..), loadCredential, removeCredential, saveCredential)
 import Pudu.Package.Digest (renderTreeProblem, treeFiles)
-import Pudu.Package.GitHubIndex (githubBase, unpublishable)
+import Pudu.Package.GitHubIndex (githubBase, tagPrefix, unpublishable)
 import Pudu.Package.Http (Request (..), Response (..), send)
 import Pudu.Package.Identity (PackageId (..), defaultRoot, parsePackageId, renderPackageId)
-import Pudu.Package.Version (parseVersion)
+import Pudu.Package.Version (parseRequirement, parseVersion, satisfies)
+import Pudu.Package.Workspace (enclosingWorkspace, memberDirectories, packageNamed)
 import System.Directory (doesDirectoryExist, getCurrentDirectory)
 import System.Environment (getExecutablePath, lookupEnv)
 import System.Exit (ExitCode (..), exitFailure)
@@ -214,8 +215,51 @@ search api words' = do
 
 packageOf :: Manifest -> IO PackageId
 packageOf manifest = case manifestName manifest >>= either (const Nothing) Just . parsePackageId of
-  Just package@(Registered _ _) -> pure package
-  _ -> failWith "release" "pudu.toml must name the package @owner/repo, after its GitHub repository"
+  Just (LocalName _) -> unnamed
+  Just package -> pure package
+  Nothing -> unnamed
+ where
+  unnamed = failWith "release" "pudu.toml must name the package @owner/repo, after its GitHub repository, or @owner/repo/package for one of several in it"
+
+{-| Refuse a package that an install could not find: one at the top of its
+    repository is found there, and any other through the workspace the top
+    describes. -}
+checkPlace :: FilePath -> PackageId -> IO ()
+checkPlace root package = do
+  written <- either (failWith "release") pure =<< git root ["rev-parse", "--show-prefix"]
+  top <- either (failWith "release") pure =<< git root ["rev-parse", "--show-toplevel"]
+  let place = Text.dropWhileEnd (== '/') written
+  case package of
+    Member _ _ member -> do
+      described <- readManifest (Text.unpack top)
+      unless (Text.unpack place `elem` memberDirectories described member) $
+        failWith "release" ("the pudu.toml at the top of the repository does not place " <> renderPackageId package <> " in " <> (if Text.null place then "the top itself" else place) <> "; list the directory under [workspace] packages, and call it " <> member)
+    _ -> unless (Text.null place) $
+      failWith "release" ("the package is in " <> place <> " of its repository; list that directory under [workspace] packages in the pudu.toml at the top, and name the package " <> renderPackageId package <> "/" <> Text.takeWhileEnd (/= '/') place)
+
+{-| Refuse a release that needs one of its own workspace not released yet: here
+    the package beside it answers, and whoever installs it has only releases. -}
+checkSiblings :: FilePath -> Manifest -> IO ()
+checkSiblings root manifest = do
+  workspace <- enclosingWorkspace root manifest
+  needed <- case workspace of
+    Nothing -> pure []
+    Just known -> concat <$> mapM (sibling known) (manifestDependencies manifest)
+  unless (null needed) $ do
+    listed <- either (failWith "release" . ("cannot list the releases on origin: " <>)) pure =<< git root ["ls-remote", "--tags", "--refs", "origin"]
+    let tags = [name | line <- Text.lines listed, Just name <- [Text.stripPrefix "refs/tags/" (Text.drop 1 (Text.dropWhile (/= '\t') line))]]
+        released package = [v | tag <- tags, Just text <- [Text.stripPrefix (tagPrefix package) tag], Right v <- [parseVersion text]]
+        missing = [(package, text) | (package, text, requirement) <- needed, not (any (satisfies requirement) (released package))]
+    case missing of
+      [] -> pure ()
+      (package, text) : _ ->
+        failWith "release" ("no release of " <> renderPackageId package <> " satisfies " <> text <> " yet; release it first, since whoever installs this package gets releases and not the workspace")
+ where
+  sibling known dependency = case (parsePackageId (dependencyName dependency), dependencySource dependency) of
+    (Right package, RegistrySource text) | Right requirement <- parseRequirement text -> do
+      found <- packageNamed known package
+      pure [(package, text, requirement) | Just _ <- [found]]
+    _ -> pure []
 
 git :: FilePath -> [String] -> IO (Either Text Text)
 git root arguments = do
@@ -236,30 +280,31 @@ release base api root manifest version notesFile = do
   case mapMaybe unpublishable (manifestDependencies manifest) of
     [] -> pure ()
     problems -> failWith "release" ("a release may depend only on packages named @owner/repo: " <> Text.intercalate "; " problems)
-  prefix <- either (failWith "release") pure =<< git root ["rev-parse", "--show-prefix"]
-  unless (Text.null prefix) $
-    failWith "release" ("the package is in " <> prefix <> " of its repository, and a release is read from the repository's own directory; publish it from a repository of its own")
+  checkPlace root package
+  checkSiblings root manifest
   source <- sourceDirectoryIn root manifest
   modules <- either (failWith "release" . renderTreeProblem) (pure . filter ((== ".pudu") . takeExtension)) =<< treeFiles source
   when (null modules) $
     failWith "release" ("there are no modules in " <> Text.pack source <> "; set source in pudu.toml to the directory that holds them")
   warnOutsideRoot (makeRelative root source) (fromMaybe (defaultRoot package) (manifestRoot manifest)) modules
   verify root (map (source </>) modules)
-  let tag = "v" <> version
+  let tag = tagPrefix package <> version
+      reference = "refs/tags/" <> Text.unpack tag
   commit <- either (failWith "release") pure =<< git root ["rev-parse", "HEAD"]
-  existing <- git root ["rev-parse", "--verify", "--quiet", Text.unpack tag <> "^{commit}"]
+  existing <- git root ["rev-parse", "--verify", "--quiet", reference <> "^{commit}"]
   case existing of
     Right tagged | tagged /= commit -> failWith "release" (tag <> " already names another commit, " <> Text.take 12 tagged)
     Right _ -> pure ()
     Left _ -> do
       created <- git root ["tag", "-a", Text.unpack tag, "-m", Text.unpack (if Text.null notes then renderPackageId package <> " " <> version else notes)]
       either (failWith "release" . ("cannot tag the commit: " <>)) (const (pure ())) created
-  pushed <- git root ["push", "origin", Text.unpack tag]
+  pushed <- git root ["push", "origin", reference]
   either (failWith "release" . (("cannot push " <> tag <> " to origin: ") <>)) (const (pure ())) pushed
   TextIO.putStrLn ("tagged " <> tag <> " at " <> Text.take 7 commit <> " and pushed it to origin")
   stored <- loadCredential base
   case (stored, package) of
     (Just credential, Registered owner name) -> announce api (credentialToken credential) root owner name tag version notes
+    (Just credential, Member owner name member) -> announce api (credentialToken credential) root owner name tag (member <> " " <> version) notes
     _ -> TextIO.putStrLn ("sign in with pudu login so releases also add the " <> packageTopic <> " topic that lists the package")
   TextIO.putStrLn ("released " <> renderPackageId package <> " " <> version <> " — install with: pudu install " <> renderPackageId package <> "@" <> version)
 
@@ -267,16 +312,16 @@ release base api root manifest version notesFile = do
     sure the repository carries the package topic. Each step failing is
     reported, not fatal: the tag is already the release. -}
 announce :: Text -> Text -> FilePath -> Text -> Text -> Text -> Text -> Text -> IO ()
-announce api token root owner name tag version notes = do
+announce api token root owner name tag title notes = do
   let repository = api <> "/repos/" <> owner <> "/" <> name
-  created <- send (apiRequest "POST" (repository <> "/releases") (Just token) (Just (Json.object [("tag_name", JsonText tag), ("name", JsonText version), ("body", JsonText notes)])))
+  created <- send (apiRequest "POST" (repository <> "/releases") (Just token) (Just (Json.object [("tag_name", JsonText tag), ("name", JsonText title), ("body", JsonText notes)])))
   uploadTo <- case created of
     Right response | responseStatus response `elem` [200, 201] -> do
       TextIO.putStrLn ("created the GitHub release " <> tag)
       pure (field "upload_url" response)
     -- The release exists already, as it does when a release is run again.
     Right response | responseStatus response == 422 -> do
-      existing <- send (apiRequest "GET" (repository <> "/releases/tags/" <> tag) (Just token) Nothing)
+      existing <- send (apiRequest "GET" (repository <> "/releases/tags/" <> Text.replace "/" "%2F" tag) (Just token) Nothing)
       pure (either (const "") (field "upload_url") existing)
     Right response -> do
       hPutStrLn stderr ("pudu release: the GitHub release was not created: " <> Text.unpack (messageOf response))

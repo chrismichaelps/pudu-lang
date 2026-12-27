@@ -18,6 +18,7 @@ import Control.Monad (forM, forM_, unless, when)
 import qualified Data.Map.Strict as Map
 import Data.Ord (Down (..))
 import Data.List (sort, sortOn)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
@@ -59,8 +60,9 @@ import Pudu.Package.Install
   )
 import Pudu.Package.Lock (Lock (..), LockEntry (..))
 import Pudu.Package.ManifestEdit (removeDependency, setDependency)
-import Pudu.Package.GitHubIndex (Index (..), githubBase, githubRegistry, lockedCommit, minimumAgeFor, repositoryUrl)
+import Pudu.Package.GitHubIndex (Index (..), githubBase, githubRegistry, lockedPlace, minimumAgeFor, repositoryUrl)
 import Pudu.Package.Solve (Registry (..), ReleaseInfo (..))
+import Pudu.Package.Workspace (Workspace (..), WorkspacePackage (..), packageNamed)
 import Pudu.Package.Version (Version (..), isPrerelease, parseVersion, renderVersion)
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory, makeAbsolute)
 import System.Exit (exitFailure)
@@ -118,7 +120,7 @@ runPackageCommand command arguments = do
     machine's git cache. -}
 connectRemote :: GitSession -> Project -> IO Registry
 connectRemote session project = do
-  let manifest = projectManifest project
+  let manifest = maybe (projectManifest project) workspaceManifest (projectWorkspace project)
       Lock entries = projectLock project
   base <- githubBase
   age <- minimumAgeFor manifest
@@ -127,7 +129,7 @@ connectRemote session project = do
       { indexBase = base
       , indexSession = session
       , indexMinimumAgeHours = age
-      , indexLocked = Map.fromList [(entryName e, (entryVersion e, commit)) | e <- entries, Just commit <- [lockedCommit (entrySource e)]]
+      , indexLocked = Map.fromList [(entryName e, (entryVersion e, commit, inside)) | e <- entries, Just (commit, inside) <- [lockedPlace (entrySource e)]]
       }
 
 {-| Raise each registry requirement, or those named, to `^` of the newest
@@ -207,11 +209,11 @@ install run registry options project specs = do
       let relative = makeRelative (projectRoot project) absolute
           written = if take 1 relative == "/" then absolute else relative
       pure (named, "{ path = " <> quoted (Text.pack written) <> " }")
-    SpecGit url revision -> do
-      fetched <- checkoutGit (runSession run) url (maybe "HEAD" id revision)
+    SpecGit url revision inside -> do
+      fetched <- checkoutGit (runSession run) url inside (maybe "HEAD" id revision)
       checkout <- either (failWith "install") pure fetched
       named <- nameOfDirectoryOr (checkoutDirectory checkout) (repositoryName url)
-      pure (named, "{ git = " <> quoted url <> maybe "" (\r -> ", rev = " <> quoted r) revision <> " }")
+      pure (named, "{ git = " <> quoted url <> maybe "" (\r -> ", rev = " <> quoted r) revision <> (if null inside then "" else ", dir = " <> quoted (Text.pack inside)) <> " }")
   requirementFrom wanted
     | Text.any (`elem` ("^~=<>*," :: String)) wanted = wanted
     | otherwise = "=" <> wanted
@@ -228,20 +230,20 @@ apply run registry options project manifestText = do
   case result of
     Left problem -> failWith command problem
     Right outcome -> do
-      let settled = pinWildcards (outcomeLock outcome) manifestText
+      let settled = pinWildcards (outcomeVersions outcome) manifestText
       when (settled /= projectManifestText project) (TextIO.writeFile manifestPath settled)
       unless (runVerbosity run == Quiet) $
-        report run tally (projectRoot project) outcome (settled /= projectManifestText project)
+        report run tally (maybe root workspaceRoot (projectWorkspace project)) outcome (settled /= projectManifestText project)
 
 
 
 {-| Replace a `*` written by `pudu install @h/n` with `^` of the chosen version. -}
-pinWildcards :: Lock -> Text -> Text
-pinWildcards (Lock entries) text = foldr pin text (manifestDependencies (parseManifest text))
+pinWildcards :: [(PackageId, Text)] -> Text -> Text
+pinWildcards chosen text = foldr pin text (manifestDependencies (parseManifest text))
  where
   pin dependency current = case dependencySource dependency of
-    RegistrySource "*" -> case filter (\e -> Right (entryName e) == parsePackageId (dependencyName dependency)) entries of
-      entry : _ -> setDependency (dependencyName dependency) (quoted ("^" <> entryVersion entry)) current
+    RegistrySource "*" -> case [version | (package, version) <- chosen, Right package == parsePackageId (dependencyName dependency)] of
+      version : _ -> setDependency (dependencyName dependency) (quoted ("^" <> version)) current
       [] -> current
     _ -> current
 
@@ -314,17 +316,21 @@ showDependencies project = do
       Lock entries = projectLock project
   when (null dependencies) (TextIO.putStrLn "no dependencies; add one with pudu install")
   forM_ dependencies $ \dependency -> do
+    beside <- case (projectWorkspace project, parsePackageId (dependencyName dependency)) of
+      (Just workspace, Right package) -> packageNamed workspace package
+      _ -> pure Nothing
     let key = dependencyName dependency
         locked = [e | e <- entries, Right (entryName e) == parsePackageId key]
         asked = case dependencySource dependency of
           RegistrySource requirement -> requirement
           PathSource path -> "path " <> Text.pack path
-          GitSource url revision -> "git " <> url <> maybe "" (" @ " <>) revision
+          GitSource url revision inside -> "git " <> url <> maybe "" (" @ " <>) revision <> (if null inside then "" else " in " <> Text.pack inside)
           UnreadableSource reason -> "unreadable: " <> reason
         chosen = case locked of
           e : _ -> "locked " <> entryVersion e
           [] -> case dependencySource dependency of
             PathSource _ -> "used in place"
+            _ | Just package <- beside -> "in this workspace, " <> fromMaybe "no version" (manifestVersion (packageManifest package))
             _ -> "not installed; run pudu install"
     TextIO.putStrLn (key <> "  " <> asked <> "  (" <> chosen <> ")")
 
@@ -383,6 +389,7 @@ nameOfDirectoryOr directory fallback = do
       manifest <- parseManifest <$> TextIO.readFile (directory </> "pudu.toml")
       pure $ case manifestName manifest >>= either (const Nothing) Just . parsePackageId of
         Just (Registered _ name) -> name
+        Just package@(Member _ _ _) -> renderPackageId package
         Just (LocalName name) -> name
         Nothing -> fallback
 

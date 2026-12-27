@@ -54,6 +54,8 @@ data ReleaseInfo = ReleaseInfo
   , releaseChecksum :: !Text
   , releaseDependencies :: ![(Text, Text)]
   , releaseRoot :: !Text
+  , releaseDirectory :: !FilePath
+  -- ^ Where the package is in its repository, empty at the top.
   , releaseYanked :: !Bool
   , releaseRecent :: !Bool
   -- ^ Published more recently than the minimum release age.
@@ -63,14 +65,13 @@ data ReleaseInfo = ReleaseInfo
   deriving stock (Eq, Show)
 
 {-| What the installer asks of a registry: the releases of a package, and a
-    release's files, unpacked in the cache after its archive's digest was
-    checked against the one given. -}
+    release's files in the cache, by its commit and its directory. -}
 data Registry = Registry
   { registryUrl :: !Text
   , registryReleases :: PackageId -> IO (Either Text [ReleaseInfo])
   , registryLocked :: PackageId -> IO (Maybe ReleaseInfo)
   -- ^ The release the lock names, when it can be had without the list.
-  , registryFetch :: PackageId -> Text -> Text -> IO (Either Text FilePath)
+  , registryFetch :: PackageId -> Text -> FilePath -> IO (Either Text FilePath)
   }
 
 noRegistry :: Registry
@@ -92,7 +93,7 @@ data Want
 
 {-| Where a chosen package's content comes from. -}
 data NodeSource
-  = FromRegistry !Text !Text
+  = FromRegistry !Text !Text !FilePath
   | FromGit !Text !Text !FilePath
   | FromPath !FilePath
   deriving stock (Eq, Show)
@@ -222,7 +223,7 @@ solve registry preference roots = do
             childWants = [(who, dependency, WantRelease req) | (name, req) <- releaseDependencies release, Right dependency <- [parsePackageId name]]
             node =
               Node package (renderVersion (releaseVersion release))
-                (FromRegistry (registryUrl registry) (releaseChecksum release))
+                (FromRegistry (registryUrl registry) (releaseChecksum release) (releaseDirectory release))
                 (releaseRoot release)
                 [dependency | (_, dependency, _) <- childWants]
         expect childWants
@@ -256,7 +257,7 @@ data Choice = Choice
 
 describe :: NodeSource -> Text
 describe source = case source of
-  FromRegistry url _ -> "the registry at " <> url
+  FromRegistry url _ _ -> "the registry at " <> url
   FromGit url commit _ -> url <> " at " <> Text.take 12 commit
   FromPath path -> Text.pack path
 

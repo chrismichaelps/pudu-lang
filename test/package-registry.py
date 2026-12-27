@@ -26,6 +26,8 @@ import tempfile
 import threading
 import urllib.parse
 
+import package_workspace
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FAILURES = []
 TOKENS = {"gho_alice": "alice", "gho_bob": "bob"}
@@ -426,10 +428,12 @@ def main():
         nested = lib / "packages" / "extra"
         library(nested, "1.4.0")
         code, out = run(["release", "1.4.0"], nested)
-        check("a release from a directory inside its repository is refused", code != 0 and "packages/extra/" in out and "tagged" not in out, out)
+        check("a release from a directory inside its repository is refused", code != 0 and "packages/extra" in out and "[workspace]" in out and "tagged" not in out, out)
         sourced("src/", "1.4.0")
         code, out = run(["release", "1.4.0"], lib)
         check("a source directory written with a slash is released", code == 0 and "tagged v1.4.0" in out, out)
+
+        package_workspace.checks(check, run, git, repository, write, work, GitHub)
 
         code, out = run(["logout"], lib)
         check("logout forgets the token", code == 0 and "signed out" in out, out)

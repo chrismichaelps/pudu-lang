@@ -37,6 +37,7 @@ manifestSnapshotSearchRoots :: ManifestSnapshot -> [FilePath]
 manifestSnapshotDiagnostics :: ManifestSnapshot -> [Diagnostic]
 manifestSnapshotMetrics :: ManifestSnapshot -> ManifestMetrics
 
+parseManifest :: Text -> Manifest            -- from Compiler.Manifest.Parse
 readManifest :: FilePath -> IO Manifest
 findManifestRoot :: FilePath -> IO (Maybe FilePath)
 sourceDirectoryIn :: FilePath -> Manifest -> IO FilePath
@@ -51,6 +52,7 @@ manifestPermissions :: Manifest -> [(Text, Text, Int)]
   deduplicates them in search order, and probes each unique root once.
 - `sourceDirectoryIn` is the one rule for where a package keeps its modules: the `source` its manifest gives, or `src`, or its own directory when that is not there. The project, a package named by path, an installed package and a release all use it.
 - A path dependency that has a `pudu.toml` is a package: it gives its source directory, and the packages it names by path are searched after every one named before them. A directory without a manifest is searched itself.
+- In a workspace ([[Package Workspace]]) a dependency that names one of its packages is followed to its directory, and any other name to what the lock at the top says it needs. Only the locked packages reached this way are searched, so a package cannot import what only a neighbour declares. Elsewhere every locked package is searched.
 - `package.language` validation uses the parsed manifest and retained contents from the same snapshot.
   It never rediscovers or rereads the manifest merely to produce `E2090`.
 - A missing manifest is valid and produces an empty snapshot. An unreadable discovered manifest

@@ -48,6 +48,7 @@ aliases: [Program Compiler Module Map]
 - [[Compiler Verdict]] — clean verdicts replayed under the same inputs, answering a file without checking it (#1258).
 - [[Compiler Image]] — stored program images, starting a program whose files and surroundings are unchanged from its last clean run (#1349).
 - [[Cache Location]] — cache root, compiler identity and hex digests shared by the product and native caches.
+- [[Compiler Manifest Parse]] — the text of `pudu.toml` as a value
 - [[Compiler Manifest]] — one-read project snapshots, ordered dependency roots, version diagnostics,
   and setup-operation evidence.
 - [[Standard Library Program Spec]] — loaded-standard-library discovery and qualified-member diagnostic regressions.
