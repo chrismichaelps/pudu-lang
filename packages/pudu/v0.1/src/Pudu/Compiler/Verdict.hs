@@ -2,6 +2,7 @@
 module Pudu.Compiler.Verdict
   ( Place
   , Verdicts (verdictCache)
+  , answerBefore
   , cleanBefore
   , openVerdicts
   , openVerdictsWith
@@ -10,6 +11,7 @@ module Pudu.Compiler.Verdict
   , projectBefore
   , projectNow
   , pruneVerdicts
+  , recordAnswer
   , recordClean
   , surroundingsOf
   , verdictKey
@@ -25,6 +27,7 @@ import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.List.NonEmpty as NonEmpty
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
@@ -63,18 +66,22 @@ openVerdictsWith cache = do
     same text again. Asking also notes the project files above it as they are
     before any work on it. -}
 cleanBefore :: Verdicts -> Text -> FilePath -> IO Bool
-cleanBefore verdicts purpose path = do
+cleanBefore verdicts purpose path = isJust <$> answerBefore verdicts purpose path
+
+{-| What was recorded with the verdict, when it still stands. -}
+answerBefore :: Verdicts -> Text -> FilePath -> IO (Maybe Int)
+answerBefore verdicts purpose path = do
   project <- projectBefore verdicts path
   stored <- lookupVerdict (verdictCache verdicts) (verdictKey verdicts purpose path)
   case stored of
-    Just (surroundings, (root, own) : others) -> do
+    Just ((surroundings, answer), (root, own) : others) -> do
       place <- placeOf verdicts (fst (sourceRootFor path (nameOf root)))
       held <- fmap digested <$> readBytes path
       if held == Just own && surroundingsOf place project == surroundings
            && null (resolutionDiagnostics (placeContext place))
-        then allM (unchanged place) others
-        else pure False
-    _ -> pure False
+        then (\same -> if same then Just answer else Nothing) <$> allM (unchanged place) others
+        else pure Nothing
+    _ -> pure Nothing
  where
   unchanged place (name, digest) = (== Just digest) <$> moduleDigest place name
 
@@ -83,7 +90,11 @@ cleanBefore verdicts purpose path = do
     since the file was asked about leaves no verdict, because the program may
     have been judged from either text. -}
 recordClean :: Verdicts -> Text -> FilePath -> ProgramResult -> IO ()
-recordClean verdicts purpose path program = case programRoot program of
+recordClean verdicts purpose path = recordAnswer verdicts purpose path 0
+
+{-| The same, keeping a number that `answerBefore` gives back. -}
+recordAnswer :: Verdicts -> Text -> FilePath -> Int -> ProgramResult -> IO ()
+recordAnswer verdicts purpose path answer program = case programRoot program of
   Just root | null (programDiagnostics program), Just own <- Map.lookup root sources -> do
     let (sourceRoot, mismatch) = sourceRootFor path root
         others = Map.toList (Map.delete root sources)
@@ -93,7 +104,7 @@ recordClean verdicts purpose path program = case programRoot program of
       before <- projectBefore verdicts path
       after <- projectNow path
       when (before == after) $
-        storeVerdict (verdictCache verdicts) (verdictKey verdicts purpose path) (surroundingsOf place before, judged)
+        storeVerdict (verdictCache verdicts) (verdictKey verdicts purpose path) ((surroundingsOf place before, answer), judged)
   _ -> pure ()
  where
   sources = programNamedSources program

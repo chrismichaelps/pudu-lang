@@ -51,6 +51,7 @@ import Pudu.Eval.Builtin
 import Pudu.Eval.Builtin.Lanes (callLaneKernel)
 import Pudu.Eval.Builtin.NumericMethod (callNumericMethod)
 import Control.Concurrent (forkIO)
+import Pudu.Eval.Outside (noteOutside)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar)
 import Control.Exception (SomeException, try)
 import Pudu.Diagnostic (diagnosticMessage)
@@ -623,6 +624,7 @@ callSpawnThread apply spanValue arguments = case arguments of
       else do
         concurrent <- currentConcurrentStore
         Evaluator $ \env -> do
+          noteOutside
           slot <- newEmptyMVar
           let Evaluator body = apply spanValue action []
           threadId <- forkIO $ do

@@ -162,3 +162,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 ## Failure call trace (#1336)
 
 - [[Eval Env]] — `passing` records a call only when its action aborts; [[Eval Call]] wraps every closure call in it.
+
+## Outside operations (#1464)
+
+- [[Eval Outside]] — notes whether a run learned anything from outside its program.

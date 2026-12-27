@@ -4,6 +4,7 @@ module Pudu.Eval.Effect
   , effectBuiltins
   ) where
 
+import Control.Monad (unless)
 import Data.Foldable (toList)
 import Data.Maybe (fromMaybe)
 import qualified Data.Sequence as Seq
@@ -141,10 +142,12 @@ import Pudu.Eval.Socket
   , unixListenOn
   )
 import Pudu.Eval.Confinement (guardConfined, keptWhenConfined)
+import Pudu.Eval.Outside (noteOutside, repeatable)
 import Pudu.Eval.Io
 import Pudu.Eval.Entropy (secureBytes)
 import Pudu.Eval.Env
-  ( effectsAdmitted
+  ( Eval (..)
+  , effectsAdmitted
   , currentConcurrentStore
   , currentDesktopStore
   , currentAudioStreamStore
@@ -342,6 +345,7 @@ effectBuiltins =
 callEffect :: Span -> Builtin -> [Value] -> Evaluator Value
 callEffect spanValue builtin arguments = do
   guardConfined spanValue (builtinName builtin) (keptWhenConfined builtin)
+  unless (repeatable builtin) (Evaluator (\env -> Done () env <$ noteOutside))
   admitted <- effectsAdmitted
   handles <- currentHandleStore
   sockets <- currentSocketStore

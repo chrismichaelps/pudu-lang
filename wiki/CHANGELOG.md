@@ -16,6 +16,11 @@ tags: [changelog]
 - A `pudu.toml` or `pudu.lock` that is not UTF-8 is refused by name. It stopped the tool. See [[Package Project File]]. refs #1331
 - A native program may open, read and write a named pipe while its other threads run. It waited forever. See [[Native Host Handles]]. refs #1318
 
+## Unreleased — Tests that cannot have changed are not run again (#1464)
+
+- `pudu test` remembers a suite that passed without reading a file, a clock or anything else outside its program, and shows it as `unchanged` until its text, a module it reaches, a manifest, the lock or the compiler changes. Any other suite always runs. `--rerun` runs everything, and naming a file runs that file. See [[Pudu CLI Test Run]] and [[Eval Outside]].
+- The packages of a workspace are tested side by side, each in a process of its own, with its output whole and in order. `--jobs <count>` says how many at once. refs #1464
+
 ## Unreleased — A repository can hold several packages (#1462)
 
 - `[workspace] packages = ["packages/*"]` in the top `pudu.toml` gives the packages of a repository one `pudu.lock` and one `deps/`. A package is named `@owner/repo/package`, and those beside it use it in place through the requirement they would publish. Each may import only what its own dependencies lead to. See [[Package Workspace]] and [[architecture/PACKAGES]].

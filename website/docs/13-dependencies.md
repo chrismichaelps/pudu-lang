@@ -97,7 +97,7 @@ version = "0.3.0"
 
 Inside the workspace that is the package in `packages/money`, used where it is, so a change to it is seen at once. Its version has to satisfy the requirement, and `pudu install` says so when it does not. A package can import only what it lists in its own `pudu.toml`, together with what those packages need, even when another package of the workspace has installed more.
 
-`pudu test` at the top runs the tests of every package. In a large repository, `pudu test --since main` runs only the packages that changed since the branch left `main` and the ones that depend on them.
+`pudu test` at the top runs the tests of every package. In a large repository, `pudu test --since main` runs only the packages that changed since the branch left `main` and the ones that depend on them. Packages are tested several at a time, and `--jobs` says how many.
 
 To use a package from a repository without a release, name its directory with `dir`:
 

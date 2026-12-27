@@ -38,6 +38,7 @@ usageSections =
       , UsageRow ["prepare"] "pudu prepare [<program>...]" "check the library ahead of the programs using it"
       , UsageRow ["test"] "pudu test [path]..." "discover and execute test fixtures"
       , UsageRow ["test"] "pudu test --since <revision>" "test the workspace packages a change reaches"
+      , UsageRow ["test"] "pudu test --rerun [--jobs <count>]" "run suites whose passing result is remembered too"
       , UsageRow ["explain"] "pudu explain <file>" "run a program and report execution cost"
       ])
   , ("Desktop",
