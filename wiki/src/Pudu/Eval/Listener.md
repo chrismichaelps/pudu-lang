@@ -25,6 +25,7 @@ releaseUnclaimed :: Lender -> IO ()
 releaseAll :: Lender -> IO ()
 borrowListener :: FilePath -> Text -> Int -> Int -> Int -> IO (Maybe (Either Text Socket))
 openListener :: Text -> Int -> Int -> IO (Either Text Socket)
+ownSocket :: IO Socket -> IO Socket
 addressFor :: Bool -> String -> Int -> IO (Either Text AddrInfo)
 ```
 
@@ -45,14 +46,22 @@ it, opens its own socket.
 - A socket kept from an earlier start on a non-zero port under another host is closed before a new
   one is opened, since it can stop the new one from binding.
 - The lender counts starts. Each start claims the sockets it asks for. A socket that the current
-  start has not asked for, ten seconds after that start began, is closed by the watcher.
+  start has not asked for in the time it has is closed by the watcher. That time is ten seconds more
+  than twice the longest any start has taken to ask for its first socket, so it grows with the program:
+  a start compiles the program before it listens.
 - When the program stops by itself, every kept socket is closed, so a request sent afterwards is
   refused.
 - The program remembers the sockets it has listened on, by host and port. A second request for a
   non-zero port it is still listening on is not sent to the lender, and it fails as it would without
   a lender.
-- A descriptor passed to the program is set to close on exec, so the processes the program starts do
-  not inherit it.
+- Every socket the evaluator opens goes through `ownSocket`, which marks the descriptor close on exec,
+  so the processes the program starts do not inherit it. This covers listeners, outgoing
+  connections, UDP and Unix sockets, TLS connections, the sockets the watcher keeps, and the socket the
+  program borrows from the watcher.
+- A program that asks after its time is over gets a socket opened anew. It holds no inherited copy of
+  the address, so the watcher's closing of its own copy frees the address for it.
+- An accepted connection is marked by the accept call itself, so serving a request makes no extra
+  system call.
 - Every socket is opened with the reuse-address option before it is bound, so a port that has just
   closed can be bound again.
 
@@ -106,6 +115,18 @@ Dated 2026-12-24.
   is what makes the handover possible. Without it, the watcher cannot give the socket to the program,
   so the program keeps the earlier behaviour: each start listens on its own. Those starts refuse
   requests between them, which is the behaviour before the watch kept sockets.
+
+- **Q:** Why is every socket kept from started processes, and not only the borrowed one? **A:** A
+  started process that inherits any socket holds its address or its connection for as long as it runs,
+  whatever the program closes. A closed listener would then keep its port taken, and a closed connection
+  would stay open for the other side. Marking every socket at creation keeps the rule uniform, so no
+  socket needs a separate case. _Rejected:_ marking only the socket handed to the program.
+- **Q:** Why is the time to ask measured rather than fixed? **A:** The time covers compiling the
+  program, which grows with its size, so any fixed time is too short for some program, and requests
+  sent while that program starts are then refused. The starts before it say how long it takes. Only the
+  first socket of a start is measured, so a program that opens another address much later does not
+  lengthen it. _Rejected:_ keeping every socket until the program listens, which holds an address for
+  a program that no longer uses it.
 
 ## Referenced by
 

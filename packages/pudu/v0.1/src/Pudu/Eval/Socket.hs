@@ -41,7 +41,7 @@ import qualified Data.Text as Text
 import qualified Network.Socket as Net
 import qualified Network.Socket.ByteString as NetBytes
 import Pudu.Eval.Io (IoOutcome (..), trySynchronous)
-import Pudu.Eval.Listener (borrowListener, lenderVariable, openListener)
+import Pudu.Eval.Listener (borrowListener, lenderVariable, openListener, ownSocket)
 import qualified System.Directory as Directory
 import System.Environment (lookupEnv)
 import qualified System.Timeout as Timeout
@@ -117,7 +117,7 @@ connectToWithin store host port millis = do
       Right address ->
         Right
           <$> bracketOnError
-            (Net.openSocket address)
+            (ownSocket (Net.openSocket address))
             Net.close
             ( \socket -> do
                 _ <- trySynchronous (Net.setSocketOption socket Net.NoDelay 1)
@@ -300,7 +300,7 @@ udpBindOn store host port
         Left err -> pure (IoFailed (Text.pack (show err)))
         Right [] -> pure (IoFailed ("no address for " <> host))
         Right (addr : _) -> do
-          attempted <- trySynchronous $ bracketOnError (Net.openSocket addr) Net.close $ \sock -> do
+          attempted <- trySynchronous $ bracketOnError (ownSocket (Net.openSocket addr)) Net.close $ \sock -> do
             Net.setSocketOption sock Net.ReuseAddr 1
             Net.bind sock (Net.addrAddress addr)
             pure sock
@@ -343,7 +343,7 @@ unixListenOn store path backlog
       pure (IoFailed "Unix socket path length invalid")
   | otherwise = do
       let cpath = Text.unpack path
-      attempted <- trySynchronous $ bracketOnError (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \sock -> do
+      attempted <- trySynchronous $ bracketOnError (ownSocket (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol)) Net.close $ \sock -> do
         Net.bind sock (Net.SockAddrUnix cpath)
         Directory.setPermissions cpath (Directory.emptyPermissions {Directory.readable = True, Directory.writable = True})
         Net.listen sock (max 1 backlog)
@@ -358,7 +358,7 @@ unixConnectTo store path
   | Text.null path || Text.length path >= 100 || Text.any (== '\0') path =
       pure (IoFailed "Unix socket path length invalid")
   | otherwise = do
-      attempted <- trySynchronous $ bracketOnError (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \sock -> do
+      attempted <- trySynchronous $ bracketOnError (ownSocket (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol)) Net.close $ \sock -> do
         Net.connect sock (Net.SockAddrUnix (Text.unpack path))
         pure sock
       case attempted of

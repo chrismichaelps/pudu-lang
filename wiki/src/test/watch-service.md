@@ -29,6 +29,9 @@ requests as one line of JSON when every check holds.
 - A source the program does not import is reported as not used, and the service is not started again.
 - Requests sent across a change to the imported source are answered, and none is refused while the
   service starts again. This check applies where the system passes a listening socket between starts.
+- A second service, which takes twelve seconds to listen, runs beside the first. A request sent while it
+  starts again is answered by the new start, and it listens on the same port. The answer is checked
+  where the system passes a listening socket between starts.
 - The port is closed once the watcher stops.
 
 ## Grill Log

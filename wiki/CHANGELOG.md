@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Started programs hold no socket
+
+- A program started by another no longer inherits its sockets. A closed listener's address can be used again at once, a closed connection ends for the other side, and `pudu run --watch` starts a service again that takes more than ten seconds to listen, which answered `AddressInUse`. The time a start has to listen is measured on the starts before it, so requests sent while a large program compiles wait for it. See [[Eval Listener]]. refs #1440
+
 ## Unreleased — Native playground runs are refused when off and bounded when on (#1294)
 
 - A native run is refused when the playground does not offer native runs (`PUDU_PLAYGROUND_NATIVE` off): the service refuses it before the runner, and the runner refuses it again with `Sandbox.NATIVE_OFF_REASON`. See [[website Service Playground]] and [[website Service Playground Sandbox]].

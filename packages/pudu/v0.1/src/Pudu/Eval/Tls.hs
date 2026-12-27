@@ -42,6 +42,7 @@ import qualified Network.Socket as Net
 import qualified Network.TLS as Tls
 import qualified Network.TLS.Extra.Cipher as Cipher
 import Pudu.Eval.Io (IoOutcome (..), trySynchronous)
+import Pudu.Eval.Listener (ownSocket)
 import Pudu.Eval.Socket (SocketStore, takeSocket)
 import qualified System.Timeout as Timeout
 import qualified System.X509 as X509
@@ -107,7 +108,7 @@ secureConnectWithin store host port millis = mask_ $ do
       (IoDone <$> remember store secured) `onException` Net.close (securedSocket secured)
  where
   openSecured address =
-    bracketOnError (Net.openSocket address) Net.close $ \socket -> do
+    bracketOnError (ownSocket (Net.openSocket address)) Net.close $ \socket -> do
       Net.connect socket (Net.addrAddress address)
       trust <- X509.getSystemCertificateStore
       context <- Tls.contextNew socket (parameters trust)

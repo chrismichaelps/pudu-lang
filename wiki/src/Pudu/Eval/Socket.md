@@ -24,27 +24,25 @@ close any socket not yet installed in the store. A negative value retains the un
 used by `Std.Net`'s low-level forms. A timed-out send or receive closes and forgets the endpoint:
 the peer may already have received a prefix, so no later operation can safely resume that stream.
 
-Listening under a watcher. When `PUDU_WATCH_LISTENERS` names a watcher's socket, `listenOn` asks it for
-the listening socket of the host, port and index, and receives a descriptor for it through
-[[Eval Listener]]; the socket stays open between the starts of a watched program. The store records
-each token obtained that way under its host and port. A non-zero port this evaluation is still
-listening on is not asked for again: it is opened directly and refused as it would be without a watcher.
-Port zero is numbered by how many earlier requests this evaluation made for that host, so each request
-is a separate socket. When the variable is unset, or the watcher cannot be reached, the socket is opened
-here as before. A refusal from the watcher is reported as the failure of the listen.
-## Grill Log
-- **Q:** Parse numeric addresses in Pudu? **A:** No. _Rationale:_ host resolution owns names,
-  address families, and machine configuration. _Rejected:_ one-write send; stale token reuse.
-- **Q:** Use one process-global socket table? **A:** No. _Rationale:_ one program ending must not
-  close another program's listener. _Rejected:_ global teardown.
-- **Q:** Set a process-wide or socket-wide timeout? **A:** No. _Rationale:_ one operation's budget
-  must not alter another operation on the same runtime resource. _Rejected:_ ambient timeout state.
-- **Q:** Catch every exception around a socket operation? **A:** No. _Rationale:_ Ctrl-C delivered to
-  a program blocked in accept came back as `Err(Other("user interrupt"))`, and a serving loop would
-  retry it. _Accepted:_ `trySynchronous` from [[Eval Io]] at every resolver, listen, accept, connect,
-  query, and close, so an interrupt stops the program; ten runs interrupted inside accept each exited
-  130 within 80 ms. _Rejected:_ a local exception filter per module.
-## Referenced by
+Listening under a watcher. When `PUDU_WATCH_LISTENERS` names a watcher's socket, `listenOn` asks it for the
+listening socket of the host, port and index, and receives a descriptor for it through [[Eval Listener]];
+the socket stays open between the starts of a watched program. Every socket this module opens is created
+through `ownSocket` of [[Eval Listener]], so a started process holds no connection or address of this
+program. The store records each token obtained that way under its host and port. A non-zero port this
+evaluation is still listening on is not asked for again: it is opened directly and refused as it would be
+without a watcher. Port zero is numbered by how many earlier requests this evaluation made for that host, so
+each request is a separate socket. When the variable is unset, or the watcher cannot be reached, the socket
+is opened here as before. A refusal from the watcher is reported as the failure of the listen. ## Grill Log
+- **Q:** Parse numeric addresses in Pudu? **A:** No. _Rationale:_ host resolution owns names, address
+families, and machine configuration. _Rejected:_ one-write send; stale token reuse. - **Q:** Use one
+process-global socket table? **A:** No. _Rationale:_ one program ending must not close another program's
+listener. _Rejected:_ global teardown. - **Q:** Set a process-wide or socket-wide timeout? **A:** No.
+_Rationale:_ one operation's budget must not alter another operation on the same runtime resource.
+_Rejected:_ ambient timeout state. - **Q:** Catch every exception around a socket operation? **A:** No.
+_Rationale:_ Ctrl-C delivered to a program blocked in accept came back as `Err(Other("user interrupt"))`,
+and a serving loop would retry it. _Accepted:_ `trySynchronous` from [[Eval Io]] at every resolver, listen,
+accept, connect, query, and close, so an interrupt stops the program; ten runs interrupted inside accept
+each exited 130 within 80 ms. _Rejected:_ a local exception filter per module. ## Referenced by
 [[src/Pudu/Eval/_MOC]] · [[Std Net]] · [[Eval Effect]] · [[Eval Listener]]
 
 

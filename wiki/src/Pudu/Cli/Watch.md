@@ -47,7 +47,7 @@ watchProgram :: WatchPlan -> IO ()
 - While the program is running, the names of the changes that did not start it are collected, and the next start is told all of them.
 - A program that has stopped on its own is started again by any change to a watched file once the program compiles, used or not.
 - When the program exits with `watchAgain`, the loop starts it again at once, without a change. The live run uses status 75, the status of a closed screen.
-- Timing is one set in the loop. A look is at least 50 ms after the last, and after a look with no change the next waits twenty times as long as the look took, so looking takes about a twentieth of the time. A change is settled when two looks 25 ms apart agree. A program that has stayed up for ten seconds has its unclaimed listening sockets released.
+- Timing is one set in the loop. A look is at least 50 ms after the last, and after a look with no change the next waits twenty times as long as the look took, so looking takes about a twentieth of the time. A change is settled when two looks 25 ms apart agree. A listening socket the program has not asked for in the time [[Eval Listener]] gives it is released.
 - The loop keeps from a check only its result, the texts' digests and the errors. It collects memory after each check, so the waiting process does not hold the compiled program.
 
 ## Invariants

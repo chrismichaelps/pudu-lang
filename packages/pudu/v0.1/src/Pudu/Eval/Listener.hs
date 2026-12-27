@@ -11,6 +11,7 @@ module Pudu.Eval.Listener
   ( Lender
   , addressFor
   , openListener
+  , ownSocket
   , borrowListener
   , lenderVariable
   , withLender
@@ -34,9 +35,9 @@ import qualified Data.ByteString.Char8 as Char8
 import qualified Data.Map.Strict as Map
 import Data.Map.Strict (Map)
 import qualified Data.Text.Encoding as Encoding
+import Data.Word (Word64)
+import GHC.Clock (getMonotonicTimeNSec)
 import qualified Network.Socket.ByteString as NetBytes
-import System.Posix.IO (FdOption (CloseOnExec), setFdOption)
-import System.Posix.Types (Fd (..))
 import Text.Read (readMaybe)
 #endif
 
@@ -64,6 +65,17 @@ addressFor passive host port = do
     Right [] -> Left (Text.pack ("no address for " <> host <> ":" <> show port))
     Right (address : _) -> Right address
 
+{-| Make a socket that the processes this program starts do not inherit.
+
+    A process that inherits one holds its address, or its connection, for as
+    long as that process runs, whatever this program closes. A connection that
+    was accepted is made so by the accept itself, and needs no second call. -}
+ownSocket :: IO Net.Socket -> IO Net.Socket
+ownSocket make = do
+  socket <- make
+  Net.withFdSocket socket Net.setCloseOnExecIfNeeded
+  pure socket
+
 {-| Open an endpoint that waits for connections.
 
     The address is marked reusable before it is bound. Without that, an
@@ -77,7 +89,7 @@ openListener host port backlog = do
     Left problem -> pure (Left problem)
     Right address -> do
       attempted <- trySynchronous $
-        bracketOnError (Net.openSocket address) Net.close $ \socket -> do
+        bracketOnError (ownSocket (Net.openSocket address)) Net.close $ \socket -> do
           Net.setSocketOption socket Net.ReuseAddr 1
           Net.bind socket (Net.addrAddress address)
           Net.listen socket backlog
@@ -94,6 +106,10 @@ newtype Lender = Lender (MVar Kept)
 
 data Kept = Kept
   { keptStart :: !Int
+  , keptBegan :: !Word64
+  -- ^ When the running start began, in monotonic nanoseconds.
+  , keptSlowest :: !Word64
+  -- ^ The longest any start has taken to ask for its first socket.
   , keptSockets :: !(Map (Text, Int, Int) (Net.Socket, Int))
   }
 
@@ -102,9 +118,9 @@ data Kept = Kept
     that finds no lender opens its own. -}
 withLender :: FilePath -> (Lender -> IO a) -> IO a
 withLender path action = do
-  lender <- Lender <$> newMVar (Kept 0 Map.empty)
+  lender <- Lender <$> newMVar (Kept 0 0 0 Map.empty)
   opened <- trySynchronous $
-    bracketOnError (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \socket -> do
+    bracketOnError (ownSocket (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol)) Net.close $ \socket -> do
       Net.bind socket (Net.SockAddrUnix path)
       Net.listen socket requestBacklog
       pure socket
@@ -137,9 +153,12 @@ answer lender connection = do
     from an earlier start on the same port under another host is closed first,
     since it can stop this one from opening. -}
 keep :: Lender -> Text -> Int -> Int -> Int -> IO (Either Text Net.Socket)
-keep (Lender held) host port backlog nth = modifyMVar held $ \kept -> do
+keep (Lender held) host port backlog nth = modifyMVar held $ \found -> do
+  asked <- getMonotonicTimeNSec
   let key = (host, port, nth)
-      start = keptStart kept
+      start = keptStart found
+      first = all ((< start) . snd) (keptSockets found)
+      kept = if first then found {keptSlowest = max (keptSlowest found) (asked - keptBegan found)} else found
       stale (_, other, _) (_, claimed) = port /= 0 && other == port && claimed < start
   case Map.lookup key (keptSockets kept) of
     Just (socket, _) -> do
@@ -155,15 +174,30 @@ keep (Lender held) host port backlog nth = modifyMVar held $ \kept -> do
 
 {-| The next program is starting; what it asks for is claimed anew. -}
 nextBorrower :: Lender -> IO ()
-nextBorrower (Lender held) = modifyMVar_ held (\kept -> pure kept {keptStart = keptStart kept + 1})
+nextBorrower (Lender held) = modifyMVar_ held $ \kept -> do
+  now <- getMonotonicTimeNSec
+  pure kept {keptStart = keptStart kept + 1, keptBegan = now}
 
-{-| Close what the running program has not asked for: an address an earlier
-    start listened on and this one does not. -}
+{-| Close what the running program has not asked for in the time it has: an
+    address an earlier start listened on and this one does not.
+
+    A start compiles the program before it listens, so the time it has grows
+    with the program: it is measured on the starts before it. -}
 releaseUnclaimed :: Lender -> IO ()
 releaseUnclaimed (Lender held) = modifyMVar_ held $ \kept -> do
+  now <- getMonotonicTimeNSec
   let (staying, closing) = Map.partition ((== keptStart kept) . snd) (keptSockets kept)
-  mapM_ (Net.close . fst) closing
-  pure kept {keptSockets = staying}
+  if now - keptBegan kept <= claimAllowance (keptSlowest kept) then pure kept else do
+    mapM_ (Net.close . fst) closing
+    pure kept {keptSockets = staying}
+
+{-| How long a start has to ask for the sockets kept for it, in nanoseconds,
+    where the slowest one so far took the time given. -}
+claimAllowance :: Word64 -> Word64
+claimAllowance slowest = shortestClaim + 2 * slowest
+
+shortestClaim :: Word64
+shortestClaim = 10000000000
 
 {-| Close every socket, so a request is refused instead of waiting for a
     program that is not coming back by itself. -}
@@ -177,7 +211,7 @@ releaseAll (Lender held) = modifyMVar_ held $ \kept -> do
 borrowListener :: FilePath -> Text -> Int -> Int -> Int -> IO (Maybe (Either Text Net.Socket))
 borrowListener path host port backlog nth = do
   asked <- trySynchronous $
-    bracket (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \socket -> do
+    bracket (ownSocket (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol)) Net.close $ \socket -> do
       Net.connect socket (Net.SockAddrUnix path)
       NetBytes.sendAll socket (Char8.unlines [Encoding.encodeUtf8 host, shown port, shown backlog, shown nth])
       mark <- NetBytes.recv socket 1
@@ -189,12 +223,9 @@ borrowListener path host port backlog nth = do
   pure (either (const Nothing) id asked)
  where
   shown = Char8.pack . show
-  {-| Not passed on to the processes this program starts, as with a socket it
-      opened itself. -}
   adopted descriptor = do
-    setFdOption (Fd descriptor) CloseOnExec True
     Net.setNonBlockIfNeeded descriptor
-    Net.mkSocket descriptor
+    ownSocket (Net.mkSocket descriptor)
 
 readRequest :: Net.Socket -> ByteString.ByteString -> IO (Maybe (Text, Int, Int, Int))
 readRequest socket held
