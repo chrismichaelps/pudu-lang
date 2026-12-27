@@ -173,7 +173,7 @@
   min-width: 80px;
   height: 44px;
 }
-.player-timeline input {
+.player input[type="range"] {
   --played: 0%;
   width: 100%;
   height: 100%;
@@ -182,19 +182,27 @@
   background: linear-gradient(90deg, #fff var(--played), var(--line-strong) var(--played)) no-repeat center / 100% 4px;
   cursor: pointer;
 }
-.player-timeline input::-webkit-slider-thumb {
+.player input[type="range"]::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   appearance: none;
   border-radius: 50%;
   background: #fff;
 }
-.player-timeline input::-moz-range-thumb {
+.player input[type="range"]::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border: 0;
   border-radius: 50%;
   background: #fff;
+}
+.player-volume {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  width: 72px;
+  height: 44px;
+  margin-right: 8px;
 }
 .player-tick {
   position: absolute;
@@ -250,6 +258,12 @@
   min-height: 0;
   aspect-ratio: auto;
 }
+/* A phone or tablet sets the volume with its own buttons only. */
+@media (hover: none) {
+  .player-volume {
+    display: none;
+  }
+}
 @media (max-width: 860px) {
   .player-controls {
     flex-wrap: wrap;
@@ -273,7 +287,8 @@
   /* A phone has its own volume buttons. */
   .player-run,
   .player-length,
-  .player-tool[data-player="mute"] {
+  .player-tool[data-player="mute"],
+  .player-volume {
     display: none;
   }
   .player-choice {

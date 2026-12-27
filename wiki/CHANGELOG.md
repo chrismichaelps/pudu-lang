@@ -9,7 +9,7 @@ tags: [changelog]
 
 - The website has a course of eight video lessons at `/lessons`, each with its own page, transcript and chapters. The pages are rendered on the server, and the text of each lesson is in the first response. See [[website View Lessons]] and [[website Service Lessons]].
 - The recordings are prepared by [[website LessonPrepare]] into two whole MP4 files, `video-av1.mp4` at the recorded 1440 lines where a browser can decode it and `video.mp4` (H.264) at 1080 for every device, each with one mono sound track at 56k and a key frame every 8 seconds, and stored by [[website LessonUpload]]. Nothing of a recording is fetched before play, and each address holds a version so its files are kept a year. See [[website Service Lessons Preparing]] and [[website Service Lessons Storing]].
-- The lesson player is a script written in Pudu through `Std.Web.Script`, with keys for play, mute, captions, full screen and seeking, and `#t=` addresses that open a moment. See [[website Script Player]].
+- The lesson player is a script written in Pudu through `Std.Web.Script`, with a volume range beside the mute button, keys for play, mute, captions, full screen and seeking, and `#t=` addresses that open a moment. See [[website Script Player]].
 - The storage key is read only by [[website LessonUpload]], from the environment or the git-ignored `website/.env`. Without `PUDU_MEDIA_URL` the lesson pages show the text without a video. [[website LessonServe]] serves the prepared files on a developer's machine.
 - The regression suite and the documentation checks cover the lessons. See [[website lessons suite]].
 

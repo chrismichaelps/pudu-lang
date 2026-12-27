@@ -14,7 +14,9 @@ const PAUSED: Str = "paused"
 const FAILED: Str = "failed"
 
 const SEEK_SECONDS: Int = 5
-const VOLUME_STEP: Float64 = 0.1
+/// Loudness is a percentage, as the volume control counts it.
+const FULL_VOLUME: Int = 100
+const VOLUME_STEP: Int = 10
 
 const LOADING_WORDS: Str = "Loading…"
 const FAILED_WORDS: Str = "The video could not be loaded. Check your connection and press Play again."
@@ -31,7 +33,7 @@ const NOTHING: S.Expr = S.nullExpr()
 /// It draws the site's controls over the browser's own player. The browser
 /// chooses what to fetch and when, and fetches nothing of a recording before
 /// it is played. Without the script its own controls stay in place.
-export const SOURCE: Str = S.render(&S.wire(PLAYER_SELECTOR, held().concat(playback()).concat(timeline()).concat(captions()).concat(chapters()).concat(buttons()).concat(keys()).concat(opened())))
+export const SOURCE: Str = S.render(&S.wire(PLAYER_SELECTOR, held().concat(playback()).concat(timeline()).concat(captions()).concat(chapters()).concat(loudness()).concat(buttons()).concat(keys()).concat(opened())))
 
 /// The parts of the player, found once.
 fn held() -> Array[S.Stmt] {
@@ -173,21 +175,45 @@ fn chapters() -> Array[S.Stmt] {
   ]
 }
 
+/// The volume. Its lowest point mutes and leaves the volume as it was, so
+/// the mute button brings back the loudness that was last heard.
+fn loudness() -> Array[S.Stmt] {
+  let volume = S.ident("volume")
+  let muted = S.prop(VIDEO, "muted")
+  let level = S.ident("level")
+  let percent = S.template(["", "%"], [level])
+  [
+    S.constDecl("volume", part("volume")),
+    S.fnDecl("hush", [], [S.assign(muted, S.notExpr(muted))]),
+    S.fnDecl("heard", [], [S.returnStmt(Some(S.ternary(muted, S.litInt(0), math("round", [S.binOp("*", S.prop(VIDEO, "volume"), S.litInt(FULL_VOLUME))]))))]),
+    S.fnDecl("sound", ["level"], [
+        S.assign(muted, S.binOp("<=", level, S.litInt(0))),
+        S.ifStmt(S.notExpr(muted), [S.assign(S.prop(VIDEO, "volume"), S.binOp("/", math("min", [S.litInt(FULL_VOLUME), level]), S.litInt(FULL_VOLUME)))])
+      ]),
+    S.fnDecl("listen", [], [
+        S.constDecl("level", run("heard", [])),
+        S.setValue(volume, level),
+        S.setAttr(volume, "aria-valuetext", percent),
+        act(S.prop(volume, "style"), "setProperty", [S.litStr("--played"), percent]),
+        S.setAttr(part("mute"), "aria-pressed", text(muted))
+      ]),
+    S.on(volume, "input", "event", [S.exprStmt(run("sound", [number(S.getValue(volume))]))]),
+    S.on(part("mute"), "click", "event", [S.exprStmt(run("hush", []))]),
+    S.on(VIDEO, "volumechange", "event", [S.exprStmt(run("listen", []))])
+  ]
+}
+
 /// The rest of the row of controls.
 fn buttons() -> Array[S.Stmt] {
   let page = S.ident("document")
-  let muted = S.prop(VIDEO, "muted")
   let filling = S.prop(page, "fullscreenElement")
   [
-    S.fnDecl("hush", [], [S.assign(muted, S.notExpr(muted))]),
     S.fnDecl("fill", [], [
         S.ifElse(filling, [act(page, "exitFullscreen", [])], [
             S.ifElse(S.prop(ROOT, "requestFullscreen"), [act(ROOT, "requestFullscreen", [])], [S.exprStmt(S.optCall(S.optProp(VIDEO, "webkitEnterFullscreen"), []))])
           ])
       ]),
     S.forOfLoop("button", S.method(S.ident("toggles"), "concat", [part("cover")]), [S.on(S.ident("button"), "click", "event", [S.exprStmt(run("toggle", []))])]),
-    S.on(part("mute"), "click", "event", [S.exprStmt(run("hush", []))]),
-    S.on(VIDEO, "volumechange", "event", [S.setAttr(part("mute"), "aria-pressed", text(muted))]),
     S.on(part("speed"), "change", "event", [S.assign(S.prop(VIDEO, "playbackRate"), number(S.getValue(S.prop(EVENT, "target"))))]),
     S.on(part("fullscreen"), "click", "event", [S.exprStmt(run("fill", []))]),
     S.on(page, "fullscreenchange", "event", [S.setAttr(part("fullscreen"), "aria-pressed", text(is_(filling, ROOT)))])
@@ -199,7 +225,6 @@ fn buttons() -> Array[S.Stmt] {
 fn keys() -> Array[S.Stmt] {
   let key = S.ident("key")
   let target = S.prop(EVENT, "target")
-  let volume = S.prop(VIDEO, "volume")
   let language = S.ident("language")
   let actions = S.objLit([
       (" ", S.ident("toggle")),
@@ -212,8 +237,8 @@ fn keys() -> Array[S.Stmt] {
           ])),
       ("arrowleft", S.arrow([], [S.exprStmt(run("go", [S.binOp("-", TIME, S.litInt(SEEK_SECONDS))]))])),
       ("arrowright", S.arrow([], [S.exprStmt(run("go", [S.binOp("+", TIME, S.litInt(SEEK_SECONDS))]))])),
-      ("arrowup", S.arrow([], [S.assign(volume, math("min", [S.litInt(1), S.binOp("+", volume, S.litFloat(VOLUME_STEP))]))])),
-      ("arrowdown", S.arrow([], [S.assign(volume, math("max", [S.litInt(0), S.binOp("-", volume, S.litFloat(VOLUME_STEP))]))]))
+      ("arrowup", S.arrow([], [S.exprStmt(run("sound", [S.binOp("+", run("heard", []), S.litInt(VOLUME_STEP))]))])),
+      ("arrowdown", S.arrow([], [S.exprStmt(run("sound", [S.binOp("-", run("heard", []), S.litInt(VOLUME_STEP))]))]))
     ])
   [
     S.constDecl("actions", actions),
@@ -239,6 +264,7 @@ fn opened() -> Array[S.Stmt] {
     S.exprStmt(run("arrive", [])),
     S.exprStmt(run("mark", [])),
     S.exprStmt(run("speak", [])),
+    S.exprStmt(run("listen", [])),
     S.assign(S.prop(S.prop(ROOT, "dataset"), "state"), S.litStr(IDLE)),
     act(S.prop(ROOT, "classList"), "add", [S.litStr(READY_CLASS)])
   ]

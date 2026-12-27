@@ -14,7 +14,7 @@ The section has four parts. The bar holds the chapter tabs, each a link with its
 holds the video element, a cover button that starts playback, a caption line and a status line. The video element lists one
 source for each encoding in `Constants.Media`, in that order, each with the media type that names its codecs. It lists one caption track for each language of the
 recording, with its name. The element has no autoplay and no poster, and its preload is `none`. The controls row holds play,
-the seek range with a tick at each chapter, the clock, mute, the captions choice, the speed choice, and full screen.
+the seek range with a tick at each chapter, the clock, mute, the volume range, the captions choice, the speed choice, and full screen.
 
 The speeds are 0.75, 1, 1.25, 1.5 and 2 times, and 1 is chosen. The captions choice starts at off. Each chapter that starts after
 the beginning has a tick on the seek range at its place along the length.

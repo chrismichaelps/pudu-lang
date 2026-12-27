@@ -60,6 +60,7 @@ fn controls(lesson: &Lesson.Lesson) -> H.Node {
       H.div().class("player-timeline").holding(ticks(lesson).push(H.input().kind("range").at("data-player", "seek").at("min", "0").at("max", show(seconds)).at("step", "1").value("0").label("Position"))),
       H.span().class("player-clock").holding([H.span().at("data-player", "clock").says(Lesson.clock(0)), H.span().class("player-length").says(" / " + Lesson.clock(seconds))]),
       tool("mute", "Mute", Icon.Sound, Icon.Muted),
+      H.div().class("player-volume").holding([H.input().kind("range").at("data-player", "volume").at("min", "0").at("max", "100").at("step", "5").value("100").label("Volume")]),
       choice("captions", "Captions", &captions, ""),
       choice("speed", "Speed", &SPEEDS, NORMAL_SPEED),
       tool("fullscreen", "Full screen", Icon.Enlarge, Icon.Shrink)

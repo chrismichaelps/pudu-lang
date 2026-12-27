@@ -165,7 +165,7 @@ fn main() -> Int {
       Test.that("a lesson is described to search engines", page.contains("VideoObject") && page.contains("PT2M5S") && page.contains("first/abc/poster.jpg")),
       Test.that("a site without recordings still shows the lesson", bare.contains("no recordings") && bare.contains("<p>Words.</p>") && !bare.contains("<video")),
       Test.that("an address with no lesson has no page", opened(&held, "none").isEmpty()),
-      Test.that("the player's script wires every control on the page", List.all(&["play", "toggle", "seek", "clock", "captions", "mute", "speed", "fullscreen", "cover"], |name: Str| Script.SOURCE.contains("[data-player=" + name + "]") && page.contains("data-player=\"" + name + "\""))),
+      Test.that("the player's script wires every control on the page", List.all(&["play", "toggle", "seek", "clock", "captions", "mute", "volume", "speed", "fullscreen", "cover"], |name: Str| Script.SOURCE.contains("[data-player=" + name + "]") && page.contains("data-player=\"" + name + "\""))),
       Test.that("one run makes every encoding, each with the sound", List.all(&Media.ENCODINGS, |made: Media.Encoding| encoding.contains(made.video.join(" ")) && encoding.contains("scale=-2:" + show(made.height)) && encoding.contains("out/" + made.file)) && encoding.split("-map 0:a:0").length() == Media.ENCODINGS.length() + 1 && encoding.contains("split=2[s0][s1];[s0]scale=-2:1440")),
       Test.that("every file is stored, the one every browser plays last", sent == Ok(3) && match List.findIndex(&listed(&empty.calls), |path: Str| path.endsWith("object/lessons/first/abc/video.mp4")) {
           case Some(at) => at == 3
