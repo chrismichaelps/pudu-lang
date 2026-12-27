@@ -1260,6 +1260,159 @@
           "text": "Then tell me your dish in the comments. But not the secret! See you next time!"
         }
       ]
+    },
+    {
+      "slug": "tests",
+      "version": "3c6c30b93f89",
+      "seconds": 397,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 12,
+          "text": "Checking by hand"
+        },
+        {
+          "start": 64,
+          "text": "Your first test"
+        },
+        {
+          "start": 120,
+          "text": "Make it fail on purpose"
+        },
+        {
+          "start": 154,
+          "text": "The missing cent"
+        },
+        {
+          "start": 230,
+          "text": "Fix it, and stay safe"
+        },
+        {
+          "start": 286,
+          "text": "Try the strange cases"
+        },
+        {
+          "start": 322,
+          "text": "Many tests in one line"
+        },
+        {
+          "start": 357,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "Three friends eat pizza, and they split the bill. Everybody pays. And one cent is missing. Nobody saw it leave. Today we catch it, and we make sure it never happens again."
+        },
+        {
+          "start": 12,
+          "text": "Here's the program. One little function, called share. You give it the bill, and how many friends are at the table. It divides, and that's what each one pays. And in main I try it. The bill is ten dollars. I write it in cents, so, one thousand. We learned that in lesson two, money is safer in cents."
+        },
+        {
+          "start": 30,
+          "text": "And there are four friends. Two hundred and fifty cents. Two fifty each. I check it in my head... yes. That's right. But look at what I just did. The computer gave me a number, and I was the one who checked it. Tomorrow I change something, and I have to check again."
+        },
+        {
+          "start": 46,
+          "text": "And next week, again. I'm going to get tired, and one day I'm going to stop looking. So let's give that job to the computer. That's all a test is. It's a question, together with the answer you already know. The computer asks the question, compares the two answers, and only bothers"
+        },
+        {
+          "start": 62,
+          "text": "you when they're different."
+        },
+        {
+          "start": 64,
+          "text": "Let's write one. At the top, I import Std, dot, Test. It comes with Pudu, there's nothing to install. The function doesn't change at all. But main is new, so let's read it slowly."
+        },
+        {
+          "start": 77,
+          "text": "This is the test, right here. Test, dot, equals. It says, these two things must be equal. And it takes three pieces. First, a name, in plain English. Four friends. Second, the question. What does share give me for a thousand and four? And third, the answer I expect."
+        },
+        {
+          "start": 93,
+          "text": "Two hundred and fifty. And those little and signs? You've met them before. They mean, take a look at this, and don't take it away. The test only wants to compare. Around it, there's a suite. A suite is just a list of tests with a name. Then Test, dot, run, asks all the questions."
+        },
+        {
+          "start": 110,
+          "text": "And the last two lines print the report, and tell the computer if everything went well. Run it. One passed! And that's it. No news is good news."
+        },
+        {
+          "start": 120,
+          "text": "Now I'm going to do something strange. I'm going to break it, on purpose. I'll say that I expect three hundred. Why? Because I want to know that my alarm really rings. What do you think we'll see? There it is. Fail. And read the rest, because it's so helpful. It tells you which test."
+        },
+        {
+          "start": 138,
+          "text": "Four friends. It tells you what you expected, three hundred. And what it really found, two fifty. In this case, the function is fine, and the test is wrong. That happens too! When a test fails, don't panic. Just ask, who's right? The code, or the test?"
+        },
+        {
+          "start": 154,
+          "text": "I put two fifty back. And now, the three friends. A thousand, divided by three, is three hundred thirty three. So that's my second test. Two passed. Everything's good. Right? Well... let's do the math together. Three thirty three, plus three thirty three, plus three thirty three."
+        },
+        {
+          "start": 171,
+          "text": "That's nine hundred ninety nine. But the bill was a thousand! There's our missing cent. And both of my tests passed, because I asked the wrong question. A test is only as good as its question. The pizza place doesn't care how much one friend pays. It cares about this."
+        },
+        {
+          "start": 188,
+          "text": "When everybody has paid, is the bill covered? So let's ask that. So the function changes a little. Now it's called split, and it gives me a list, with what every friend pays. One number for each friend. And below it, total adds up a list. If the list is empty, the answer is zero."
+        },
+        {
+          "start": 207,
+          "text": "And here's the better question. Split a thousand between three, and add it up. That's what they pay together. Three pay it all, so I expect one thousand. Ready? Caught it! Expected one thousand, found nine hundred ninety nine. That's our thief. And I love this moment."
+        },
+        {
+          "start": 224,
+          "text": "We didn't fix anything yet, but now we can see the problem, every single time we press run."
+        },
+        {
+          "start": 230,
+          "text": "So how do we fix it? When you divide a thousand by three, one cent is left over. The percent sign gives you exactly that, what's left. So the first friend pays one more cent. If two cents are left, the first two friends do. In code, it's almost the same sentence."
+        },
+        {
+          "start": 246,
+          "text": "Left, is what's left over. And if the friend's number is up to left, they pay their share, plus one. Everybody else pays the normal share. Run it again... Two passed! The cent is back. And notice, four friends still works too. I fixed one thing, and I know I didn't break the other."
+        },
+        {
+          "start": 264,
+          "text": "And this is where tests really pay you back. Imagine it's six months later. You're cleaning up the code, it's late, and you delete one tiny character. This equals sign. Everything still looks fine. Would you notice? I wouldn't. But the test did. The same thief, and it got caught in one second."
+        },
+        {
+          "start": 282,
+          "text": "You wrote that test once, and it's going to guard this function forever."
+        },
+        {
+          "start": 286,
+          "text": "I put the equals sign back. Now, good testers love strange questions. What if there's nobody at the table? Zero friends. I think the answer should be an empty list, because nobody pays. So I write that down. Oh! Division by zero. The program stopped completely."
+        },
+        {
+          "start": 303,
+          "text": "And I'm so happy it happened here, with me, and not on a Friday night, with a restaurant full of people. One line fixes it. If friends is less than one, return an empty list, before we ever divide. And run. Three passed. We asked a strange question, and our function got stronger."
+        },
+        {
+          "start": 322,
+          "text": "One last trick. I want to try a lot of tables. One friend, two, three, seven, twelve. I don't want to write five tests by hand. So I put the sizes in a list, and Test, dot, each, makes one test for every size."
+        },
+        {
+          "start": 337,
+          "text": "It needs two little functions. The first one gives each test its name. Table of three, table of seven. And the second one, covered, is the question. Do the shares add up to a thousand? Yes, or no? Five passed! Five tables, and not a single cent missing. If you want fifty tables, you just make the list longer."
+        },
+        {
+          "start": 357,
+          "text": "Let's go over it. A test is a question, and the answer you expect. Make it fail once, so you know the alarm works. Ask about what really matters, like the whole bill, and not just one share. And always try the strange cases, like zero. Your turn! Write a function that calculates the tip."
+        },
+        {
+          "start": 374,
+          "text": "You give it the bill, and the percent. But write the tests first. Three of them, and make one of them strange. Then make them pass. Everything today works in the playground, the link is below. Tell me your strangest test in the comments. See you next time!"
+        }
+      ]
     }
   ]
 }

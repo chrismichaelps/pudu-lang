@@ -31,7 +31,7 @@ PLAYGROUND = ROOT / "website" / "playground" / "examples"
 BLOCK = re.compile(r"^```pudu\n(.*?)^```\n(?:[ \t]*\n)*(?:^```output\n(.*?)^```)?", re.S | re.M)
 MODULE = re.compile(r"^module\s+([A-Za-z_][A-Za-z0-9_.]*)", re.M)
 MAIN = re.compile(r"^(?:async\s+)?fn\s+main\b", re.M)
-TEST_IMPORT = re.compile(r"^import\s+Std\.Test\b", re.M)
+RUNNER_REPORT = re.compile(r"\bTest\.report\(")
 
 
 def examples():
@@ -99,12 +99,13 @@ def verify(pudu, chapter, index, module, source, expected, run, chaptermates):
     # A playground example runs exactly as the playground runs it: confined,
     # with its exit status shown to the reader, so one that reaches for a file
     # or the network fails here rather than in front of a reader. A suite in
-    # the documentation reports through Std.Test and answers the runner, not a
-    # reader, so it is driven by the command that reads that report.
+    # the documentation that ends in Test.report answers the runner, not a
+    # reader, so it is driven by the command that reads that report. One that
+    # prints its report and ends in Test.status is an ordinary program.
     if chapter.startswith("playground/"):
       command, flags = "run", ["--confined"]
     else:
-      command, flags = ("test" if TEST_IMPORT.search(source) else "run"), []
+      command, flags = ("test" if RUNNER_REPORT.search(source) else "run"), []
     try:
       ran = subprocess.run(
         [pudu, command, *flags, str(program)],
