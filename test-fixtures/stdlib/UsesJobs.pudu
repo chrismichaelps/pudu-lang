@@ -1,0 +1,331 @@
+module UsesJobs
+
+import Std.App.Database as Database
+import Std.App.Jobs.Crew as Crew
+import Std.App.Jobs as Jobs
+import Std.App.Jobs.Table as Table
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Retry as Retry
+import Std.Db.Driver as Driver
+import Std.Env as Env
+import Std.Json as Json
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+type Letter = { to: Str, copies: Int } derives Json.Encode, Json.Decode
+
+/// The test runs in memory unless the environment names another database.
+const DATABASE: Str = "sqlite::memory:"
+
+const LEASE: Int = 600
+
+/// The longest the test waits for something a crew does.
+const PATIENCE: Int = 15000
+
+fn count(facts: &Array[Bool], group: Str) -> Int {
+  var held = 0
+  var index = 0
+  for fact in *facts {
+    index = index + 1
+    if fact { held = held + 1 } else { print(group + " fact " + show(index) + " does not hold") }
+  }
+  held
+}
+
+/// What the jobs of a test did, in the order they did it.
+type Log = { gate: Sync.Mutex, lines: Sync.Cell[Array[Str]] }
+
+fn log() -> Log { Log{gate: Sync.mutex(), lines: Sync.cell([])} }
+
+fn note(held: &Log, line: Str) -> () {
+  let lines = held.lines
+  let _kept = Sync.withLock(&held.gate, fn() -> () {
+      if let Ok(before) = Sync.get(&lines) { let _set = Sync.set(&lines, before.push(line)) }
+    })
+}
+
+fn linesOf(held: &Log) -> Array[Str] { Result.unwrapOr(Sync.get(&held.lines), []) }
+
+fn times(held: &Log, line: Str) -> Int { linesOf(held).filter(fn(one: Str) -> Bool { one == line }).length() }
+
+/// Whether something became true before the test lost its patience.
+fn eventually(holds: fn() -> Bool) -> Bool {
+  let until = clock() + PATIENCE
+  while !holds() {
+    if clock() > until { return false }
+    let _rested = Concurrent.sleep(5)
+  }
+  true
+}
+
+fn quick() -> Retry.Policy { Retry.Policy{attempts: 3, initialMillis: 20, maxMillis: 40, multiplier: 2, jitter: Retry.NoJitter} }
+
+fn settings(told: &Log) -> Crew.Settings {
+  let heard = *told
+  Crew.Settings {
+    ..Crew.standard(),
+    poll: 40,
+    lease: LEASE,
+    grace: 300,
+    told: fn(event: Crew.Event) -> () { note(&heard, show(event.what) + " " + event.kind + " " + show(event.attempt) + " " + event.reason) }
+  }
+}
+
+fn loadOf(queue: &Jobs.Queue) -> Jobs.Load {
+  Result.unwrapOr(queue.load(), Jobs.Load{waiting: -1, running: -1, failed: -1, overdue: -1})
+}
+
+fn empty(queue: &Jobs.Queue) -> Bool {
+  let held = loadOf(queue)
+  held.waiting == 0 && held.running == 0
+}
+
+fn letters(seen: &Log) -> Jobs.Kind[Letter] {
+  let kept = *seen
+  Jobs.kind("letter", fn(letter: Letter, _turn: Jobs.Turn) -> Result[(), Jobs.Fault] {
+      note(&kept, letter.to + " " + show(letter.copies))
+      Ok(())
+    })
+}
+
+/// What a queue answers with no crew working on it.
+fn queueFacts(queue: &Jobs.Queue) -> Int {
+  let kind = letters(&log())
+  let first = queue.send(&kind, Letter{to: "Ñandú \"x\"", copies: 1})
+  let second = queue.send(&kind, Letter{to: "b", copies: 2})
+  let keyed = queue.sendOn(&kind, Letter{to: "c", copies: 3}, Jobs.once(Jobs.later(60000), "c"))
+  let again = queue.sendOn(&kind, Letter{to: "c", copies: 4}, Jobs.once(Jobs.soon(), "c"))
+  let sent = loadOf(queue)
+  let other = (queue.claiming)("one", ["other"], LEASE, 10)
+  let taken = Result.unwrapOr((queue.claiming)("one", ["other", "letter"], LEASE, 1), [])
+  let rest = Result.unwrapOr((queue.claiming)("two", ["letter"], 40, 10), [])
+  let none = (queue.claiming)("three", ["letter"], LEASE, 10)
+  let renewed = (queue.renewing)("one", taken.concat(rest).map(fn(job: Jobs.Claimed) -> Str { job.id }), LEASE)
+  let _lapsed = Concurrent.sleep(80)
+  let picked = Result.unwrapOr((queue.claiming)("three", ["letter"], LEASE, 10), [])
+  if taken.length() != 1 || rest.length() != 1 || picked.length() != 1 { return count(&[false], "claiming") }
+  let late = (queue.ending)("two", rest[0], Jobs.Finished)
+  let postponed = (queue.ending)("three", picked[0], Jobs.Postponed(0, 2, "later"))
+  let third = Result.unwrapOr((queue.claiming)("three", ["letter"], LEASE, 10), [])
+  if third.length() != 1 { return count(&[false], "postponing") }
+  let buried = (queue.ending)("three", third[0], Jobs.Buried("no good"))
+  let finished = (queue.ending)("one", taken[0], Jobs.Finished)
+  let twice = (queue.ending)("one", taken[0], Jobs.Finished)
+  let failed = Result.unwrapOr(queue.failed(10), [])
+  let after = loadOf(queue)
+  let revived = queue.revive(third[0].id)
+  let waiting = loadOf(queue)
+  let more = Result.unwrapOr((queue.claiming)("four", ["letter"], LEASE, 10), [])
+  if more.length() != 1 || failed.length() != 1 { return count(&[false], "reviving") }
+  let _again = (queue.ending)("four", more[0], Jobs.Buried("still no good"))
+  let discarded = queue.discard(more[0].id)
+  let gone = queue.discard(more[0].id)
+  count(&[
+      Result.isOk(&first) && first != second && Result.unwrapOr(first, "~").slice(0, 12) <= Result.unwrapOr(second, "").slice(0, 12),
+      Option.isSome(&Result.unwrapOr(keyed, None)),
+      again == Ok(None),
+      sent.waiting == 3 && sent.running == 0 && sent.failed == 0,
+      other == Ok([]),
+      taken[0].payload == "\{\"to\":\"Ñandú \\\"x\\\"\",\"copies\":1\}",
+      taken[0].attempt == 1 && taken[0].kind == "letter",
+      none == Ok([]),
+      renewed == Ok([(taken[0].id, 1)]),
+      picked[0].id == rest[0].id && picked[0].attempt == 2,
+      late == Ok(false),
+      postponed == Ok(true),
+      third[0].attempt == 3,
+      buried == Ok(true) && finished == Ok(true) && twice == Ok(false),
+      failed[0].reason == "no good" && failed[0].attempts == 3 && failed[0].kind == "letter",
+      after.waiting == 1 && after.running == 0 && after.failed == 1,
+      revived == Ok(true) && waiting.waiting == 2 && waiting.failed == 0,
+      more[0].attempt == 1,
+      discarded == Ok(true) && gone == Ok(false),
+      queue.sendOn(&kind, Letter{to: "x", copies: 0}, Jobs.later(-1)) == Err(Jobs.Refused("a job waits from 0 to 315360000000 milliseconds")),
+      queue.sendOn(&kind, Letter{to: "x", copies: 0}, Jobs.once(Jobs.soon(), "")) == Err(Jobs.Refused("a key has from 1 to 200 characters"))
+    ], "queue")
+}
+
+/// A job is kept with what was written beside it, or not at all.
+fn transactionFacts(database: &Database.Database, queue: &Jobs.Queue) -> Int {
+  let base = *database
+  let kind = letters(&log())
+  let sending = fn(tx: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
+    let sent = Table.inside(&base, &tx).sendOn(&kind, Letter{to: "tx", copies: 1}, Jobs.later(60000))
+    if let Err(problem) = sent { return Err(Driver.error("test", "queue", Jobs.explain(&problem))) }
+    Driver.run(&tx, "select 1")
+  }
+  let before = loadOf(queue).waiting
+  let undone = Database.transaction(database, fn(tx: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
+      sending(tx)?
+      Err(Driver.error("test", "changed", "no"))
+    })
+  let without = loadOf(queue).waiting
+  let done = Database.transaction(database, sending)
+  let withIt = loadOf(queue).waiting
+  count(&[Result.isErr(&undone) && without == before, Result.isOk(&done) && withIt == before + 1], "transaction")
+}
+
+/// Jobs that finish, are tried again, fail, crash and do not read.
+fn crewFacts(queue: &Jobs.Queue) -> Int {
+  let seen = log()
+  let told = log()
+  let mail = letters(&seen)
+  let fragile = Jobs.kind("fragile", fn(wanted: Int, turn: Jobs.Turn) -> Result[(), Jobs.Fault] {
+      note(&seen, "fragile " + show(turn.attempt) + " " + show(turn.last))
+      if turn.attempt < wanted { Err(Jobs.Again("not yet")) } else { Ok(()) }
+    }).retried(quick())
+  let hopeless = Jobs.kind("hopeless", fn(_none: Int, _turn: Jobs.Turn) -> Result[(), Jobs.Fault] { Err(Jobs.Never("no such order")) })
+  let crashing = Jobs.kind("crashing", fn(index: Int, _turn: Jobs.Turn) -> Result[(), Jobs.Fault] {
+      let nothing: Array[Int] = []
+      if nothing[index] == 1 { Ok(()) } else { Err(Jobs.Again("?")) }
+    }).retried(quick())
+  let slow = Jobs.kind("slow", fn(_none: Int, turn: Jobs.Turn) -> Result[(), Jobs.Fault] {
+      match Cancel.pause(&turn.stop, 60000) {
+        case Ok(_) => Ok(())
+        case Err(why) => Err(Jobs.Never(Cancel.explain(&why)))
+      }
+    }).within(50)
+  let misread = Jobs.kind("letter", fn(_text: Str, _turn: Jobs.Turn) -> Result[(), Jobs.Fault] { Ok(()) })
+  let stage = Crew.stage(queue, &[Jobs.handler(&mail), Jobs.handler(&fragile), Jobs.handler(&hopeless), Jobs.handler(&crashing), Jobs.handler(&slow)], settings(&told))
+  let early = queue.send(&mail, Letter{to: "early", copies: 1})
+  let opened = (stage.start)()
+  var sent = 0
+  while sent < 40 {
+    let _sent = queue.send(&mail, Letter{to: "many", copies: 1})
+    sent = sent + 1
+  }
+  let _fragile = queue.send(&fragile, 3)
+  let _spent = queue.send(&fragile, 9)
+  let _hopeless = queue.send(&hopeless, 0)
+  let _crashing = queue.send(&crashing, 7)
+  let _slow = queue.send(&slow, 0)
+  let _misread = queue.send(&misread, "not a letter")
+  let _delayed = queue.sendOn(&mail, Letter{to: "delayed", copies: 1}, Jobs.later(120))
+  let drained = eventually(fn() -> Bool { empty(queue) })
+  let closed = (stage.stop)()
+  let reasons = Result.unwrapOr(queue.failed(20), []).map(fn(job: Jobs.Failed) -> Str { job.kind + ": " + job.reason })
+  for job in Result.unwrapOr(queue.failed(20), []) { let _discarded = queue.discard(job.id) }
+  count(&[
+      Result.isOk(&early) && opened == Ok(()) && closed == Ok(()),
+      drained,
+      times(&seen, "early 1") == 1,
+      times(&seen, "many 1") == 40,
+      times(&seen, "delayed 1") == 1,
+      times(&seen, "fragile 1 false") == 2 && times(&seen, "fragile 2 false") == 2 && times(&seen, "fragile 3 true") == 2,
+      reasons.length() == 5,
+      reasons.contains("fragile: not yet"),
+      reasons.contains("hopeless: no such order"),
+      reasons.contains("slow: the deadline passed"),
+      reasons.filter(fn(one: Str) -> Bool { one.startsWith("crashing: ") }).length() == 1,
+      reasons.filter(fn(one: Str) -> Bool { one.startsWith("letter: payload: ") }).length() == 1,
+      times(&told, "Completed letter 1 ") == 42,
+      times(&told, "Delayed fragile 1 not yet") == 2,
+      times(&told, "Completed fragile 3 ") == 1 && times(&told, "SetAside fragile 3 not yet") == 1
+    ], "crew")
+}
+
+/// Several crews on one queue, a holder that is gone, a job that kills those
+/// who take it, and a stop in the middle of a job.
+fn sharedFacts(queue: &Jobs.Queue) -> Int {
+  let seen = log()
+  let told = log()
+  let mail = letters(&seen)
+  let long = Jobs.kind("long", fn(millis: Int, turn: Jobs.Turn) -> Result[(), Jobs.Fault] {
+      note(&seen, "long " + show(turn.attempt))
+      if Result.isErr(&Cancel.pause(&turn.stop, millis)) { return Err(Jobs.Again("stopped")) }
+      note(&seen, "long done")
+      Ok(())
+    })
+  let handlers = [Jobs.handler(&mail), Jobs.handler(&long)]
+  let _abandoned = queue.send(&mail, Letter{to: "abandoned", copies: 1})
+  let _deadly = queue.send(&mail, Letter{to: "deadly", copies: 1})
+  let orphans = Result.unwrapOr((queue.claiming)("gone", ["letter"], 100, 2), [])
+  for job in orphans {
+    if job.payload.contains("deadly") { let _spent = (queue.ending)("gone", job, Jobs.Postponed(0, 10, "")) }
+  }
+  let crews = [1, 2, 3].map(fn(_index: Int) -> (fn() -> Result[(), Str], fn() -> Result[(), Str]) {
+      let stage = Crew.stage(queue, &handlers, settings(&told))
+      (stage.start, stage.stop)
+    })
+  for crew in crews { let _started = (crew[0])() }
+  var sent = 0
+  while sent < 60 {
+    let _sent = queue.send(&mail, Letter{to: show(sent), copies: 1})
+    sent = sent + 1
+  }
+  let _long = queue.send(&long, 3 * LEASE)
+  let drained = eventually(fn() -> Bool { empty(queue) })
+  let failed = Result.unwrapOr(queue.failed(5), [])
+  for job in failed { let _discarded = queue.discard(job.id) }
+  let _stopped = queue.send(&long, 60000)
+  let begun = eventually(fn() -> Bool { times(&seen, "long 1") == 2 })
+  let closed = crews.map(fn(crew: (fn() -> Result[(), Str], fn() -> Result[(), Str])) -> Bool { (crew[1])() == Ok(()) })
+  let kept = Result.unwrapOr((queue.claiming)("last", ["long"], LEASE, 5), [])
+  let _finished = kept.map(fn(job: Jobs.Claimed) -> Result[Bool, Jobs.QueueError] { (queue.ending)("last", job, Jobs.Finished) })
+  let numbers = linesOf(&seen).filter(fn(line: Str) -> Bool { line.endsWith(" 1") && !line.startsWith("long") && !line.startsWith("abandoned") })
+  count(&[
+      orphans.length() == 2,
+      drained && begun && closed == [true, true, true],
+      times(&seen, "abandoned 1") == 1,
+      times(&seen, "deadly 1") == 0,
+      failed.map(fn(job: Jobs.Failed) -> Str { job.reason }) == ["no worker that took the job finished it"],
+      numbers.length() == 60 && setOf(numbers).size() == 60,
+      times(&seen, "long done") == 1 && times(&told, "Lost long 1 another worker has the job") == 0,
+      kept.map(fn(job: Jobs.Claimed) -> Int { job.attempt }) == [1]
+    ], "shared")
+}
+
+/// Jobs that repeat, on every instance and once each time.
+fn repeatingFacts(queue: &Jobs.Queue) -> Int {
+  let seen = log()
+  let told = log()
+  let tick = Jobs.every("tick", 60, fn(_turn: Jobs.Turn) -> Result[(), Jobs.Fault] {
+      note(&seen, "tick")
+      Err(Jobs.Never("a bad night"))
+    })
+  let nightly = Jobs.calendar("nightly", "0 3 * * *", fn(_turn: Jobs.Turn) -> Result[(), Jobs.Fault] { Ok(()) })
+  let (Ok(ticking), Ok(night)) = (tick, nightly) else { return count(&[false], "calendar") }
+  let first = Crew.stage(queue, &[ticking, night], settings(&told))
+  let second = Crew.stage(queue, &[ticking, night], settings(&told))
+  let opened = [(first.start)(), (second.start)()]
+  let ticked = eventually(fn() -> Bool { times(&seen, "tick") >= 4 })
+  let closed = [(first.stop)(), (second.stop)()]
+  let left = loadOf(queue)
+  let at = match night.calendar {
+    case Some(calendar) => (calendar.next)(1000)
+    case None => None
+  }
+  count(&[
+      opened == [Ok(()), Ok(())] && closed == [Ok(()), Ok(())],
+      ticked,
+      left.waiting == 2 && left.running == 0 && left.failed == 0,
+      at == Some(3 * 3600000),
+      Result.isErr(&Jobs.calendar("bad", "61 * * * *", fn(_turn: Jobs.Turn) -> Result[(), Jobs.Fault] { Ok(()) })),
+      Result.isErr(&Jobs.every("bad", 0, fn(_turn: Jobs.Turn) -> Result[(), Jobs.Fault] { Ok(()) })),
+      (Crew.stage(queue, &[], settings(&told)).start)() == Err("a crew needs a kind of job to run"),
+      (Crew.stage(queue, &[night, night], settings(&told)).start)() == Err("two handlers for the kind nightly")
+    ], "repeating")
+}
+
+export fn main() -> Int {
+  let uri = Option.unwrapOr(Env.variable("PUDU_FIXTURE_DATABASE"), DATABASE)
+  let Ok(database) = Database.create(uri, 4) else { return -1 }
+  let resource = Database.stage(&database, "database")
+  if let Err(problem) = (resource.start)() {
+    print(problem)
+    return -2
+  }
+  if let Err(problem) = Database.migrate(&database, &[Table.migration(1)]) {
+    print(show(problem))
+    return -3
+  }
+  let queue = Table.queue(&database)
+  let total = queueFacts(&queue) + transactionFacts(&database, &queue)
+  for job in Result.unwrapOr((queue.claiming)("none", ["letter"], LEASE, 9), []) { print("left over: " + job.payload) }
+  let _emptied = Database.execute(&database, "delete from background_jobs")
+  let worked = crewFacts(&queue) + sharedFacts(&queue) + repeatingFacts(&queue)
+  let _closed = (resource.stop)()
+  total + worked
+}

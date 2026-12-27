@@ -1,0 +1,238 @@
+@since("0.1.6")
+module Std.App.Jobs.Table
+
+import Std.App.Database as Database
+import Std.App.Jobs as Jobs
+import Std.Db.Driver as Driver
+import Std.Db.Driver {TextValue}
+import Std.Db.Migrate as Migrate
+import Std.Db.Query as Query
+import Std.Db.Row as Row
+import Std.Option as Option
+import Std.Result as Result
+import Std.Time as Time
+
+/// The table the jobs are in.
+export const TABLE: Str = "background_jobs"
+
+/// Where a statement reads the clock.
+const NOW: Str = "@now"
+
+/// Where a select locks what it answers.
+const LOCKED: Str = "@locked"
+
+/// Where a statement lists names.
+const LISTED: Str = "@listed"
+
+const MICROS: Int = 1000
+
+/// The longest reason kept with a job, in characters.
+const REASON_LIMIT: Int = 2000
+
+/// `due` is a microsecond of the database's clock: when a waiting job may be
+/// taken, when a running one is given up for lost, and when a failed one was
+/// set aside. One index then finds both kinds of job a worker may take.
+const SCHEMA: Array[Str] = [
+  "create table background_jobs (id varchar(40) primary key, kind varchar(200) not null, payload text not null, state varchar(10) not null, due bigint not null, attempt integer not null, holder varchar(40) not null, once varchar(200), reason text not null)",
+  "create index background_jobs_due on background_jobs (due) where state <> 'failed'",
+  "create index background_jobs_failed on background_jobs (due) where state = 'failed'",
+  "create unique index background_jobs_once on background_jobs (kind, once) where state <> 'failed'"
+]
+
+const ADD: Str = "insert into background_jobs (id, kind, payload, state, due, attempt, holder, once, reason) values ($1, $2, $3, 'waiting', @now + $4, 0, '', $5, '') on conflict do nothing returning id"
+
+/// Keeps the one row of a repeating job, moved only when its rule changed.
+const REPEAT: Str = "insert into background_jobs (id, kind, payload, state, due, attempt, holder, once, reason) values ($1, $2, $3, 'waiting', @now + $4, 0, '', $5, '') on conflict (kind, once) where state <> 'failed' do update set payload = excluded.payload, due = case when background_jobs.state = 'waiting' then excluded.due else background_jobs.due end where background_jobs.payload <> excluded.payload returning id"
+
+/// The rows are chosen once, so an engine cannot choose again while it
+/// updates and take more than it was asked for.
+const CLAIM: Str = "with ready(job) as materialized (select id from background_jobs where state <> 'failed' and due <= @now and kind in (@listed) order by due limit $1@locked) update background_jobs set state = 'running', attempt = attempt + 1, holder = $2, due = @now + $3 from ready where id = job returning id, kind, payload, attempt, @now as clock"
+
+const RENEW: Str = "update background_jobs set due = @now + $1 where holder = $2 and state = 'running' and id in (@listed) returning id, attempt"
+
+const FINISH: Str = "delete from background_jobs where id = $1 and holder = $2 and attempt = $3 returning id"
+
+const POSTPONE: Str = "update background_jobs set state = 'waiting', due = @now + $1, attempt = $2, holder = '', reason = $3 where id = $4 and holder = $5 and attempt = $6 returning id"
+
+const BURY: Str = "update background_jobs set state = 'failed', due = @now, holder = '', reason = $1 where id = $2 and holder = $3 and attempt = $4 returning id"
+
+const FAILED: Str = "select id, kind, payload, attempt, reason from background_jobs where state = 'failed' order by due desc limit $1"
+
+const REVIVE: Str = "update background_jobs set state = 'waiting', due = @now, attempt = 0 where id = $1 and state = 'failed' and not exists (select 1 from background_jobs other where other.kind = background_jobs.kind and other.once = background_jobs.once and other.state <> 'failed') returning id"
+
+const DISCARD: Str = "delete from background_jobs where id = $1 and state = 'failed' returning id"
+
+const COUNT: Str = "select coalesce(sum(case when state = 'waiting' then 1 else 0 end), 0) as waiting, coalesce(sum(case when state = 'running' then 1 else 0 end), 0) as running, coalesce(sum(case when state = 'failed' then 1 else 0 end), 0) as failed, coalesce(max(case when state = 'waiting' then @now - due else 0 end), 0) as overdue from background_jobs"
+
+const CLOCK: Str = "select @now as clock"
+
+/// What runs a statement: the database, or a transaction the program is in.
+type Asking = fn(Str, Array[Driver.Value]) -> Result[Driver.Rows, Driver.Error]
+
+/// The migration that makes the table, under the number the program gives it.
+export fn migration(version: Int) -> Migrate.Migration { Migrate.migration(version, "background jobs", &SCHEMA) }
+
+/// A queue in the database, shared by every instance that opens it. The
+/// program applies `migration` before the queue is used.
+export fn queue(database: &Database.Database) -> Jobs.Queue {
+  let base = *database
+  over(&base.driver, Jobs.signal(), fn(sql: Str, values: Array[Driver.Value]) -> Result[Driver.Rows, Driver.Error] {
+      Database.query(&base, sql, &values)
+    })
+}
+
+/// The queue inside a transaction, so that a job is kept only when what was
+/// written with it is. Nobody can see the job before the transaction ends, so
+/// it wakes no worker and is taken when one next looks.
+export fn inside(database: &Database.Database, held: &Driver.Tx) -> Jobs.Queue {
+  let tx = *held
+  over(&database.driver, Jobs.signal(), fn(sql: Str, values: Array[Driver.Value]) -> Result[Driver.Rows, Driver.Error] {
+      Driver.ask(&tx, sql, &values)
+    })
+}
+
+fn over(driver: &Driver.Driver, signal: Jobs.Signal, asking: Asking) -> Jobs.Queue {
+  let held = *driver
+  let spelled = fn(source: Str) -> Str { writtenFor(&held, source) }
+  let add = spelled(ADD)
+  let repeat = spelled(REPEAT)
+  let finish = spelled(FINISH)
+  let postpone = spelled(POSTPONE)
+  let bury = spelled(BURY)
+  let failed = spelled(FAILED)
+  let revive = spelled(REVIVE)
+  let discard = spelled(DISCARD)
+  let count = spelled(COUNT)
+  let clock = spelled(CLOCK)
+  let asked = fn(sql: Str, values: Array[Driver.Value]) -> Result[Driver.Rows, Jobs.QueueError] {
+    Result.mapErr(asking(timed(&held, sql), values), unavailable)
+  }
+  Jobs.Queue {
+    adding: fn(entry: Jobs.Entry) -> Result[Bool, Jobs.QueueError] { touched(asked(add, valuesOf(&entry))) },
+    repeating: fn(entry: Jobs.Entry) -> Result[(), Jobs.QueueError] {
+      asked(repeat, valuesOf(&entry))?
+      Ok(())
+    },
+    claiming: fn(holder: Str, kinds: Array[Str], lease: Int, most: Int) -> Result[Array[Jobs.Claimed], Jobs.QueueError] {
+      let values = named(&kinds).concat([Query.whole(most), TextValue(holder), lasting(lease)])
+      let rows = asked(writtenFor(&held, listing(CLAIM, kinds.length())), values)?
+      Result.mapErr(Row.map(&rows, claimedAt), unreadable)
+    },
+    renewing: fn(holder: Str, ids: Array[Str], lease: Int) -> Result[Array[(Str, Int)], Jobs.QueueError] {
+      let values = [lasting(lease), TextValue(holder)].concat(named(&ids))
+      let rows = asked(writtenFor(&held, listing(RENEW, ids.length())), values)?
+      Result.mapErr(Row.map(&rows, heldAt), unreadable)
+    },
+    ending: fn(holder: Str, job: Jobs.Claimed, ending: Jobs.Ending) -> Result[Bool, Jobs.QueueError] {
+      let fence = [TextValue(job.id), TextValue(holder), Query.whole(job.attempt)]
+      match ending {
+        case Jobs.Finished => touched(asked(finish, fence))
+        case Jobs.Postponed(wait, attempt, reason) =>
+        touched(asked(postpone, [lasting(wait), Query.whole(attempt), shortened(reason)].concat(fence)))
+        case Jobs.Buried(reason) => touched(asked(bury, [shortened(reason)].concat(fence)))
+      }
+    },
+    listing: fn(most: Int) -> Result[Array[Jobs.Failed], Jobs.QueueError] {
+      let rows = asked(failed, [Query.whole(most)])?
+      Result.mapErr(Row.map(&rows, failedAt), unreadable)
+    },
+    reviving: fn(id: Str) -> Result[Bool, Jobs.QueueError] { touched(asked(revive, [TextValue(id)])) },
+    discarding: fn(id: Str) -> Result[Bool, Jobs.QueueError] { touched(asked(discard, [TextValue(id)])) },
+    counting: fn() -> Result[Jobs.Load, Jobs.QueueError] {
+      let rows = asked(count, [])?
+      Result.mapErr(Row.one(&rows, loadAt), unreadable)
+    },
+    clock: fn() -> Result[Int, Jobs.QueueError] {
+      let rows = asked(clock, [])?
+      Result.mapErr(Row.one(&rows, momentAt), unreadable)
+    },
+    signal: signal
+  }
+}
+
+/// A statement with this engine's placeholders and locking, and its clock when
+/// it has one.
+fn writtenFor(driver: &Driver.Driver, source: Str) -> Str {
+  let locked = source.replace(LOCKED, Option.unwrapOr(driver.capabilities.skipLocked, ""))
+  let clocked = locked.replace(NOW, Option.unwrapOr(driver.capabilities.clock, NOW))
+  Query.textIn(&Query.raw(clocked, &[]), &driver.placeholders)
+}
+
+/// The statement with this machine's clock, for an engine without one.
+fn timed(driver: &Driver.Driver, sql: Str) -> Str {
+  if Option.isSome(&driver.capabilities.clock) { return sql }
+  sql.replace(NOW, show(Time.toMillis(&Time.currentInstant()) * MICROS))
+}
+
+/// A statement with a place for each name it lists. The places are numbered
+/// when the statement is written for an engine.
+fn listing(source: Str, count: Int) -> Str {
+  var places: Array[Str] = []
+  while places.length() < count { places = places.push("$1") }
+  source.replace(LISTED, places.join(", "))
+}
+
+fn named(names: &Array[Str]) -> Array[Driver.Value] { names.map(fn(name: Str) -> Driver.Value { TextValue(name) }) }
+
+fn valuesOf(entry: &Jobs.Entry) -> Array[Driver.Value] {
+  [TextValue(entry.id), TextValue(entry.kind), TextValue(entry.payload), lasting(entry.wait), Query.maybeText(entry.once)]
+}
+
+fn lasting(millis: Int) -> Driver.Value { Query.whole(millis * MICROS) }
+
+fn shortened(reason: Str) -> Driver.Value {
+  TextValue(if reason.length() > REASON_LIMIT { reason.slice(0, REASON_LIMIT) } else { reason })
+}
+
+fn touched(outcome: Result[Driver.Rows, Jobs.QueueError]) -> Result[Bool, Jobs.QueueError] {
+  Result.map(outcome, fn(rows: Driver.Rows) -> Bool { !rows.rows.isEmpty() })
+}
+
+fn claimedAt(rows: Driver.Rows, row: Int) -> Result[Jobs.Claimed, Row.RowError] {
+  Ok(Jobs.Claimed {
+      id: Row.text(&rows, row, "id")?,
+      kind: Row.text(&rows, row, "kind")?,
+      payload: Row.text(&rows, row, "payload")?,
+      attempt: whole(&rows, row, "attempt")?,
+      clock: momentAt(rows, row)?
+    })
+}
+
+fn heldAt(rows: Driver.Rows, row: Int) -> Result[(Str, Int), Row.RowError] {
+  Ok((Row.text(&rows, row, "id")?, whole(&rows, row, "attempt")?))
+}
+
+fn failedAt(rows: Driver.Rows, row: Int) -> Result[Jobs.Failed, Row.RowError] {
+  Ok(Jobs.Failed {
+      id: Row.text(&rows, row, "id")?,
+      kind: Row.text(&rows, row, "kind")?,
+      payload: Row.text(&rows, row, "payload")?,
+      attempts: whole(&rows, row, "attempt")?,
+      reason: Row.text(&rows, row, "reason")?
+    })
+}
+
+fn loadAt(rows: Driver.Rows, row: Int) -> Result[Jobs.Load, Row.RowError] {
+  Ok(Jobs.Load {
+      waiting: whole(&rows, row, "waiting")?,
+      running: whole(&rows, row, "running")?,
+      failed: whole(&rows, row, "failed")?,
+      overdue: whole(&rows, row, "overdue")? / MICROS
+    })
+}
+
+/// The clock of a row in milliseconds, rounded up so that a job taken at the
+/// moment it was due is never seen as taken before it.
+fn momentAt(rows: Driver.Rows, row: Int) -> Result[Int, Row.RowError] {
+  Ok((whole(&rows, row, "clock")? + MICROS - 1) / MICROS)
+}
+
+fn whole(rows: &Driver.Rows, row: Int, column: Str) -> Result[Int, Row.RowError] {
+  Ok(Option.unwrapOr(convertInteger[Int](Row.integer(rows, row, column)?), 0))
+}
+
+fn unavailable(problem: Driver.Error) -> Jobs.QueueError {
+  Jobs.Unavailable(problem.driver + ": " + problem.category + ": " + problem.message)
+}
+
+fn unreadable(problem: Row.RowError) -> Jobs.QueueError { Jobs.Unavailable(show(problem)) }
