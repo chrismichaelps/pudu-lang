@@ -16,8 +16,8 @@ which also shows the page loaded only after the rule list compiled. On every pla
 menu bar and requires a native surface to accept a frame of its size, refuse one of another size,
 and close. CI links it with the macOS
 adapter and with the WebKitGTK adapter under a virtual display. After the window checks, it toggles
-view 2's inspector. `inspector_settles` pumps the event queue for up to three seconds and keeps the
-last `devtools` report for view 2, then asks for `devtools-state` and requires the state to be the
+view 2's inspector. `inspector_settles` pumps the event queue for up to fifteen seconds until view 2
+reports the wanted state, and for another second and a half to see that nothing else is reported. It then asks for `devtools-state` and requires the state to be the
 wanted one: after the first toggle, `open` both in the reports and in the state; after the second,
 `closed` in both. The check runs on macOS, Linux and Windows; on Windows the inspector check was
 previously skipped and now runs with the window controls, and a platform that answers unsupported
@@ -32,7 +32,8 @@ the marker's path and is not kept in the source as a readable command.
 
 - **Q:** Is navigation outside the allowlist permitted? **A:** No; the harness requires navigation-blocked.
 - **Q:** Does a blocked fetch reach the program? **A:** No; a content rule blocks pudu://app/blocked before it reaches the program.
-- **Q:** Why does the inspector check wait for the report instead of reading the state once? **A:** The platform reports an inspector opening or closing a moment after the request, so a single read races the report. The harness waits for the last report and the state to agree, within a bounded three seconds, and fails if they do not.
+- **Q:** Why does the inspector check wait for the report instead of reading the state once? **A:** The platform reports an inspector opening or closing a moment after the request, so a single read races the report. The harness waits for the last report and the state to agree, within a bound, and fails if they do not.
+- **Q:** How long may the report take? **A:** Fifteen seconds. An adapter looks for the inspector's window for up to ten, so a shorter wait fails on a slow machine while the adapter is still right (#1444). A report ends the wait early, so a fast machine finishes sooner than before.
 
 ## Referenced by
 
