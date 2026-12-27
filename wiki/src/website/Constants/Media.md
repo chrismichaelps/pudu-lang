@@ -7,18 +7,22 @@ aliases: [website Constants Media]
 ---
 # Website Constants Media
 
-The settings of the lesson recordings, in one place. The sizes, the segment length, the frame rate, the audio bit rate and
-the file names of a recording are all written here, and `RECIPE` joins them into one text that every version is digested
-from.
+The settings of the lesson recordings, in one place. The encodings, the frame rate, the key frame distance, the sound, and
+the file names of a recording are all written here. `Preparing` joins the encoder arguments of every encoding and of the
+sound into the text that every version is digested from, so a change here gives every recording a new version.
 
-There are three renditions, each a `Rendition` record with a name, a height, a constant quality, a peak bit rate and an
-H.264 level: 1080 at quality 24 with a 1800 kilobit peak, 720 at quality 24 with a 900 kilobit peak, and 480 at quality 25
-with a 450 kilobit peak. The levels step down from 4.1 to 3.0, so older phones can decode each size. The single MP4 is made
-from the 720 size, and the sound is shared by every size in a directory named `audio`.
+There are two encodings, each an `Encoding` record with the file it is written to, the media type that names its codecs,
+and the video arguments that make it. The first is `video-av1.mp4`, a smaller encoding that a browser takes when it can
+decode it. The second is `video.mp4`, an H.264 encoding at high profile and level 4.0 that every device plays. `UNIVERSAL`
+names the second file, which is the one a recording is complete without.
 
-The file names are `master.m3u8` for the playlist that names every size, `index.m3u8` for each size's own playlist,
-`video.mp4` for the single file, `poster.jpg` for the cover, and `.vtt` for each caption file. `MEDIA_TYPES` gives the
-media type of each extension a recording has. Anything else is not stored.
+The first is at the recorded 1440 lines and the second at 1080, the most its level allows. Both are written as a whole MP4 file, with the index placed at
+the front so playback starts while the file arrives. The sound is one mono track at 56 kilobits per second, at 48 kHz, and
+it is copied into each file. The frame rate is 30, and a key frame comes every 8 seconds, which is the distance a player
+can start from when a reader seeks.
+
+The file names are `video-av1.mp4` and `video.mp4` for the two encodings, `poster.jpg` for the cover, and `.vtt` for each
+caption file. `MEDIA_TYPES` gives the media type of each extension a recording has. Anything else is not stored.
 
 `VERSION_LENGTH` sets how many characters of the digest name a version, which is twelve.
 
@@ -26,31 +30,30 @@ media type of each extension a recording has. Anything else is not stored.
 
 | Item | Kind | Purpose |
 | --- | --- | --- |
-| `Rendition` | record | one size a recording is prepared in |
-| `RENDITIONS` | const | the three sizes, largest first |
-| `SINGLE_SIZE` | const | the size the single MP4 is made from |
-| `SOUND` | const | the directory of the shared sound track |
-| `FRAME_RATE`, `SEGMENT_SECONDS`, `AUDIO_BITRATE` | const | the encoding settings |
-| `RECIPE` | const | the settings joined into the text every version is digested from |
+| `Encoding` | type | one encoding of a recording: its file, its media type, its height and its video arguments |
+| `UNIVERSAL` | const | the file every device plays, and the file a recording is complete without |
+| `ENCODINGS` | const | the two encodings, the smallest first and the universal one last |
+| `FRAME_RATE` | const | the frames per second of every encoding |
+| `KEYFRAME_SECONDS` | const | the distance between key frames, in seconds |
+| `AUDIO` | const | the sound arguments shared by every encoding |
 | `VERSION_LENGTH` | const | the number of digest characters in a version |
-| `STREAM`, `SINGLE`, `PLAYLIST`, `POSTER`, `CAPTION_EXTENSION` | const | the file names of a recording |
-| `STREAM_TYPE`, `SINGLE_TYPE` | const | the media types of the playlist and the MP4 |
+| `POSTER`, `CAPTION_EXTENSION` | const | the file names of the cover and the caption files |
 | `MEDIA_TYPES` | const | the media type of each extension a recording has |
 
 ## Invariants
 
-- Changing any setting in this module changes `RECIPE`, so every recording gets a new version and no address changes what it
-  answers.
-- Each rendition's name is also its directory name, and the single file is made from one of them.
+- Changing any setting in this module changes the digest of every version, so no address changes what it answers.
+- `UNIVERSAL` is the file of the last entry of `ENCODINGS`, and it is the only encoding every device decodes.
 - `MEDIA_TYPES` holds exactly the extensions that a recording's files use.
 
 ## Grill Log
 
-- **Q:** Why keep the settings as constants and not in a configuration file? **A:** A setting changes what every stored address means. Keeping them in the compiled source means a change is reviewed with the code that uses it, and the recipe string shows the change in the version.
-- **Q:** Why these three sizes? **A:** They are the sizes the player offers a reader to choose from as the connection changes, and each one has a level that older phones decode. The sizes are a choice of the site and can be changed by changing this module.
-- **Q:** Why is the quality fixed and not the bit rate? **A:** A recording of a screen is still for most of its length. A fixed quality keeps the text sharp, and the peak bit rate limits the moments that move.
+- **Q:** Why keep the settings as constants and not in a configuration file? **A:** A setting changes what every stored address means. Keeping them in the compiled source means a change is reviewed with the code that uses it, and the version digest changes with it.
+- **Q:** Why are there two encodings and not one? **A:** A browser that can decode the smaller encoding takes it, and every other browser takes the universal file. The smaller one is offered first so that it is the one a capable browser downloads.
+- **Q:** Why is the quality set by the encoder and not by a bit rate? **A:** A recording of a screen is still for most of its length. A constant quality keeps the text sharp, and the encoder spends bits only where the picture moves.
+- **Q:** Why are there no smaller sizes? **A:** A minute of a lesson's screen at 1440 lines took 2.93 MB with the older codec at its earlier settings, 1.47 MB with the present H.264 settings, and 0.69 MB with the newer codec. The similarity of the first is 0.9983, and that of the newer codec is 0.9984, so the newer codec is at least as faithful at less than a quarter of the first size. A smaller frame would cost sharpness on the text that a lesson is about, and the full size already costs less than the older encoding did at its own settings, so no smaller size is kept.
 
-Resolved Grill Log: every encoding and naming choice of a recording lives in one module, and the recipe string makes any change visible in the version.
+Resolved Grill Log: every encoding and naming choice of a recording lives in one module, and the version digest makes any change visible in the address.
 
 ## Referenced by
 

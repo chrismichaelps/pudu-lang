@@ -1,53 +1,49 @@
 module Constants.Media
 
-/// One size a recording is prepared in. The quality is fixed, because a
-/// recording of a screen holds still most of the time, and `peakKilobits` is a
-/// ceiling for the moments that move. `level` is the least a device must
-/// decode, which keeps older phones able to play each size.
-export type Rendition = { name: Str, height: Int, quality: Int, peakKilobits: Int, level: Str }
+/// One encoding of a recording, in a file of its own. `mediaType` names the
+/// codecs, so a browser passes over a file it cannot decode without fetching
+/// any of it.
+export type Encoding = { file: Str, mediaType: Str, height: Int, video: Array[Str] }
 
-/// The sizes of every recording, largest first.
-export const RENDITIONS: Array[Rendition] = [
-  Rendition{name: "1080", height: 1080, quality: 24, peakKilobits: 1800, level: "4.1"},
-  Rendition{name: "720", height: 720, quality: 24, peakKilobits: 900, level: "3.1"},
-  Rendition{name: "480", height: 480, quality: 25, peakKilobits: 450, level: "3.0"}
+/// The recording as every browser plays it.
+export const UNIVERSAL: Str = "video.mp4"
+
+/// The encodings a browser is offered, in order: the smallest first, and one
+/// that every device decodes last.
+///
+/// A recording of a screen is mostly still, and the first encoding has tools
+/// for exactly that. It takes less at the size it was recorded in than the
+/// last one does at a smaller one, so a slow connection needs no other.
+export const ENCODINGS: Array[Encoding] = [
+  Encoding {
+    file: "video-av1.mp4",
+    mediaType: "video/mp4; codecs=\"av01.0.12M.08, mp4a.40.2\"",
+    height: 1440,
+    video: ["-c:v", "libsvtav1", "-preset", "5", "-crf", "45", "-svtav1-params", "scm=1"]
+  },
+  Encoding {
+    file: UNIVERSAL,
+    mediaType: "video/mp4; codecs=\"avc1.640028, mp4a.40.2\"",
+    height: 1080,
+    video: ["-c:v", "libx264", "-preset", "veryslow", "-tune", "animation", "-profile:v", "high", "-level", "4.0", "-crf", "28", "-sc_threshold", "0"]
+  }
 ]
 
-/// The directory of the size the single file is made from.
-export const SINGLE_SIZE: Str = "720"
-
-/// The directory of the sound every size shares.
-export const SOUND: Str = "audio"
-
 export const FRAME_RATE: Int = 30
-export const SEGMENT_SECONDS: Int = 4
-export const AUDIO_BITRATE: Str = "96k"
 
-/// What the settings above are called together. Changing it gives every
-/// recording a new version, so a file at an address never changes.
-export const RECIPE: Str = "h264-high 30fps 4s aac-96k 1080-24-4.1 720-24-3.1 480-25-3.0 mp4-720 v1"
+/// How far apart the frames are that a player can start from. Each costs as
+/// much as seconds of typing, and a longer distance makes moving around the
+/// recording slower.
+export const KEYFRAME_SECONDS: Int = 8
+
+/// The sound of every encoding: one voice, in one channel.
+export const AUDIO: Array[Str] = ["-c:a", "aac", "-b:a", "56k", "-ac", "1", "-ar", "48000"]
 
 /// How many characters of the digest name a version.
 export const VERSION_LENGTH: Int = 12
 
-/// The playlist of every size, for a browser that adapts to its connection.
-export const STREAM: Str = "master.m3u8"
-
-/// The whole recording in one file, for a browser that does not.
-export const SINGLE: Str = "video.mp4"
-
-export const PLAYLIST: Str = "index.m3u8"
 export const POSTER: Str = "poster.jpg"
 export const CAPTION_EXTENSION: Str = ".vtt"
 
-export const STREAM_TYPE: Str = "application/vnd.apple.mpegurl"
-export const SINGLE_TYPE: Str = "video/mp4"
-
 /// The media type of every kind of file a recording has, by extension.
-export const MEDIA_TYPES: Map[Str, Str] = mapOf([
-    ("m3u8", STREAM_TYPE),
-    ("mp4", SINGLE_TYPE),
-    ("m4s", "video/iso.segment"),
-    ("vtt", "text/vtt"),
-    ("jpg", "image/jpeg")
-  ])
+export const MEDIA_TYPES: Map[Str, Str] = mapOf([("mp4", "video/mp4"), ("vtt", "text/vtt"), ("jpg", "image/jpeg")])

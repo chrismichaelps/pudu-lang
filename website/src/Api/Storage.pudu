@@ -38,9 +38,9 @@ export fn store(gateway: &Gateway.Gateway, bucket: Str, file: Str, mediaType: St
       })?)
 }
 
-/// Whether anyone can read a file.
+/// Whether anyone can read a file, asked without fetching it.
 export fn isServed(gateway: &Gateway.Gateway, bucket: Str, file: Str) -> Result[Bool, Str] {
-  let answer = Gateway.call(gateway, Gateway.Call{method: Http.Get, path: Supabase.PUBLIC_PATH + bucket + "/" + file, headers: [], content: Bytes.fromText("")})?
+  let answer = Gateway.call(gateway, Gateway.Call{method: Http.Head, path: Supabase.PUBLIC_PATH + bucket + "/" + file, headers: [], content: Bytes.fromText("")})?
   Ok(Gateway.succeeded(&answer))
 }
 

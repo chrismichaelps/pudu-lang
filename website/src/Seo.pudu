@@ -153,7 +153,7 @@ export fn lessonSchema(siteUrl: Str, held: &Lessons.Lessons, lesson: &Lesson.Les
     ("hasPart", Json.list(&chapterSchemas(page, &recording)))
   ]
   if let Some(poster) = Lessons.address(held, lesson, Media.POSTER) { fields = fields.push(("thumbnailUrl", Json.Text(poster))) }
-  if let Some(file) = Lessons.address(held, lesson, Media.SINGLE) { fields = fields.push(("contentUrl", Json.Text(file))) }
+  if let Some(file) = Lessons.address(held, lesson, Media.UNIVERSAL) { fields = fields.push(("contentUrl", Json.Text(file))) }
   Json.object(&fields)
 }
 

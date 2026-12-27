@@ -37,10 +37,9 @@ fn bar(lesson: &Lesson.Lesson) -> H.Node {
     ])
 }
 
-/// The recording, as the stream a browser adapts to its connection and, for
-/// one that cannot, as a single file.
+/// The recording in each encoding. The browser takes the first it can play.
 fn stage(lesson: &Lesson.Lesson, base: Str, coverClass: Str) -> H.Node {
-  let sources = [(Media.STREAM, Media.STREAM_TYPE), (Media.SINGLE, Media.SINGLE_TYPE)].map(|offered: (Str, Str)| H.tag("source").src(base + offered[0]).kind(offered[1]))
+  let sources = Media.ENCODINGS.map(|made: Media.Encoding| H.tag("source").src(base + made.file).kind(made.mediaType))
   let tracks = lesson.recording.captions.map(|code: Str| H.tag("track").at("kind", "captions").at("srclang", code).at("label", Lesson.languageName(code)).src(base + code + Media.CAPTION_EXTENSION))
   H.div().class("player-stage").holding([
       H.tag("video").at("controls", "").at("playsinline", "").at("preload", "none").at("crossorigin", "anonymous").at("width", "1920").at("height", "1080").holding(sources.concat(tracks)),

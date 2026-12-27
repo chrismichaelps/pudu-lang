@@ -3,7 +3,7 @@
   "lessons": [
     {
       "slug": "first-program",
-      "version": "bf7979ea8f57",
+      "version": "e8d0b20423cd",
       "seconds": 217,
       "captions": [
         "en",
@@ -112,7 +112,7 @@
     },
     {
       "slug": "numbers",
-      "version": "02b02ddf091d",
+      "version": "d7f490e25ab8",
       "seconds": 361,
       "captions": [
         "en",
@@ -257,7 +257,7 @@
     },
     {
       "slug": "text",
-      "version": "2efb25166398",
+      "version": "90836c4dab4c",
       "seconds": 229,
       "captions": [
         "en",
@@ -354,7 +354,7 @@
     },
     {
       "slug": "lists",
-      "version": "d92ea7ed4d66",
+      "version": "6bd89894f771",
       "seconds": 256,
       "captions": [
         "en",
@@ -479,7 +479,7 @@
     },
     {
       "slug": "decisions",
-      "version": "b0df16350e4e",
+      "version": "6b3980c364a0",
       "seconds": 219,
       "captions": [
         "en",
@@ -592,7 +592,7 @@
     },
     {
       "slug": "types",
-      "version": "6ab89b331b27",
+      "version": "0c79a828c7b4",
       "seconds": 217,
       "captions": [
         "en",
@@ -705,7 +705,7 @@
     },
     {
       "slug": "errors",
-      "version": "d62227e53f68",
+      "version": "c0b249c27d45",
       "seconds": 192,
       "captions": [
         "en",
@@ -798,7 +798,7 @@
     },
     {
       "slug": "ownership",
-      "version": "2679098ff2d0",
+      "version": "bd6e63c8ff09",
       "seconds": 160,
       "captions": [
         "en",

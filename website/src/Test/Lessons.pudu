@@ -83,7 +83,7 @@ fn storage(kept: Array[Str], refused: Str) -> Stub {
     if !refused.isEmpty() && asked.path.endsWith(refused) { return Ok(Gateway.Answer{status: 400, content: "\{\"statusCode\":\"413\",\"message\":\"too large\"\}"}) }
     let file = asked.path.split("/lessons/")
     match asked.method {
-      case Http.Get => Ok(Gateway.Answer{status: if listed(&names).contains(file[1]) { 200 } else { 404 }, content: ""})
+      case Http.Head => Ok(Gateway.Answer{status: if listed(&names).contains(file[1]) { 200 } else { 404 }, content: ""})
       case _ => {
         if file.length() == 2 {
           if listed(&names).contains(file[1]) { return Ok(Gateway.Answer{status: 400, content: "\{\"statusCode\":\"409\",\"message\":\"The resource already exists\"\}"}) }
@@ -107,10 +107,10 @@ fn note(names: &Sync.Cell[Array[Str]], guard: &Sync.Mutex, name: Str) -> () {
 
 /// A prepared recording of three files, in a directory of its own.
 fn prepared(root: Str) -> Result[(), Str] {
-  Io.makeDirectory(root + "/first/abc/720")?
-  Io.write(root + "/first/abc/" + Media.STREAM, "#EXTM3U")?
-  Io.write(root + "/first/abc/720/" + Media.PLAYLIST, "#EXTM3U")?
-  Io.write(root + "/first/abc/720/000.m4s", "piece")
+  Io.makeDirectory(root + "/first/abc")?
+  Io.write(root + "/first/abc/" + Media.UNIVERSAL, "video")?
+  Io.write(root + "/first/abc/video-av1.mp4", "video")?
+  Io.write(root + "/first/abc/en.vtt", "WEBVTT")
 }
 
 fn main() -> Int {
@@ -137,8 +137,8 @@ fn main() -> Int {
   let empty = storage([], "")
   let sent = Storing.store(&empty.gateway, BUCKET, root, &measured)
   let again = Storing.store(&empty.gateway, BUCKET, root, &measured)
-  let resumed = storage(["first/abc/720/000.m4s"], "")
-  let failing = storage([], "000.m4s")
+  let resumed = storage(["first/abc/en.vtt"], "")
+  let failing = storage([], "en.vtt")
   let failed = Storing.store(&failing.gateway, BUCKET, root, &measured)
   let encoding = Preparing.encoding("in.mp4", "out").join(" ")
   let suite = Test.suite("lessons", &[
@@ -159,15 +159,15 @@ fn main() -> Int {
           case None => false
         }),
       Test.that("the course lists every lesson with its length", index.contains("href=\"/lessons/first\"") && index.contains("href=\"/lessons/second\"") && index.contains("2:05") && index.contains("2 lessons")),
-      Test.that("the page is complete without a script", page.contains(" controls") && page.contains("<source src=\"" + MEDIA + "/first/abc/master.m3u8\"") && page.contains("<source src=\"" + MEDIA + "/first/abc/video.mp4\"") && page.contains("srclang=\"es\"") && page.contains("A first, line.")),
+      Test.that("the page is complete without a script", page.contains(" controls") && List.all(&Media.ENCODINGS, |made: Media.Encoding| page.contains("<source src=\"" + MEDIA + "/first/abc/" + made.file + "\" type=\"video/mp4; codecs=&quot;")) && page.contains("srclang=\"es\"") && page.contains("A first, line.")),
       Test.that("nothing of a recording is fetched before it is played", page.contains("preload=\"none\"") && !page.contains(" autoplay") && !page.contains(" poster=")),
       Test.that("a chapter is shown as text and leads to its moment", page.contains(">The &lt;start&gt;</a>") && page.contains("href=\"#t=67\"")),
       Test.that("a lesson is described to search engines", page.contains("VideoObject") && page.contains("PT2M5S") && page.contains("first/abc/poster.jpg")),
       Test.that("a site without recordings still shows the lesson", bare.contains("no recordings") && bare.contains("<p>Words.</p>") && !bare.contains("<video")),
       Test.that("an address with no lesson has no page", opened(&held, "none").isEmpty()),
       Test.that("the player's script wires every control on the page", List.all(&["play", "toggle", "seek", "clock", "captions", "mute", "speed", "fullscreen", "cover"], |name: Str| Script.SOURCE.contains("[data-player=" + name + "]") && page.contains("data-player=\"" + name + "\""))),
-      Test.that("every size is encoded with its own ceiling", List.all(&Media.RENDITIONS, |size: Media.Rendition| encoding.contains("name:" + size.name) && encoding.contains(show(size.peakKilobits) + "k")) && encoding.contains("split=3[s0][s1][s2]")),
-      Test.that("every file is stored, the playlist that names them last", sent == Ok(3) && match List.findIndex(&listed(&empty.calls), |path: Str| path.endsWith("object/lessons/first/abc/master.m3u8")) {
+      Test.that("one run makes every encoding, each with the sound", List.all(&Media.ENCODINGS, |made: Media.Encoding| encoding.contains(made.video.join(" ")) && encoding.contains("scale=-2:" + show(made.height)) && encoding.contains("out/" + made.file)) && encoding.split("-map 0:a:0").length() == Media.ENCODINGS.length() + 1 && encoding.contains("split=2[s0][s1];[s0]scale=-2:1440")),
+      Test.that("every file is stored, the one every browser plays last", sent == Ok(3) && match List.findIndex(&listed(&empty.calls), |path: Str| path.endsWith("object/lessons/first/abc/video.mp4")) {
           case Some(at) => at == 3
           case None => false
         }),
@@ -175,11 +175,11 @@ fn main() -> Int {
       Test.that("a stopped upload goes on past what is there", Storing.store(&resumed.gateway, BUCKET, root, &measured) == Ok(3)),
       Test.that("a refused file stops the lesson before it can be found", match failed {
           case Ok(_) => false
-          case Err(reason) => reason.contains("too large") && !List.any(&listed(&failing.calls), |path: Str| path.endsWith("object/lessons/first/abc/master.m3u8"))
+          case Err(reason) => reason.contains("too large") && !List.any(&listed(&failing.calls), |path: Str| path.endsWith("object/lessons/first/abc/video.mp4"))
         }),
       Test.that("a bucket that is there is used", Storing.open(&storage([], "").gateway, BUCKET) == Ok(Storage.Created)),
       Test.that("a secret key travels alone and an older one also as a token", Carriage.identity(&Secret.secret("sb_secret_x")).length() == 1 && Carriage.identity(&Secret.secret("eyJ")).length() == 2),
-      Test.that("only a recording's kinds of file are stored", Storing.mediaTypeOf("a/000.m4s") == Some("video/iso.segment") && Option.isNone(&Storing.mediaTypeOf("notes.txt")) && Option.isNone(&Storing.mediaTypeOf("a")))
+      Test.that("only a recording's kinds of file are stored", Storing.mediaTypeOf("a/video.mp4") == Some("video/mp4") && Option.isNone(&Storing.mediaTypeOf("notes.txt")) && Option.isNone(&Storing.mediaTypeOf("a")))
     ])
   let _removed = Fs.removeTree(root)
   let report = Test.run(&suite)

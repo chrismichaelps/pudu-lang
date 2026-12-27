@@ -7,7 +7,7 @@ aliases: [website LessonPrepare]
 ---
 # Website LessonPrepare
 
-The program that turns finished recordings into what the site streams. It is run by hand as `lesson-prepare <recordings>
+The program that turns finished recordings into what the site serves. It is run by hand as `lesson-prepare <recordings>
 <output>`. The recordings directory holds one subdirectory for each lesson, named with its number first, such as
 `01-first-program`. The number is dropped from the slug, so the slug is `first-program`, which is also the lesson's address.
 

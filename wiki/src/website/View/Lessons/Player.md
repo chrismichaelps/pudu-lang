@@ -11,8 +11,8 @@ The markup of a lesson's video player. `player` builds the section `#player` tha
 [[website Script Player]] draws its controls over the browser's own player.
 
 The section has four parts. The bar holds the chapter tabs, each a link with its start in seconds, and a play button. The stage
-holds the video element, a cover button that starts playback, a caption line and a status line. The video element lists two
-sources in order: the playlist of the sizes, then the single MP4. It lists one caption track for each language of the
+holds the video element, a cover button that starts playback, a caption line and a status line. The video element lists one
+source for each encoding in `Constants.Media`, in that order, each with the media type that names its codecs. It lists one caption track for each language of the
 recording, with its name. The element has no autoplay and no poster, and its preload is `none`. The controls row holds play,
 the seek range with a tick at each chapter, the clock, mute, the captions choice, the speed choice, and full screen.
 
@@ -37,7 +37,7 @@ below it is still shown.
 ## Grill Log
 
 - **Q:** Use the browser's own controls only? **A:** No. The site's controls show the chapters and the transcript links, and they match the site's look. The browser's controls stay underneath when the script does not run.
-- **Q:** Show the two sources in order? **A:** The browser takes the first source it can play. A browser that adapts its quality takes the playlist, and one that cannot takes the MP4.
+- **Q:** Show the sources in order? **A:** The browser takes the first source whose `type` names codecs it can decode, and passes over the others without fetching them. The smaller encoding is listed first, and the universal MP4 last, so every browser has a file it can play.
 - **Q:** Show a cover before play? **A:** Yes. The cover is a button, so the first action of a reader is to start the recording, and nothing of it is fetched until then.
 
 Resolved Grill Log: the player is one section with a chapter bar, a stage that fetches nothing until play, and a controls row that the script enhances.

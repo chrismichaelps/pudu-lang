@@ -20,23 +20,22 @@ export fn open(gateway: &Gateway.Gateway, bucket: Str) -> Result[Storage.Made, S
 
 /// Stores one prepared recording and answers how many files it sent.
 ///
-/// The playlist that names the others goes last, so a recording can be found
-/// only once all of it is in place, and one that can be found is not sent
-/// again.
+/// The file every browser plays goes last, so one that is there says that all
+/// of the recording is, and the recording is not sent again.
 export fn store(gateway: &Gateway.Gateway, bucket: Str, output: Str, recording: &Lesson.Recording) -> Result[Int, Str] {
   let directory = recording.slug + "/" + recording.version
-  let master = directory + "/" + Media.STREAM
-  if Storage.isServed(gateway, bucket, master)? { return Ok(0) }
+  let whole = directory + "/" + Media.UNIVERSAL
+  if Storage.isServed(gateway, bucket, whole)? { return Ok(0) }
   let files = filesOf(output, directory)?
-  if !files.contains(master) { return Err(master + " is missing; prepare the lessons again") }
-  let others = files.filter(|file: Str| file != master)
+  if !files.contains(whole) { return Err(whole + " is missing; prepare the lessons again") }
+  let others = files.filter(|file: Str| file != whole)
   let held = *gateway
   match Concurrent.mapResultBounded(&others, Supabase.SENDERS, |file: Str| send(&held, bucket, output, file)) {
-    case Ok(Ok(_)) => { send(gateway, bucket, output, master)? }
+    case Ok(Ok(_)) => { send(gateway, bucket, output, whole)? }
     case Ok(Err(reason)) => { return Err(reason) }
     case Err(_) => { return Err("the files could not be sent at once") }
   }
-  if !Storage.isServed(gateway, bucket, master)? { return Err(master + " was stored but cannot be read; the bucket must be public") }
+  if !Storage.isServed(gateway, bucket, whole)? { return Err(whole + " was stored but cannot be read; the bucket must be public") }
   Ok(files.length())
 }
 

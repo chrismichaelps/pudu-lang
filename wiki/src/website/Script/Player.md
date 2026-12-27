@@ -43,7 +43,7 @@ address. Each chapter tab and each transcript line is a link to its moment, so t
 ## Grill Log
 
 - **Q:** Why write the script in Pudu and not as a hand-written JavaScript file? **A:** The site's other source is Pudu, and the same checks cover it. The script is a small set of statements that the library builds as a tree and renders once, so its names and selectors are checked when the site is compiled.
-- **Q:** Why does the script not fetch the recording itself? **A:** The browser already fetches video well, with range requests and adaptive streams. Driving the fetch from the script would duplicate that work, so the script only draws the controls.
+- **Q:** Why does the script not fetch the recording itself? **A:** The browser already fetches video well, with range requests for the file it picked. Driving the fetch from the script would duplicate that work, so the script only draws the controls.
 - **Q:** Why a fixed set of keys? **A:** A reader of a lesson expects the usual video keys. The set is small enough to list on the page, and each key that a control already uses keeps its meaning.
 
 Resolved Grill Log: the player script is generated from Pudu at compile time, leaves loading to the browser, and answers a fixed set of keys inside the player.

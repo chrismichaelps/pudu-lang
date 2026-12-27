@@ -13,7 +13,7 @@ and its recording.
 
 A `Recording` holds what was measured when the lesson was prepared: a slug, a version, the length in seconds, the
 languages its captions are offered in, its chapters, and its transcript. Both chapters and transcript are lists of `Mark`
-values, each a number of seconds and the text shown beside it. The version is a short digest of the recording's recipe and
+values, each a number of seconds and the text shown beside it. The version is a short digest of how the recording is encoded and
 of its original files, so a changed recording has a new address.
 
 The module also holds the formatting that the pages and the structured data share. `clock` writes a length such as
@@ -37,14 +37,14 @@ and `path` gives a lesson its page address under `/lessons`.
 
 ## Invariants
 
-- A recording's version changes whenever its recipe or any original file changes, so an address that names a version never
+- A recording's version changes whenever its encoding or any original file changes, so an address that names a version never
   changes what it answers.
 - `clock` always writes seconds with two digits.
 - `moment` writes whole seconds only, which is the form the player accepts.
 
 ## Grill Log
 
-- **Q:** Why is the version a digest and not a counter? **A:** A counter would need someone to remember to bump it. A digest of the recipe and the originals changes on its own when either changes, and two identical preparations give the same address.
+- **Q:** Why is the version a digest and not a counter? **A:** A counter would need someone to remember to bump it. A digest of the encoding and the originals changes on its own when either changes, and two identical preparations give the same address.
 - **Q:** Why are chapters and transcript stored as the same kind of mark? **A:** Both are a moment and a line of text. One shape keeps the player, the transcript and the structured data reading the same values.
 - **Q:** Why are languages named in one table? **A:** The player shows names such as English and Español. Any code without a name is shown as the code itself, so a new caption language appears without a code change in the player.
 
