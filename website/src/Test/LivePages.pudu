@@ -17,7 +17,7 @@ fn cacheOf(response: &Http.Response) -> Str { Option.unwrapOr(Http.header(&respo
 export fn main() -> Int {
   let snapshot = match Packages.loadCompact("website/test/fixtures/packages") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let routed = Stand.edge(&snapshot, &Stand.live(&Stand.stand(&Stand.github())))
   let page = DynamicWeb.render(&routed, "/@bruno/fresh-pkg")

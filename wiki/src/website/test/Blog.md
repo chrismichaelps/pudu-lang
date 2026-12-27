@@ -44,6 +44,7 @@ and to be in the order of their dates, so a post committed out of date order fai
 - **Q:** Check the repository's posts as well? **A:** Yes. A post with a bad header, or one out of date order, must fail here rather than at the next start-up.
 
 Resolved Grill Log: the suite builds each refusal in code and checks the repository's own posts, so a broken post fails this suite before the site starts.
+- **Q:** Why does a failed preparation answer `-1`? **A:** `pudu test` reads a positive answer as the number of checks that held, so any positive status would report a suite that checked nothing as passing.
 
 ## Referenced by
 

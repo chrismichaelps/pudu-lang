@@ -212,11 +212,11 @@ export fn main() -> Int {
   }
   let release = match Releases.load("website/data/releases.json", "packages/pudu/v0.1/release-notes") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let examples = match Examples.load("website/playground/examples") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let stylesheet = Sheets.served("site.css") + Sheets.served("playground.css")
   let origin = "https://pudu.example"
@@ -227,17 +227,17 @@ export fn main() -> Int {
     case Ok(value) => value
     case Err(findings) => {
       let _shown = Io.writeErrorLine(findings)
-      return 1
+      return -1
     }
   }
   let docs = Docs.among(&articles)
   let blog = match Blog.among(&posts, &articles) {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let packages = match Packages.load("website/test/fixtures/packages") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let brokenPackages = Packages.load("website/test/fixtures/packages-broken")
   let compactPackages = Packages.loadCompact("website/test/fixtures/packages-broken")

@@ -40,7 +40,7 @@ fn classified(code: Int) -> Str {
 export fn main() -> Int {
   let snapshot = match Packages.loadCompact("website/test/fixtures/packages") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
 
   // GitHub answering: a new package enters, a known one is refreshed.

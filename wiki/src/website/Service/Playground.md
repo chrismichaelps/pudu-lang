@@ -7,7 +7,7 @@ aliases: [website Service Playground]
 ---
 # Website Playground Service
 
-Chooses the runner from configuration — `off`, `local` (the sandbox on this machine), or a runner's URL — and exposes `run` and `ask`. `remembering` keeps repeatable outcomes by the SHA-256 of action, arguments, and program; questions are never remembered. `gatesFor` builds separate admission gates for runs and questions. The playground carries `nativeOffered` from configuration: the operator's statement that its runner compiles to machine code ([[website Config]]), which is what offers the native control in the view. The sandbox still refuses a native run on any host that cannot isolate it.
+Chooses the runner from configuration — `off`, `local` (the sandbox on this machine), or a runner's URL — and exposes `run` and `ask`. `remembering` keeps repeatable outcomes by the SHA-256 of action, arguments, and program; questions are never remembered. `gatesFor` builds separate admission gates for runs and questions. The playground carries `nativeOffered` from configuration: the operator's statement that its runner compiles to machine code ([[website Config]]), which is what offers the native control in the view. When native runs are not offered, `run` refuses a native run with the fixed reason `Sandbox.NATIVE_OFF_REASON` before the runner is reached. The sandbox still refuses a native run on any host that cannot isolate it.
 
 Resolved Grill Log: the runner is a record of functions because each constructor closes over its own settings; calls go through a local binding so method dispatch cannot pick a same-named module function.
 

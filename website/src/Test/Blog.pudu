@@ -58,7 +58,7 @@ fn main() -> Int {
     case Ok(found) => found
     case Err(problem) => {
       let _said = Io.writeErrorLine(SiteError.explain(&problem))
-      return 1
+      return -1
     }
   }
   let every = rendered(BlogView.index(SITE, &blog, ""))

@@ -13,6 +13,18 @@ tags: [changelog]
 - The compiler's built-in templates are catalogued once, in [[Builtin Templates]]. Twenty of the thirty-nine built-in templates had no template highlighting in an editor before this change. The expander, completion, hover and semantic tokens read that catalogue, and a test checks that each catalogued name is highlighted, completed and documented on hover.
 - The website suites read a catalogue made from the commit under test. That showed two modules without a section, `Std.MessagePack` and `Std.Compress.Codec`, which are now placed in [[website Domain Library]]. refs #1252
 
+## Unreleased — Native playground runs are refused when off and bounded when on (#1294)
+
+- A native run is refused when the playground does not offer native runs (`PUDU_PLAYGROUND_NATIVE` off): the service refuses it before the runner, and the runner refuses it again with `Sandbox.NATIVE_OFF_REASON`. See [[website Service Playground]] and [[website Service Playground Sandbox]].
+- A native run copies the read-only source into an in-memory work directory of 64 MiB, and `/tmp` has the same bound, so nothing it writes reaches the host. See [[website playground sandbox]].
+- The built program runs under an address-space bound equal to the memory setting, because the interpreter's heap option does not apply to it. The bound is per process; a total needs the container's own memory limit. See [[website playground sandbox]].
+- The `test/playground-isolation.py` gate runs native programs through the sandbox under bubblewrap, checking that they build and answer, that their writes stay in memory, and that an unbounded program is stopped. It fails on a host that cannot create namespaces. See [[Playground Isolation Gate]].
+- [[Playground Test]] gains assertions for the native refusals at the service and the sandbox.
+
+## Unreleased — A website suite that cannot prepare its data fails (#1436)
+
+- The website suites answer `-1` when their data cannot be loaded. They answered `1`, which `pudu test` reads as one check held, so a suite that checked nothing was reported as passing. refs #1436
+
 ## Unreleased — A value lent with `&mut` is dropped once (#1438)
 
 - Fixed: the interpreter ran `drop` on a value each time a call that borrowed it with `&mut` returned, and again when its owner ended. A returned loan now drops nothing, as in native code. See [[Eval Place]]. refs #1438

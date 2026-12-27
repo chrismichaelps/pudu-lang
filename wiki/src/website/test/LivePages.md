@@ -24,6 +24,7 @@ checks what a reader receives, headers included.
 
 - **Q:** Does a missing package answer as a cached 404? **A:** Yes, with a briefly cached 404 that is not indexed.
 - **Q:** What does a release without pudu-api.json use for its Docs tab? **A:** Its reference is read from its sources at the commit, unless the files cannot be read.
+- **Q:** Why does a failed preparation answer `-1`? **A:** `pudu test` reads a positive answer as the number of checks that held, so any positive status would report a suite that checked nothing as passing.
 
 ## Referenced by
 
