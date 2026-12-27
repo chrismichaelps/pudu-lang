@@ -44,7 +44,7 @@ that plans and runs it is [[Eval Loop Tier]].
   not read from the guess. An attempt is kept only when its assumed kind, its agreed kinds, and its set of
   shared constants all match the plan that produced them.
 - A body ending in `return` has no tail. Its answer kind is the kind of its return.
-- An answer kind is returnable to the evaluator only when it is a copied kind or Str (`answerable`).
+- An answer kind is returnable to the evaluator when `isNested` holds for it. A map and a pending part are not returned.
 - Aggregate parameters are borrowed, so no frame writes them in place. Copied kinds are owned by their frame.
 - The function's own name, with the body span, is recorded in `trInlined`. A kept plan is therefore checked
   again against the body the name holds before it is reused (see [[Eval Loop Plan Cache]]).
@@ -80,6 +80,28 @@ Resolved 2026-12-15, refs #1212.
   executes. Inference would repeat the kind rules and could disagree with them. The attempts are capped at three
   for each guess, so the repeated planning stays bounded.
 
+Resolved 2026-12-25.
+
+- **Q:** Why may a function answer an array or record when it could answer only a scalar or text? **A:** The evaluator reads the answer back from the slot after the run. A shared answer is marked held twice where the call site reads it, so a later write copies first. A map is not answered, because a lookup may index it in place.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Loop Tier]] · [[Eval Vm Tagged Call]] · [[src/Pudu/Eval/_MOC]]
+
+## Declaring scope (#1353)
+
+- The body of a self-calling function is planned in the scope where the function was declared.
+- A call to the function's own name is a self call only when that name means the same body in the declaring scope.
+- The kept plan records the body's nested names with their scope, so [[Eval Loop Plan Cache]] can check them on reuse.
+
+## Constants of a self-calling body (#1356)
+
+- A self-calling function reads its constant names in its declaring scope under the same rule as a called body. A name with a value of a supported scalar or text kind becomes a constant of the plan, and the value is recorded as a `Held` entry, so [[Eval Loop Plan Cache]] checks it on reuse.
+- The rule applies only when the function has a declaring scope of its own. See [[Eval Vm Tagged Call]].
+
+Resolved 2026-12-25, refs #1356.
+
+## Variant parts
+
+- The answer kinds tried first are the answer guesses of the body. The kinds of the parameters are tried after them, with repeats removed.
+- The answer kind of a function is the join of its final value and its early returns, through `joinKind`.

@@ -206,6 +206,8 @@ fixedPrimitives =
       (Optional (Call KernelBufferPairFits [] [0 .. 4]) (Call KernelBufferCompare [] [0 .. 4])))
   , ("bufferCopy", Primitive [bytes, intType, bytes, intType, intType] (option bytes) []
       (Optional (Call KernelBufferPairFits [] [0 .. 4]) (Call KernelBufferCopy [] [0 .. 4])))
+  , ("bytesJoin", Primitive [CoreArrayType bytes] bytes [] (whole KernelBytesJoin 1))
+  , ("bytesXor", Primitive [bytes, bytes] bytes [] (whole KernelBytesXor 2))
   , ("bufferScanU64", Primitive [bytes, intType, intType, u64] (option intType) [] (Searched (Call KernelBufferScan [] [0 .. 3])))
   , ("columnSumU64", plain column u64 KernelColumnSumU64)
   , ("columnMinU64", extreme u64 KernelColumnMinU64)

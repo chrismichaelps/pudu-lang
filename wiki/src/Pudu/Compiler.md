@@ -225,3 +225,9 @@ an empty collection. The source of evidence is checking.
 `compileFrontendWithDependencies` passes `moduleMoves` to `resolveLiterals` beside the literal kinds, selections, providers and owners, so the settled module carries each moving use as `::move`. The owned-binder spans ride in `moduleIntegerKinds` under `::owned`; no new compile-product field is added. Cached and fresh products therefore carry the same ownership facts.
 
 Resolved Grill Log: moves belong to the settled syntax both engines read, not to a parallel cache field that could drift. A module's own `Drop` trait is not the prelude's.
+
+## Prompt rebinding (#1260)
+
+The compile context names the prompt's one function, whose statements may bind a name an earlier statement bound. Every other function and block keeps the rule that a name is bound once. A saved module opens a nested block where a name is bound again.
+
+Resolved Grill Log: the context carries the rule as data, so the program compiler does not decide it from the source text. _Rationale:_ the compile that checks a prompt entry and the compile that checks a saved file must agree on the same rule. _Rejected:_ a separate prompt compiler.

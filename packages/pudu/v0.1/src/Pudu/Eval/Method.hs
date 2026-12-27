@@ -237,6 +237,9 @@ data ArrayMethod
   = ArrayLength
   | ArrayIsEmpty
   | ArrayGet
+  | ArrayAt
+  | ArrayFirst
+  | ArrayLast
   | ArrayIndexOf
   | ArrayContains
   | ArrayPush
@@ -295,6 +298,9 @@ arrayMethodName method = case method of
   ArrayLength -> "length"
   ArrayIsEmpty -> "isEmpty"
   ArrayGet -> "get"
+  ArrayAt -> "at"
+  ArrayFirst -> "first"
+  ArrayLast -> "last"
   ArrayIndexOf -> "indexOf"
   ArrayContains -> "contains"
   ArrayPush -> "push"

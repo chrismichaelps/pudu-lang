@@ -53,6 +53,25 @@ callArrayMethod :: Apply -> Span -> ArrayMethod -> Value -> [Value] -> Evaluator
 - **Q:** Why extract array methods into a dedicated submodule? **A:** `callArrayMethod` carries the only `Apply` capability parameter and represents ~100 lines of self-contained higher-order dispatch logic, isolating evaluator callback dependencies from pure primitive operations.
 - **Q:** Why use `foldr collectText` for `ArrayJoin` instead of `mapM asText`? **A:** Calling monadic evaluator actions for each element in an array forces unnecessary bind/return allocations and execution overhead during HTML rendering and string generation loops. A pure fold extracts the `Text` values in a single pass without evaluator monad cycles.
 
+## Large integer sorts (#1325)
+
+Sorting more than 65536 integers uses the call the scheduler does not wait for. The sort runs in
+[[Eval Vm Engine]] on a helper thread, while the asking thread waits for the result, so other threads
+that allocate can continue during the sort.
+
+Resolved 2026-12-24, refs #1325.
+
+- **Q:** Why does the sort leave the scheduler free above 65536 integers? **A:** A sort of that size runs
+  long enough that a thread which cannot be paused would stop every allocating thread for its whole length.
+
+## Tuple parts and array items (#1408, #1409)
+
+`at`, `first` and `last` are built-in array methods. `first` and `last` of an empty array are `None`, and `at` is `None` for any position outside the array (#1408).
+
 ## Referenced by
 
-[[Eval Sort]]
+[[Eval Sort]] · [[Eval Vm Engine]]
+
+## Whole-array callbacks (#1357)
+
+`map`, `filter`, and `reduce` try [[Eval Loop Callback]] first, when the array has at least 16 elements and the callback is a function literal or declaration. `Nothing` from that module leaves the call to the code above, so the evaluator runs the callback and reports its faults as before.

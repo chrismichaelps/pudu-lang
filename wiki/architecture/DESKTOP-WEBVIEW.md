@@ -226,6 +226,30 @@ unsupported conditions refuse rather than disappearing. Native requests and gene
 share bounded evaluation budgets. Actual cookie/network actions and native selector-failure
 reporting remain required evidence before complete Windows plugin-policy conformance is claimed.
 
+### Hidden and minimised windows (#1304)
+
+A page in a window nobody can see idles. macOS and Linux do this in their engines. On Windows the
+adapter reports each window's state to its views: a view is visible when its window is kept active, or
+when the window is visible and not minimised, and when the program has not hidden the view itself. A view that is not
+seen is given the low memory-usage target when the runtime offers it. The `keep-active` window action
+(`Window.setKeepActive`, `WindowPlan.keepActive`, and the bridge `setKeepActive`) keeps a window's
+pages running. Linux answers Unsupported for `1`. On macOS a release takes effect the next time the
+window is hidden.
+
+Measured on macOS over 3 seconds for a page with a 10 ms interval timer and an animation loop: shown
+253 timers and 182 frames, hidden 3 and 0, minimised 3 and 0, and hidden with keep-active 253 and 182.
+[[Webview Idle Harness]] checks this on each platform in [[Desktop Webview CI]].
+
+Resolved Grill Log: a hidden page idles by default, because a program that does not ask for more is
+not paying for work nobody sees. Keeping it running is an explicit window action, so the cost is
+chosen by the program that wants it.
+
+Resolved Grill Log: Linux answers Unsupported for keep-active rather than accept and ignore it, since
+its engine cannot keep a hidden page running and a silent refusal would mislead the program.
+
+Resolved Grill Log: macOS applies keep-active by changing two WebKit preferences. The change reaches
+pages that become hidden after it, so a release is effective at the next hide.
+
 ## Developer experience
 
 - `pudu desktop init <dir>` writes a working application: `pudu-desktop.toml`, `src/Main.pudu`,
@@ -237,6 +261,21 @@ reporting remain required evidence before complete Windows plugin-policy conform
   Cmd-Option-I or Ctrl-Shift-I requests a toggle. Release pages cannot use that shortcut. Programmatic
   opening remains conditional on platform support; an unavailable inspector does not abort startup.
 - `pudu desktop types`, `build`, `bundle`, `keygen`, `sign` and `manifest` cover the release path.
+
+### Developer tools
+
+Each view's inspector is answered by a `devtools-` verb: open, close, toggle or state. Every applied
+request records `devtools <view> open|closed`. A refused request records nothing.
+
+| Platform | Open | Close | Toggle | State | Closed by the person |
+| --- | --- | --- | --- | --- | --- |
+| macOS | `devtools-open` shows the inspector; unsupported when the system does not allow it | `devtools-close` closes the inspector | opens it when hidden, closes it when shown | records the visibility | reported within about half a second, while a view allows developer tools |
+| Windows | `devtools-open` opens the inspector window through WebView2; a failed open is a platform refusal | `devtools-close` posts the close message to the inspector window the view holds | opens it when closed, closes it when open | records the state tracked for the view | reported within about half a second, found by window title and matched to the view |
+| Linux (GTK) | not changed by this work; see [[Pudu Webview GTK Window]] | not changed by this work | not changed by this work | not changed by this work | not changed by this work |
+
+Neither macOS nor Windows reports a person opening or closing an inspector, so both look at the open
+inspectors twice a second, and only while a view allows developer tools. The look stops when no view
+allows them.
 
 ## Packaging
 

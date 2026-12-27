@@ -1,7 +1,6 @@
 @since("0.1.0")
 module Std.Http.Server.Socket
 
-import Std.Buffer as Buffer
 import Std.Bytes as ByteSeq
 import Std.Crypto as Crypto
 import Std.Http as Http
@@ -198,78 +197,13 @@ export fn decode(source: &Bytes, limit: Int) -> Result[(Frame, Int), SocketError
   // Checked before a byte of it is taken.
   if count > limit { return Err(TooLarge(limit)) }
   if available < at + 4 + count { return Err(Incomplete) }
-  let key = [octet(source, at), octet(source, at + 1), octet(source, at + 2), octet(source, at + 3)]
-  let body = unmasked(source, at + 4, count, &key)
+  let body = bytesXor(source.slice(at + 4, at + 4 + count), source.slice(at, at + 4))
   Ok(
     (
       Frame{opcode: first % 16, final: first >= 128, payload: body},
       at + 4 + count
     )
   )
-}
-
-/// A frame's payload with the mask removed using 64-bit SWAR unmasking over contiguous unboxed Buffer.
-fn unmasked(source: &Bytes, from: Int, count: Int, key: &Array[Int]) -> Bytes {
-  if count <= 0 {
-    return ByteSeq.fromArray(&[])
-  }
-
-  let k0 = Option.unwrapOr(convertInteger[UInt32](key[0]), 0u32)
-  let k1 = Option.unwrapOr(convertInteger[UInt32](key[1]), 0u32)
-  let k2 = Option.unwrapOr(convertInteger[UInt32](key[2]), 0u32)
-  let k3 = Option.unwrapOr(convertInteger[UInt32](key[3]), 0u32)
-
-  let mask32 = k0 | (k1 << 8) | (k2 << 16) | (k3 << 24)
-  let mask64Low = Option.unwrapOr(convertInteger[UInt64](mask32), 0u64)
-  let mask64 = mask64Low | (mask64Low << 32)
-
-  let srcBuf = Buffer.fromBytes(*source)
-  var dstBuf = Buffer.alloc(count)
-  var index = 0
-
-  // 1. 64-bit SWAR chunked unmasking (8 bytes per iteration)
-  while index + 8 <= count {
-    match Buffer.readU64(&srcBuf, from + index) {
-      case Some(word) => {
-        let unmaskedWord = word ^ mask64
-        match Buffer.writeU64(&dstBuf, index, unmaskedWord) {
-          case Some(updated) => { dstBuf = updated }
-          case None => {}
-        }
-      }
-      case None => {}
-    }
-    index = index + 8
-  }
-
-  // 2. 32-bit chunked unmasking (4 bytes)
-  while index + 4 <= count {
-    match Buffer.readU32(&srcBuf, from + index) {
-      case Some(word) => {
-        let unmaskedWord = word ^ mask32
-        match Buffer.writeU32(&dstBuf, index, unmaskedWord) {
-          case Some(updated) => { dstBuf = updated }
-          case None => {}
-        }
-      }
-      case None => {}
-    }
-    index = index + 4
-  }
-
-  // 3. Scalar tail unmasking (1 to 3 bytes remaining)
-  while index < count {
-    let rawByte = octet(source, from + index)
-    let keyByte = key[index % 4]
-    let unmaskedByte = byteOf(rawByte ^ keyByte)
-    match Buffer.fill(&dstBuf, index, 1, unmaskedByte) {
-      case Some(updated) => { dstBuf = updated }
-      case None => {}
-    }
-    index = index + 1
-  }
-
-  Buffer.toBytes(&dstBuf)
 }
 
 /// What a frame means, once it is whole.
@@ -403,11 +337,6 @@ fn byteOf(value: Int) -> UInt8 {
     case Some(found) => found
     case None => 0u8
   }
-}
-
-/// One byte combined with one byte of the mask.
-fn xorOf(left: Int, right: Int) -> Int {
-  left ^ right
 }
 
 fn twoTo(power: Int) -> Int {

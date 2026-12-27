@@ -1,0 +1,95 @@
+module UsesMessagePackAll
+
+import Std.Bytes as Bytes
+import Std.MessagePack as MessagePack
+
+fn hex(value: MessagePack.Value) -> Str { Bytes.encodeHex(&MessagePack.encode(&value)) }
+
+fn read(text: Str) -> Result[MessagePack.Value, MessagePack.Problem] {
+  match Bytes.decodeHex(text) {
+    case Ok(held) => MessagePack.decode(&held)
+    case Err(_) => Err(MessagePack.Truncated(-1))
+  }
+}
+
+fn returns(value: MessagePack.Value) -> Bool { MessagePack.decode(&MessagePack.encode(&value)) == Ok(value) }
+
+/// The spelling of a whole number, and that it reads back as itself.
+fn spells(number: Int, expected: Str) -> Bool {
+  hex(MessagePack.Whole(number)) == expected && returns(MessagePack.Whole(number))
+}
+
+/// Text, bytes, an extension, and a list of one length, each read back.
+fn returnsAt(size: Int) -> Bool {
+  let raw = Bytes.repeat(&"y".toBytes(), size)
+  var items: Array[MessagePack.Value] = []
+  while items.length() < size { items = items.push(MessagePack.Nil) }
+  returns(MessagePack.Text("x".repeat(size)))
+    && returns(MessagePack.Raw(raw))
+    && returns(MessagePack.Extension(-7, raw))
+    && returns(MessagePack.Items(items))
+}
+
+fn nested(depth: Int) -> MessagePack.Value {
+  var value = MessagePack.Nil
+  var level = 0
+  while level < depth {
+    value = MessagePack.Items([value])
+    level = level + 1
+  }
+  value
+}
+
+fn stamps(moment: MessagePack.Moment, expected: Str) -> Bool {
+  match MessagePack.timestamp(&moment) {
+    case Some(value) => hex(value) == expected && MessagePack.momentOf(&value) == Some(moment)
+    case None => false
+  }
+}
+
+/// Every export of `Std.MessagePack`: each width's edges, each refusal, and the
+/// three forms of a moment.
+export fn main() -> Int {
+  let pair = MessagePack.Fields([
+      (MessagePack.Text("compact"), MessagePack.Flag(true)),
+      (MessagePack.Text("schema"), MessagePack.Whole(0))
+    ])
+  let repeated = MessagePack.Fields([
+      (MessagePack.Text("a"), MessagePack.Whole(1)),
+      (MessagePack.Text("a"), MessagePack.Whole(2))
+    ])
+  let facts = [
+    spells(0, "00"), spells(127, "7f"), spells(128, "cc80"), spells(255, "ccff"),
+    spells(256, "cd0100"), spells(65535, "cdffff"), spells(65536, "ce00010000"),
+    spells(4294967295, "ceffffffff"), spells(4294967296, "cf0000000100000000"),
+    spells(9223372036854775807, "cf7fffffffffffffff"),
+    spells(-1, "ff"), spells(-32, "e0"), spells(-33, "d0df"), spells(-128, "d080"),
+    spells(-129, "d1ff7f"), spells(-32769, "d2ffff7fff"), spells(-2147483649, "d3ffffffff7fffffff"),
+    spells(-9223372036854775807 - 1, "d38000000000000000"),
+    hex(pair) == "82a7636f6d70616374c3a6736368656d6100", returns(pair),
+    hex(MessagePack.Nil) == "c0", hex(MessagePack.Real(1.5)) == "cb3ff8000000000000",
+    returns(MessagePack.Large(18446744073709551615u64)),
+    read("ca3fc00000") == Ok(MessagePack.Real(1.5)),
+    read("cabf800000") == Ok(MessagePack.Real(-1.0)),
+    returnsAt(0), returnsAt(1), returnsAt(16), returnsAt(31), returnsAt(32), returnsAt(256), returnsAt(65536),
+    read("") == Err(MessagePack.Truncated(0)), read("a2ff") == Err(MessagePack.Truncated(0)),
+    read("93c0c0") == Err(MessagePack.Truncated(0)), read("dd7fffffff") == Err(MessagePack.Truncated(0)),
+    read("d6ff00") == Err(MessagePack.Truncated(0)), read("91cd01") == Err(MessagePack.Truncated(1)),
+    read("c0c0") == Err(MessagePack.Trailing(1)), read("a1ff") == Err(MessagePack.NotText(0)),
+    read("91c1") == Err(MessagePack.Reserved(1)),
+    MessagePack.decodeFirst(&bytesOf([0xC0u8, 0xC3u8])) == Ok((MessagePack.Nil, 1)),
+    returns(nested(MessagePack.DEPTH_LIMIT)),
+    MessagePack.decode(&MessagePack.encode(&nested(MessagePack.DEPTH_LIMIT + 1))) == Err(MessagePack.TooDeep(512)),
+    MessagePack.field(&repeated, "a") == Some(MessagePack.Whole(2)),
+    MessagePack.field(&repeated, "b") == None, MessagePack.field(&MessagePack.Nil, "a") == None,
+    stamps(MessagePack.Moment{seconds: 1, nanoseconds: 0}, "d6ff00000001"),
+    stamps(MessagePack.Moment{seconds: 4294967296, nanoseconds: 5}, "d7ff0000001500000000"),
+    stamps(MessagePack.Moment{seconds: -1, nanoseconds: 999999999}, "c70cff3b9ac9ffffffffffffffffff"),
+    MessagePack.timestamp(&MessagePack.Moment{seconds: 1, nanoseconds: 1000000000}) == None,
+    MessagePack.momentOf(&MessagePack.Extension(MessagePack.TIMESTAMP, "abc".toBytes())) == None,
+    MessagePack.momentOf(&MessagePack.Extension(3, "abcd".toBytes())) == None,
+    MessagePack.explain(&MessagePack.Trailing(1)) == "the value ends at byte 1 and more bytes follow",
+    MessagePack.explain(&MessagePack.TooDeep(9)) == "the value at byte 9 is nested past the limit"
+  ]
+  facts.filter(|held: Bool| held).length()
+}

@@ -340,6 +340,29 @@ export fn minimum[T: Ord](items: &Array[T]) -> Option[T] {
   }
 }
 
+/// The smallest and the largest element in one pass, or `None` for an empty
+/// array.
+///
+/// The parts are what `minimum` and `maximum` answer, ties included.
+///
+/// ## Examples
+///
+/// ```
+/// List.minMax(&[3, 1, 2])  // Some((1, 3))
+/// List.minMax(&[7])        // Some((7, 7))
+/// ```
+@since("0.1.6")
+export fn minMax[T: Ord](items: &Array[T]) -> Option[(T, T)] {
+  if items.length() == 0 { return None }
+  var least = items[0]
+  var greatest = items[0]
+  for item in items {
+    if item.before(&least) { least = item }
+    if greatest.before(&item) { greatest = item }
+  }
+  Some((least, greatest))
+}
+
 /// The largest element, or `None` for an empty array.
 ///
 /// Among equal largest elements the earliest is kept, matching `minimum`, so
@@ -1412,16 +1435,54 @@ export fn notContains[T](items: &Array[T], wanted: T) -> Bool {
 /// List.isInfixOf(&[], &[1])               // true
 /// ```
 export fn isInfixOf[T](needle: &Array[T], items: &Array[T]) -> Bool {
-  let small = needle.length()
-  let large = items.length()
-  if small == 0 { true } else {
-    var start = 0
-    while start + small <= large {
-      if items.slice(start, start + small) == *needle { return true }
-      start = start + 1
-    }
-    false
+  match indexOfRun(items, needle) {
+    case Some(_) => true
+    case None => false
   }
+}
+
+/// Where a run of elements first begins, or `None` when it is not there.
+///
+/// An empty run begins at the start of every array.
+///
+/// ## Examples
+///
+/// ```
+/// List.indexOfRun(&[1, 2, 3, 2, 3], &[2, 3])  // Some(1)
+/// List.indexOfRun(&[1, 2, 3], &[1, 3])        // None, not adjacent
+/// ```
+///
+/// ## See also
+///
+/// - `isInfixOf` — only whether the run is there.
+@since("0.1.6")
+export fn indexOfRun[T](items: &Array[T], run: &Array[T]) -> Option[Int] {
+  let size = run.length()
+  if size == 0 { return Some(0) }
+  let head = run[0]
+  for start in 0..=items.length() - size {
+    if items[start] == head && items.slice(start, start + size) == *run { return Some(start) }
+  }
+  None
+}
+
+/// The first position at which two arrays differ, or `None` when they are
+/// equal. Where one is the start of the other, that is the shorter length.
+///
+/// ## Examples
+///
+/// ```
+/// List.mismatch(&[1, 2, 3], &[1, 5, 3])  // Some(1)
+/// List.mismatch(&[1, 2], &[1, 2, 3])     // Some(2)
+/// List.mismatch(&[1, 2], &[1, 2])        // None
+/// ```
+@since("0.1.6")
+export fn mismatch[T](left: &Array[T], right: &Array[T]) -> Option[Int] {
+  let shorter = if left.length() < right.length() { left.length() } else { right.length() }
+  for at in 0..shorter {
+    if left[at] != right[at] { return Some(at) }
+  }
+  if left.length() == right.length() { None } else { Some(shorter) }
 }
 
 /// The remainder before a suffix, or `None` when the suffix is not there.

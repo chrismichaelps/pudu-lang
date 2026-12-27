@@ -52,11 +52,26 @@ verb it does not own to `pudu_window_extra` and forwards state, DPI, theme and e
   that predate it still build; a missing entry point answers `Unsupported`.
 - **Q:** Report state from every message? **A:** No. The last record is remembered and a message
   that changes nothing records nothing, so programs are not flooded on every move.
+- **Q:** Why skip a view whose visibility is already right? **A:** Setting visibility on a controller
+  repeats work in the runtime; the check keeps repeated window messages cheap.
+- **Q:** Why are a hidden window and a minimised window both unseen? **A:** The rule is visible and not
+  iconic, so either state alone makes the window's pages idle. Only the keep-active flag overrides it.
 
 ## Dependencies and consumers
 
 Uses [[Pudu Webview Windows Host]]. Called by [[Pudu Webview Windows Adapter]] and verified by
 [[Webview Windows Window Harness]]. Registered by [[Pudu Cabal Manifest]] and [[Desktop Webview CI]].
+
+## Idle views (#1304)
+
+- `pudu_rest_views` decides a window is seen when it is kept active or when it is visible and not
+  iconic. A view of the window is wanted visible only when the window is seen and the view itself is
+  shown. A view whose controller already has that visibility is skipped.
+- A view that is not wanted is set invisible and given the low memory-usage target through the
+  runtime's memory interface, when the runtime offers it. A view that is wanted is set visible with
+  the normal target. Older runtimes that do not offer the interface are left without the target.
+- `keep-active` is a flag verb. Setting it stores `keepsActive` and re-runs `pudu_rest_views` for the
+  window. `pudu_window_extra` accepts it with the same `0` or `1` shape as the other flags.
 
 ## Referenced by
 

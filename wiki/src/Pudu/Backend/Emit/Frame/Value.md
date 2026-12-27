@@ -102,6 +102,10 @@ cases. Admission remains gated until their C runtime is emitted.
 
 Render settlement by calling the foreign-loan runtime after copying back the argument finals.
 
+## Constant and output guards
+
+Constant readiness flags are read through `PUDU_KEPT` and written through `PUDU_KEEP`, which pairs the flag update with the cell store. Hosted output writes are wrapped in `PUDU_HOSTED`.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Native Execution Frames]]

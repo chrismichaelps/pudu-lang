@@ -46,8 +46,11 @@ is let go; the rest are joined in the order they were made on every way out.
 [[Compiler Lower Kernel Host]] and [[Compiler Lower Concurrent]] describe each
 builtin; [[Native Host Runtime]] holds the C parts. A call that can fail
 answers through [[Native Host State]], read once after the call. A held value
-crosses as a box of one member. Threads take turns through one run gate, so
-reference counts and frames stay single-threaded.
+crosses as a box of one member. In a program built for parallel threads the run gate is a
+plain lock held only during host calls that touch state threads share, and
+reference counts are atomic ([[Native Share Counts]]). Every other program
+takes turns through one run gate, so reference counts and frames stay
+single-threaded.
 
 The generated C asks for `-lm` and `-pthread` after the source on platforms
 that need them, and defines the POSIX feature macros before any header. A
@@ -76,7 +79,9 @@ the parse refusal. The interpreter refuses an instant of magnitude 2^64 or more
 the same way ([[Eval Clock]]), so both engines answer every text alike; a
 field beyond fifteen digits always names an instant past that bound.
 A wait gives up the run gate, so a thread serving an endpoint and a thread
-connecting to it take turns as channel waits do.
+connecting to it take turns as channel waits do. In a parallel program a wait
+releases the lock and sleeps until something changes; the take-turns rule above
+applies only to the programs named in [[Native Share Counts]].
 
 ## Not native
 

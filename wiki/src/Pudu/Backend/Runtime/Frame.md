@@ -112,6 +112,10 @@ does not read it.
 Keep callback tokens in a dedicated pointer-width cell member. Moving or
 capturing the key leaves registration ownership with the run.
 
+## Shared count changes
+
+Retain calls `pudu_share` on the box count ([[Native Share Counts]]). The lines between `#if !defined(PUDU_PARALLEL)` and `#endif` are compiled only when `PUDU_PARALLEL` is not defined.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Native Frame Pressure Repair]]

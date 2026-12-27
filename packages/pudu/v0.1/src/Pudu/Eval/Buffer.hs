@@ -13,9 +13,13 @@ module Pudu.Eval.Buffer
   , callBufferCompare
   , callBufferScanU64
   , callBufferCopy
+  , callBytesJoin
+  , callBytesXor
   , callBufferSize
   ) where
 
+import qualified Data.ByteString as BS
+import Data.Foldable (toList)
 import Data.Int (Int64)
 import Data.Word (Word32, Word64)
 import Pudu.Eval.Env (Evaluator, abortAt)
@@ -151,6 +155,22 @@ callBufferScanU64 spanValue arguments = case arguments of
     | otherwise -> pure noneValue
   [_, _, _, _] -> abortAt (Just spanValue) "E7001" "bufferScanU64 expects buffer, offset, count, and needle" Nothing
   _ -> abortAt (Just spanValue) "E7003" "bufferScanU64 expects four arguments" Nothing
+
+callBytesJoin :: Span -> [Value] -> Evaluator Value
+callBytesJoin spanValue arguments = case arguments of
+  [ArrayValue parts] | Just held <- traverse bytesHeld (toList parts) -> pure (BytesValue (BS.concat held))
+  [_] -> abortAt (Just spanValue) "E7001" "bytesJoin expects an array of bytes" Nothing
+  _ -> abortAt (Just spanValue) "E7003" "bytesJoin expects one argument" Nothing
+ where
+  bytesHeld value = case value of
+    BytesValue bytes -> Just bytes
+    _ -> Nothing
+
+callBytesXor :: Span -> [Value] -> Evaluator Value
+callBytesXor spanValue arguments = case arguments of
+  [BytesValue bytes, BytesValue key] -> pure (BytesValue (Buffer.xorRepeating bytes key))
+  [_, _] -> abortAt (Just spanValue) "E7001" "bytesXor expects bytes and a key of bytes" Nothing
+  _ -> abortAt (Just spanValue) "E7003" "bytesXor expects two arguments" Nothing
 
 callBufferCopy :: Span -> [Value] -> Evaluator Value
 callBufferCopy spanValue arguments = case arguments of

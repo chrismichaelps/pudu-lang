@@ -55,6 +55,11 @@ Android host sources: the plugin, manifest, and Java bridge classes.
 - [[Android Wave Six Services]]
 - [[PuduWeb]]
 - [[Android Color Well]]
+- [[PuduCapture]]
+- [[PuduFence]]
+- [[PuduJob]]
+- [[PuduLater]]
+- [[PuduRefusal]]
 
 ## Referenced by
 

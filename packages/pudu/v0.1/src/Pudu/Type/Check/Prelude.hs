@@ -236,6 +236,10 @@ declareBuiltinConstructors = do
     (monotype (FunctionTypeValue False [bytesType, integerType, integerType, NominalType "UInt64" []] (NominalType "Option" [integerType])))
   bindName "bufferCopy"
     (monotype (FunctionTypeValue False [bytesType, integerType, bytesType, integerType, integerType] (NominalType "Option" [bytesType])))
+  bindName "bytesJoin"
+    (monotype (FunctionTypeValue False [NominalType "Array" [bytesType]] bytesType))
+  bindName "bytesXor"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
   bindName "bufferSize"
     (monotype (FunctionTypeValue False [bytesType] integerType))
   bindName "textByteAt"
@@ -518,6 +522,7 @@ effectSignatures =
   , ("tlsPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))
   , ("spawnThread", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (resultOf integerType)))
   , ("attemptAction", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (resultOf unitTypeValue)))
+  , ("attemptTracedAction", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (NominalType "Result" [unitTypeValue, TupleTypeValue [stringType, stringType]])))
   , ("joinThread", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("sleepMillis", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("channelOpen", monotype (FunctionTypeValue False [integerType] integerType))

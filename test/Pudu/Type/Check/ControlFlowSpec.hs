@@ -11,6 +11,7 @@ module Pudu.Type.Check.ControlFlowSpec
   ) where
 
 import qualified Data.Text as Text
+import Pudu.Compiler (CompileResult)
 import Pudu.Type.Check.Common
   ( codes
   , compile
@@ -28,6 +29,11 @@ controlFlowProperties =
   , ("? unwraps a Result inside a Result-returning function", testTry)
   , ("a for loop binds at the element type of what it iterates", testIterationTypes)
   ]
+
+-- | The one report about a `2` standing where the others gave a `Str`.
+disagreement :: Text.Text -> CompileResult -> Property
+disagreement source = diagnosticContract source "2" "E3001" "expected Str, found Int"
+  (Just "change the value, or change the declared type it must match")
 
 testBlockScope :: IO Property
 testBlockScope = do
@@ -138,6 +144,12 @@ testControlFlow = do
         , "}"
         ]
   fallthroughBlock <- compile fallthroughSource
+  let armSource = "module M\nfn run(flag: Bool) -> Str { match flag { case true => \"one\" case false => { 2 } } }\n"
+      elseSource = "module M\nfn run(flag: Bool) -> Str { if flag { \"one\" } else { 2 } }\n"
+      elementSource = "module M\nfn run() -> Array[Str] { [\"one\", 2, \"three\"] }\n"
+  armPlace <- compile armSource
+  elsePlace <- compile elseSource
+  elementPlace <- compile elementSource
   ifLet <- codes
     [ "module M"
     , "fn run(value: Option[Int]) -> Int {"
@@ -420,6 +432,9 @@ testControlFlow = do
         "expected (), found Int"
         (Just "change the value, or change the declared type it must match")
         fallthroughBlock
+    , counterexample "a disagreeing arm is reported at its answer" (disagreement armSource armPlace)
+    , counterexample "a disagreeing else is reported at its answer" (disagreement elseSource elsePlace)
+    , counterexample "a disagreeing element is reported at itself" (disagreement elementSource elementPlace)
     , counterexample "if let checks and binds a matching payload" (ifLet === [])
     , counterexample "if let branches unify" (ifLetBranches === ["E3001"])
     , counterexample "if let checks its pattern against the subject" (ifLetPattern === ["E3001"])

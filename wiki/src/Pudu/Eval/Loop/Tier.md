@@ -109,3 +109,57 @@ Resolved 2026-12-15, refs #1212.
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Plan Cache]]
+
+## Carried sums (#1351)
+
+- A loop over a carried sum is attempted on the tagged engine. A sum that is not carried keeps the loop on the evaluator, and `pudu explain` reports the binding that is not carried.
+
+## Declaring scope (#1353)
+
+- `tryTaggedFunction` asks for the plan in the scope where the closure was declared, not in the caller's scope.
+- A kept plan is reused only when each recorded nested name still means the same body in its own scope. See [[Eval Vm Tagged Call]].
+
+## Whole-array callbacks (#1357)
+
+- [[Eval Loop Callback]] is layer 3. It builds the loop of `map`, `filter`, and `reduce` as syntax and gives it to `tryTagged`. The tier sequence is unchanged, and a `Nothing` from this tier leaves the call to the evaluator.
+- A called body's constants are checked by the plan cache like its inlined callees. See [[Eval Vm Tagged Call]].
+
+## Owner names (#1358)
+
+- `tryTaggedAs` drops a capitalized name that holds nothing from the bindings it reads. Such a name is the module or
+  type a path starts with, so it carries no value for the region. The names and values stay aligned. See
+  [[Eval Vm Tagged Qualified]].
+
+## Kept inputs (#1363)
+
+- The tier order is unchanged. The tagged attempt receives the names the loop reads from the compiled function, and the arrays it was entered with may be answered from [[Eval Vm Tagged Inputs]].
+- The evaluator's path reads its arrays as before. Kept items exist only in the tagged engine's packing.
+
+Resolved 2026-12-25, refs #1363.
+
+- **Q:** Why keep the kept items in the tagged engine only? **A:** The evaluator reads its arrays itself, and a kept copy would be one more value to keep in step with it. Keeping the copies where the engine packs them keeps the two paths apart.
+
+## Returns from the function (#1406)
+
+`runTagged` returns the final values together with the answer of a return. The values are committed first, so the names
+the loop wrote are stored, and then, when the region returned, the result is an unwind with the answer. An unwind through
+the evaluator's `ReturnUnwind` leaves the function with that value. A stop from the region is unchanged. See
+[[Eval Vm Tagged]] and [[Eval Vm Tagged Run]].
+
+## Refusal asked before the arguments (#1424)
+
+`tryTaggedFunction` asks whether the engine refused the body (`refusedAlready`) before it reads the kinds of the arguments.
+Reading a long argument's kind walks it, so a body the engine already refused is left alone first, and the walk is not
+paid for a refused body. The plan is then made under `unlessRefused`.
+
+Resolved 2026-12-26, refs #1424.
+
+- **Q:** Why ask the refusal first? **A:** A refused body is never lowered, so reading the kinds of its arguments would be
+  work with no result.
+
+Resolved 2026-12-26, refs #1425.
+
+- **Q:** Why does an argument with no kind not count as a refusal of the body? **A:** A missing kind says only that this
+  call's arguments do not classify. It says nothing about the body, so counting it would refuse the body for later calls
+  whose arguments do classify. Such a call returns `Nothing` without a refusal, and a later call with classifying
+  arguments is still planned.

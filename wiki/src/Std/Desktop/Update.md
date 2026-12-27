@@ -40,6 +40,9 @@ worker; `manifest` writes a manifest entry for the release tooling.
   in-place rename fails because a running `.exe` locks `<root>`, `install` keeps the staged tree at
   `<root>.pudu-new` and writes an injection-checked deferred swap helper (`deferredSwapScript`) to
   `<root>.pudu-swap.cmd` that retries the swap after exit and deletes itself.
+- An artifact that does not decompress is `Unpack(reason)`, where the reason is the codec's clause
+  (the data is not gzip, ends early, is larger than allowed, or is damaged). The message shows that
+  sentence to a person, not a constructor's name.
 - `startup` and `confirm` clean up any leftover `<root>.pudu-swap.cmd` helper. `startup` on a
   pending install counts the first start and restores `<root>.pudu-previous` on a second unconfirmed
   start (`RolledBack`). `confirm` removes the marker and the previous tree.
@@ -56,7 +59,7 @@ worker; `manifest` writes a manifest entry for the release tooling.
 ## Dependencies and consumers
 
 Uses [[Std Crypto Sign]], [[Std Desktop Delta]], [[Std Http Client]], [[Std Json]], [[Std Semver]],
-[[Std Archive Tar]], [[Std Compress Gzip]], [[Std Fs]], [[Std Io]], [[Std Concurrent]] and
+[[Std Archive Tar]], [[Std Compress Codec]], [[Std Fs]], [[Std Io]], [[Std Concurrent]] and
 [[Std Channel]]. Consumed by applications and [[Std Desktop Cli]].
 
 ## Referenced by

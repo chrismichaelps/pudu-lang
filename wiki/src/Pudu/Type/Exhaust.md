@@ -63,7 +63,7 @@ Nested coverage carries the actual instantiated subject types alongside pattern 
 
 ## Edge Cases
 
-- A match on a value whose type is still an inference variable is not checked; the type is not yet known, and guessing would produce a diagnostic the reader cannot act on.
+- A subject whose type is still an inference variable, such as a literal without a written type, needs an irrefutable arm when every arm is a wildcard, a binding, a literal or a range. The report is `E5001`, "match does not cover every value", and names no type because none is settled. An arm that names a constructor, a record, a tuple or a sequence would have settled the type, so when one is present the type error it caused stands alone. A match with no arms is left alone.
 - A nested pattern is judged only by whether it binds or tests, so a deeply structured arm never claims more coverage than it has.
 - Two modules may each declare `ResultLike`; exhaustiveness reads the constructor set owned by the scrutinee's canonical module-qualified identity rather than whichever basename was collected last.
 
@@ -113,3 +113,11 @@ A column whose type is an array is covered length by length. Let F be the length
 Resolved Grill Log:
 - **Q:** Why check lengths up to N rather than treat an array as an open domain? **A:** Sequence patterns name lengths, and lengths at or past N cannot be told apart by any arm, so finitely many lengths decide coverage exactly. _Rationale:_ `[]` with `[_, ..]` covers every array, and rejecting it forced a wildcard arm that hides a missing case. _Rejected:_ requiring `case _` for every array match.
 - **Q:** Why is length N checked without the fixed patterns? **A:** None reaches it: N exceeds every fixed length, so only `..` patterns and irrefutable ones answer it, which is exactly how they answer every longer length. _Rejected:_ checking a separate open "longer" case, which would duplicate the specialization.
+
+## Literal subjects (#1433)
+
+`let age = 70` keeps its type open until something fixes it, so a match on `age` reached this module with no settled type and was accepted without a wildcard. The program then stopped with `E7011`. `checkUnsettled` now requires an irrefutable arm, since no set of literals or ranges covers a number.
+
+Resolved Grill Log:
+- **Q:** Why not settle the literal to `Int` before checking coverage? **A:** A later use may still fix it to another width, and coverage has the same answer for every number. _Rejected:_ settling the subject early, which refuses programs that pass the value to a sized parameter after the match.
+- **Q:** Why stay silent when an arm names a structure? **A:** Such an arm settles the subject's type unless it is itself in error, and that error is already reported. _Rejected:_ a coverage report on top of an unknown constructor.

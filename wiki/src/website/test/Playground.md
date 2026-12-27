@@ -16,3 +16,7 @@ The suite holds 91 assertions.
 Native runs are asserted at the guards that make them safe: the sandbox refuses a `Native` submission wherever programs are not isolated with bubblewrap, the offer reaches the page only when configuration says so, and a wrong `PUDU_PLAYGROUND_NATIVE` fails startup beside the other wrong settings. A real bubblewrap native run is exercised by the runner image, not faked here.
 
 Resolved Grill Log (#1129): the native guard is asserted on the sandbox rather than by executing a native build in the suite, because the suite runs on hosts without bubblewrap and a test that cannot run everywhere is a test that stops being run.
+
+## Grill Log
+
+- **Q:** Why does a failed preparation answer `-1`? **A:** `pudu test` reads a positive answer as the number of checks that held, so any positive status would report a suite that checked nothing as passing.

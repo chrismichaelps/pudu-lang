@@ -158,6 +158,7 @@ export type Event
   | TransferDone(UInt32, Bool, Str)
   | RemindersList(UInt32, Str)
   | PluginEvent(UInt32, Bool, Str)
+  | Unavailable(UInt32, UInt32, Str)
   | Submitted(UInt32, Str)
   | Stopped
 

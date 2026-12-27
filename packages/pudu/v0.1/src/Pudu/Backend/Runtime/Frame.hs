@@ -35,7 +35,7 @@ frameTypes wide big decimal text boxes threads =
   , "#define pudu_box_new(members) pudu_box_allocate((members), 1)"
   , "#define pudu_box_try_new(members) pudu_box_allocate((members), 0)"
   , "static inline pudu_box *pudu_box_retain(pudu_box *box) {"
-  , "  if (box != NULL) box->count += 1;"
+  , "  if (box != NULL) pudu_share(box->count);"
   , "  return box;"
   , "}"
   ] else []) <>
@@ -259,8 +259,10 @@ frameEngine owned threads stacked drops startupCells =
   , "  pudu_blame_hook = pudu_blamed_site;"
   ] <> maybe heapStartup fixedStartup startupCells <>
   [ "  if (pudu_process_cleanup_hook != NULL) pudu_process_cleanup_hook();"
+  , "#if !defined(PUDU_PARALLEL)"
   , "  pudu_cleanup_hook = NULL;"
   , "  pudu_blame_hook = NULL;"
+  , "#endif"
   , "  return result;"
   , "}"
   ] <> (if threads then

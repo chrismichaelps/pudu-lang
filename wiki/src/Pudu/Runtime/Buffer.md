@@ -40,6 +40,7 @@ Every offset and length is validated by `spanFits`, which compares against the s
 - **Q:** How are float reads and writes implemented? **A:** Using GHC.Float register bit-casts (`castDoubleToWord64`, `castWord64ToDouble`), mapping directly to hardware register moves without software decode overhead.
 - **Q:** How are slice comparisons and bulk fills accelerated? **A:** Slices delegate to ByteString's underlying libc `memcmp` and `memset` implementations, achieving multi-gigabyte-per-second memory bandwidth speeds.
 - **Q:** May a bound be checked as `offset + width > length`? **A:** No; the sum wraps for offsets near the Int maximum and a wrapped check passes, reading past the buffer or allocating a huge fill (#1023). Subtracting from the size never overflows because both operands are non-negative. Rejected: widening to Integer on every access.
+- **Q:** why lay the key along the answer? **A:** So the combining has one shape for every key length. After laying, the key covers the answer, and the combining is one plain loop over words with a byte tail. (2026-12-25, refs #1365).
 
 ## Dependencies and consumers
 

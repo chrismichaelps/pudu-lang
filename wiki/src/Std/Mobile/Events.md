@@ -65,6 +65,10 @@ Dispatch is three constant tables:
 - LINKED (30): the text is the URL the platform handed the application; the tag and detail are not used. It decodes to `Linked(url)`. The host queues it at launch and while the application runs (#978).
 - Any other detail word for OPENED or SHARED reads as `Stopped`.
 
+## Refusals (#1301)
+
+- UNAVAILABLE (111): the tag is the reported request's tag, 0 for a request with no tag. The detail word is the reason code: 1 Unsupported, 2 NotAllowed, 3 Declined. The text is the request name, a tab, and the subject. The kind carries text and a detail word, so both are fetched before decoding. Decodes to `Unavailable(reported, code, text)`, the `View.Unavailable` event. [[Std Mobile Unavailable]] turns the words into a `Refusal`.
+
 ## Device (#983)
 
 - DESCRIBED (32): the tag is the DEVICE request's tag. The text is five lines joined by a newline: the platform (`ios` or `android`), the system version, the hardware model, the preferred language tag (BCP 47), and the time zone (IANA id). The detail word is the preferred text scale in percent, 100 at the default. Text that is not exactly five lines, or names an unknown platform, decodes to `Stopped`. Decodes to `Described(tag, facts)` through `Device.facts`.
@@ -80,7 +84,7 @@ Dispatch is three constant tables:
 - Pure: the module declares no foreign function and performs no fetch. The host fetches text, detail and words, and passes them in.
 - Words the host never writes read as `Stopped`. A measured or detailed kind whose detail or words do not decode also reads as `Stopped`.
 - `event` never fails. An unknown kind ends the loop the same way `Stopped` does.
-- `carriesDetail` is true only for kinds in `DETAILED` and `MEASURED`, and for FETCHED, STORED and DESCRIBED. `carriesWords` is true only for kinds in `MEASURED` and for FETCHED. `carriesText` is true only for kinds 3, 18, 27, 30, 31, 32, 76 and 77.
+- `carriesDetail` is true only for kinds in `DETAILED` and `MEASURED`, and for FETCHED, STORED, DESCRIBED and UNAVAILABLE. `carriesWords` is true only for kinds in `MEASURED` and for FETCHED. `carriesText` is true only for kinds 3, 18, 27, 30, 31, 32, 76, 77 and 111.
 - A tap names only its tag. A toggle names its tag and new state. Only `Changed` and `Submitted` carry text, and that text is never packed into the 64-bit value.
 - `signed` reads a word with its top bit set as negative.
 

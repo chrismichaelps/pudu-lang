@@ -84,6 +84,7 @@ DEPTH 0.30 (SHALLOW by intent). It is a single normative list; deepening it befo
 - **Q:** How is the implicit import disabled? **A:** By importing the prelude explicitly. _Rationale:_ it reuses syntax the language already has instead of adding a pragma or compiler flag. _Rejected:_ a `NoImplicitPrelude`-style flag before the language has any flags.
 
 Resolved Grill Log: `urlEncodeComponent` (issue #1007) is a discoverable primitive name, and its signature and execution stay in the checker and evaluator.
+- **Q:** Why are `bytesXor` and `bytesJoin` listed as prelude values? **A:** So name resolution treats them as builtins that need no import. (2026-12-25, refs #1365).
 
 ## Cryptographic primitive names
 

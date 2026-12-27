@@ -17,7 +17,8 @@ and events, and type-check it with `tsc --strict` where installed; compile and r
 require every update outcome line; run [[Desktop Packages Fixture]] and validate its `.deb` with
 `dpkg-deb`, its `.rpm` with `rpm -K` and `rpm -qlp`, its NSIS installer when `makensis` can compile
 a probe script, and its MSI when `wix` exists. On macOS, without opening a window, run [[Desktop Events Off Main Fixture]] through the interpreter and natively, and require each to print `events refused: ` with its status 0, since a request for events away from the main thread is refused rather than answered empty. On macOS with `PUDU_DESKTOP_DRIVE=1`, run the Notes
-example's self-test in a live WebView, and build the window fixtures natively as well, requiring the same checkpoints from the native programs as from the interpreter.
+example's self-test in a live WebView, and build the window fixtures natively as well, requiring the same checkpoints from the native programs as from the interpreter. It also checks that an application importing [[Std Desktop App]] loads no server
+module: a program that reaches the codec, the archive or the update path loads no HTTP server.
 
 ## Grill Log
 

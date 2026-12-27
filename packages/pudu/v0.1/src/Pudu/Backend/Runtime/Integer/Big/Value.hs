@@ -28,13 +28,13 @@ bigValueRuntimeParts =
       ])
   , ("big_retain",
       [ "static inline pudu_big *pudu_big_retain(pudu_big *value) {"
-      , "  if (value != NULL) value->count += 1;"
+      , "  if (value != NULL) pudu_share(value->count);"
       , "  return value;"
       , "}"
       ])
   , ("big_release",
       [ "static inline void pudu_big_release(pudu_big *value) {"
-      , "  if (value != NULL && --value->count == 0) free(value);"
+      , "  if (value != NULL && pudu_unshare(value->count)) free(value);"
       , "}"
       ])
   , ("big_trim",

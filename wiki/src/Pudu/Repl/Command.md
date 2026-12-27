@@ -46,10 +46,23 @@ data Command
   | Search !Text
   | BeginBlock
   | EndBlock
+  | Shell !Text
+  | ChangeDirectory !Text
+  | Script !Text
+  | Define !Text
+  | Undefine !Text
+  | Cmd !Text
+  | Main !Text
+  | List !Text
+  | ShowUses !Text
+  | Trust
+  | Untrust
+  | Repeat
   | Unknown !Text
 data Entry = CommandEntry !Command | SourceEntry !Text | BlankEntry
 parseEntry :: Text -> Entry
 commandNames :: [Text]
+commandNear :: Text -> Maybe Text
 commandHelp :: [(Text, Text)]
 ```
 
@@ -67,9 +80,11 @@ commandHelp :: [(Text, Text)]
 - A leading `:` introduces a command; everything else is program text, and a blank line or standalone comment (`//`, `/* ... */`) is neither, parsing as `BlankEntry`. Documentation comments (`///`) remain `SourceEntry` so multiline declaration blocks can bind them.
 - The vocabulary is closed and its order is priority: an abbreviation resolves to the first command it prefixes, and an exact spelling always wins over a prefix.
 - An unrecognized command keeps the name that was typed so the session can report it back accurately.
+- `commandNear` names the one command a spelling is one slip from, where a letter is wrong, missing or added, or two neighbours are exchanged. It applies only to a spelling of three or more letters, since shorter ones are near every command. It is a suggestion: the parser runs nothing.
+- `:` alone is `Repeat`, which runs the last command again. `:!` runs a host command, `:cd` changes the working directory, `:script` and `:cmd` read lines from a file or a text, `:def` and `:undef` manage macros, `:main` runs the program's entry point with the given arguments, `:list` shows source, and `:trust` and `:untrust` manage the working directories allowed to run startup files.
 - Parsing is pure and total: it never fails, never performs IO, and never interprets the command's argument.
 - `commandHelp` is the single source of the help text, so a command cannot exist without being documented.
-- The inspection commands (`:info`, `:kind`, `:instances`) and the state commands (`:set`, `:unset`, `:show`) carry their argument as untrimmed text: the parser does not know which settings or topics exist, and inventing that knowledge here would put the vocabulary in two places.
+- The inspection commands (`:info`, `:kind`, `:instances`, `:uses`) and the state commands (`:set`, `:unset`, `:show`) carry their argument as untrimmed text: the parser does not know which settings or topics exist, and inventing that knowledge here would put the vocabulary in two places.
 
 ### Linkage
 
@@ -98,9 +113,13 @@ DEPTH 0.35 (SHALLOW by intent). It is a vocabulary and a parser for it; deepenin
 - **Q:** Why add `:edit` and optional module browsing to `:browse`? **A:** Interactive exploration requires browsing standard library modules (`:browse Std.Math`) directly from the prompt, and complex multi-function editing requires round-tripping through `$EDITOR` (`:edit`) with automatic session reload. _Rationale:_ command-level discovery and editor handoff transform the REPL into a productive environment. _Rejected:_ requiring manual file creation and separate `:load` for external edits.
 - **Q:** Why parse standalone comments as `BlankEntry`? **A:** Typing a line comment (`// note`) at the interactive prompt should simply return to the prompt without triggering evaluation errors or continuation lockups. _Rationale:_ interactive commentary is expected in tutorial and scratchpad workflows; non-doc comments carry no semantic value alone. _Rejected:_ treating comments as expressions that fail to parse; allowing non-doc comments to enter continuation mode.
 
+- **Q:** Does `:uses` in the vocabulary change an existing abbreviation? **A:** No. `:uses` is placed after `:list` and before `:main`, and every prefix of it (`:u`, `:us`, `:use`) already resolved to an earlier command or to nothing. _Rationale:_ an abbreviation keeps the command it resolved to before. _Rejected:_ placing it first, which would take `:u` from `:undo`.
+- **Q:** Why suggest a near command rather than run it? **A:** A misspelt name may be a different command than the one the reader meant to type, and running a command the reader did not type changes the session. _Rationale:_ the reader retypes the name, so the command is run only as the reader wrote it. _Rejected:_ running the near command.
+- **Q:** Why are the new commands added after the existing ones? **A:** Priority is the order in the vocabulary, so an established abbreviation keeps the command it resolved to before. _Rationale:_ a new command placed first would take over every prefix it shares with an old one, and a script that typed the old abbreviation would run something else. _Rejected:_ reordering the vocabulary by frequency; rejecting ambiguous abbreviations.
+
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Dispatch]]
 
 
 ## Interactive boundary completion

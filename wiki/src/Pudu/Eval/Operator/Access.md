@@ -115,6 +115,10 @@ A declared type whose name a built-in value also answers to is keyed by [[Eval D
 A callback token's unregister member retains the receiver key. The
 unbound member requires the matching owner token as its argument.
 
+## Tuple parts and array items (#1408, #1409)
+
+`readMember` answers a tuple's part for `first` or `second` when the tuple is long enough (#1408). `readMemberValue` answers a member carrying a trait with that trait's method, and a plain built-in name with the built-in through `readMember`. `isBuiltinMethod` says whether a type answers a name itself, and leaves out `toText`, since a type says how it is shown by implementing it (#1409).
+
 ## Referenced by
 
 [[Named Sum Value Delivery]] · [[Eval Function Closure Tests]] · [[Eval Operator]] · [[Eval Range]] · [[Module Map]] · [[Uses Decimal Dispatch]] · [[Uses To Text]]

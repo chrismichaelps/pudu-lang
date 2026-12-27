@@ -44,3 +44,7 @@ thresholds. Assert structured products and diagnostic related locations.
 ## Referenced by
 
 [[src/_MOC]] · [[Repository Test Runner]] · [[Pudu Test Cabal Manifest]] · [[Source]]
+
+## Named stores (#1349)
+
+- The deferred-cache fixture names its entry with `checkedName` and stores and reads it with `Sources` holding only the module's own source. `storeChecked` answers whether it stored, and the test ignores that answer.

@@ -12,16 +12,17 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Compiler.Lower.Arguments
   ( ArgumentSlot (..), argumentFailure, builtinArityFailure
-  , callWithRuntimeArguments, collectArguments, methodArgumentBlame, stopped, stops, wrappedPosition
+  , callWithRuntimeArguments, clampedPosition, collectArguments, methodArgumentBlame, stopped, stops, wrappedPosition
   )
 import Pudu.Compiler.Lower.ArrayLoop (CallbackSpecializer, arrayMethodWith, joinsHeldText)
 import Pudu.Compiler.Lower.Control (expressionIsPrintValued)
-import Pudu.Compiler.Lower.State (LowerContext (..), LowerState (..), halt, intType, refuse, refused)
+import Pudu.Compiler.Lower.State (LowerContext (..), LowerState (..), bindLocal, halt, intType, refuse, refused)
+import Pudu.Compiler.Lower.Sum (constructVariant)
 import Pudu.Compiler.Lower.Types (LowerTypes, nativeValueType, typeFactAt, typeForSpan)
 import Pudu.Core
 import Pudu.Compiler.Lower.Dynamic (commonAggregateCarrier, projectRuntimeValue, runtimeCarriers, runtimeResultType, widen)
 import Pudu.Frontend.Syntax (Expression (..), Located (..))
-import Pudu.IntegerLiteral (IntegerKind (ExactIntKind), integerKindFits, integerKindWidth)
+import Pudu.IntegerLiteral (IntegerKind (ExactIntKind, PlatformSigned), integerKindFits, integerKindWidth)
 import Pudu.Source (Span)
 import Pudu.Type.Value (NominalId (..), Type (..))
 
@@ -93,6 +94,11 @@ lowerArrayMethod lower lowerCallback specialize state at declaredElement receive
         (after, Nothing) -> refused after
         (after, Just written)
           | any stops written -> (after, Just (stopped at (receiver : written), CoreNeverType))
+          | Just parameters <- lookup member itemReads ->
+              let apply ready (held : operands) = itemRead ready element member held operands
+                  apply ready _ = refused ready
+               in callWithRuntimeArguments at (wrongArity (length parameters)) (ExactSlot kind : parameters)
+                    apply after (receiver : written)
           | otherwise -> case lookup member (direct kind element) of
               Just (name, parameters, result) ->
                 let apply ready (held : operands)
@@ -112,6 +118,29 @@ lowerArrayMethod lower lowerCallback specialize state at declaredElement receive
   | otherwise = halt at "an array method without an array receiver" state
  where
   types = contextTypes (lowerContext state)
+  itemReads = [("at", [IntegerSlot]), ("first", []), ("last", [])]
+  -- Some(item) when the position is inside the array, None otherwise.
+  itemRead current element name held operands =
+    let (withArray, array) = bindLocal current "" (coreExpressionType held)
+        (ready, index) = bindLocal withArray "" intType
+        reading local = CoreExpression at (coreLocalType local) (CoreReadLocal local)
+        number value = CoreExpression at intType (CoreIntegerLiteral PlatformSigned value)
+        size = CoreExpression at intType (CoreArrayMethod ArrayLengthOf (reading array) [])
+        position = case operands of
+          [written] -> clampedPosition at written
+          _ | name == "last" -> CoreExpression at intType (CoreBinary CoreWrapSubtract size (number 1))
+          _ -> number 0
+        compared operator left right = CoreExpression at CoreBoolType (CoreBinary operator left right)
+        inside = compared CoreAnd (compared CoreGreaterOrEqual (reading index) (number 0))
+          (compared CoreLess (reading index) size)
+        item = CoreExpression at element (CoreIndex (reading array) (reading index))
+     in case constructVariant ready at (CoreSumType "Option" [element]) "Some" [("0", item)] of
+          (built, Just (some, option)) ->
+            let none = CoreExpression at option (CoreConstruct "None" [])
+                choice = CoreExpression at option (CoreIfValue inside (CoreBlock [] (Just some)) none)
+                held' = [CoreStatement at (CoreDeclare array held), CoreStatement at (CoreDeclare index position)]
+             in (built, Just (CoreExpression at option (CoreBlockValue (CoreBlock held' (Just choice))), option))
+          (built, Nothing) -> refused built
   arrayOperands checked kind current written = case (kind, member, written) of
     (CoreArrayType element, "reduce", [callback, seed]) ->
       reduceOperands lower lowerCallback at checked element current callback seed

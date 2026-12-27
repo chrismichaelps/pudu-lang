@@ -19,6 +19,8 @@ Evaluate compile-time `template` declarations (with optional default parameters)
 
 In a field comprehension, `T[K]` in the value is replaced everywhere a type can appear, including inside template expressions such as conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads.
 
+The current field's type is held under a name that carries the comprehension's key (`[K]` for `T[K]`) in a scope of its own, and that scope is read without the template's bindings. A comprehension nested inside another, over a different key `J`, holds its field type as `[J]`, so both field types stay in scope in the inner value. A field typed by a caller's `T` is therefore not confused with the template's `T`, and the replacement is a name lookup rather than a copy of the field's type text.
+
 ## Interface
 
 ```haskell
@@ -39,6 +41,7 @@ collectRefinements :: Module -> Set Text
 - **Clean stripping:** After expansion, `TemplateDeclaration` nodes are removed from `moduleDeclarations` so every downstream phase sees only standard Pudu declarations.
 - **Plain nominal aliases stay aliases:** An `AliasDefinition` whose target is a `NamedType` not in `envTemplates`, `envExtTypes`, or built-in templates stays an alias (expanding only its type arguments) rather than unfolding into a new nominal `RecordDefinition`, while template algebra (`only`/`without`/`Partial`/etc.) instantiates generic record declarations (`Box[Int]`) on demand.
 - **Telescopic template defaults:** Template default arguments (`template Pair[A, B = A]`) are evaluated left-to-right with earlier parameters already bound in scope.
+- **One report per place:** A diagnostic at one place is reported once, even when a condition there is answered for every field of a record. A diagnostic identical to one already reported is dropped.
 - **Exported template privacy:** An `export template` that references a private local `type` declaration reports `E1071` at the declaration with help suggesting `export`, rather than failing inside every importer.
 
 ## Import-layer deferral
@@ -91,10 +94,55 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 - **Q:** What does `CamelKeys` do with underscores at the start or end of a name? **A:** It keeps them as written; only an underscore run between two characters is removed, and the next letter is capitalized. `_id` stays `_id` and `user__id` becomes `userId`. _Rejected:_ capitalizing after every underscore, which turned `_id` into `Id`, a field name that cannot be declared (E1012). Refs #1170.
 - **Q:** How is an unknown key in `only`/`without` on a sum reported? **A:** As `unknown variant` in a sum type, with help pointing at the declared variants; a record's unknown key stays `unknown field`. Refs #1171.
 
+## Open parameters in conditions (#1269)
+
+A template condition (`T extends P ? A : B`), a comprehension filter (`when T[K] extends P`) and a `match` arm are answered during expansion. When a compared type holds a parameter that is still open (of the function, type, trait or implementation around the use, or `Self` in a trait), the names of those open parameters are carried as `envOpen`, and `envRelaxed` records whether an open parameter answers every pattern. `answerPattern` is the one place that decides, with three results: matched, refused, or undecided. A match found with the parameter standing for itself holds for every type it can stand for, so it is matched. A refusal holds only if a second match, run with `envRelaxed` set, also refuses; in that relaxed match an open parameter answers every pattern and equals every type. Any other result is undecided and reports `E1078`. `Option[T] extends Option[infer U]` is matched, `Option[T] extends Array[_]` is refused, and `T extends Int` inside `fn f[T]` is undecided.
+
+`Self` is open only in a trait. In an implementation it is the type the implementation is for. The
+implementation branch of `expandAllDecls` sets `envSelf` to the implementation's target, and
+`evalType` binds `Self` to that target with `bindSelf` before it evaluates any template type in the
+implementation. `bindSelf` sets both the value and its syntax under `Self`, so the template reads the
+target. A parameter the target holds stays open, and a condition that compares it is answered as
+before. Signatures keep the `Self` they were written with, because the binding exists only while a
+template is evaluated.
+
+Grill Log, #1269:
+
+- **Q:** Why not answer no when the parameter's name differs from the pattern? **A:** The caller may pass exactly the type the pattern names, and the signature would then say the other branch. _Rejected:_ carrying the condition into the checker, which would make every type comparison depend on template expansion.
+- **Q:** May the field's type be substituted into the comprehension value as text? **A:** No, because the field's type was written in another scope, the record where it is declared, so its names would resolve against the template's bindings and a caller's `T` would be read as the template's `T`. The type is held under its own name and read without the template's bindings. Refs #1269.
+- **Q:** Why bind `Self` where a template is evaluated rather than rewriting the signatures? **A:** Resolved 2026-12-24. A signature keeps the `Self` it was written with, so the declared surface and the diagnostics that quote it read as written. The binding is needed only while a template in the implementation expands, so it is set there and nowhere else. _Rejected:_ replacing `Self` in each signature, which would change the text the program reports for every method.
+
 ## Referenced by
 
 ## Nominal generic conditional matching
 
 When a `ConditionalTypeExpr` checks a type parameter bound to a generic nominal application (such as `Channel.Channel[T]`), `matchTypePat` falls back to `envArgSyntax` when the evaluated value expanded into a record and compares nominal heads by declaration identity (`locatedSpan (typeName td)`), so import aliases and hygiene-qualified references resolve to the same generic head.
 
-[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]]
+## Rest and reference patterns (#1267)
+
+- A tuple pattern in a template condition may hold one `..infer R`. It binds the elements that the patterns before and after it leave, and it may bind none. The split is described in [[Expand Template Rest]]. A rest of one element is compared as that element, except by a tuple pattern or `infer`. A repeated `infer` name in a tuple pattern compares its two bound types for equality, so `(infer A, ..infer A)` matches `(Int, Int)`. See [[Expand Template Rest]].
+- A pattern `&(P)` matches a reference whose `mut` agrees with the reference's own `mut`, and then matches the referenced type against `P`.
+- An `infer` name hides a template parameter of the same name everywhere in the chosen branch, so the branch sees the inferred type.
+- `FieldOf` accepts a field whose type is a record, so lookups nest.
+
+Grill Log, #1267:
+
+- **Q:** Why does an `infer` name hide a parameter instead of conflicting with it? **A:** The branch is written against the inferred type, so the parameter it shadows is not the one the branch means. _Rejected:_ reporting a duplicate name, which rejects a condition that is well formed.
+
+## Match arm names (#1290)
+
+`openExpanded` opens a template's `match` through `matchArms`, which tries each arm in order with `matchTemplateArm`. An arm's type name is bound to what that arm matched:
+
+- `Record(R)` and `Sum(S)` bind the declared record or sum itself, so `R` keeps the declared type and its fields are not spread into the arm.
+- `Option(U)` and `Array(U)` bind the element type.
+- `Fn(P, R)` and `AsyncFn(P, R)` bind the parameters as a tuple and the result.
+- A plain name binds any type. `case _` takes any type and binds nothing.
+
+A name an arm binds hides a template parameter of the same name in that arm only. A type no arm takes is `E1079`, reported at the `match`. The names are parsed by [[Parser Declaration Template]].
+
+Grill Log, #1290:
+
+- **Q:** Should a type no arm takes be left as an invalid type in silence? **A:** No, it is `E1079`. A silent invalid type would surface later as an unrelated mismatch at a use site.
+- **Q:** Should an arm bind the record's fields rather than its name? **A:** No, the name keeps the declared type. Binding fields would make the arm's type a fresh shape that no declaration names, so it could not be passed where the record is expected.
+
+[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]] · [[Expand Template Rest]] · [[Template Pattern Spec]]

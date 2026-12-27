@@ -22,6 +22,7 @@ Answer a colon command on screen.
 ## Interface
 
 ```haskell
+answerNamed :: (SessionWorld -> Text -> [Text]) -> Text -> Session -> Text -> IO [Text]
 browseModule :: ReplOptions -> Session -> Maybe Text -> IO ()
 renderReplValue :: Bool -> Value -> Text
 showHelp   :: IO ()
@@ -31,6 +32,8 @@ showTokens :: Text -> IO ()
 showAst    :: ReplOptions -> Text -> IO ()
 performLoad :: ReplOptions -> Session -> FilePath -> IO Session
 reportEntry :: ReplOptions -> ReplSettings -> EntryResult -> IO ()
+emptyAs :: Text -> [Text] -> [Text]
+readSourceFile :: FilePath -> IO (Maybe Text)
 ```
 
 ### Governance
@@ -40,6 +43,12 @@ reportEntry :: ReplOptions -> ReplSettings -> EntryResult -> IO ()
   loop — inspecting a session cannot alter it, and a command that reported
   something while quietly advancing the session would be the worst kind of
   surprise.
+- `answerNamed` answers a question about a name (`:doc`, `:info`, `:instances`) with one of the
+  [[Repl Lookup]] functions passed in as `answer`. When the written name names a module that the session
+  has not loaded, that module is compiled alone, and its dependencies and documentation replace the
+  session's world for that one answer. If it does not compile, the session's world is used unchanged.
+  The session is never modified, so the import is not added to it. The `missing` text is returned when
+  the lookup finds nothing.
 - `browseModule` renders module exports grouped by category (Constants, Types, Traits, Functions)
   with documentation summaries when a module name is provided, falling back to local session
   context declarations when no argument is passed.
@@ -86,6 +95,8 @@ reportEntry :: ReplOptions -> ReplSettings -> EntryResult -> IO ()
   without requiring separate `:doc` lookups for each name. _Rationale:_ interactive productivity. _Rejected:_ raw flat name dumps.
 - **Q:** Why format `:set +s` timing with auto-scaling units and heap allocation tracking? **A:** Raw scientific floats like `1.247e-3 secs` are difficult to scan. Scaled units (`µs`, `ms`, `s`) and heap allocation metrics provide immediate profiling insights. _Rationale:_ human-centered interactive metrics. _Rejected:_ unformatted floating point seconds.
 - **Q:** Should `:show bindings` display declarations or imports? **A:** No. _Rationale:_ `:show bindings` is specifically intended for inspecting active variable bindings; `:show declarations` and `:show imports` separately inspect declared symbols and imported modules, while `:context` displays all three together. _Rejected:_ conflating `:show bindings` with `:context`.
+
+Resolved Grill Log (#1277): `:browse` lists templates before declared names, and a type shown at the prompt has its unsolved variables named by `tidyVariables`. _Rationale:_ a template is a name the reader wrote, and a letter reads where a variable number does not. _Rejected:_ showing internal variable numbers.
 
 ## Referenced by
 

@@ -48,6 +48,8 @@ its name, and a `main` that exercises the ways ownership ends:
 - an early exit (`?` or `break`) in a later operand of a record, tuple, sum, or
   call after an earlier owned operand was evaluated. Each earlier owned operand
   must drop in LIFO order before the early exit leaves.
+- a value lent with `&mut` to functions and methods, returned early or late,
+  dropped once when its owner ends (#1438).
 
 The expected trace is written by hand. It fixes the order: newest declaration
 first within a scope, user `drop` before parts, parts in declaration order,

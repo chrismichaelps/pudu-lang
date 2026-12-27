@@ -1,0 +1,92 @@
+@since("0.1.6")
+module Std.Text.Case
+
+/// The words of a name, as written.
+///
+/// Anything that is not a letter or a digit separates words, and so does a
+/// capital after a small letter or a digit. A run of capitals is one word, whose
+/// last capital starts the next word when a small letter follows it. Digits stay
+/// with the word before them. A character beyond ASCII is part of a word, and is
+/// a capital when it has a small form.
+///
+/// ## Examples
+///
+/// ```
+/// Case.words("parseHTTPUrl2")  // ["parse", "HTTP", "Url2"]
+/// Case.words("user_id-now")    // ["user", "id", "now"]
+/// ```
+export fn words(name: Str) -> Array[Str] {
+  let characters = name.chars()
+  let kinds = kindsOf(&characters)
+  let count = characters.length()
+  var found: Array[Str] = []
+  var start = 0
+  var index = 0
+  while index < count {
+    let kind = kinds[index]
+    if kind == GAP {
+      if index > start { found = found.push(name.slice(start, index)) }
+      start = index + 1
+    } else if index > start && kind == CAPITAL && startsWord(&kinds, index) {
+      found = found.push(name.slice(start, index))
+      start = index
+    }
+    index = index + 1
+  }
+  if count > start { found.push(name.slice(start, count)) } else { found }
+}
+
+/// `userId`: every word after the first begins with a capital.
+export fn camel(name: Str) -> Str {
+  let parts = words(name)
+  if parts.isEmpty() { return "" }
+  parts[0].toLower() + parts.slice(1, parts.length()).map(capitalized).join("")
+}
+
+/// `UserId`: every word begins with a capital.
+export fn pascal(name: Str) -> Str { words(name).map(capitalized).join("") }
+
+/// `user_id`: small letters, joined by `_`.
+export fn snake(name: Str) -> Str { lowered(name, "_") }
+
+/// `user-id`: small letters, joined by `-`.
+export fn kebab(name: Str) -> Str { lowered(name, "-") }
+
+/// `USER_ID`: capitals, joined by `_`.
+export fn constant(name: Str) -> Str { words(name).join("_").toUpper() }
+
+/// `User Id`: every word begins with a capital, joined by a space.
+export fn title(name: Str) -> Str { words(name).map(capitalized).join(" ") }
+
+/// What a character does to a word.
+const GAP: Int = 0
+const SMALL: Int = 1
+const CAPITAL: Int = 2
+
+const LAST_ASCII: Char = '\u{7f}'
+
+fn kindsOf(characters: &Array[Char]) -> Array[Int] {
+  var kinds: Array[Int] = []
+  for character in characters { kinds = kinds.push(kindOf(character)) }
+  kinds
+}
+
+fn kindOf(character: Char) -> Int {
+  if character >= 'a' && character <= 'z' { return SMALL }
+  if character >= 'A' && character <= 'Z' { return CAPITAL }
+  if character >= '0' && character <= '9' { return SMALL }
+  if character <= LAST_ASCII { return GAP }
+  let written = character.toText()
+  if written.toLower() == written { SMALL } else { CAPITAL }
+}
+
+/// Whether the capital at `index` begins a word: after a small letter, or as
+/// the last of a run of capitals with a small letter behind it.
+fn startsWord(kinds: &Array[Int], index: Int) -> Bool {
+  if kinds[index - 1] == SMALL { return true }
+  index + 1 < kinds.length() && kinds[index + 1] == SMALL
+}
+
+fn lowered(name: Str, separator: Str) -> Str { words(name).join(separator).toLower() }
+
+fn capitalized(word: Str) -> Str { word.take(1).toUpper() + word.drop(1).toLower() }

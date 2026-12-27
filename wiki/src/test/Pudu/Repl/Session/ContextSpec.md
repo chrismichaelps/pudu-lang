@@ -28,7 +28,7 @@ The spec checks that:
   in the kind, so a binary constructor parameter is not counted as two
 - an imported module is reachable at the prompt, a module that does not exist is refused with E2014, and a
   template declared at the prompt can be used by a later alias and value
-- redefining a function or a binding replaces it in place, so only one copy appears in the context
+- redefining a function replaces it in place, so only one copy appears in the context; a binding made again keeps both, and the later one answers the names that follow it
 
 Exports `contextProperties` and the named context tests.
 
@@ -37,9 +37,12 @@ Exports `contextProperties` and the named context tests.
 - **Q:** Why does a rejected entry leave the session exactly as it was? **A:** The prompt is a sequence of
   states, and a failed entry should not alter the state the next entry reads. The session keeps the
   pre-submission value whenever an entry is refused.
-- **Q:** Why is a redefinition replaced in place? **A:** Reloading a function at the prompt should change
+- **Q:** Why is a redefined function replaced in place? **A:** Reloading a function at the prompt should change
   what later calls see, not add a second definition that makes the name ambiguous. The test counts the
   declarations after a redefinition to confirm there is one.
+- **Q:** Why does a binding made again keep the earlier one? **A:** A function defined earlier that reads the name
+  still holds the value it was defined over, so the earlier binding stays, and the later binding answers the
+  names that follow. The test reads the later value at the name.
 
 ## Referenced by
 

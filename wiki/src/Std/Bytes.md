@@ -40,5 +40,6 @@ end answers empty bytes; a final short group contributes what remains.
   primitives while the Pudu forms meet the linear bound.
 - **Q:** Strip a channel with a Pudu push loop? **A:** No. _Rationale:_ at about a second per
   640×480 frame it is per-byte interpreted work. _Accepted:_ one native strided copy.
+- **Q:** Join the parts pairwise, or copy each part once? **A:** Each part is copied once into one run. Pairwise joining copies the early parts again at every level, so a long list is copied many times. `join` and `xorWith` answer through the `bytesJoin` and `bytesXor` builtins. (2026-12-25, refs #1365).
 ## Referenced by
 [[src/Std/_MOC]] · [[Eval Bytes]] · [[architecture/STDLIB]]

@@ -58,6 +58,8 @@ tags: [moc, module, foreign, ffi]
 - [[Desktop Presentation Test]] · [[Desktop Presentation Gate]] — native presentation orientation regression.
 
 - [[Pudu Webview macOS Window]] · [[Pudu Webview macOS OS]] — window controls, state, vibrancy, tray, shortcuts, notifications, clipboard, power, displays and permitted drag regions.
+- [[Pudu Webview macOS Inspector]] — a view's page inspector: open, close, toggle and state, and the reports of a person opening or closing it (#1342).
+- [[Pudu Webview Windows Inspector]] — a view's page inspector: the browser process window found by title and matched to its view, opened, closed and reported (#1342).
 - [[Pudu Webview GTK Host]] · [[Pudu Webview GTK Context]] · [[Pudu Webview GTK View]] · [[Pudu Webview GTK Window]] · [[Pudu Webview GTK Interaction]] · [[Pudu Webview GTK OS]] — native state, controls, OS integration and authenticated interaction.
 - [[Pudu Webview Windows Window]] — retained native geometry and size constraints.
 - [[Pudu Webview Windows Control]] · [[Pudu Webview Windows OS]] — window chrome, state, fullscreen, vibrancy, tray, shortcuts, notifications, clipboard, power, displays and state events.
@@ -87,6 +89,7 @@ tags: [moc, module, foreign, ffi]
 - [[iOS Host Capability Test]] — self-test of the capability headers under the capability environment variable (#930).
 - [[pudu-ios-permission]] — iOS permission state mapping, requests, settings and foreground re-checks (#976).
 - [[pudu-ios-permission-location]] — Location and Location Always permission kinds: the location manager, settle rules and request loops, split from the permission header.
+- [[pudu-collect]] — sets the run-time system's parallel collection flags, so collections run on several cores once a program starts a thread (#1293).
 
 ## Referenced by
 
@@ -96,12 +99,19 @@ tags: [moc, module, foreign, ffi]
 
 ## Tagged VM (cbits/vm)
 
-- [[pudu-vm-isa]] — opcodes 51 to 66, fault codes 13 to 15, range codes, and checked 64-bit arithmetic (#1212).
+- [[pudu-vm-isa]] — opcodes 51 to 75, fault codes 13 to 15, range codes, and checked 64-bit arithmetic (#1212).
 - [[pudu-vm-value]] — the 16-byte tagged value and its kind factory, including the Option and map kinds (#1212).
 - [[pudu-vm-map]] — the map table: packed and indexed forms, splitmix64 probing, growth at 70 percent load (#1212).
-- [[pudu-vm-arena]] — the bump arena: 8-byte aligned blocks, exact-end string bytes, and in-place extension at the top (#1212).
+- [[pudu-vm-arena]] — the bump arena: 8-byte aligned blocks, exact-end string bytes, and in-place extension at the top, and the text counts it forgets on reset (#1212, #1360).
 - [[pudu-vm-core]] — computed-goto engines for the integer, tagged, and call bytecodes; new handlers pending (#1212).
-- [[pudu-vm-jit]] — ARM64 JIT for CHECK_RANGE, WRAP, and SHIFT_CHECK; other new opcodes decline to the engine (#1212).
+- [[pudu-vm-jit]] — ARM64 JIT: code buffer, code cache, the untagged generator, and the tagged entry; a region the planner refuses runs in the engine (#1212, #1416).
+- [[pudu_vm_a64]] — AArch64 instruction encoders for the tagged generator (#1416).
+- [[pudu_vm_plan]] — per-opcode operand uses, value spans, hardware homes for scalars and floats, and the sets saved around a call (#1416).
+- [[pudu_vm_jit_slots]] — register roles, exits, slot access, save and load round a call, and the item, field and push fast paths (#1416).
+- [[pudu_vm_math]] — float rounding, conversions between a number and a float, and the library functions of floats as instructions (#1418).
+- [[pudu_vm_jit_real]] — machine code for rounding and for the conversions and bit views of floats (#1418).
+- [[pudu_vm_jit_tagged]] — machine code of each tagged instruction, the region's entry and exits, and branch patches (#1416).
+- [[pudu_vm_text]] — integer and `Bool` text written into the arena, and UTF-8 character counts with an 8-entry cache (#1360).
 
 ## Mirrored source pages
 

@@ -34,6 +34,8 @@ Compiler, evaluator, and harness test modules.
 - [[Desktop Webview Gate]]
 - [[Diagnostic Code Gate]]
 - [[Doc Site Parity Script]]
+- [[Format Command Gate]]
+- [[Mobile Handlers Gate]]
 - [[Docs Examples Script]]
 - [[Test Fetch Server]]
 - [[Foreign Third Party Script]]
@@ -51,9 +53,11 @@ Compiler, evaluator, and harness test modules.
 - [[LSP Session Script]]
 - [[Native Parity Gate]]
 - [[Native Refusal Tests]]
+- [[Native Threads Gate]]
 - [[Package Binary Tests]]
 - [[Package install suite]]
 - [[Package end-to-end suite]]
+- [[Playground Isolation Gate]]
 - [[Test Parallel Runner]]
 - [[Qualified Variant Gate]]
 - [[Refresh Installation Test]]
@@ -69,6 +73,8 @@ Compiler, evaluator, and harness test modules.
 - [[Trait Provider Gate]]
 - [[UIKit Coverage Tests]]
 - [[Watch Script]]
+- [[Watch Service Script]]
+- [[Prepared Library Script]]
 
 ### Pudu
 
@@ -121,6 +127,7 @@ Compiler, evaluator, and harness test modules.
 - [[Backend Method Programs]]
 - [[Backend Method Value Programs]]
 - [[Backend Module Programs]]
+- [[Test Backend Member Programs]] — whole programs reading an array's items and a tuple's parts, and calling a declared method named like a built-in one (#1408, #1409).
 - [[Backend Mutable Loan Programs]]
 - [[Backend Named Callable Programs]]
 - [[Backend Native Tests]]
@@ -156,13 +163,18 @@ Compiler, evaluator, and harness test modules.
 - [[Native Word128 Tests]]
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
+- [[Pack Spec]]
 - [[CLI Memory Tests]]
+- [[Cli Options Spec]]
+- [[Cli Replace Spec]]
 - [[CLI Usage Tests]]
 - [[Cli Judge Spec]] — per-file answers keep file order, standing verdicts skip work, failures reach the caller.
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]
+- [[Json Change Spec]]
 - [[Program Lifecycle Spec]]
+- [[Program Reuse Spec]] — which stored checks a different program reuses, and whether each reused result matches a fresh compile.
 - [[Type Boundary Spec]]
 - [[Program View Spec]]
 - [[Native Core Contract Tests]]
@@ -182,6 +194,7 @@ Compiler, evaluator, and harness test modules.
 - [[Eval Common]]
 - [[Eval Entry Arity Tests]]
 - [[Eval Float Order Tests]]
+- [[Eval Function Value Tests]]
 - [[Foreign Result Spec]]
 - [[Eval If Unit Tests]]
 - [[Eval Loop Step Tests]]
@@ -193,6 +206,7 @@ Compiler, evaluator, and harness test modules.
 - [[Foreign Slot Tests]]
 - [[Format Spec]]
 - [[Deep Template Spec]]
+- [[Template Pattern Spec]]
 - [[Macro Expansion Spec]]
 - [[Lexer Cursor Spec]]
 - [[Number Symbol Spec]]
@@ -236,15 +250,29 @@ Compiler, evaluator, and harness test modules.
 - [[Repl Session Command Spec]]
 - [[Repl Session Common]]
 - [[Repl Session Context Spec]]
+- [[Repl Session Lookup Spec]]
+- [[Repl Session Place Spec]]
+- [[Repl Session Prompt Spec]]
 - [[Repl Session Evaluation Spec]]
 - [[Repl Session Spec]]
+- [[Repl Suggest Spec]]
 - [[Runtime Series Map Tests]]
 - [[Type Check Common]]
 - [[Type Check Bitwise Spec]]
 - [[Type Check Control Flow Spec]]
 - [[Type Check Discard Spec]]
+- [[Test Eval Compound Assignment]]
+- [[Test Eval Character Loop]] — loops over character codes, `charFromCode`, characters shown as text, and values written after a text agree with the evaluator (#1413, #1414).
+- [[Test Eval Late Kind]]
+- [[Test Eval Shared Array]] — loops that write an array or record another name may hold copy it once per loop, and agree with the evaluator (#1415).
+- [[Test Eval Waiting Line]] — waiting lines of channels and mutexes: exclusion, one wake per item, passed-on wakes, expiring waits, and closing.
+- [[Test Eval Loop Memory]] — a turn gives back the arrays and records it made, storage handed to a longer-lived name stays whole, and a function's array answer is assigned in place (#1424).
+- [[Test Eval Machine Code]] — loops that run as machine code agree with the evaluator for crowded scalars, shared registers, wide arithmetic, faults and arena room (#1416).
+- [[Test Eval Float Function]] — float functions and the methods of numbers in a loop agree with the evaluator at the edges of their ranges (#1418).
+- [[Type Check Dropped Branch Spec]]
 - [[Type Check Function Generic Spec]]
 - [[Type Check Import Spec]]
+- [[Type Check Member Spec]]
 - [[Type Check Never Spec]]
 - [[Type Check Ownership Spec]]
 - [[Type Check Place Spec]]
@@ -272,6 +300,7 @@ Compiler, evaluator, and harness test modules.
 - [[Webview Policy JSON Harness]]
 - [[Webview Windows Profile Harness]]
 - [[Webview Records Test]]
+- [[Webview Idle Harness]]
 - [[Webview Windows SDK Harness]]
 - [[Webview Storage Harness]]
 - [[Webview Windows Storage Probe]]
@@ -284,3 +313,7 @@ Compiler, evaluator, and harness test modules.
 ## Numeric method programs (#1218)
 
 - [[Backend Numeric Method Programs]] — success and refusal programs for the built-in Int and Float64 methods.
+
+## Failure call trace (#1336)
+
+- [[Call Trace Properties]] — innermost-first call lists with positions, named method and closure calls, bounded runaway recursion, and no trace on success.

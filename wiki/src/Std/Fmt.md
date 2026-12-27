@@ -50,7 +50,7 @@ that can be named, passed, and reused.
 
 ### Linkage
 
-- **Requires:** [[Std Decimal]], [[Std List]], [[Std Text]].
+- **Requires:** [[Std Decimal]], [[Std List]], [[Std Text]], [[Std Text Grapheme]].
 - **Consumed by:** programs. Pairs with [[Std Out]], which settles how the result is written.
 
 ## Algorithm
@@ -58,6 +58,11 @@ that can be named, passed, and reused.
 `text` is the one shaping rule and every other function is stated through it: render the value to
 text, then place it within the width. `columns` measures each column from the rows it was given,
 since a caller cannot know a width until every row is in hand.
+
+Widths are columns: the text is measured by [[Std Text Grapheme]] `width`, so a wide character takes two and a
+combining mark takes none. A filler is written to exactly the columns asked for. A filler of one column is repeated; a
+filler of no column is replaced by spaces; a filler of two columns is repeated for the whole pairs, and a space stands
+in for the one column left over. `%.Ns` keeps the first N columns of the text through `Grapheme.fitting`.
 
 ## Negative Logic (Prohibited Paths)
 
@@ -74,10 +79,41 @@ since a caller cannot know a width until every row is in hand.
 - A centred odd remainder goes right, so a column of centred values has a straight left edge.
 - `truncated` never answers wider than asked, and a width too small for the marker answers the
   marker cut to that width.
+- `truncated` cuts between the characters a reader sees, so an accent or a joined emoji is never left half written.
+  Before a wide character the answer can be one column short of the limit, since that character is kept whole or left out.
+- `%.Ns` on text keeps N columns, cut between clusters in the same way as `truncated`.
 - A base outside two to sixteen answers the number in ten rather than inventing digits.
 - `columns` pads a short row with empty cells rather than refusing it.
 - `fixed` asked for more places than the value carries pads with zeros, so a column lines up on its
   point.
+
+## Laws
+
+Shaping keeps the laws below. Length counts columns, as [[Std Text Grapheme]] measures them. Placement takes a body
+`b`, a least width `w`, a fill `f`, and an alignment `a`. The fixture [[UsesFmtLaws]] checks each law over every body,
+every width from 0 to 14, and the edge values of `Int`. It measures the width law with `length()`, so it does not check that law in columns. The exact column width of placed text, wide characters included, is checked by `placed()` in `test-fixtures/stdlib/UsesGrapheme.pudu`, which compares `Grapheme.width` of the result with the larger of the width and the text's columns.
+
+### Placement
+
+| Law | Statement |
+|---|---|
+| Identity | A width of 0 leaves `b` unchanged. |
+| Width | The columns of the result are the larger of `w` and the columns of `b`. |
+| Preservation | Only fills stand around `b`. Removing the fill gives `b` back, when `b` has no fill character at either end. A fill character at an end of `b` is removed with the fill. |
+| Exact width | Placed text takes exactly the larger of `w` and the columns of `b`, for a fill of no column, of one column, and of two columns. |
+| Idempotence | Placing twice in `w` is placing once in `w`. |
+| Composition | Left or right only: placing in `w` and then in `v` is placing in the larger of the two. Centring does not compose. `a` centred in 4 and then in 5 has one fill before it, while `a` centred in 5 has two. |
+
+### Numerals
+
+| Law | Statement |
+|---|---|
+| Totality | Every `Int`, the least included, has a body. |
+| Grouping | Removing the separator gives the numeral back. |
+| Zeros | Zeros between the sign and the digits do not change the number. |
+
+The limit of the numeral laws is that a digit used as fill makes `4` and `40` read alike. Filled
+with `0` on the right to a width of three, both are `400`. Use `zeroPadded` for zeros.
 
 ## Depth
 
@@ -104,6 +140,11 @@ DEPTH 0.40 (MEDIUM). One placement rule, and renderings that all feed it.
   what a value looks like and the other where it goes, and programs mix them freely — a shaped value
   is as likely to end up in a file, a message, or another string as on a stream. _Rationale:_ keeping
   them apart also keeps both checkable by comparing values. _Rejected:_ one module carrying both.
+- **Q:** Does an interpolation take a shape after a colon? **A:** No. An interpolation holds one
+  expression. A shape is a value and shaping is a function, so `"{Fmt.int(&column, n)}"` already
+  says it. _Rationale:_ the expression alone is the whole notation, and the checker reads it like
+  any other call. _Rejected:_ a notation after a colon, which would be a second language inside a
+  literal; a colon followed by a spec, which is application written backwards. Resolved 2026-12-25.
 
 ## Referenced by
 
@@ -112,3 +153,13 @@ DEPTH 0.40 (MEDIUM). One placement rule, and renderings that all feed it.
 ## Resolved Grill Log: one-pass `sprintf` (#1061)
 
 - **Q:** How does `sprintf` pick the behaviour for a verb? **A:** From a const table keyed by the verb character, holding the prebuilt formatter for each kind; the format string is walked once and the output built in that single pass, with the same output as the earlier verb-by-verb rewrite. Kinds dispatch through the table, never through a chain of comparisons.
+
+## Resolved Grill Log: digits of the least `Int` (2026-12-25)
+
+- **Q:** Why are the digits taken without negating the number? **A:** Because the least `Int` has no
+  positive counterpart, so negating it overflows. Signed and radix output take the digits from the
+  text, or from the non-positive side of the number, so every `Int` has digits. _Rationale:_ the
+  output for every other value is the same, and the least value no longer breaks the grouping or
+  radix laws. _Rejected:_ a wider intermediate type, which moves the overflow to a larger value
+  rather than removing it, and refusing the least number, which would make a total function
+  partial for one input.

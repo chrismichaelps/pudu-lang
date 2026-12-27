@@ -48,6 +48,20 @@ step('every module behaves as specified', () => {
   assert.match(output, /desktop modules passed \d+ failed 0/, output);
 });
 
+// A program loads every module it reaches before its first line runs.
+function reached(name, seen = new Set()) {
+  if (seen.has(name)) return seen;
+  seen.add(name);
+  const source = readFileSync(join(library, ...name.split('.')) + '.pudu', 'utf8');
+  for (const [, next] of source.matchAll(/^import ([\w.]+)/gm)) reached(next, seen);
+  return seen;
+}
+
+step('an application loads no server', () => {
+  const servers = [...reached('Std.Desktop.App')].filter((name) => /^Std\.(Http|App|Net)\b/.test(name));
+  assert.deepEqual(servers, []);
+});
+
 step('the bridge passes its own tests and is embedded unchanged', () => {
   const tests = run('node', ['--test', 'tools/pudu-js/bridge.test.mjs']);
   assert.equal(tests.status, 0, tests.output);

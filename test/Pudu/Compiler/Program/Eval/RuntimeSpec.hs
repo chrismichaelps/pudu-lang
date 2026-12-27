@@ -284,7 +284,7 @@ testRuntimeEvaluation = do
         back from its output, and output larger than one read can carry. -}
     , counterexample
         "a program that fails still ran and its two streams stay apart"
-        (spawned === Just "47")
+        (spawned === Just "52")
     {-| Every export of the calendar, compression and logging modules. The
         calendar is asked in both directions from the same pair, since a reader
         and a writer that shifted a day the same way agree with each other
@@ -397,7 +397,7 @@ testRuntimeEvaluation = do
         additions only under the load that makes the loss hardest to find. -}
     , counterexample
         "threads share a channel, a lock, and a cell without losing a write"
-        (threads === Just "32")
+        (threads === Just "33")
     , counterexample "an import alias spelled like a type does not take over its methods"
         (aliasDispatch === Just "224")
     , counterexample

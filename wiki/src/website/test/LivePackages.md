@@ -30,6 +30,7 @@ quiet-window policy are the behaviour under test and a clock value makes them de
 
 - **Q:** Does the suite touch the network? **A:** No; it checks against a stand-in GitHub with a request counter and a clock the test moves.
 - **Q:** What does a rebuild inside the listing's window do? **A:** It asks GitHub nothing.
+- **Q:** Why does a failed preparation answer `-1`? **A:** `pudu test` reads a positive answer as the number of checks that held, so any positive status would report a suite that checked nothing as passing.
 
 ## Referenced by
 

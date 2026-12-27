@@ -91,6 +91,8 @@ DEPTH 0.6 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 
 Compare nullable loan ordinals before unifying function signatures so a regular function type cannot erase a foreign call restriction.
 
+Resolved Grill Log (#1277): a variable that stands for an integer literal refuses a type no integer can be, at the use, and the literal keeps its own type. _Rationale:_ the literal's type comes from its own text, so the conflicting use is the place to report. _Rejected:_ reporting at the literal.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Check]]

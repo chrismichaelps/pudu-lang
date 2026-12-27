@@ -58,6 +58,7 @@ public final class PuduActivity extends Activity {
        configuration changes do not recreate the activity. */
     String restored = saved == null ? null : saved.getString(KEPT);
     if (restored != null) PuduBridge.event(RESTORED, 0, restored, 0, null);
+    PuduLater.flush();
   }
 
   @Override protected void onSaveInstanceState(Bundle state) {

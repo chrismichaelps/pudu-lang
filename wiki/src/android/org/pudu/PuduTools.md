@@ -13,7 +13,8 @@ aliases: [Android Tools]
 ## Purpose and interface
 
 Native tools for a Pudu app on Android: image editing, video thumbnails, compass heading, geocoding
-in both directions, background jobs, settings and other system intents, and clipboard inspection.
+in both directions, settings and other system intents, and clipboard inspection. Background jobs
+moved to [[PuduJob]] (#1301).
 
 Events used include `IMAGE_EDITED` (86), `THUMBNAIL_READY` (87) and `HEADING` (88). Entry points:
 

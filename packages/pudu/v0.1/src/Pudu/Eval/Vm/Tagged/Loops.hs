@@ -19,6 +19,7 @@ import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Vm.Tagged.Isa
 import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), intSpec, isCopiedKind)
 import Pudu.Eval.Vm.Tagged.Reason (aliasedNames, assignedNames)
+import Pudu.Eval.Vm.Tagged.Reclaim (Turn, closeTurn, openTurn)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block (..), Expression (..), Pattern, Statement (..))
@@ -34,9 +35,9 @@ whileLetBody sp pattern subject body =
  where
   leave = Located sp (BlockExpression (Located sp (Block [Located sp (BreakStatement Nothing Nothing)] Nothing)))
 
-{-| A body that makes two names share an aggregate runs again after the
-    sharing, so every such name is borrowed for the whole body: no write in
-    it may land in storage another name still reads on a later turn. -}
+{-| The names a body plainly makes share an aggregate, borrowed before it is
+    lowered. It saves `withTurns` a second lowering; what it misses is found
+    there. -}
 guardAliases :: Layout -> Located Block -> TState -> TState
 guardAliases layout body =
   borrow
@@ -48,28 +49,47 @@ guardAliases layout body =
     , Just (pos, _) <- [Map.lookup name layout]
     ]
 
+{-| A loop's own scope, with an instruction before its head kept for a mark.
+    A turn begins with what the one before it left: the registers it shared and
+    the kinds it filled. A loop that ends with more of either than it began
+    with is lowered again from there. Each time adds a register or fills part
+    of a kind, so it ends. A part left out for a kind still pending must be in
+    the last lowering. -}
+withTurns :: Layout -> Located Block -> TState -> (Turn -> TState -> Evaluator (Maybe (TState, Int, Int))) -> Evaluator (Maybe TState)
+withTurns layout block st body = case openTurn (guardAliases layout block st) of
+  Nothing -> pure Nothing
+  Just (turn, st1) -> fmap (\ended -> outOfLoop st ended{tSkipped = tSkipped st}) <$> steady turn st1{tSkipped = False}
+ where
+  steady turn start = do
+    lowered <- withLoopScope start (body turn)
+    case lowered of
+      Just ended
+        | Just again <- nextTurn layout start ended -> steady turn again
+        | tSkipped ended -> pure Nothing
+      _ -> pure lowered
+
 emitLoop :: Emitter -> Layout -> Span -> Located Block -> TState -> Evaluator (Maybe TState)
-emitLoop em layout sp body st = withLoopScope st $ \st0 -> do
+emitLoop em layout sp body st = withTurns layout body st $ \turn st0 -> do
   let loopHead = tPc st0
-  ran <- emBlock em layout body (guardAliases layout body st0)
+  ran <- emBlock em layout body st0
   pure $ do
     (_, st1) <- ran
     let backPc = tPc st1
-        st2 = tEmit (Just sp) opLoopBack 0 0 (fromIntegral loopHead) st1
+        st2 = tEmit (Just sp) opLoopBack 0 0 (fromIntegral loopHead) (closeTurn layout turn loopHead st1)
     pure (st2, tPc st2, backPc)
 
 emitWhile :: Emitter -> Layout -> Span -> Located Expression -> Located Block -> TState -> Evaluator (Maybe TState)
-emitWhile em layout sp cond body st = withLoopScope st $ \st0 -> do
+emitWhile em layout sp cond body st = withTurns layout body st $ \turn st0 -> do
   let loopHead = tPc st0
   test <- emExpr em layout cond st0
   case test of
     Just (rCond, KindBool, st1) -> do
       let jzPc = tPc st1
-      ran <- emBlock em layout body (guardAliases layout body (tEmit Nothing opJz 0 rCond 0 st1))
+      ran <- emBlock em layout body (tEmit Nothing opJz 0 rCond 0 st1)
       pure $ do
         (_, st2) <- ran
         let backPc = tPc st2
-            st3 = tEmit (Just sp) opLoopBack 0 0 (fromIntegral loopHead) st2
+            st3 = tEmit (Just sp) opLoopBack 0 0 (fromIntegral loopHead) (closeTurn layout turn loopHead st2)
             exitPc = tPc st3
         pure (tPatchJump jzPc opJz rCond exitPc st3, exitPc, backPc)
     _ -> pure Nothing
@@ -114,15 +134,16 @@ rangeLoop
   -> Word16 -> Word16 -> Word16 -> Word16 -> Located Block -> TState
   -> Evaluator (Maybe TState)
 rangeLoop em layout sp mVar kind (ltOp, leOp, addOp) inclusive rIdx rHigh rStep rCmp body st =
-  withLoopScope st $ \st0 -> do
+  withTurns layout body st $ \turn st0 -> do
     let loopHead = tPc st0
         st1 = tEmit Nothing (if inclusive then leOp else ltOp) rCmp rIdx rHigh st0
         jzPc = tPc st1
         bodyLayout = maybe layout (\nm -> Map.insert nm (fromIntegral rIdx, kind) layout) mVar
-    ran <- emBlock em bodyLayout body (guardAliases bodyLayout body (tEmit Nothing opJz 0 rCmp 0 st1))
+    ran <- emBlock em bodyLayout body (tEmit Nothing opJz 0 rCmp 0 st1)
     pure $ do
-      (_, st2) <- ran
-      let stepPc = tPc st2
+      (_, ended) <- ran
+      let stepPc = tPc ended
+          st2 = closeTurn layout turn (jzPc + 1) ended
       (st3, exitPc) <-
         if inclusive
           then do
@@ -149,7 +170,7 @@ emitForArray em layout sp mVar arrExpr body st
       case arrRes of
         Just (rArr, KindArray element, st1) -> case prepared rArr st1 of
           Nothing -> pure Nothing
-          Just (rIdx, rLen, rStep, rCmp, st2) -> withLoopScope st2 $ \st3 -> do
+          Just (rIdx, rLen, rStep, rCmp, st2) -> withTurns layout body st2 $ \turn st3 -> do
             let loopHead = tPc st3
                 st4 = tEmit Nothing opCmpLt rCmp rIdx rLen st3
                 jzPc = tPc st4
@@ -158,15 +179,16 @@ emitForArray em layout sp mVar arrExpr body st
               Nothing -> pure (Just (layout, st5))
               Just nm -> pure $ do
                 (rElem, st6) <- tAlloc st5
-                pure (Map.insert nm (fromIntegral rElem, element) layout, tEmit (Just sp) opArrayGet rElem rArr rIdx st6)
+                let (_, _, st7) = heldTwice (rElem, element, tNaming element (tEmit (Just sp) (keptItem element) rElem rArr rIdx st6))
+                pure (Map.insert nm (fromIntegral rElem, element) layout, st7)
             case bound of
               Nothing -> pure Nothing
               Just (bodyLayout, st6) -> do
-                ran <- emBlock em bodyLayout body (guardAliases bodyLayout body st6)
+                ran <- emBlock em bodyLayout body st6
                 pure $ do
                   (_, st7) <- ran
                   let stepPc = tPc st7
-                      st8 = tEmit (Just sp) opAdd rIdx rIdx rStep st7
+                      st8 = tEmit (Just sp) opAdd rIdx rIdx rStep (closeTurn layout turn (jzPc + 1) st7)
                       st9 = tEmit (Just sp) opLoopBack 0 0 (fromIntegral loopHead) st8
                       exitPc = tPc st9
                   pure (tPatchJump jzPc opJz rCmp exitPc st9, exitPc, stepPc)

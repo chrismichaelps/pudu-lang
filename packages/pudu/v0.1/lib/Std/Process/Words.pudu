@@ -1,0 +1,140 @@
+@since("0.1.6")
+module Std.Process.Words
+
+/// Why a line does not split into words.
+export type Problem = UnclosedQuote(Char) | EndsInBackslash
+
+/// Characters that mean nothing to a shell wherever they stand in a word.
+const PLAIN: Str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+:,./-"
+
+const BLANKS: Str = " \t\r\n"
+
+/// What a backslash can stand before between double quotes and be removed.
+const ESCAPED_IN_DOUBLE: Str = "$`\"\\"
+
+/// One word written so that a POSIX shell reads back exactly it.
+///
+/// ## Examples
+///
+/// ```
+/// Words.quote("report.txt")  // "report.txt"
+/// Words.quote("it's here")   // "'it'\\''s here'"
+/// Words.quote("")            // "''"
+/// ```
+export fn quote(word: Str) -> Str {
+  if !word.isEmpty() && word.spanOf(PLAIN) == word.length() { return word }
+  "'" + word.replace("'", "'\\''") + "'"
+}
+
+/// A command line of the words, each quoted when it has to be.
+export fn join(words: &Array[Str]) -> Str {
+  var quoted: Array[Str] = []
+  for word in words { quoted = quoted.push(quote(word)) }
+  quoted.join(" ")
+}
+
+/// The words of a line under the quoting rules of a POSIX shell.
+///
+/// Blanks separate words, single quotes keep everything, double quotes keep
+/// everything but a backslash before `$`, a backquote, `"`, `\` or a newline,
+/// and a backslash elsewhere keeps the next character. A backslash before a
+/// newline removes both. Nothing is expanded or run: `$HOME`, `*`, `|` and `#`
+/// are ordinary characters.
+///
+/// ## Examples
+///
+/// ```
+/// Words.split("cp 'my file' /tmp")  // Ok(["cp", "my file", "/tmp"])
+/// Words.split("say \"hi")           // Err(UnclosedQuote('"'))
+/// ```
+export fn split(line: Str) -> Result[Array[Str], Problem] {
+  let characters = line.chars()
+  let count = characters.length()
+  var words: Array[Str] = []
+  var pieces: Array[Str] = []
+  var started = false
+  var index = 0
+  while index < count {
+    let character = characters[index]
+    if BLANKS.contains(character.toText()) {
+      if started { words = words.push(pieces.join("")) }
+      pieces = []
+      started = false
+      index = index + 1
+    } else if character == '\'' {
+      let close = closingSingle(&characters, index + 1)?
+      pieces = pieces.push(line.slice(index + 1, close))
+      started = true
+      index = close + 1
+    } else if character == '"' {
+      let read = doubleQuoted(&characters, index + 1)?
+      pieces = pieces.push(read[0])
+      started = true
+      index = read[1]
+    } else if character == '\\' {
+      if index + 1 >= count { return Err(EndsInBackslash) }
+      if characters[index + 1] != '\n' {
+        pieces = pieces.push(characters[index + 1].toText())
+        started = true
+      }
+      index = index + 2
+    } else {
+      let end = plainEnd(&characters, index)
+      pieces = pieces.push(line.slice(index, end))
+      started = true
+      index = end
+    }
+  }
+  Ok(if started { words.push(pieces.join("")) } else { words })
+}
+
+/// A sentence saying what is wrong with a line.
+export fn explain(problem: &Problem) -> Str {
+  match problem {
+    case UnclosedQuote(mark) => "the quote " + mark.toText() + " is never closed"
+    case EndsInBackslash => "the line ends in a backslash with nothing after it"
+  }
+}
+
+fn closingSingle(characters: &Array[Char], from: Int) -> Result[Int, Problem] {
+  var index = from
+  while index < characters.length() {
+    if characters[index] == '\'' { return Ok(index) }
+    index = index + 1
+  }
+  Err(UnclosedQuote('\''))
+}
+
+/// The text between double quotes, and the place after the closing one.
+fn doubleQuoted(characters: &Array[Char], from: Int) -> Result[(Str, Int), Problem] {
+  let count = characters.length()
+  var pieces: Array[Str] = []
+  var index = from
+  while index < count {
+    let character = characters[index]
+    if character == '"' { return Ok((pieces.join(""), index + 1)) }
+    if character == '\\' && index + 1 < count {
+      let next = characters[index + 1]
+      if ESCAPED_IN_DOUBLE.contains(next.toText()) {
+        pieces = pieces.push(next.toText())
+      } else if next != '\n' {
+        pieces = pieces.push("\\" + next.toText())
+      }
+      index = index + 2
+    } else {
+      pieces = pieces.push(character.toText())
+      index = index + 1
+    }
+  }
+  Err(UnclosedQuote('"'))
+}
+
+fn plainEnd(characters: &Array[Char], from: Int) -> Int {
+  var index = from
+  while index < characters.length() {
+    let character = characters[index]
+    if character == '\'' || character == '"' || character == '\\' || BLANKS.contains(character.toText()) { return index }
+    index = index + 1
+  }
+  index
+}
