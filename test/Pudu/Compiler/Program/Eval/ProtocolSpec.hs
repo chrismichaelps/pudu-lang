@@ -16,6 +16,7 @@ testProtocolEvaluation = do
   htmlBuild <- runEntry "test-fixtures/stdlib/UsesHtmlBuild.pudu"
   httpAll <- runEntry "test-fixtures/stdlib/UsesHttpAll.pudu"
   routeAll <- runEntry "test-fixtures/stdlib/UsesRouteAll.pudu"
+  routeSteps <- runEntry "test-fixtures/stdlib/UsesRouteSteps.pudu"
   wireAll <- runEntry "test-fixtures/stdlib/UsesDbProtocolAll.pudu"
   cursorAll <- runEntry "test-fixtures/stdlib/UsesCursorAll.pudu"
   urlAll <- runEntry "test-fixtures/stdlib/UsesUrlAll.pudu"
@@ -520,6 +521,9 @@ testProtocolEvaluation = do
     , counterexample
         "a request reaches the route written for its method, and no other"
         (routeAll === Just "53")
+    , counterexample
+        "steps go around one route or a group, the first outermost"
+        (routeSteps === Just "13")
     {-| Every export of the cursor module, each read checked for the value and
         for the cursor that follows it. A reader answering the right number
         without moving on would pass a check that looked only at the value,

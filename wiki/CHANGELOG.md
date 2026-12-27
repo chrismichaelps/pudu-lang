@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Steps around one route or a group of routes (#1477)
+
+- `route.through(steps)` and `router.through(steps)` put steps around one route or around every route of a router. The first of the list is the outermost, and the steps of an outer group run before those of a group inside it. A step sees what the pattern captured, and does not run for a request the group does not answer. See [[Std Http Server Route]]. refs #1477
+- `Route.stepped(steps, handler)` builds a chain once, and the server builds its own with it. refs #1477
+
 ## Unreleased — Repairs before 0.1.6
 
 - `panic` is `fn(Str) -> Never` to the checker. `let x: Int = panic` was accepted, and is `E3001`. See [[Type Check Prelude]]. refs #634

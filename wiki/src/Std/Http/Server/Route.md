@@ -43,6 +43,13 @@ the server leaves the body out of what it sends. A path that matches only other 
 with an `Allow` header listing the methods the path does answer, with `HEAD` after `GET` when a `GET`
 route is among them.
 
+`through(steps)` puts steps around one `Route`, or around every route of a `Router`. The first step of the
+list is the outermost. A second call wraps what the first one made, so the steps of an outer group run
+before those of a group inside it. The handler is wrapped when `through` is called, so a request pays
+only for the calls to the steps. A step runs after routing: it sees the captured parameters, and it does
+not run for a path or method the group does not answer. The fallback of a router is left as it is.
+`stepped(steps, handler)` is the one place a chain is built; [[Std Http Server]] builds its own with it.
+
 ## Grill Log
 - **Q:** Let the most specific pattern win? **A:** No. _Rationale:_ source order is visible on the
   page and needs no comparison between patterns. _Rejected:_ scoring specificity.
@@ -72,6 +79,14 @@ route is among them.
 - 2026-12-25 **Q:** Why does a path with an extra slash still go through the tree? **A:** The map is keyed
   by the exact written path, so a spelling with an extra separator is not in it. Sending it through the
   tree gives it the same routes as before, without a key for every spelling. Refs #1373.
+- 2026-12-27 **Q:** Add one step for each call, as `Server.using` does? **A:** No; `through` takes the list.
+  _Rationale:_ a route holds one handler, so a call wraps what is there and a later call is outside an
+  earlier one. That is right for a group inside a group and backwards for a list written one call at a
+  time. A list reads in the order it runs. Refs #1477. _Rejected:_ a list of steps kept on `Route`, which
+  breaks every route written as a record.
+- 2026-12-27 **Q:** Run a group's steps for a path under its prefix that no route answers? **A:** No.
+  _Rationale:_ a router joined to another has no prefix of its own, and the answer for an unknown path
+  belongs to the whole program. Refs #1477. _Rejected:_ matching a prefix before the routes.
 
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http Server]] · [[Std Http Server Reply]] · [[Std Http]]

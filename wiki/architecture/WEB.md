@@ -164,6 +164,7 @@ in the program's composition or absent:
 | Joint | Written as | Modules |
 |---|---|---|
 | A step around every handler | `App.wrapping(app, step)` | [[Std App Problem]] `uniform`, [[Std App Idempotency]] `guarded`, [[Std Http Server Guard]], [[Std App Access]], [[Std App Tenant]] |
+| A step around a group of routes | `router.through(&[step])` | [[Std Http Server Route]] |
 | Routes | `App.serving(app, router)`, `App.describing(app, document, path)` | [[Std App Health]], [[Std App OpenApi]], handlers using [[Std App Page]] and [[Std App Bind]] |
 | A stage that starts and stops | `App.using(app, stage)` | [[Std App Database]], pools, [[Std App Work]] schedules draining [[Std App Events]] outboxes |
 | A value handlers read | passed in the composition | [[Std App Config]], [[Std App Metrics]], [[Std App Cache]], [[Std App Flag]], [[Std App Locale]] |

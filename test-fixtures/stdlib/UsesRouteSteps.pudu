@@ -1,0 +1,74 @@
+module UsesRouteSteps
+
+import Std.Http as Http
+import Std.Http.Message as Message
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Option as Option
+
+/// A step that writes its name before and after what it wraps.
+fn marked(name: Str) -> Route.Middleware {
+  fn(request: Route.Request, next: Route.Handler) -> Http.Response {
+    let answer = next(request)
+    Reply.text(answer.status.code, name + "(" + answer.body + ")")
+  }
+}
+
+/// A step that lets through only the reader named `ana`.
+fn onlyAna(request: Route.Request, next: Route.Handler) -> Http.Response {
+  if Option.unwrapOr(Route.param(&request, "name"), "") == "ana" { next(request) } else { Reply.text(403, "refused") }
+}
+
+fn page(request: Route.Request) -> Http.Response { Reply.text(200, "page") }
+
+fn asking(routes: &Route.Router, method: Str, path: Str) -> (Int, Str) {
+  let Ok(message) = Message.parseRequest("{method} {path} HTTP/1.1\r\nHost: a\r\n\r\n") else {
+    panic("the request did not read")
+  }
+  let request = Route.Request{message: message, path: path, params: mapOf([]), query: mapOf([]), peer: ""}
+  let answer = Route.dispatch(routes, request)
+  (answer.status.code, answer.body)
+}
+
+/// The number of statements about steps around routes that hold.
+export fn main() -> Int {
+  var held = 0
+
+  // One route is wrapped and its neighbour is not.
+  let one = Route.routing(&[Route.get("/a", page).through(&[marked("x"), marked("y")]), Route.get("/b", page)])
+  if asking(&one, "GET", "/a") == (200, "x(y(page))") { held = held + 1 }
+  if asking(&one, "GET", "/b") == (200, "page") { held = held + 1 }
+
+  // A group under a prefix, joined to routes outside it.
+  let admin = Route.routing(&Route.under("/admin", &[Route.get("/", page), Route.post("/:name", page)]))
+  let joined = Route.joining(&one, &admin.through(&[marked("admin")]))
+  if asking(&joined, "GET", "/admin") == (200, "admin(page)") { held = held + 1 }
+  if asking(&joined, "POST", "/admin/ana") == (200, "admin(page)") { held = held + 1 }
+  if asking(&joined, "GET", "/b") == (200, "page") { held = held + 1 }
+
+  // No step runs for a path or a method the group does not answer.
+  if asking(&joined, "GET", "/admin/a/b").first == 404 { held = held + 1 }
+  if asking(&joined, "DELETE", "/admin") == asking(&admin, "DELETE", "/admin") { held = held + 1 }
+
+  // The steps of an outer group run before those of a group inside it.
+  let nested = joined.through(&[marked("outer")])
+  if asking(&nested, "GET", "/admin") == (200, "outer(admin(page))") { held = held + 1 }
+
+  // A step reads what the pattern captured, and may answer by itself.
+  let named = Route.routing(&[Route.get("/people/:name", page)]).through(&[marked("log"), onlyAna])
+  if asking(&named, "GET", "/people/ana") == (200, "log(page)") { held = held + 1 }
+  if asking(&named, "GET", "/people/eva") == (403, "log(refused)") { held = held + 1 }
+
+  // No steps leave the answer as it was, and the routes given are not changed.
+  if asking(&admin.through(&[]), "GET", "/admin") == (200, "page") { held = held + 1 }
+  if asking(&admin, "GET", "/admin") == (200, "page") { held = held + 1 }
+
+  // The steps of a server go outside those of its routes.
+  let handle = Server.handlerOf(&Server.server(&named).using(marked("server")))
+  let Ok(message) = Message.parseRequest("GET /people/ana HTTP/1.1\r\nHost: a\r\n\r\n") else { return held }
+  let request = Route.Request{message: message, path: "/people/ana", params: mapOf([]), query: mapOf([]), peer: ""}
+  if handle(request).body == "server(log(page))" { held = held + 1 }
+
+  held
+}
