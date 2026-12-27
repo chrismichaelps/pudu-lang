@@ -12,6 +12,7 @@ reference must be built without the compiler. `read` takes the `module` line, th
 top-level `export fn`, `export async fn`, `export type`, `export trait`, and `export const`, each
 as a [[website Domain Entry]] of that module:
 
+- **Template:** an `export template` is read with its header, name included, and without its body, so the entry's signature is the header alone.
 - **Signature:** a function's header as declared after its name — type parameters, parameters,
   and result, joined across lines while brackets are open and cut before the body's `{`; a
   constant's declared type; nothing for a type or trait.
@@ -24,12 +25,15 @@ as a [[website Domain Entry]] of that module:
 The module is pure: no I/O, no HTTP, no HTML.
 
 `OPENERS` is a const table of `Opener` records. Each holds its `words`, the text that opens the
-declaration; its `kind`; and its `signature` reader, a function from the header after the name to the
-signature shown. Functions read their header, constants their declared type, and types and traits
-read nothing.
+declaration; its `kind`; and its `signature` reader, a function from the name and the header after it to the
+signature shown. Functions read their header, templates their header with the name included, constants their
+declared type, and types and traits read nothing.
 
 ## Grill Log
 
+- **Q:** Why does a template keep its header but not its body? **A:** The body is the expansion, which
+  a reader of the API does not need; the header is what the author wrote and what a caller reads.
+  _Rejected:_ showing the body, which would expose the expansion rather than the declared shape.
 - **Q:** Why read sources instead of running the compiler in the function? **A:** The API reference
   must appear as soon as a package is listed, whatever tool released it. Reading text is bounded
   and predictable on a cold function, needs nothing beyond the files the Source tab already reads,

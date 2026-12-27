@@ -3,6 +3,7 @@ module View.Packages.Reference
 import Std.Html.Build as H
 import Std.Html as Html
 import Std.Option as Option
+import Domain.Kinds as Kinds
 import Domain.ProjectTab as ProjectTab
 import Service.Catalog as Catalog
 import Service.Packages as Packages
@@ -22,7 +23,7 @@ fn declarations(catalog: &Catalog.Catalog, moduleName: Str) -> H.Node {
     let anchor = anchorOf(moduleName, entry.kind, entry.name)
     var body: Array[H.Node] = [
       H.div().class("package-declaration-head").holding([
-          H.span().class("package-symbol-mark").at("title", entry.kind).at("aria-hidden", "true").says(Frame.kindMark(entry.kind)),
+          H.span().class("package-symbol-mark").at("title", entry.kind).at("aria-hidden", "true").says(Kinds.mark(entry.kind)),
           H.a().class("package-declaration-name").href("#" + anchor).holding([
               H.code().holding([H.strong().says(entry.name), H.span().says(if entry.signature.isEmpty() { "" } else { ": " + entry.signature })])
             ]),

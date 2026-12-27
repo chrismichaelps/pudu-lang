@@ -74,7 +74,7 @@ presence in the sitemap.
 The download page checks that each system's install steps use its own shell: the macOS and Linux steps
 name `shasum` and `sha256sum`, and the Windows steps name `Get-FileHash`. The docs checks require the
 folded contents on a narrow screen and the "On this page" list beside the article. The home page checks
-that the pudu's drawing is present in the news section. 
+that the pudu's drawing is present in the news section.
 
 ## Grill Log
 

@@ -32,8 +32,7 @@ for the project banner and a profile header.
 disclosure listing the query forms and keys, and a submit button. With a filter it carries a hidden
 `filter` field and, unless fixed, a clear link; a fixed box (`data-filter-fixed`) is a project's own.
 `tabHeading` is the heading every tab opens with (title, lead, optional action). `copyable` is a
-command line with a copy button, used by the install panel, the overview, and releases. `kindMark` is
-the one table of declaration kind marks, shared by the results page and the suggestion JSON.
+command line with a copy button, used by the install panel, the overview, and releases. Kind marks come from [[website Domain Kinds]] through `Kinds.mark`, which the results, reference and suggestion views call.
 
 See [[architecture/PACKAGES]] · [[website Service Packages]] · [[Package live search]].
 
