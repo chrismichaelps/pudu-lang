@@ -107,7 +107,7 @@ export fn main() -> Int {
 
 /// An answer that asks for its connection to be closed.
 fn closing(answer: Http.Response) -> Http.Response {
-  answer with { headers: answer.headers.push(("Connection", "close")) }
+  Http.Response{..answer, headers: answer.headers.push(("Connection", "close"))}
 }
 
 /// How many times a piece of text appears.
