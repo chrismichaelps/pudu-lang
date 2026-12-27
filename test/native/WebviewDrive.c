@@ -94,10 +94,15 @@ static int evaluate_title(pudu_buffer *commands, const char *view, const char *s
 }
 
 
+/* Microseconds. The adapters look for an inspector's window for up to ten
+   seconds; a state counts as settled when nothing else is reported after it. */
+#define INSPECTOR_REPORT_LIMIT 15000000
+#define INSPECTOR_SETTLED_AFTER 1500000
+
 /* Whether view 2's inspector is reported as `wanted` and stays so. */
 static int inspector_settles(pudu_buffer *commands, const char *wanted) {
   int matches = 0;
-  int64_t deadline = monotonic_us() + 3000000;
+  int64_t deadline = monotonic_us() + INSPECTOR_REPORT_LIMIT;
   while (monotonic_us() < deadline) {
     if (pudu_webview_pump(50) < 0) return 0;
     int64_t size = pudu_webview_events(NULL, 0);
@@ -108,7 +113,9 @@ static int inspector_settles(pudu_buffer *commands, const char *wanted) {
     int count = 0;
     if (pudu_webview_events(events, (size_t)size) == size) {
       while ((count = pudu_record_next(events, (size_t)size, &at, fields, PUDU_RECORD_FIELDS)) > 0) {
-        if (count == 3 && pudu_field_is(fields[0], "devtools")) matches = pudu_field_is(fields[2], wanted);
+        if (count != 3 || !pudu_field_is(fields[0], "devtools")) continue;
+        matches = pudu_field_is(fields[2], wanted);
+        if (matches) deadline = monotonic_us() + INSPECTOR_SETTLED_AFTER;
       }
     }
     free(events);
