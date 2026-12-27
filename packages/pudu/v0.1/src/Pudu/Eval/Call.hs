@@ -116,7 +116,7 @@ import Pudu.Eval.Place
   ( Lent (..)
   , exclusiveParameters
   , noneLent
-  , storePlace
+  , returnLoan
   , withFrameKeeping
   )
 import Pudu.Eval.MultiMap (multiMapWrapper)
@@ -585,7 +585,7 @@ ordinaryClosureLending needs closure arguments lent callSpan = do
       [] -> runClosure needs closure bindings callSpan
       _ -> do
         (result, finals) <- runClosureKeeping needs closure bindings (map fst returned) callSpan
-        mapM_ (uncurry storePlace) (zip (map snd returned) finals)
+        mapM_ (uncurry returnLoan) (zip (map snd returned) finals)
         pure result
 
 {-| Start a prepared closure body. Async calls retain these bindings in a cold

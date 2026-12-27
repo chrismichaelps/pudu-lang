@@ -13,9 +13,17 @@ tags: [changelog]
 - The compiler's built-in templates are catalogued once, in [[Builtin Templates]]. Twenty of the thirty-nine built-in templates had no template highlighting in an editor before this change. The expander, completion, hover and semantic tokens read that catalogue, and a test checks that each catalogued name is highlighted, completed and documented on hover.
 - The website suites read a catalogue made from the commit under test. That showed two modules without a section, `Std.MessagePack` and `Std.Compress.Codec`, which are now placed in [[website Domain Library]]. refs #1252
 
+## Unreleased — A value lent with `&mut` is dropped once (#1438)
+
+- Fixed: the interpreter ran `drop` on a value each time a call that borrowed it with `&mut` returned, and again when its owner ended. A returned loan now drops nothing, as in native code. See [[Eval Place]]. refs #1438
+
 ## Unreleased — A match on a literal needs every value covered (#1433)
 
 - A match whose subject is a literal without a written type, such as `let age = 70`, reports `E5001` before the program runs when no arm covers the remaining values. It was accepted and stopped with `E7011`. See [[Type Exhaust]]. refs #1433
+
+## Unreleased — The ownership page says which values move
+
+- The ownership page of the website states that only a value that needs drop, or holds one that does, has one owner and moves. It said that every value passed to a function moves. A program that is run by the documentation checks shows a value being lent, given away and released.
 
 ## Unreleased — Threads waiting on a lock or channel are woken one at a time (#1426)
 
