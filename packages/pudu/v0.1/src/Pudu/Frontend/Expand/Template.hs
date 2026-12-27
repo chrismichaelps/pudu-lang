@@ -7,6 +7,7 @@ module Pudu.Frontend.Expand.Template
   , collectExportedTemplates
   , collectExportedTypes
   , collectShapeFunctions
+  , copiedAtUse
   , expandTemplates
   , expandTemplatesWith
   , expandTemplatesWithImports
@@ -78,6 +79,7 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   , Visibility (Exported, Private)
   , foreignValueNames
+  , shapeBounded
   )
 import Pudu.Source (Span, generatedSpan)
 
@@ -311,7 +313,7 @@ collectExportedTypes modVal =
     [ (locatedValue (typeName td), td)
     | Located _ (TypeDeclaration td) <- moduleDeclarations modVal
     , typeVisibility td == Exported
-    , not (hasExtendsTypeParams (typeTypeParams td))
+    , not (shapeBounded (typeTypeParams td))
     ]
 
 {-| Expand all `template` declarations, `type B extends A = { ... }`, `only`,
@@ -445,7 +447,7 @@ needsTemplatePass :: Located Declaration -> Bool
 needsTemplatePass (Located _ decl) = case decl of
   TemplateDeclaration _ -> True
   TypeDeclaration td ->
-    hasExtendsTypeParams (typeTypeParams td)
+    shapeBounded (typeTypeParams td)
       || case locatedValue (typeDefinition td) of
           ExtendedRecordDefinition _ _ -> True
           RefinedDefinition _ _ -> True
@@ -453,7 +455,7 @@ needsTemplatePass (Located _ decl) = case decl of
           RecordDefinition fs -> any (containsTemplateSyntax . fieldType . locatedValue) fs
           SumDefinition vs -> any variantHasTemplate vs
           InvalidDefinition -> False
-  FunctionDeclaration fn -> hasExtendsTypeParams (functionTypeParams fn) || fnHasTemplate fn
+  FunctionDeclaration fn -> shapeBounded (functionTypeParams fn) || fnHasTemplate fn
   BindingDeclaration _ _ _ ann _ _ -> maybe False containsTemplateSyntax ann
   TraitDeclaration tr -> any (fnHasTemplate . locatedValue) (traitMembers tr)
   ImplDeclaration im -> any (fnHasTemplate . locatedValue) (implFunctions im)
@@ -467,13 +469,6 @@ needsTemplatePass (Located _ decl) = case decl of
     any (maybe False containsTemplateSyntax . parameterType . locatedValue) (functionParameters fn)
       || maybe False containsTemplateSyntax (functionReturn fn)
 
-hasExtendsTypeParams :: [Located TypeParam] -> Bool
-hasExtendsTypeParams = any (\(Located _ tp) -> any isExtendsBound (typeParamBounds tp))
-
-isExtendsBound :: Located TypeSyntax -> Bool
-isExtendsBound (Located _ (TemplateType (ExtendsBoundExpr _))) = True
-isExtendsBound _ = False
-
 extractExtendsBound :: TypeParam -> Maybe (Located TypeSyntax)
 extractExtendsBound tp = case [b | Located _ (TemplateType (ExtendsBoundExpr b)) <- typeParamBounds tp] of
   b : _ -> Just b
@@ -484,7 +479,7 @@ collectExtTypes decls =
   Map.fromList
     [ (locatedValue (typeName td), td)
     | Located _ (TypeDeclaration td) <- decls
-    , hasExtendsTypeParams (typeTypeParams td)
+    , shapeBounded (typeTypeParams td)
     ]
 
 {-| The functions whose type parameter is bounded by a shape. Each use becomes
@@ -494,7 +489,7 @@ collectShapeFunctions decls =
   Map.fromList
     [ (locatedValue (functionName fn), fn)
     | Located _ (FunctionDeclaration fn) <- decls
-    , hasExtendsTypeParams (functionTypeParams fn)
+    , shapeBounded (functionTypeParams fn)
     ]
 
 {-| Names a function reads that its own module left as written. -}
@@ -535,7 +530,7 @@ collectValueTypes decls =
       ]
         <> [ (locatedValue (functionName fn), Located fsp (FunctionType (functionAsync fn) paramTys retTy))
            | Located fsp (FunctionDeclaration fn) <- decls
-           , not (hasExtendsTypeParams (functionTypeParams fn))
+           , not (shapeBounded (functionTypeParams fn))
            , Just paramTys <- [mapM (parameterType . locatedValue) (functionParameters fn)]
            , Just retTy <- [functionReturn fn]
            ]
@@ -659,6 +654,15 @@ checkExportedShapeFunction visibility fn = mapM_ report (Map.toList private)
       ("exported function `" <> function <> "` reads private `" <> name <> "`")
       (Just ("mark `" <> name <> "` with `export` so importers can call `" <> function <> "`"))
 
+{-| Whether each use of a declaration becomes a copy for the types it names, so
+    expansion takes the declaration itself out of the module. -}
+copiedAtUse :: Declaration -> Bool
+copiedAtUse decl = case decl of
+  TemplateDeclaration _ -> True
+  TypeDeclaration td -> shapeBounded (typeTypeParams td)
+  FunctionDeclaration fn -> shapeBounded (functionTypeParams fn)
+  _ -> False
+
 {-| Expand declarations in order, updating the known `type` table incrementally
     so later `type` declarations can `extends` or apply templates to earlier ones.
 
@@ -681,7 +685,7 @@ expandAllDecls importLayer templates importedTypes extTypes extFns declared valT
         Map.fromList
           [ (locatedValue (typeName td), td)
           | Located _ (TypeDeclaration td) <- decls
-          , not (hasExtendsTypeParams (typeTypeParams td))
+          , not (shapeBounded (typeTypeParams td))
           ]
       rawTypes = Map.union localTypes importedTypes
       privateLocalTypes =
@@ -702,14 +706,9 @@ expandAllDecls importLayer templates importedTypes extTypes extFns declared valT
       mapM_ (checkExportedShapeFunction (declaredVisibility decls))
         [fn | fn <- Map.elems (collectShapeFunctions decls), functionVisibility fn == Exported]
     else pure ()
-  pure (if anyDeferred then expanded <> filter isGenericDecl decls else expanded)
+  pure (if anyDeferred then expanded <> filter (copiedAtUse . locatedValue) decls else expanded)
  where
   mkEnv tm = EvalEnv tm extTypes extFns Set.empty declared valTypes templates Map.empty Map.empty Set.empty 0 importLayer Set.empty False Nothing
-  isGenericDecl (Located _ decl) = case decl of
-    TemplateDeclaration _ -> True
-    TypeDeclaration td -> hasExtendsTypeParams (typeTypeParams td)
-    FunctionDeclaration fn -> hasExtendsTypeParams (functionTypeParams fn)
-    _ -> False
   step typeMap acc rest loc expansion = do
     result <- deferrable expansion
     case result of
@@ -721,14 +720,14 @@ expandAllDecls importLayer templates importedTypes extTypes extFns declared valT
       markChanged
       go typeMap acc rest
     TypeDeclaration td
-      | hasExtendsTypeParams (typeTypeParams td) -> do
+      | shapeBounded (typeTypeParams td) -> do
           markChanged
           go typeMap acc rest
       | otherwise -> step typeMap acc rest loc $ do
           td' <- expandTypeDecl (withOpen (typeTypeParams td) (mkEnv typeMap)) td
           pure (Map.insert (locatedValue (typeName td')) td' typeMap, Located sp (TypeDeclaration td'))
     FunctionDeclaration fn
-      | hasExtendsTypeParams (functionTypeParams fn) -> do
+      | shapeBounded (functionTypeParams fn) -> do
           markChanged
           go typeMap acc rest
       | otherwise -> step typeMap acc rest loc $ do
@@ -778,8 +777,8 @@ hiding names env = env{envHidden = Set.union (Set.fromList names) (envHidden env
 
 {-| The shape-bounded function an expression names where it is written, by its
     own name or through the module that exports it. -}
-shapeBounded :: EvalEnv -> Located Expression -> Maybe (Text, ShapeFunction)
-shapeBounded env (Located _ callee) = case callee of
+shapeFunctionAt :: EvalEnv -> Located Expression -> Maybe (Text, ShapeFunction)
+shapeFunctionAt env (Located _ callee) = case callee of
   NameExpression (name :| []) -> named name name
   MemberExpression (Located _ (NameExpression (qualifier :| []))) member ->
     named qualifier (qualifier <> "." <> locatedValue member)
@@ -793,15 +792,15 @@ shapeBounded env (Located _ callee) = case callee of
 expandExpr :: EvalEnv -> Located Expression -> Eval (Located Expression)
 expandExpr env loc@(Located sp expr) = case expr of
   TypeApplication callee typeArgs
-    | Just found <- shapeBounded env callee -> specialized (locatedSpan callee) found typeArgs
+    | Just found <- shapeFunctionAt env callee -> specialized (locatedSpan callee) found typeArgs
   {-| Brackets after a name read as an index until the name is known. -}
   IndexExpression callee index
-    | Just found <- shapeBounded env callee
+    | Just found <- shapeFunctionAt env callee
     , Just typeArg <- writtenType index -> specialized (locatedSpan callee) found [typeArg]
   MultiIndexExpression callee indices
-    | Just found <- shapeBounded env callee
+    | Just found <- shapeFunctionAt env callee
     , Just typeArgs <- mapM writtenType indices -> specialized (locatedSpan callee) found typeArgs
-  _ | Just (name, ShapeFunction fn _) <- shapeBounded env loc -> do
+  _ | Just (name, ShapeFunction fn _) <- shapeFunctionAt env loc -> do
         let params = Text.intercalate ", " [locatedValue (typeParamName p) | Located _ p <- functionTypeParams fn]
             shown = readableName name
         reportErr "E1072" sp ("`" <> shown <> "` needs its type argument written")
@@ -868,6 +867,7 @@ specializeExtFn env callSpan fnName (ShapeFunction extFn ambient) typeArgs = do
                       , functionName = Located callSpan specName
                       , functionTypeParams = []
                       , functionConstraints = []
+                      , functionAttributes = []
                       }
                   decl = Located callSpan (FunctionDeclaration specFn)
               Eval $ \s ->

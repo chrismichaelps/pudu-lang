@@ -29,7 +29,7 @@ names as the checked one: the editor indexes the authored text, whose `derive` d
 elaboration removed before checking.
 
 ```haskell
--- DocKind is defined in Doc Kind: every form an entry can take, including DocTemplate !HeaderDoc.
+-- DocKind is defined in Doc Kind: every form an entry can take, including those described by a HeaderDoc.
 data DocEntry = DocEntry { docName, docModule :: !Text, docKind :: !DocKind
                          , docSignature :: !(Maybe Signature), docComment :: ![Text]
                          , docSpan :: !(Int, Int), docLifecycle :: !Lifecycle }
@@ -81,6 +81,9 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
   the frontend keeps the authored template declarations and the index is built from the checked
   declarations and those together. Each template entry carries its comment, span and lifecycle, as any
   other entry does ([[Lifecycle Collect]] covers templates like other exported declarations).
+- A function or a type whose parameter is bounded by a shape is indexed the same way, as a
+  `DocShapedFunction` or `DocShapedType` entry with its authored header. The copies expansion makes of it
+  have no entry.
 - `docLifecycle` is the effective lifecycle of the documented name, after inheritance. The module
   builds one lifecycle table per module from its attributes and declarations ([[Lifecycle Collect]]),
   then keys each entry by kind: a trait or implementation method is looked up as a member of its
@@ -159,12 +162,14 @@ The doc generator lists exported attribute declarations with their parameter kin
 Resolved Grill Log: trait documentation is inherited only through the implementation's explicit
 trait identity, while direct implementation documentation remains authoritative.
 
-Template entries: the index reads `frontendAuthoredTemplates` ([[Compiler Pipeline]]) for the template
-declarations, which expansion would otherwise discard. The checked tree remains the source of every
-other declaration.
+Templates and shape-bounded declarations: the index is built from `documentedModule` ([[Compiler Pipeline]]),
+which adds the declarations expansion takes out and leaves out the copies it makes. The checked tree
+remains the source of every other declaration.
 
 Resolved Grill Log: a template keeps its own entry with its authored header, because it binds no symbol that
 the checked tree could describe.
+
+- **Q:** Why leave a copy out by its name and not by its span? **A:** A copy carries the span of the call that asked for it, inside another declaration, so its entry took the comment of whatever stood above that call.
 
 ## Referenced by
 

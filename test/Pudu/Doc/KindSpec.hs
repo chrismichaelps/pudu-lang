@@ -3,6 +3,7 @@ module Pudu.Doc.KindSpec
   ( kindProperties
   ) where
 
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -24,6 +25,7 @@ kindProperties =
   [ ("every documented kind has a label and a section of its own", testKindFacts)
   , ("template declarations are documented as written", testTemplateEntries)
   , ("the API index lists each exported template and attribute once and private ones never", testTemplateExports)
+  , ("declarations bounded by a shape are documented as written, and their copies never", testShapedEntries)
   , ("a module that does not compile documents no templates", testBrokenModule)
   , ("a built-in template is catalogued under the name its header gives", testBuiltinHeaders)
   ]
@@ -98,6 +100,45 @@ testTemplateExports = do
     [ [length (filter (== name) names) | name <- ["Plain", "Kept", "User", "marked", "first", "last"]] === [1, 1, 1, 1, 1, 1]
     , property ("Hidden" `notElem` names)
     , property ("\"since\":\"0.1.5\"" `Text.isInfixOf` written)
+    ]
+
+shapedModule :: Text
+shapedModule = Text.unlines
+  [ "module Names"
+  , "type User = { name: Str }"
+  , "type Tagged = { user: User, tag: { text: Str } }"
+  , "/// What it is called."
+  , "@since(\"0.1.5\")"
+  , "export fn nameOf[T extends { name: Str }](value: &T, end: Str = \"\") -> Str where T: Clone { value.name }"
+  , "/// One of them."
+  , "export type Box[T extends { name: Str }] = { item: T }"
+  , "fn held[T extends { name: Str }](value: T) -> Str { value.name }"
+  , "export type Held = Box[User]"
+  , "export fn plain(user: User, box: Box[User]) -> Str { \"{nameOf[User](&user)}{held[User](box.item)}\" }"
+  ]
+
+testShapedEntries :: IO Property
+testShapedEntries = do
+  source <- newSource (SourceName "Names.pudu") shapedModule
+  program <- compileProgramSourceOver Map.empty "." source
+  let entries = indexEntries (programDocs program)
+      shaped = [entry | entry <- entries, docName entry `elem` ["nameOf", "Box", "held"]]
+      written = apiIndex "0.0.0" [program]
+      exported = case Json.parse written >>= lookupField "exports" of
+        Just (JsonArray items) -> [name | item <- items, Just (JsonText name) <- [lookupField "name" item]]
+        _ -> []
+  pure $ counterexample (show (programDiagnostics program, entries, exported)) $ conjoin
+    [ hasErrors (programDiagnostics program) === False
+    , map docName entries === ["User", "Tagged", "nameOf", "Box", "held", "Held", "plain"]
+    , map entrySignature shaped === map Just
+        [ "fn nameOf[T extends { name: Str }](value: &T, end: Str = \"\") -> Str where T: Clone"
+        , "type Box[T extends { name: Str }]"
+        , "fn held[T extends { name: Str }](value: T) -> Str"
+        ]
+    , map docComment shaped === [["What it is called."], ["One of them."], []]
+    , List.sort exported === ["Box", "Held", "nameOf", "plain"]
+    , property ("\"since\":\"0.1.5\"" `Text.isInfixOf` written)
+    , property (not ("__Pudu" `Text.isInfixOf` written))
     ]
 
 testBrokenModule :: IO Property

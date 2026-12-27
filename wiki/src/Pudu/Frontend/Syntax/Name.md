@@ -29,6 +29,7 @@ newtype ModuleName = ModuleName { moduleNameSegments :: NonEmpty Text }
 
 moduleNameText :: ModuleName -> Text
 moduleQualifier :: ModuleName -> Text
+generatedName :: Text -> Bool
 ```
 
 ### Governance
@@ -47,6 +48,8 @@ moduleQualifier :: ModuleName -> Text
 ## Algorithm
 
 Join segments with `.` only for display; identity remains segmented.
+
+`generatedName` says whether the compiler made a name up. Every such name begins with `__Pudu`, and [[Doc Index]] and [[Lsp Completion]] show none of them.
 
 `namesOwner` says whether a name is spelled as a module or a type is: with a capital, or with `qualifierPrefix`, which begins every qualifier the compiler generates for a module ([[Template Hygiene]]). The evaluator's walker, its compiler and the region compiler ask it to read `A.b` as a path.
 

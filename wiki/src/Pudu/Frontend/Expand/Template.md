@@ -54,6 +54,8 @@ A use of `fn f[T extends ...]` names its type argument, `f[User]`, and becomes a
 - `checkAtBound` makes a copy of each function for its own bounds, so the body is checked where it is written, used or not. It runs once, after every declaration of the pass is resolved.
 - No such copy is made when a parameter has no `extends` bound, has a trait bound beside it, or has a bound with something left to match (`_`, `infer`), or when the function has a `where` clause. No single type stands for those parameters, so the body is checked for the types it is used with.
 
+`copiedAtUse` says whether each use of a declaration becomes a copy. The compiler keeps those declarations as written for [[Doc Index]]. A copy is private and carries no attributes, so a lifecycle written on the declaration is reported once, for the declaration.
+
 ### Across modules
 
 `collectShapeFunctions` gives the functions a module exports as written, and the import pass receives them by the name each import gives, `nameOf` or `Shapes.nameOf`. [[Template Hygiene]] has already made what they read resolve in their own module, so the copy an importer makes means what it meant there.

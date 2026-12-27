@@ -6,8 +6,10 @@
     read with, and a redundant pair of parentheses never changes a meaning.
     Layout is left to the formatter. -}
 module Pudu.Frontend.Syntax.Print
-  ( printImpl
+  ( printFunctionHeader
+  , printImpl
   , printTemplateHeader
+  , printTypeHeader
   , printTemplateType
   , printType
   ) where
@@ -35,13 +37,23 @@ printImpl home value =
 
 function :: Home -> Function -> Text
 function home value =
-  (if functionAsync value then "async " else "")
-    <> "fn " <> locatedValue (functionName value) <> typeParameters home (functionTypeParams value)
-    <> signature home value <> body (functionBody value)
+  printFunctionHeader home value <> body (functionBody value)
  where
   body Nothing = ""
   body (Just (Located _ (BlockBody held))) = " " <> block home 0 (locatedValue held)
   body (Just (Located _ (ExpressionBody held))) = " = " <> expression home 0 held
+
+{-| A function without its body, with everything a caller has to meet. -}
+printFunctionHeader :: Home -> Function -> Text
+printFunctionHeader home value =
+  (if functionComptime value then "comptime " else "")
+    <> maybe "" unsafety (functionUnsafe value)
+    <> (if functionAsync value then "async " else "")
+    <> "fn " <> locatedValue (functionName value) <> typeParameters home (functionTypeParams value)
+    <> signature home value
+ where
+  unsafety [] = "unsafe "
+  unsafety capabilities = "unsafe(" <> capabilityList capabilities <> ") "
 
 signature :: Home -> Function -> Text
 signature home value =
@@ -71,8 +83,11 @@ constraints home written = " where " <> commaSeparated (map (one . locatedValue)
   one held = locatedValue (constraintSubject held) <> bounds home (constraintBounds held)
 
 bounds :: Home -> [Located TypeSyntax] -> Text
-bounds _ [] = ""
-bounds home written = ": " <> Text.intercalate " + " (map (typeText home) written)
+bounds home written = Text.concat (map ((" " <>) . typeText home) shapes) <> named traits
+ where
+  (shapes, traits) = List.partition isShapeBound written
+  named [] = ""
+  named names = ": " <> Text.intercalate " + " (map (typeText home) names)
 
 printType :: Home -> Located TypeSyntax -> Text
 printType = typeText
@@ -90,6 +105,11 @@ typeText home (Located _ written) = case written of
   UnitType -> "()"
   TemplateType expr -> printTemplateType (typeText home) expr
   InvalidType -> "_"
+
+{-| A declared type's name and parameters, with the bounds they declare. -}
+printTypeHeader :: Home -> TypeDeclarationValue -> Text
+printTypeHeader home value =
+  "type " <> locatedValue (typeName value) <> typeParameters home (typeTypeParams value)
 
 {-| A template's name and parameters, with the bounds and defaults they declare. -}
 printTemplateHeader :: Home -> Template -> Text

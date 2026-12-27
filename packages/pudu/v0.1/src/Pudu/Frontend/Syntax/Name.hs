@@ -3,6 +3,7 @@ module Pudu.Frontend.Syntax.Name
   ( ModuleName (..)
   , moduleNameText
   , moduleQualifier
+  , generatedName
   , namesOwner
   , qualifierPrefix
   ) where
@@ -37,6 +38,10 @@ moduleQualifier = NonEmpty.last . moduleNameSegments
     name of a path says whether the path selects from an owner. -}
 namesOwner :: Text -> Bool
 namesOwner name = maybe False (isUpper . fst) (Text.uncons name) || qualifierPrefix `Text.isPrefixOf` name
+
+-- | Whether the compiler made a name up, so no program writes it.
+generatedName :: Text -> Bool
+generatedName = Text.isPrefixOf "__Pudu"
 
 -- | How a qualifier the compiler generates for a module begins.
 qualifierPrefix :: Text

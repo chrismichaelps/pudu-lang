@@ -91,6 +91,7 @@ source root; the catalog is run only when the cursor is at an import site.
   its brackets closed, and the same with other broken declarations blanked; a pattern position
   replaces the unfinished arm with a placeholder arm. [[Lsp Repair]] takes the first candidate that
   answers.
+- A name the compiler generated (`generatedName`, [[Syntax Name]]) is never offered.
 - Completion responses are pure functions of the stored compiler analysis.
 
 ## Algorithm

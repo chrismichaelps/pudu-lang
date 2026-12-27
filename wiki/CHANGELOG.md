@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A shape-bounded declaration is documented (#1455)
+
+- `pudu doc` and `pudu api` show functions and types whose parameter is bounded by a shape, with the header their author wrote. They were left out, and the copies made for each use were listed under generated names. See [[Doc Index]] and [[Doc Kind]].
+- Fixed: the comment above a shape-bounded type was shown on the next declaration.
+- Fixed: a lifecycle attribute on a shape-bounded function was `E3110`, that it describes exported API, wherever the function was used. See [[Expand Template]].
+- Completion offers no generated names, and offers exported templates and shape-bounded declarations in an import. refs #1455
+
 ## Unreleased — A shape-bounded function is imported (#1452)
 
 - `import Shapes {nameOf}`, where `Shapes` exports `fn nameOf[T extends { name: Str }]`, was `E2013`, not exported. An importer now calls it by any form of import, and its body reads the names of the module that declares it, whatever the importer declares. See [[Expand Template]], [[Template Hygiene]] and [[Expand Names]].

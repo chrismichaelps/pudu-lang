@@ -14,7 +14,7 @@ import Pudu.Doc.Kind (KindFacts (..), kindFacts)
 import Pudu.Eval.Operator (builtinMethodNamesFor)
 import Pudu.Frontend.Expand.Template.Builtin (BuiltinTemplate (..), builtinTemplates)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText, moduleQualifier)
+import Pudu.Frontend.Syntax.Name (ModuleName, generatedName, moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
   ( Declaration (..)
   , Expression
@@ -148,7 +148,7 @@ typeCompletions known parsed parameters =
            | symbol <- maybe [] resolutionSymbols (analysisResolution known)
            , symbolNamespace symbol == TypeSpace
            , symbolOrigin symbol `elem` [ModuleOrigin, ImportOrigin]
-           , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
+           , not (generatedName (symbolName symbol))
            ]
         <> [ simpleItem qualifier 9 ("module " <> moduleNameText (locatedValue (importModule imported)))
            | Located _ imported <- moduleImports parsed
@@ -326,7 +326,7 @@ scopeCompletions written known agrees before cursorOffset =
   (scoped, position) = case analysisResolution written of
     Just resolution -> (Just resolution, before)
     Nothing -> (analysisResolution known, min agrees before)
-  symbols = maybe [] resolutionSymbols scoped
+  symbols = filter (not . generatedName . symbolName) (maybe [] resolutionSymbols scoped)
   byId = Map.fromList [(symbolId symbol, symbol) | symbol <- symbols]
   visible = maybe [] (\resolution -> visibleAt (resolutionScopes resolution) position) scoped
   startOf symbol = maybe maxBound (unOffset . spanStart) (symbolSpan symbol)
@@ -351,7 +351,6 @@ scopeCompletions written known agrees before cursorOffset =
     [ entry
     | entry <- indexEntries (analysisFileIndex known)
     , not (factMember (kindFacts (docKind entry)))
-    , not ("__PuduTemplate_" `Text.isPrefixOf` docName entry)
     ]
   declared = Set.fromList (map docName fileEntries)
   declarations =
@@ -360,7 +359,6 @@ scopeCompletions written known agrees before cursorOffset =
          | symbol <- symbols
          , symbolOrigin symbol `elem` [ModuleOrigin, VariantOrigin]
          , not (Set.member (symbolName symbol) declared)
-         , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
          ]
   imported =
     [simpleItem alias 9 ("module " <> moduleNameText owner) | (alias, owner) <- qualifiers]

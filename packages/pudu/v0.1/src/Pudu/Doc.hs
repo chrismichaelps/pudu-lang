@@ -22,7 +22,7 @@ import Pudu.Doc.Kind (DeriveDoc (..), DocKind (..), HeaderDoc (..), kindHeader, 
 import Pudu.Doc.Signature (SigType (..), Signature (..), renderSignature, schemeSignature)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (moduleNameText)
-import Pudu.Frontend.Syntax.Print (printTemplateHeader, printType)
+import Pudu.Frontend.Syntax.Print (printFunctionHeader, printTemplateHeader, printType, printTypeHeader)
 import Pudu.Frontend.Syntax.Tree
   ( AttributeDeclarationValue (..)
   , Declaration (..)
@@ -39,6 +39,7 @@ import Pudu.Frontend.Syntax.Tree
   , TypeDeclarationValue (..)
   , TypeSyntax (..)
   , attributeSignature
+  , shapeBounded
   )
 import Pudu.Frontend.Token (Token (..), Trivia (..), TriviaKind (DocComment, Whitespace))
 import Pudu.Lifecycle.Collect (lifecycleTable)
@@ -103,9 +104,11 @@ buildIndexFrom tokens settled moduleValue =
     , entry previousEnd located
     )
 
-  owner = moduleNameText (locatedValue (moduleName moduleValue))
+  home = locatedValue (moduleName moduleValue)
 
-  lifecycles = lifecycleTable (locatedValue (moduleName moduleValue)) (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
+  owner = moduleNameText home
+
+  lifecycles = lifecycleTable home (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
 
   lifecycleKey kind name = case kind of
     DocTraitMethod holder -> MemberKey holder name
@@ -137,15 +140,19 @@ buildIndexFrom tokens settled moduleValue =
     BindingDeclaration _ _ name _ _ _ ->
       [make lowerBound (locatedValue name) DocConstant declarationSpan (locatedValue name)]
     FunctionDeclaration value ->
-      [ make
-          lowerBound
-          (locatedValue (functionName value))
-          DocFunction
-          declarationSpan
-          (locatedValue (functionName value))
-      ]
+      let name = locatedValue (functionName value)
+          kind
+            | shapeBounded (functionTypeParams value) =
+                DocShapedFunction (HeaderDoc (printFunctionHeader home value) (functionVisibility value == Exported))
+            | otherwise = DocFunction
+       in [make lowerBound name kind declarationSpan name]
     TypeDeclaration value ->
-      [make lowerBound (locatedValue (typeName value)) DocType declarationSpan (locatedValue (typeName value))]
+      let name = locatedValue (typeName value)
+          kind
+            | shapeBounded (typeTypeParams value) =
+                DocShapedType (HeaderDoc (printTypeHeader home value) (typeVisibility value == Exported))
+            | otherwise = DocType
+       in [make lowerBound name kind declarationSpan name]
     TraitDeclaration value ->
       make lowerBound (locatedValue (traitName value)) DocTrait declarationSpan (locatedValue (traitName value))
         : memberEntries (traitMember (locatedValue (traitName value))) declarationSpan (traitMembers value)
@@ -159,7 +166,7 @@ buildIndexFrom tokens settled moduleValue =
             NamedType path _ -> moduleNameText path
             _ -> "?"
           metadata = DeriveDoc
-            (printType (locatedValue (moduleName moduleValue)) (deriveTrait value))
+            (printType home (deriveTrait value))
             (locatedValue (deriveParameter value))
             (locatedValue (deriveShape value))
             (deriveVisibility value == Exported)
@@ -203,7 +210,7 @@ buildIndexFrom tokens settled moduleValue =
     TemplateDeclaration value ->
       let name = locatedValue (templateName value)
           described = HeaderDoc
-            (printTemplateHeader (locatedValue (moduleName moduleValue)) value)
+            (printTemplateHeader home value)
             (templateVisibility value == Exported)
        in [make lowerBound name (DocTemplate described) declarationSpan name]
 
