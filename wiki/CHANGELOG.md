@@ -13,6 +13,10 @@ tags: [changelog]
 
 - A program started by another no longer inherits its sockets. A closed listener's address can be used again at once, a closed connection ends for the other side, and `pudu run --watch` starts a service again that takes more than ten seconds to listen, which answered `AddressInUse`. The time a start has to listen is measured on the starts before it, so requests sent while a large program compiles wait for it. See [[Eval Listener]]. refs #1440
 
+## Unreleased — The inspector check waits as long as the adapter
+
+- The desktop harness allows an inspector window fifteen seconds to report, where it allowed three and the adapter itself looks for ten. See [[Webview Drive Harness]]. refs #1444
+
 ## Unreleased — Template declarations are documented and exported (#1252)
 
 - `template` declarations appear in `pudu doc --json` and the documentation index with their header, comment, span and lifecycle. An exported template is listed by `pudu api --json` as an export. The documentation kinds are held in one table, [[Doc Kind]], so a new form cannot be misclassified by a consumer that has a catch-all case.
