@@ -30,7 +30,7 @@ those of several modules combine, so an import, a dependency and the whole scope
   for them. The importer itself is never added.
 - Hidden dependency imports never name the importer, so an importer's own aliases cannot change
   what an exported declaration resolves to.
-- A selected template or shape-bounded function is removed from the import it was written in, since
+- A selected template, or a function or type bounded by a shape, is removed from the import it was written in, since
   expansion replaces every use of it. An import that selected nothing else is removed.
 - Importers receive only the exported refinements: `frontendRefinements` is filtered by the
   module's exported types. The import pass also receives the module's own `frontendRefinements`,

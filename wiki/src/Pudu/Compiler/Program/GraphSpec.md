@@ -26,7 +26,7 @@ per-invocation resolution setup.
 
 ## Interface
 
-Exports the graph properties that [[Program Spec]] registers, including `testPathDependencies`,
+Exports the graph properties that [[Program Spec]] registers, including `testPathDependencies` (also over `test-fixtures/dependency/packages`, four packages that name one another by path and keep their modules in different directories),
 `testResolutionContext`, and `testSourceRootOnce`.
 
 ### Linkage

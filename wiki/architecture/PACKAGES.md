@@ -41,6 +41,7 @@ imports are absolute, and a public type is identified by the module that declare
 | Written | Means |
 | --- | --- |
 | `@alice/json-schema` | the project `json-schema` owned by the handle `alice`: the GitHub repository `github.com/alice/json-schema` |
+| `@alice/kit/money` | the package in a directory `money` of the repository `github.com/alice/kit`; see [Workspaces](#workspaces) |
 | `@alice/json-schema@1.4.0` | exactly release 1.4.0 |
 | `@alice/json-schema@^1.4` | the newest release compatible with 1.4 |
 
@@ -98,11 +99,13 @@ root = "Report"                  # the module root it owns; default from the nam
 "@bob/decimal-format" = "=2.0.1"
 geometry = { path = "../geometry" }                       # a directory on this machine
 parser = { git = "https://github.com/carol/parser", rev = "v0.4.0" }
+lexer = { git = "https://github.com/carol/tools", rev = "9f2c1ab", dir = "packages/lexer" }
 ```
 
 TOML, because it is what the manifest already is, what configuration in the standard library already
 reads, and a format people edit by hand without quoting surprises. Unknown keys are kept and
-ignored, so a manifest can carry what a project needs.
+ignored, so a manifest can carry what a project needs, except in a dependency's table, where passing over
+a key would install something else.
 
 Requirements follow the common conventions:
 
@@ -117,7 +120,7 @@ Requirements follow the common conventions:
 A pre-release is selected only when a requirement names one.
 
 Earlier manifests keep working: `name = "shapes"` without a handle, and `dependency = "../dir"` as a
-bare path, which names a directory of modules exactly as before.
+bare path. A directory with a `pudu.toml` is a package, read from its source directory; one without is a directory of modules.
 
 ## Lock: `pudu.lock`
 
@@ -168,8 +171,11 @@ commit without history. Releases are listed only when the lock does not decide. 
 The program graph searches, in order:
 
 1. the project's own source directory;
-2. each path dependency, as today;
-3. each installed package's source directory, `deps/<name>/<source>`;
+2. each path dependency: the source directory of one that has a `pudu.toml`, then of the packages it
+   names by path, and the directory itself of one that has none; in a workspace, the packages of it that
+   the dependencies name, likewise;
+3. each installed package's source directory, `deps/<name>/<source>`, and in a workspace only of those
+   the package's own dependencies lead to;
 4. for a `Std.*` module, the compiler's standard library.
 
 Installed packages are never searched for a `Std.*` module. The project itself may still shadow one
@@ -202,10 +208,11 @@ All in `pudu`:
 | `pudu logout` | forget the stored token |
 | `pudu whoami` | the GitHub account the stored token belongs to |
 | `pudu search [words…]` | packages on GitHub: repositories with the `pudu-package` topic |
+| `pudu test [--since REV]` | at the top of a workspace, the tests of every package, or of those a change since a revision reaches |
 | `pudu release <version> [--notes FILE]` | check, test, tag `v<version>`, push it, and publish the GitHub release |
 
 A `<spec>` is `@h/n`, `@h/n@<version or requirement>`, a path (`./x`, `../x`, `/x`), or a git URL
-with an optional `#rev`. `--locked` refuses any change to `pudu.lock` (for CI); `--offline` refuses
+with an optional `#rev` or `#rev:directory`. `--locked` refuses any change to `pudu.lock` (for CI); `--offline` refuses
 the network and uses only the cache.
 
 ### Consumer path
@@ -276,6 +283,55 @@ Every failure names the manifest line or the requirement chain that caused it:
 - **Reserved:** a package may not own `Std`; rename the root in `pudu.toml`.
 
 Diagnostics use the `E7xxx` range with the manifest or lock line as their span when there is one.
+
+## Workspaces
+
+A repository may hold several packages. The `pudu.toml` at its top says where:
+
+```toml
+[workspace]
+packages = ["packages/*", "tools/seed"]
+exclude = ["packages/old"]
+```
+
+An entry is a directory, or one ending in `/*` for each directory there that has a `pudu.toml`. The top may
+be a package too. A package belongs to the nearest workspace above it that lists its directory. A workspace
+may not hold another.
+
+| Rule | Reason |
+| --- | --- |
+| One `pudu.lock` and one `deps/`, beside the top manifest, with one version of each dependency | packages used together cannot disagree about a third |
+| A published package is named `@owner/repo/package`, after its directory | its place follows from the top manifest, so finding it reads one more file however many packages there are |
+| A package names another as anyone would, `"@alice/kit/money" = "^1.2"`, and gets the one beside it | nothing is rewritten when it is published |
+| The one beside it must satisfy the requirement; otherwise the install fails | a download in place of the code in the tree would hide the mismatch |
+| A package may import only what its own dependencies lead to | otherwise it would work here and fail for whoever installs it |
+| A release of one is the tag `money/v1.2.0`; the package at the top keeps `v1.2.0` | packages move on separately |
+| A release is refused while a package it needs from the workspace has no release that fits | whoever installs it gets releases and not the workspace |
+
+`pudu install` in any package answers the whole workspace, and `pudu install <spec>` edits the manifest of the
+package it is run in. Compiling reads the manifests a package reaches and no others.
+
+`pudu test --since <revision>` takes the files that differ from where the branch left the revision, committed or
+not. It runs the packages that hold them and every package that depends on one. A file in no package counts for
+all, and so do the top `pudu.toml` and `pudu.lock`.
+
+A dependency on a directory of a repository, by `dir` or as a release, fetches only that directory where the
+remote can leave the rest out, and installs only it. The lock records the directory, `?dir=packages/money`, so a
+locked install does not look for it. A path dependency of such a package is followed inside its repository, at the
+same commit, and refused outside it. No component of the directory may be a symbolic link.
+
+The website and `pudu search` list repositories, not the packages inside one.
+
+Measured with an unoptimised build on a graph where each package needs the four before it:
+
+| Packages | Install | Check one that needs none | Check one that reaches all |
+| --- | --- | --- | --- |
+| 100 | 0.06 s | 0.05 s | 0.14 s |
+| 400 | 0.18 s | 0.05 s | 0.51 s |
+| 800 | 0.41 s | 0.04 s | 0.93 s |
+
+Installing one package and the three it needs, from a repository of 400 packages with 4000 tags and a 30 MB file
+in another package, took 0.65 s. From the lock with an empty cache it took 0.72 s and downloaded under 0.1 MB.
 
 ## GitHub is the index
 
@@ -463,6 +519,11 @@ entries and changes nothing else. Moving a local directory to a package is pushi
   writing, review, and complete history. Stars link to GitHub, with star counts copied at build time.
 
 ## Grill Log
+
+- **Q:** A lock for each package of a workspace, or one? **A:** One. _Rationale:_ packages developed together are used together, and two locks can hold two versions of one dependency. _Rejected:_ a lock each; two packages that need incompatible versions belong in two workspaces.
+- **Q:** Mark a dependency on a neighbour with a form of its own? **A:** No; it is written as a requirement on its published name. _Rationale:_ the manifest in the tree is then the one that is published. _Rejected:_ a local form rewritten at release, which publishes a manifest nobody tested.
+- **Q:** Find a package's directory by listing the repository? **A:** No; its name is its directory's, and the top manifest says where to look. _Rationale:_ the cost of using one package must not grow with those beside it. _Rejected:_ reading every manifest at every tag.
+- **Q:** Let a package import whatever the shared lock holds? **A:** No; only what its dependencies lead to. _Rationale:_ an undeclared import is found here and not by whoever installs the release. _Rejected:_ finding it at release.
 
 - **Q:** Host ticket and contribution writes in Pudu? **A:** No; render the public conversation and link to GitHub for participation. _Rationale:_ identity, permissions, notifications, and review state remain with the repository owner. _Rejected:_ a second Pudu account or write proxy.
 - **Q:** Fetch issue and pull request pages on each request? **A:** No; copy the most recently updated public records at build time. _Rationale:_ native pages stay fast and available during a GitHub outage. _Rejected:_ a live GitHub proxy.

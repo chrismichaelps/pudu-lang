@@ -146,9 +146,14 @@ testPathDependencies = do
   bare <- codes "test-fixtures/dependency/app/src/Main.pudu"
   table <- codes "test-fixtures/dependency/tableform/src/Main.pudu"
   absent <- codes "test-fixtures/dependency/absent/src/Main.pudu"
+  packages <- codes "test-fixtures/dependency/packages/web/src/Main.pudu"
+  beside <- codes "test-fixtures/dependency/packages/prices/test/PricesTest.pudu"
   pure $ conjoin
     [ counterexample "a path dependency resolves" (bare === [])
     , counterexample "written as a table it resolves the same way" (table === [])
+    , counterexample "a package is read from its source directory, and so are the packages it names, which may name one another"
+        (packages === [])
+    , counterexample "a test finds the modules of a package that has no source directory" (beside === [])
     , counterexample "a dependency that is not there is reported at the import"
         (absent === ["E2014"])
     ]

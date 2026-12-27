@@ -96,5 +96,7 @@ tags: [moc, module]
 - [[Package Expand]] — turns a manifest's repository and path dependencies into solver input, one round at a time, with canonical directory identity and cycle errors.
 - [[Package Install]] — makes `pudu.lock` and `deps/` match the manifest.
 - [[Package Solve]] — chooses one version per package.
+- [[Package Workspace]] — the packages of one repository.
+- [[Pudu CLI Workspace Tests]] — which of them `pudu test` runs.
 - [[Package Git]] — the shared git cache, checkouts and locks.
 - [[Package GitHubIndex]] — GitHub repositories as a registry.

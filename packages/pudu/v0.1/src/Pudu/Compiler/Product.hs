@@ -49,8 +49,7 @@ frontendFor ExecutionProducts cache source = do
       case frontendModule frontend of
         Just parsed
           | null (frontendDiagnostics frontend)
-              && Map.null (frontendTemplates frontend)
-              && Map.null (frontendShapeFunctions frontend)
+              && null (frontendAuthoredGenerics frontend)
               && Set.null (frontendRefinements frontend) ->
           storeFrontend cache source held parsed
         _ -> pure ()

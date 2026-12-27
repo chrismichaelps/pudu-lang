@@ -25,6 +25,8 @@ Releases of packages known to be needed are requested side by side, and the answ
 
 A release that names a dependency by repository or path is not a candidate, and the message says why.
 
+The packages of a workspace arrive as directories, so a requirement on one is checked against the version in the tree.
+
 See [[architecture/PACKAGES]].
 
 ## Grill Log

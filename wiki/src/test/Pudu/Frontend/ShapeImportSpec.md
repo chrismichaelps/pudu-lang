@@ -17,7 +17,8 @@ Exports `shapeImportProperties`, registered in [[Repository Test Runner]].
 
 - `testImportForms` calls an imported function by each form of import, as a value, and without its type argument.
 - `testImportedNames` calls functions whose bodies read values, constructors, types, traits and imports of their own module while the importer declares the same names.
-- `testExportedReach` covers what an exported function may not read, and a parameter that hides it.
+- `testExportedReach` covers what an exported function or type may not read, and a parameter that hides it.
+- `testImportedTypes` uses an imported type by each form of import, as a record, a sum and an extended record, while the importer declares the names it reads.
 - `testImportedShadow` holds that a copy does not warn about names in the importer.
 - `testImportedRun` runs `test-fixtures/shapeimport`.
 

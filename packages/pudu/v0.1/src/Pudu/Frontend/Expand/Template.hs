@@ -42,7 +42,7 @@ import Pudu.Frontend.Syntax.Walk (declarationExpressions)
 import Pudu.Frontend.Expand.Template.Builtin (isBuiltinTemplate)
 import Pudu.Frontend.Expand.ShapeKey (recordKey)
 import Pudu.Frontend.Expand.Hygiene (readableName)
-import Pudu.Frontend.Expand.Names (FreeName (..), NameUse (..), freeNames)
+import Pudu.Frontend.Expand.Names (FreeName (..), NameUse (..), declarationFreeNames, freeNames)
 import Pudu.Frontend.Expand.Template.Rest
   ( Alignment (..), alignRest, elementsOf, holdsSpread, isPacked, packed, written )
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
@@ -307,13 +307,12 @@ checkRefinedConstruction refined decls
           ("`" <> name <> "` is a refinement type and cannot be built directly")
           (Just ("use `" <> qualifier <> "try" <> base <> "(...)`, which checks its `where` clause"))
 
-collectExportedTypes :: Module -> Map Text TypeDeclarationValue
-collectExportedTypes modVal =
+collectExportedTypes :: [Located Declaration] -> Map Text TypeDeclarationValue
+collectExportedTypes decls =
   Map.fromList
     [ (locatedValue (typeName td), td)
-    | Located _ (TypeDeclaration td) <- moduleDeclarations modVal
+    | Located _ (TypeDeclaration td) <- decls
     , typeVisibility td == Exported
-    , not (shapeBounded (typeTypeParams td))
     ]
 
 {-| Expand all `template` declarations, `type B extends A = { ... }`, `only`,
@@ -362,15 +361,16 @@ expandInLayer
   -> Set Text
   -> Module
   -> (Module, [Diagnostic])
-expandInLayer importLayer importedTemplates importedTypes importedFunctions importedRefined lowered modVal =
+expandInLayer importLayer importedTemplates suppliedTypes importedFunctions importedRefined lowered modVal =
   let decls = moduleDeclarations modVal
+      (importedShaped, importedTypes) = Map.partition (shapeBounded . typeTypeParams) suppliedTypes
       refined = Set.union (localRefinements decls) importedRefined
-      hasWork = not (Map.null importedTemplates) || not (Map.null importedFunctions) || not (Set.null importedRefined) || any needsTemplatePass decls
+      hasWork = not (Map.null importedTemplates) || not (Map.null importedFunctions) || not (Map.null importedShaped) || not (Set.null importedRefined) || any needsTemplatePass decls
    in if not hasWork
         then (modVal, [])
         else
           let templates = Map.union (collectTemplates decls) importedTemplates
-              extTypes = collectExtTypes decls
+              extTypes = Map.union (collectExtTypes decls) importedShaped
               extFns = Map.union (Map.map (`ShapeFunction` Set.empty) (collectShapeFunctions decls))
                 (Map.map (\fn -> ShapeFunction fn (ambientNames fn)) importedFunctions)
               declared = declaredNames modVal
@@ -628,14 +628,14 @@ checkExportedTemplatePrivacy privateTypes tmpl
     ReferenceType _ inner -> inferNamesIn inner
     _ -> Set.empty
 
-{-| An exported shape-bounded function is copied into the modules that call it,
-    so everything it reads from its own module must be exported as well. -}
-checkExportedShapeFunction :: Map (NameUse, Text) Visibility -> Function -> Eval ()
-checkExportedShapeFunction visibility fn = mapM_ report (Map.toList private)
+{-| An exported declaration bounded by a shape is copied into the modules that
+    use it, so everything it reads from its own module must be exported as well. -}
+checkExportedReach :: Map (NameUse, Text) Visibility -> Text -> Text -> [FreeName] -> Eval ()
+checkExportedReach visibility form owner names = mapM_ report (Map.toList private)
  where
   private = Map.fromListWith (\_ first -> first)
     [ (key, freeSpan free)
-    | free <- freeNames fn
+    | free <- names
     , Just (key, Private) <- [declared free]
     ]
   {-| A value position reads a value, then the type that owns a member. -}
@@ -645,14 +645,14 @@ checkExportedShapeFunction visibility fn = mapM_ report (Map.toList private)
      in case freeUse free of
           ValueUse -> found ValueUse <|> found TypeUse
           use -> found use
-  function = locatedValue (functionName fn)
+  exported = "exported " <> form <> " `" <> owner <> "` "
   report ((use, name), at) = case use of
     MacroUse -> reportErr "E1071" at
-      ("exported function `" <> function <> "` uses macro `" <> name <> "`, which only this module expands")
+      (exported <> "uses macro `" <> name <> "`, which only this module expands")
       (Just "write what the macro stands for")
     _ -> reportErr "E1071" at
-      ("exported function `" <> function <> "` reads private `" <> name <> "`")
-      (Just ("mark `" <> name <> "` with `export` so importers can call `" <> function <> "`"))
+      (exported <> "reads private `" <> name <> "`")
+      (Just ("mark `" <> name <> "` with `export` so importers can use `" <> owner <> "`"))
 
 {-| Whether each use of a declaration becomes a copy for the types it names, so
     expansion takes the declaration itself out of the module. -}
@@ -703,8 +703,9 @@ expandAllDecls importLayer templates importedTypes extTypes extFns declared valT
     then do
       mapM_ (checkExportedTemplatePrivacy privateLocalTypes)
         [t | Located _ (TemplateDeclaration t) <- decls, templateVisibility t == Exported]
-      mapM_ (checkExportedShapeFunction (declaredVisibility decls))
-        [fn | fn <- Map.elems (collectShapeFunctions decls), functionVisibility fn == Exported]
+      let reach = checkExportedReach (declaredVisibility decls)
+      sequence_ [reach "function" (locatedValue (functionName fn)) (freeNames fn) | fn <- Map.elems (collectShapeFunctions decls), functionVisibility fn == Exported]
+      sequence_ [reach "type" (locatedValue (typeName td)) (declarationFreeNames td) | td <- Map.elems (collectExtTypes decls), typeVisibility td == Exported]
     else pure ()
   pure (if anyDeferred then expanded <> filter (copiedAtUse . locatedValue) decls else expanded)
  where

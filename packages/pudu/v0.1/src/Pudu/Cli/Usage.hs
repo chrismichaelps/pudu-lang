@@ -37,6 +37,7 @@ usageSections =
       , UsageRow ["doctor"] "pudu doctor --native" "report the native toolchain against the platform ledger"
       , UsageRow ["prepare"] "pudu prepare [<program>...]" "check the library ahead of the programs using it"
       , UsageRow ["test"] "pudu test [path]..." "discover and execute test fixtures"
+      , UsageRow ["test"] "pudu test --since <revision>" "test the workspace packages a change reaches"
       , UsageRow ["explain"] "pudu explain <file>" "run a program and report execution cost"
       ])
   , ("Desktop",
