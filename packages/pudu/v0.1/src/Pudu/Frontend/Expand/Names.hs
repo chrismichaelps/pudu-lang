@@ -6,7 +6,9 @@
 module Pudu.Frontend.Expand.Names
   ( FreeName (..)
   , NameUse (..)
+  , declarationFreeNames
   , freeNames
+  , traverseDeclarationNames
   , traverseFunctionNames
   , traverseTypeNames
   , typeBinders
@@ -31,8 +33,12 @@ import Pudu.Frontend.Syntax.Tree
   , Pattern (..)
   , TemplateFieldFilter (..)
   , TemplateTypeExpr (..)
+  , TypeDeclarationValue (..)
+  , TypeDefinition (..)
   , TypeParam (..)
   , TypeSyntax (..)
+  , Variant (..)
+  , VariantPayload (..)
   )
 import Pudu.Source (Span)
 
@@ -151,6 +157,46 @@ pathExpression :: Span -> NonEmpty Text -> Located Expression
 pathExpression at (top :| members) =
   foldl (\target member -> Located at (MemberExpression target (Located at member)))
     (Located at (NameExpression (top :| []))) members
+
+{-| Every free name of a type declaration, in source order. -}
+declarationFreeNames :: TypeDeclarationValue -> [FreeName]
+declarationFreeNames = getConst . traverseDeclarationNames (\name -> Const [name])
+
+{-| Replace each free name of a type declaration: one that neither a type
+    parameter nor a name bound inside its types stands for. -}
+traverseDeclarationNames :: Applicative f => (FreeName -> f (NonEmpty Text)) -> TypeDeclarationValue -> f TypeDeclarationValue
+traverseDeclarationNames step declared = declarationTypes (traverseTypeNames name) declared
+ where
+  name at (ModuleName path)
+    | Set.member (NonEmpty.head path) bound = pure (ModuleName path)
+    | otherwise = ModuleName <$> step (FreeName TypeUse at path)
+  bound = Set.fromList
+    (map (locatedValue . typeParamName . locatedValue) (typeTypeParams declared)
+      <> getConst (declarationTypes (Const . typeBinders) declared))
+
+{-| Visit the bounds and the definition of a type declaration. -}
+declarationTypes
+  :: Applicative f => (Located TypeSyntax -> f (Located TypeSyntax)) -> TypeDeclarationValue -> f TypeDeclarationValue
+declarationTypes go declared =
+  (\params held -> declared{typeTypeParams = params, typeDefinition = held})
+    <$> traverse (traverseLocated param) (typeTypeParams declared)
+    <*> traverseLocated definition (typeDefinition declared)
+ where
+  param value = (\bounds -> value{typeParamBounds = bounds}) <$> traverse go (typeParamBounds value)
+  field value = (\held -> value{fieldType = held}) <$> go (fieldType value)
+  fields = traverse (traverseLocated field)
+  variant value = (\held -> value{variantPayload = held}) <$> payload (variantPayload value)
+  definition held = case held of
+    RecordDefinition members -> RecordDefinition <$> fields members
+    SumDefinition variants -> SumDefinition <$> traverse (traverseLocated variant) variants
+    AliasDefinition target -> AliasDefinition <$> go target
+    ExtendedRecordDefinition base members -> ExtendedRecordDefinition <$> go base <*> fields members
+    RefinedDefinition base condition -> (`RefinedDefinition` condition) <$> go base
+    InvalidDefinition -> pure held
+  payload held = case held of
+    TuplePayload members -> TuplePayload <$> traverse go members
+    RecordPayload members -> RecordPayload <$> fields members
+    UnitPayload -> pure held
 
 {-| Replace every type name written in a type, in source order. -}
 traverseTypeNames

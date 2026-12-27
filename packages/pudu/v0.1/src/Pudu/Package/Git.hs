@@ -45,13 +45,14 @@ import System.Directory
   ( createDirectoryIfMissing
   , doesDirectoryExist
   , getHomeDirectory
+  , pathIsSymbolicLink
   , removeDirectoryRecursive
   , removeFile
   , renameDirectory
   )
 import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath ((<.>), (</>))
+import System.FilePath (splitDirectories, (<.>), (</>))
 import System.IO (IOMode (ReadWriteMode), withFile)
 import System.IO.Unsafe (unsafePerformIO)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
@@ -103,35 +104,43 @@ placeOf url = do
       bare = cache </> "git" </> key
   pure (Place bare (bare <.> "lock") (cache </> "trees" </> key))
 
-treeOf :: Place -> Text -> FilePath
-treeOf place commit = placeTrees place </> Text.unpack commit
+{-| Where a commit's files, or those of one directory of it, are kept. -}
+treeOf :: Place -> FilePath -> Text -> FilePath
+treeOf place directory commit
+  | null directory = placeTrees place </> Text.unpack commit
+  | otherwise = placeTrees place </> Text.unpack (commit <> "+" <> Text.take 16 (sha256Hex (Char8.pack directory)))
+
+{-| The checkout of a package written at `treeOf`. -}
+checkoutIn :: FilePath -> FilePath -> Text -> GitCheckout
+checkoutIn tree directory commit = GitCheckout commit (if null directory then tree else tree </> directory)
 
 {-| The checkout of a commit the cache already holds. -}
-cachedCheckout :: GitSession -> Text -> Text -> IO (Maybe GitCheckout)
-cachedCheckout session url commit
+cachedCheckout :: GitSession -> Text -> FilePath -> Text -> IO (Maybe GitCheckout)
+cachedCheckout session url directory commit
   | not (isCommit commit) = pure Nothing
   | otherwise = do
       place <- placeOf url
-      let tree = treeOf place commit
+      let tree = treeOf place directory commit
       present <- doesDirectoryExist tree
       if present
-        then Just (GitCheckout commit tree) <$ emit (sessionProgress session) (CacheHit url)
+        then Just (checkoutIn tree directory commit) <$ emit (sessionProgress session) (CacheHit url)
         else pure Nothing
 
-{-| The files of a repository at a revision, and the commit it named.
+{-| The files of a repository at a revision, and the commit it named. With a
+    directory, only the files of that directory are fetched and kept.
 
     A revision the cache does not know is an error saying so when offline. A
     revision already locked to a commit is asked for by that commit, so a
     moved tag changes nothing. -}
-checkoutGit :: GitSession -> Text -> Text -> IO (Either Text GitCheckout)
-checkoutGit session url revision = do
-  ready <- cachedCheckout session url revision
+checkoutGit :: GitSession -> Text -> FilePath -> Text -> IO (Either Text GitCheckout)
+checkoutGit session url directory revision = do
+  ready <- cachedCheckout session url directory revision
   case ready of
     Just checkout -> pure (Right checkout)
     Nothing -> withRepository url $ \place -> do
       -- Another process may have written it while this one waited.
-      written <- if isCommit revision then doesDirectoryExist (treeOf place revision) else pure False
-      if written then pure (Right (GitCheckout revision (treeOf place revision))) else obtain place
+      written <- if isCommit revision then doesDirectoryExist (treeOf place directory revision) else pure False
+      if written then pure (Right (checkoutIn (treeOf place directory revision) directory revision)) else obtain place
  where
   offline = sessionOffline session
   progress = sessionProgress session
@@ -146,7 +155,7 @@ checkoutGit session url revision = do
         if offline
           then pure (Left (url <> " is not in the cache and --offline was given"))
           else do
-            single <- if isCommit revision then fetchCommit session place url revision else pure Nothing
+            single <- if isCommit revision then fetchCommit session place url directory revision else pure Nothing
             case single of
               Just checkout -> pure (Right checkout)
               Nothing -> do
@@ -162,40 +171,47 @@ checkoutGit session url revision = do
                   <> (if offline then " in the cache (--offline was given)" else "")
               )
           )
-      Right output -> writeOut session place url (placeBare place) (Text.strip output)
+      Right output -> writeOut session place url (placeBare place) directory (Text.strip output)
 
 holds :: FilePath -> Text -> IO Bool
 holds bare commit = either (const False) (const True) <$> gitIn bare ["cat-file", "-e", Text.unpack commit <> "^{commit}"]
 
 {-| One commit without its history, or nothing when the remote does not give
-    commits by name. The repository it arrives in is not kept. -}
-fetchCommit :: GitSession -> Place -> Text -> Text -> IO (Maybe GitCheckout)
-fetchCommit session place url commit = do
+    commits by name. The repository it arrives in is not kept. For a directory
+    the file contents are left on the remote until the checkout asks for those
+    it writes, so a package costs what it holds and not what its repository
+    does; a remote that cannot leave them out sends them all. -}
+fetchCommit :: GitSession -> Place -> Text -> FilePath -> Text -> IO (Maybe GitCheckout)
+fetchCommit session place url directory commit = do
   let staging = placeBare place <.> "commit"
   clear staging
   emit (sessionProgress session) (FetchStarted url)
   begun <- gitWith ["init", "--bare", "--quiet", staging] ""
   fetched <- case begun of
     Left problem -> pure (Left problem)
-    Right _ -> gitIn staging ["fetch", "--quiet", "--depth", "1", "--no-tags", "--", Text.unpack url, Text.unpack commit]
+    Right _
+      | null directory -> gitIn staging ["fetch", "--quiet", "--depth", "1", "--no-tags", "--", Text.unpack url, Text.unpack commit]
+      | otherwise -> do
+          named <- gitIn staging ["config", "remote.origin.url", Text.unpack url]
+          either (pure . Left) (const (gitIn staging ["fetch", "--quiet", "--depth", "1", "--no-tags", "--filter=blob:none", "origin", Text.unpack commit])) named
   emit (sessionProgress session) (FetchFinished url)
   written <- case fetched of
     Left problem -> pure (Left problem)
-    Right _ -> writeOut session place url staging commit
+    Right _ -> writeOut session place url staging directory commit
   clear staging
   pure (either (const Nothing) Just written)
 
 {-| Write a commit's files into the cache. The bytes are the ones the commit
     holds: conversions a machine or a package configures are turned off, since
     they would give one commit several digests. -}
-writeOut :: GitSession -> Place -> Text -> FilePath -> Text -> IO (Either Text GitCheckout)
-writeOut session place url bare commit = do
-  let tree = treeOf place commit
+writeOut :: GitSession -> Place -> Text -> FilePath -> FilePath -> Text -> IO (Either Text GitCheckout)
+writeOut session place url bare directory commit = do
+  let tree = treeOf place directory commit
       staging = tree <.> "partial"
       index = tree <.> "index"
   done <- doesDirectoryExist tree
   if done
-    then pure (Right (GitCheckout commit tree))
+    then pure (Right (checkoutIn tree directory commit))
     else do
       emit (sessionProgress session) (CheckoutStarted url commit)
       clear staging
@@ -204,15 +220,21 @@ writeOut session place url bare commit = do
       writeFile (bare </> "info" </> "attributes") exactBytes
       written <-
         runGit [("GIT_INDEX_FILE", index)]
-          ["-c", "core.autocrlf=false", "--git-dir", bare, "--work-tree", staging, "checkout", "--force", "--quiet", Text.unpack commit, "--", "."]
+          ["-c", "core.autocrlf=false", "--literal-pathspecs", "--git-dir", bare, "--work-tree", staging, "checkout", "--force", "--quiet", Text.unpack commit, "--", if null directory then "." else directory]
           ""
           `finally` (try (removeFile index) :: IO (Either IOException ()))
       case written of
         Left problem -> pure (Left ("cannot check out " <> url <> " at " <> commit <> ": " <> firstLine problem))
         Right _ -> do
-          renameDirectory staging tree
-          _ <- cachedTreeDigest tree
-          pure (Right (GitCheckout commit tree))
+          linked <- or <$> mapM (pathIsSymbolicLink . (staging </>)) (drop 1 (scanl (</>) "" (splitDirectories directory)))
+          held <- doesDirectoryExist (staging </> directory)
+          if linked || not held
+            then pure (Left (Text.pack directory <> " is not a directory of " <> url <> " at " <> Text.take 12 commit))
+            else do
+              renameDirectory staging tree
+              let checkout = checkoutIn tree directory commit
+              _ <- cachedTreeDigest (checkoutDirectory checkout)
+              pure (Right checkout)
  where
   exactBytes = "* -text !eol !ident !filter !working-tree-encoding\n"
 

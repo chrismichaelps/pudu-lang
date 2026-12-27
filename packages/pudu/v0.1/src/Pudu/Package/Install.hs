@@ -32,15 +32,19 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Manifest
-  ( Manifest (..)
+  ( Dependency (..)
+  , DependencySource (..)
+  , Manifest (..)
   , findManifestRoot
   , parseManifest
+  , readManifest
+  , sourceDirectoryIn
   )
 import Pudu.Package.Concurrent (concurrentLimit, forConcurrently)
 import Pudu.Package.Digest (cachedTreeDigest, copyTree, renderTreeProblem, treeDigest, treeFingerprint)
 import Pudu.Package.Expand (Expansion (..), expandDependencies)
 import Pudu.Package.Git (GitSession, newGitSession)
-import Pudu.Package.GitHubIndex (repositoryUrl)
+import Pudu.Package.GitHubIndex (releaseSource, repositoryUrl)
 import Pudu.Package.Identity
   ( PackageId (..)
   , defaultRoot
@@ -58,8 +62,10 @@ import Pudu.Package.Solve
   , Registry (..)
   , solve
   )
+import Pudu.Package.Workspace (Workspace (..), WorkspacePackage (..), enclosingWorkspace, workspacePackagesOf)
 import System.Directory
-  ( createDirectoryIfMissing
+  ( canonicalizePath
+  , createDirectoryIfMissing
   , doesDirectoryExist
   , doesFileExist
   , getCurrentDirectory
@@ -87,6 +93,8 @@ data Project = Project
   , projectManifestText :: !Text
   , projectManifest :: !Manifest
   , projectLock :: !Lock
+  , projectWorkspace :: !(Maybe Workspace)
+  -- ^ The workspace it belongs to, which holds the lock and `deps/`.
   }
 
 {-| The project the current directory is in, with its lock. -}
@@ -98,7 +106,9 @@ openProject = do
     Nothing -> pure (Left "there is no pudu.toml here or above; run pudu init to start a project")
     Just root -> do
       text <- TextIO.readFile (root </> "pudu.toml")
-      let lockPath = root </> lockFileName
+      let manifest = parseManifest text
+      workspace <- enclosingWorkspace root manifest
+      let lockPath = maybe root workspaceRoot workspace </> lockFileName
       present <- doesFileExist lockPath
       locked <-
         if present
@@ -106,7 +116,7 @@ openProject = do
           else pure (Right emptyLock)
       pure $ case locked of
         Left problem -> Left (problem <> "; delete pudu.lock and run pudu install to write a new one")
-        Right lock -> Right (Project root text (parseManifest text) lock)
+        Right lock -> Right (Project root text manifest lock workspace)
 
 data Change
   = Added !PackageId !Text
@@ -120,16 +130,44 @@ data Outcome = Outcome
   , outcomeLockWritten :: !Bool
   , outcomeInstalled :: !Int
   , outcomeRoots :: ![(PackageId, Text)]
+  , outcomeVersions :: ![(PackageId, Text)]
   }
 
-{-| Bring the lock and `deps/` into line with a manifest's text. -}
+{-| Bring the lock and `deps/` into line with a manifest's text. For a package of
+    a workspace they are the workspace's, and answer every package in it, with
+    one version of each dependency among them all. -}
 synchronise :: Registry -> Options -> FilePath -> Text -> Lock -> IO (Either Text Outcome)
-synchronise registry given root manifestText oldLock = do
+synchronise registry given project manifestText oldLock = do
+  let edited = parseManifest manifestText
+  workspace <- enclosingWorkspace project edited
+  members <- maybe (pure (Right [])) (editedPackages project edited) workspace
+  case members of
+    Left problem -> pure (Left problem)
+    Right packages -> do
+      keyed <- forM packages (\package -> (, package) <$> canonicalizePath (packageDirectory package))
+      let named = [Dependency (renderPackageId (packageId package)) (PathSource place) 0 | (place, package) <- keyed]
+          top = maybe edited workspaceManifest workspace
+          unnamed = if any ((== maybe project workspaceRoot workspace) . packageDirectory) packages then [] else manifestDependencies top
+          manifest = if null packages then edited else top{manifestName = Nothing, manifestRoot = Nothing}
+      synchroniseAll registry given (maybe project workspaceRoot workspace) manifest (named <> unnamed) (Map.fromList keyed) oldLock
+
+{-| A workspace's packages, the one being changed as its new text has it. -}
+editedPackages :: FilePath -> Manifest -> Workspace -> IO (Either Text [WorkspacePackage])
+editedPackages project edited workspace = do
+  own <- canonicalizePath project
+  listed <- workspacePackagesOf workspace
+  case listed of
+    Left problem -> pure (Left problem)
+    Right packages -> Right <$> forM packages (\package -> do
+      place <- canonicalizePath (packageDirectory package)
+      pure (if place == own then package{packageManifest = edited} else package))
+
+synchroniseAll :: Registry -> Options -> FilePath -> Manifest -> [Dependency] -> Map.Map FilePath WorkspacePackage -> Lock -> IO (Either Text Outcome)
+synchroniseAll registry given root manifest dependencies packages oldLock = do
   session <- maybe (newGitSession (optionOffline given) (optionProgress given)) pure (optionGit given)
   let options = given{optionGit = Just session}
-      manifest = parseManifest manifestText
       preference = Preference (Map.fromList [(entryName e, entryVersion e) | e <- lockEntries oldLock]) (optionRefresh options)
-  expanded <- expandDependencies (Expansion session oldLock (optionRefresh options)) root (manifestDependencies manifest)
+  expanded <- expandDependencies (Expansion session oldLock (optionRefresh options) packages) root dependencies
   case expanded of
     Left problem -> pure (Left problem)
     Right wants -> do
@@ -180,6 +218,7 @@ finish options root oldLock newLock located = do
                   , outcomeLock = newLock
                   , outcomeLockWritten = changed
                   , outcomeInstalled = count
+                  , outcomeVersions = [(nodeId n, nodeVersion n) | (n, _) <- located]
                   , outcomeRoots = [(nodeId n, nodeRoot n) | (n, _) <- located, not (Text.null (nodeRoot n))]
                   }
             )
@@ -233,14 +272,14 @@ contentOf :: Registry -> Node -> IO (Either Text (Node, Maybe FilePath))
 contentOf registry node = case nodeSource node of
   FromPath _ -> pure (Right (node, Nothing))
   FromGit _ _ directory -> pure (Right (node, Just directory))
-  FromRegistry _ checksum -> fmap (\d -> (node, Just d)) <$> registryFetch registry (nodeId node) (nodeVersion node) checksum
+  FromRegistry _ commit inside -> fmap (\d -> (node, Just d)) <$> registryFetch registry (nodeId node) commit inside
 
 entryFor :: Registry -> (Node, FilePath) -> IO (Either Text LockEntry)
 entryFor _ (node, directory) = do
   (source, checksum) <- case nodeSource node of
-    FromRegistry base commit -> do
+    FromRegistry base commit inside -> do
       digest <- cachedTreeDigest directory
-      pure (Right ("github+" <> repositoryUrl base (nodeId node) <> "#" <> commit), either (Left . renderTreeProblem) Right digest)
+      pure (Right (releaseSource (repositoryUrl base (nodeId node)) inside commit), either (Left . renderTreeProblem) Right digest)
     FromGit url commit _ -> do
       digest <- cachedTreeDigest directory
       pure (Right (url <> "#" <> commit), either (Left . renderTreeProblem) Right digest)
@@ -280,18 +319,9 @@ checkShared manifest located = do
       Left (who <> " ships modules under " <> root <> ", which belongs to the compiler; it cannot be installed")
     ([], []) -> Right ()
 
-{-| Where a package's modules are: its manifest's `source`, or `src`, or the
-    package directory itself when it has neither. -}
+{-| Where the modules of the package in a directory are. -}
 sourceDirectoryOf :: FilePath -> IO FilePath
-sourceDirectoryOf directory = do
-  hasManifest <- doesFileExist (directory </> "pudu.toml")
-  configured <-
-    if hasManifest
-      then manifestSource . parseManifest <$> TextIO.readFile (directory </> "pudu.toml")
-      else pure Nothing
-  let candidate = directory </> maybe "src" id configured
-  exists <- doesDirectoryExist candidate
-  pure (if exists then candidate else directory)
+sourceDirectoryOf directory = readManifest directory >>= sourceDirectoryIn directory
 
 {-| Make `deps/` hold exactly the locked packages, and run `commit` (which
     writes the lock) once every package is known to install.

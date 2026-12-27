@@ -1,0 +1,5 @@
+module Main
+
+import Api
+
+fn main() -> Int { Api.total(3) }

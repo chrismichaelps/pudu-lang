@@ -7,14 +7,15 @@
     once however many packages name it.
 
     A directory is known by its canonical path, so the spellings of one
-    directory are one package. Only the project and the directories it names
-    may name a directory: a package from a repository would name one on
-    whoever published it. -}
+    directory are one package. A package from a repository may name only a
+    directory of that repository, which is read at the same revision: any
+    other would be on the machine of whoever published it. -}
 module Pudu.Package.Expand
   ( Expansion (..)
   , expandDependencies
   ) where
 
+import Control.Monad (foldM)
 import Data.Graph (SCC (..), stronglyConnComp)
 import qualified Data.Map.Lazy as Lazy
 import qualified Data.Map.Strict as Map
@@ -33,8 +34,9 @@ import Pudu.Package.Git (GitCheckout (..), GitSession, checkoutGit)
 import Pudu.Package.Identity (PackageId, defaultRoot, parsePackageId, renderPackageId, validRoot)
 import Pudu.Package.Lock (Lock, LockEntry (..), findEntry)
 import Pudu.Package.Solve (NodeSource (..), Want (..))
+import Pudu.Package.Workspace (WorkspacePackage (..))
 import System.Directory (canonicalizePath, doesDirectoryExist, doesFileExist)
-import System.FilePath (isAbsolute, normalise, (</>))
+import System.FilePath (dropTrailingPathSeparator, isAbsolute, joinPath, normalise, splitDirectories, (</>))
 
 {-| What reading a project's dependencies needs to know. -}
 data Expansion = Expansion
@@ -43,12 +45,14 @@ data Expansion = Expansion
   , expansionRefresh :: !(PackageId -> Bool)
   -- ^ Whether a repository's revision is resolved again rather than taken
   -- from the lock.
+  , expansionWorkspace :: !(Map.Map FilePath WorkspacePackage)
+  -- ^ The packages of the project's workspace, by canonical directory.
   }
 
 {-| Where a fixed dependency comes from. -}
 data Origin
   = Directory !FilePath
-  | Repository !Text !(Maybe Text)
+  | Repository !Text !(Maybe Text) !FilePath
   deriving stock (Eq, Ord)
 
 {-| One source to read, under the name its dependent gives it. -}
@@ -70,7 +74,9 @@ data Named = Named
 {-| A manifest whose dependencies are being read. -}
 data Reader = Reader
   { readerDirectory :: !FilePath
-  , readerNamesDirectories :: !Bool
+  , readerRepository :: !(Maybe (Text, Maybe Text, FilePath))
+  -- ^ The repository, revision and directory in it a manifest came from, for
+  -- one that is not on this machine.
   , readerChain :: !Text
   -- ^ The packages that lead here, as a message prefix.
   }
@@ -86,7 +92,7 @@ data Loaded = Loaded
 {-| Each dependency of the project in a directory as what it asks for. -}
 expandDependencies :: Expansion -> FilePath -> [Dependency] -> IO (Either Text [(PackageId, Want)])
 expandDependencies expansion root dependencies = do
-  classified <- classifyAll (Reader root True "") dependencies
+  classified <- classifyAll expansion (Reader root Nothing "") dependencies
   followed <- either (pure . Left) (follow expansion Map.empty . sourcesOf) classified
   pure $ do
     top <- classified
@@ -118,30 +124,47 @@ follow expansion known names
  where
   fresh = Map.fromListWith (\_ first -> first) [(namedKey named, named) | named <- names] `Map.difference` known
 
-classifyAll :: Reader -> [Dependency] -> IO (Either Text [(PackageId, Reference)])
-classifyAll reader dependencies = sequence <$> mapM (classify reader) dependencies
+classifyAll :: Expansion -> Reader -> [Dependency] -> IO (Either Text [(PackageId, Reference)])
+classifyAll expansion reader dependencies = sequence <$> mapM (classify expansion reader) dependencies
 
-classify :: Reader -> Dependency -> IO (Either Text (PackageId, Reference))
-classify reader dependency = case parsePackageId key of
+classify :: Expansion -> Reader -> Dependency -> IO (Either Text (PackageId, Reference))
+classify expansion reader dependency = case parsePackageId key of
   Left problem -> pure (Left (at <> problem))
   Right package ->
-    let fixed origin = Right (package, Fixed (Named (Key package origin) at (readerChain reader <> renderPackageId package <> arrow)))
+    let fixed origin = settled package origin
+        settled known origin = Right (known, Fixed (Named (Key known origin) at (readerChain reader <> renderPackageId known <> arrow)))
+        -- A package of the workspace is known by the name it gives itself.
+        directoryOf place = settled (maybe package packageId (Map.lookup place (expansionWorkspace expansion))) (Directory place)
      in case dependencySource dependency of
           UnreadableSource reason -> pure (Left (at <> key <> ": " <> reason))
           RegistrySource requirement -> pure (Right (package, Required requirement))
-          GitSource url revision -> pure (fixed (Repository url revision))
+          GitSource url revision inside -> pure (fixed (Repository url revision inside))
           PathSource path
-            | not (readerNamesDirectories reader) ->
-                pure (Left (readerChain reader <> key <> " is a path dependency of a package from a repository or the registry; only a project may name a directory"))
+            | Just (url, revision, inside) <- readerRepository reader -> pure $ case besides inside path of
+                Just directory -> fixed (Repository url revision directory)
+                Nothing -> Left (readerChain reader <> key <> " names " <> Text.pack path <> ", which is outside the repository it came from")
             | otherwise -> do
                 let directory = normalise (if isAbsolute path then path else readerDirectory reader </> path)
                 exists <- doesDirectoryExist directory
                 if exists
-                  then fixed . Directory <$> canonicalizePath directory
+                  then directoryOf <$> canonicalizePath directory
                   else pure (Left (at <> key <> " names " <> Text.pack directory <> ", which does not exist"))
  where
   key = dependencyName dependency
   at = readerChain reader <> "pudu.toml:" <> Text.pack (show (dependencyLine dependency)) <> ": "
+
+{-| A directory of a repository named by path from another, or nothing when the
+    path leaves the repository. -}
+besides :: FilePath -> FilePath -> Maybe FilePath
+besides from path
+  | isAbsolute path = Nothing
+  | otherwise = joinPath . reverse <$> foldM step (reverse (segments from)) (segments path)
+ where
+  segments = filter (/= ".") . map dropTrailingPathSeparator . splitDirectories
+  step above ".." = case above of
+    _ : rest -> Just rest
+    [] -> Nothing
+  step above segment = Just (segment : above)
 
 {-| Between the packages of a chain. -}
 arrow :: Text
@@ -152,29 +175,29 @@ load expansion named = case origin of
   Directory directory -> do
     described <- doesFileExist (directory </> manifestFile)
     if described
-      then readFrom (FromPath directory) directory True
+      then readFrom (FromPath directory) directory Nothing
       else pure (Right (Loaded (FromPath directory) unversioned "" []))
-  Repository url revision -> do
-    let locked = if expansionRefresh expansion package then Nothing else findEntry package (expansionLock expansion) >>= lockedGitCommit url revision . entrySource
-    fetched <- checkoutGit (expansionSession expansion) url (fromMaybe (fromMaybe "HEAD" revision) locked)
+  Repository url revision inside -> do
+    let locked = if expansionRefresh expansion package then Nothing else findEntry package (expansionLock expansion) >>= lockedGitCommit (gitSourceText url revision inside) . entrySource
+    fetched <- checkoutGit (expansionSession expansion) url inside (fromMaybe (fromMaybe "HEAD" revision) locked)
     case fetched of
       Left problem -> pure (Left (namedAt named <> renderPackageId package <> ": " <> problem))
       Right checkout -> do
         let directory = checkoutDirectory checkout
         described <- doesFileExist (directory </> manifestFile)
         if described
-          then readFrom (FromGit (gitSourceText url revision) (checkoutCommit checkout) directory) directory False
-          else pure (Left (namedAt named <> renderPackageId package <> " has no pudu.toml at the revision asked for, so it is not a Pudu package"))
+          then readFrom (FromGit (gitSourceText url revision inside) (checkoutCommit checkout) directory) directory (Just (url, revision, inside))
+          else pure (Left (namedAt named <> renderPackageId package <> " has no pudu.toml " <> (if null inside then "" else "in " <> Text.pack inside <> " ") <> "at the revision asked for, so it is not a Pudu package" <> (if null inside then "; for a package in a directory of the repository, give dir" else "")))
  where
   Key package origin = namedKey named
-  readFrom source directory namesDirectories = do
-    own <- parseManifest <$> TextIO.readFile (directory </> manifestFile)
+  readFrom source directory repository = do
+    own <- maybe (parseManifest <$> TextIO.readFile (directory </> manifestFile)) (pure . packageManifest) (Map.lookup directory (expansionWorkspace expansion))
     let identity = fromMaybe package (manifestName own >>= either (const Nothing) Just . parsePackageId)
         root = fromMaybe (defaultRoot identity) (manifestRoot own)
     case validRoot root of
       Left problem -> pure (Left (namedAt named <> renderPackageId package <> ": " <> problem))
       Right _ -> do
-        inner <- classifyAll (Reader directory namesDirectories (namedChain named)) (manifestDependencies own)
+        inner <- classifyAll expansion (Reader directory repository (namedChain named)) (manifestDependencies own)
         pure (Loaded source (fromMaybe unversioned (manifestVersion own)) root <$> inner)
 
 manifestFile :: FilePath
@@ -184,12 +207,15 @@ manifestFile = "pudu.toml"
 unversioned :: Text
 unversioned = "0.0.0"
 
-gitSourceText :: Text -> Maybe Text -> Text
-gitSourceText url revision = "git+" <> url <> maybe "" ("?rev=" <>) revision
+gitSourceText :: Text -> Maybe Text -> FilePath -> Text
+gitSourceText url revision inside = "git+" <> url <> (if null asked then "" else "?" <> Text.intercalate "&" asked)
+ where
+  asked = ["rev=" <> r | Just r <- [revision]] <> ["dir=" <> Text.pack inside | not (null inside)]
 
-lockedGitCommit :: Text -> Maybe Text -> Text -> Maybe Text
-lockedGitCommit url revision source = do
-  rest <- Text.stripPrefix (gitSourceText url revision <> "#") source
+{-| The commit a lock's source line records for what was asked. -}
+lockedGitCommit :: Text -> Text -> Maybe Text
+lockedGitCommit asked source = do
+  rest <- Text.stripPrefix (asked <> "#") source
   if Text.null rest then Nothing else Just rest
 
 {-| Refuse sources that depend on one another. -}

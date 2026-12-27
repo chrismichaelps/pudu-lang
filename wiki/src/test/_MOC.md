@@ -249,6 +249,8 @@ Compiler, evaluator, and harness test modules.
 - [[Lsp Server Spec]]
 - [[Package Spec]]
 - [[Package Scale Spec]]
+- [[Package Workspace Spec]]
+- [[Package Workspace Suite]]
 - [[Repl Answer Spec]]
 - [[Repl Session Command Spec]]
 - [[Repl Session Common]]

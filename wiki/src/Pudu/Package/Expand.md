@@ -13,7 +13,7 @@ aliases: [Package Expand]
 
 ## Purpose and interface
 
-`expandDependencies` turns a manifest's dependencies into what the solver is asked for. Registry dependencies stay requirements. Repository and path dependencies are read before solving, one round at a time: all sources of a round are fetched side by side, each source is read once however many packages name it, and what they depend on forms the next round. A directory is identified by its canonical path, so `../a/../c` and `../b/../c` are one package. A path dependency is allowed only from the project or from another path dependency. A cycle among repository or path dependencies is an error naming its members. Errors carry the chain of packages that led to them.
+`expandDependencies` turns a manifest's dependencies into what the solver is asked for. Registry dependencies stay requirements. Repository and path dependencies are read before solving, one round at a time: all sources of a round are fetched side by side, each source is read once however many packages name it, and what they depend on forms the next round. A directory is identified by its canonical path, so `../a/../c` and `../b/../c` are one package. A path dependency of a package from a repository is that directory of the repository at the same revision, and is refused when it leaves it. The packages of a workspace are given by directory, so a path to one is that package under its own name. A cycle among repository or path dependencies is an error naming its members. Errors carry the chain of packages that led to them.
 
 See [[architecture/PACKAGES]].
 

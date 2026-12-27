@@ -35,12 +35,19 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Frontend.Expand.Names
-  ( FreeName (..), NameUse (..), freeNames, traverseFunctionNames, traverseTypeNames, typeBinders )
+  ( FreeName (..)
+  , NameUse (..)
+  , declarationFreeNames
+  , freeNames
+  , traverseDeclarationNames
+  , traverseFunctionNames
+  , traverseTypeNames
+  , typeBinders
+  )
 import Pudu.Frontend.Syntax.Located (Located (..), locatedValue)
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleQualifier, qualifierPrefix)
 import Pudu.Frontend.Syntax.Tree
-  ( FieldDeclaration (..)
-  , Function
+  ( Function
   , Import (..)
   , Module (..)
   , Template (..)
@@ -48,12 +55,8 @@ import Pudu.Frontend.Syntax.Tree
   , TemplateMatchArm (..)
   , TemplatePattern (..)
   , TemplateParam (..)
-  , TypeDeclarationValue (..)
-  , TypeDefinition (..)
-  , TypeParam (..)
+  , TypeDeclarationValue
   , TypeSyntax
-  , Variant (..)
-  , VariantPayload (..)
   )
 import Pudu.Source (Span)
 
@@ -149,21 +152,7 @@ hygienicTemplate scope tmpl =
 
 {-| The exported type with its free names made to resolve as declared. -}
 hygienicTypeDecl :: DeclarationScope -> TypeDeclarationValue -> TypeDeclarationValue
-hygienicTypeDecl scope td = td{typeDefinition = fmap definition (typeDefinition td)}
- where
-  bound = Set.fromList (map (locatedValue . typeParamName . locatedValue) (typeTypeParams td))
-  ty = rewriteType scope bound
-  field = fmap (\f -> f{fieldType = ty (fieldType f)})
-  definition d = case d of
-    RecordDefinition fs -> RecordDefinition (map field fs)
-    SumDefinition vs -> SumDefinition (map (fmap variant) vs)
-    AliasDefinition t -> AliasDefinition (ty t)
-    other -> other
-  variant v = v{variantPayload = payload (variantPayload v)}
-  payload p = case p of
-    TuplePayload ts -> TuplePayload (map ty ts)
-    RecordPayload fs -> RecordPayload (map field fs)
-    UnitPayload -> UnitPayload
+hygienicTypeDecl scope = runIdentity . traverseDeclarationNames (Identity . resolvedPath scope)
 
 -- Names a template binds itself: `infer` variables, comprehension keys,
 -- variadic parameter names, and match-arm captures.
@@ -194,9 +183,12 @@ rewriteType scope bound = runIdentity . traverseTypeNames (\_ path -> Identity (
 
 {-| The exported function with its free names made to resolve as declared. -}
 hygienicFunction :: DeclarationScope -> Function -> Function
-hygienicFunction scope = runIdentity . traverseFunctionNames (Identity . rename)
+hygienicFunction scope = runIdentity . traverseFunctionNames (Identity . resolvedPath scope)
+
+-- The path a free name takes outside its module, or as written when the module does not resolve it.
+resolvedPath :: DeclarationScope -> FreeName -> NonEmpty Text
+resolvedPath scope free = fromMaybe (freePath free) (resolvePath scope (owned (freeUse free)) (freePath free))
  where
-  rename free = fromMaybe (freePath free) (resolvePath scope (owned (freeUse free)) (freePath free))
   owned use = case use of
     TypeUse -> scopeOwn scope
     ValueUse -> scopeOwn scope <> scopeOwnValues scope
@@ -226,16 +218,7 @@ templateDependencies owners tmpl =
 
 {-| Modules a rewritten type declaration names through dependency qualifiers. -}
 typeDeclDependencies :: Map Text ModuleName -> TypeDeclarationValue -> Set ModuleName
-typeDeclDependencies owners td = case locatedValue (typeDefinition td) of
-  RecordDefinition fs -> foldMap (qualifiedIn owners . fieldType . locatedValue) fs
-  SumDefinition vs -> foldMap (variantTypes . variantPayload . locatedValue) vs
-  AliasDefinition t -> qualifiedIn owners t
-  _ -> Set.empty
- where
-  variantTypes p = case p of
-    TuplePayload ts -> foldMap (qualifiedIn owners) ts
-    RecordPayload fs -> foldMap (qualifiedIn owners . fieldType . locatedValue) fs
-    UnitPayload -> Set.empty
+typeDeclDependencies owners = foldMap (ownerOf owners . freePath) . declarationFreeNames
 
 {-| Modules a rewritten function names through dependency qualifiers. -}
 functionDependencies :: Map Text ModuleName -> Function -> Set ModuleName

@@ -13,6 +13,31 @@ tags: [changelog]
 - `attributeOr` is checked in the derive definition, where it is written, against the declared arguments and the fallback's kind. refs #1471
 - Reading a derived JSON record whose keys follow its fields looks for no key: six fields take 26 µs in the interpreter where they took 145 µs, and 2.5 µs natively where they took 3.2 µs. A positional variant payload takes 1.2 µs natively where it took 2.0 µs. See [[Std Json]]. refs #1470
 
+## Unreleased — A repository can hold several packages (#1462)
+
+- `[workspace] packages = ["packages/*"]` in the top `pudu.toml` gives the packages of a repository one `pudu.lock` and one `deps/`. A package is named `@owner/repo/package`, and those beside it use it in place through the requirement they would publish. Each may import only what its own dependencies lead to. See [[Package Workspace]] and [[architecture/PACKAGES]].
+- `pudu release` in a package's directory tags `money/v1.2.0`. It is refused while a package it needs from the workspace has no release that fits. See [[Pudu CLI Publish]].
+- `pudu test` at the top of a workspace runs every package, each from its own directory. `pudu test --since <revision>` runs those a change reaches. See [[Pudu CLI Workspace Tests]].
+- `{ git = "...", rev = "...", dir = "packages/money" }` names a package in a directory of a repository, and only that directory is fetched and installed. Any other key a dependency's table does not know is refused; it was ignored, and the package at the top was installed instead. See [[Package Git]] and [[Compiler Manifest Parse]].
+- A list in `pudu.toml` may span lines. refs #1462
+
+## Unreleased — A package is read from its source directory wherever it is named (#1460, #1461)
+
+- A dependency on a directory that has a `pudu.toml` is searched in its `source`, or `src`, or the directory itself, as an installed one is. It was searched only beside its manifest, so a package made by `pudu init --lib` was `E2014` when named by path. The packages it names by path are searched too. See [[Compiler Manifest]].
+- A project without a source directory is searched in its own directory, so its tests find its modules.
+- `pudu release` checks the same modules however `source` is written. With `lib/`, `./lib` or `.` it checked none and published. It refuses a source directory without modules, and a package in a directory inside its repository. See [[Pudu CLI Publish]]. refs #1460 refs #1461
+
+## Unreleased — A failing check is named (#1458)
+
+- `pudu test` prints each check that did not hold, with its path, what it expected and what it found, above the line of its file. It printed only how many failed. `Test.report` writes those lines. See [[Std Test]].
+- The last line of a failing run says how many checks did not hold, where it said that no assertion held. See [[Pudu CLI]].
+- The testing chapter says what `Test.report` answers, and when to use `Test.status`. refs #1458
+
+## Unreleased — A shape-bounded type is imported (#1457)
+
+- `import Names {Box}`, where `Names` exports `type Box[T extends { name: Str }]`, was `E2013`, not exported. An importer now uses it by any form of import, as a record, a sum or an extended record, and it reads the names of the module that declares it. See [[Expand Template]] and [[Template Hygiene]].
+- An exported shape-bounded type that reads a private type of its module is `E1071` at its declaration. refs #1457
+
 ## Unreleased — Waiting threads cost a native program nothing
 
 - A native program wakes only the threads that wait for what changed. A server kept 577 requests per second with 1000 threads waiting and keeps 30970 now. See [[Native Host State]]. refs #1442
