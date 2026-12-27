@@ -977,6 +977,111 @@
           "text": "That function takes a name, and says hello to it. Make one in English, and one in your own language. Show me yours in the comments! Next time, one name, many types. See you there!"
         }
       ]
+    },
+    {
+      "slug": "generics",
+      "version": "b04b38c27094",
+      "seconds": 193,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 16,
+          "text": "The same box, twice"
+        },
+        {
+          "start": 33,
+          "text": "One box, any type"
+        },
+        {
+          "start": 67,
+          "text": "One function, any type"
+        },
+        {
+          "start": 82,
+          "text": "It never forgets the type"
+        },
+        {
+          "start": 112,
+          "text": "You already used generics"
+        },
+        {
+          "start": 135,
+          "text": "Two blanks"
+        },
+        {
+          "start": 155,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "It's moving day! I have shoes, I have marbles, and somehow I have forty-two of them. I need boxes. And I really don't want to invent a new kind of box for every single thing I own. So today, we write one box, and it fits everything."
+        },
+        {
+          "start": 16,
+          "text": "Here's my first try. A shoe box holds text. A marble box holds a number. And look at them, side by side. They're the same box! Only the thing inside is different. It works. But I still have books, plates, and a very angry cat. I'm not writing a type for each one."
+        },
+        {
+          "start": 33,
+          "text": "So watch this. One box. And in the square brackets, a T. T is not a real type. It's a blank. It means, I'll tell you later. And the item inside is a T too, whatever that turns out to be. Same answer, one type. I put in text, so T became text. I put in a number, so T became a number."
+        },
+        {
+          "start": 52,
+          "text": "And I never had to say it. Pudu looked inside the box. Think of the label on a moving box. It's printed with a blank line. You write shoes, or you write marbles. That blank is the T. And this idea has a name. It's called generics."
+        },
+        {
+          "start": 67,
+          "text": "Functions can have a blank too. Open takes a box of T, and gives you back a T. Read it out loud. Whatever is in the box, that's what you get."
+        },
+        {
+          "start": 78,
+          "text": "Shoes from one, marbles from the other. One function opened both."
+        },
+        {
+          "start": 82,
+          "text": "Now, you may be thinking, if a box can hold anything, does Pudu forget what's inside? Let's find out. I open the marbles, and I add one. Forty-three. It knew that was a number. So what if I grab the wrong box, and add one to my shoes? Shoes, plus one. What do you think?"
+        },
+        {
+          "start": 99,
+          "text": "Take a second."
+        },
+        {
+          "start": 101,
+          "text": "Nope! Expected text, found a number. Any type does not mean no type. The blank was filled in the moment I packed the box, and Pudu remembers it all the way to the new house."
+        },
+        {
+          "start": 112,
+          "text": "And here's a secret. You've been using generics since lesson four. A list! Array of T. A list of names, a list of numbers, same list. So let me write something useful. Give me the first one in the list, or, if it's empty, a spare. Ana came to help first. Thank you, Ana!"
+        },
+        {
+          "start": 129,
+          "text": "And the tips? The list was empty, so I got the spare. Zero. One function, text and numbers."
+        },
+        {
+          "start": 135,
+          "text": "Last one. What if I have two different things? Then I use two blanks, A and B. Swap takes an A and a B, and gives them back the other way around. The types trade places too."
+        },
+        {
+          "start": 148,
+          "text": "The lamp was on the left, and now it's on the right. T, A, B, they're just names. You could call it Thing if you like."
+        },
+        {
+          "start": 155,
+          "text": "So, let's look back. T is a blank, for a type you choose later. Types can have one, and functions can too. Pudu fills it in for you, and never forgets it. And your lists were generic all along. Your turn. Build a copy machine. Twice takes one item, of any type, and gives back a list with two of them."
+        },
+        {
+          "start": 174,
+          "text": "Try it with text, then with a number, and don't write it two times! Show me yours in the comments. Next time, we make a type keep a promise. See you there!"
+        }
+      ]
     }
   ]
 }
