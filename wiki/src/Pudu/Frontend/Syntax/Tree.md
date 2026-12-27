@@ -290,6 +290,10 @@ Retain located length units and target names on foreign parameters. A result can
 
 A callback parameter written `work: block Work` crosses as one pointer to a block literal, with passing mode BlockPassing and placement BlockCallback. The block is a stack block (isa `_NSConcreteStackBlock`, no copy or dispose helpers) whose last field is the registration key, and it lives for the foreign call only. A callee that keeps the block copies it with `Block_copy`; the copy carries the key, which is how escaping blocks are copied. The block's invoke receives the block first, so the callback must declare its context first; the checker refuses otherwise with E3063 ("callback X must take its context first to cross as a block"). A late invocation after unregister finds the key retired and answers the fallback.
 
+## Resolved Grill Log for #1455
+
+- **Q:** Where is a shape bound recognised? **A:** Here, by `isShapeBound` for one bound and `shapeBounded` for a parameter list. The printer, the expander and the documentation index ask the same question.
+
 ## Referenced by
 
 [[src/Pudu/Frontend/Syntax/_MOC]] · [[Syntax]] · [[Parser Expression]] · [[Parser Import]] · [[Parser Binding]] · [[Frontend]]

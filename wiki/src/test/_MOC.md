@@ -233,6 +233,8 @@ Compiler, evaluator, and harness test modules.
 - [[Std Types Gaps Spec]]
 - [[Syntax Spec]]
 - [[Template Scope Spec]]
+- [[Shape Bound Spec]]
+- [[Shape Import Spec]]
 - [[Template Spec]]
 - [[Token Spec]]
 - [[Generated Identity Spec]]

@@ -21,10 +21,9 @@ import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method
   ( methodScheme
   )
-import Pudu.Type.Unify (unify, zonk)
+import Pudu.Type.Unify (readableOwner, unify, zonk)
 import Pudu.Type.Value
-  ( NominalId (..)
-  , Type (..)
+  ( Type (..)
   , charType
   , renderType
   )
@@ -100,7 +99,8 @@ elementOf spanValue iterated = case iterated of
                 mapM_ (unify spanValue first) rest
                 pure first
           _ -> do
-            report "E3030" spanValue ("a " <> nominalName owner <> " cannot be iterated")
+            shown <- readableOwner owner
+            report "E3030" spanValue ("a " <> shown <> " cannot be iterated")
               ( Just
                   ( "implement Std.Iter.Sequence for it, which is begin and advance, "
                       <> "or iterate an array, a string, a map, or a set"

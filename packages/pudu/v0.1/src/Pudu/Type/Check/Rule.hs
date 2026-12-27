@@ -87,7 +87,7 @@ import Pudu.Type.Env
   , methodProvider
   , recordProvider
   )
-import Pudu.Type.Unify (expect, unify, zonk)
+import Pudu.Type.Unify (expect, readableOwner, unify, zonk)
 import Pudu.Type.Value
   ( Scheme (..)
   , NominalId (..)
@@ -1205,7 +1205,8 @@ methodType spanValue receiver owner member = do
     (_, Nothing)
       | member == textMember -> pure textMethodType
     (_, Nothing) -> do
-      report "E3005" spanValue (nominalName owner <> " has no field or method " <> member)
+      shown <- readableOwner owner
+      report "E3005" spanValue (shown <> " has no field or method " <> member)
         (Just "check the name against the type declaration and its implementations")
       pure ErrorType
     (_, Just scheme) -> do

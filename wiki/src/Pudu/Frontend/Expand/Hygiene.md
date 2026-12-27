@@ -17,18 +17,19 @@ aliases: [Template Hygiene, Expand Hygiene]
 
 ## Purpose
 
-Keep every name an exported `template` or `type` declaration resolves bound to the module that declares it. An importer receives the declaration with its names already rewritten, so the importer never needs the declaring module's imports, aliases, or private helpers to expand it correctly. Fixes #1153.
+Keep every name an exported `template`, `type` or shape-bounded function resolves bound to the module that declares it. An importer receives the declaration with its names already rewritten, so the importer never needs the declaring module's imports, aliases, or private helpers to expand it correctly. Fixes #1153.
 
 ## Interface
 
 The module exports these functions. Each works on one module's syntax, and none reads the filesystem.
 
-- `DeclarationScope` describes one module's names: its whole-module import qualifiers, its selective import items, and the exported type and template names it declares.
+- `DeclarationScope` describes one module's names: its whole-module import qualifiers, its selective import items, the exported types, traits and templates it declares, and its exported values.
 - `declarationScope` builds the scope of a module from its declarations and imports.
 - `dependencyQualifier` produces the reserved qualifier `__PuduDep_` followed by the module's segments joined with `__`, where an underscore inside a segment is written `_x`. The qualifier is never a name a source file can write, and two distinct modules never share one: `Lib.Shape` gives `__PuduDep_Lib__Shape` and `Lib__Shape` gives `__PuduDep_Lib_x_xShape`.
 - `dependencyImport` produces the hidden import `import M as <qualifier>` for a dependency module.
 - `hygienicTemplate` and `hygienicTypeDecl` rewrite a declaration so that every name its module resolves reads `<dependency qualifier of the declaring module>.<item>`.
-- `templateDependencies` and `typeDeclDependencies` list the modules a rewritten declaration reaches through dependency qualifiers.
+- `hygienicFunction` does the same for a shape-bounded function: every value, constructor, type and trait its body reads.
+- `templateDependencies`, `typeDeclDependencies` and `functionDependencies` list the modules a rewritten declaration reaches through dependency qualifiers.
 - `readableName :: Text -> Text` rewrites every dependency qualifier in a text back to the module it stands for (`__PuduDep_Std__Http.Method` reads `Std.Http.Method`, decoding `_x` as an underscore and `__` as a segment separator), so editor hover and other reader-facing output never show the reserved qualifier.
 
 ## Governance
@@ -36,6 +37,7 @@ The module exports these functions. Each works on one module's syntax, and none 
 - **Rewrite what the declaring module resolves, and nothing else.** A name the declaration binds itself is left as written: template parameters, `infer` variables, comprehension keys, variadic names, match-arm captures, and type parameters. A name the declaring module does not resolve, such as a built-in template or a primitive, is also left as written.
 - **Rewrite at export.** `Pudu.Compiler.Program.finish` makes each exported template and type hygienic within its declaring module, once, before any importer sees it.
 - **Closure over dependencies.** `expandImportedTemplates` follows the dependency closure of what an importer receives. It adds the dependencies' exported templates and types under their qualifiers and appends the hidden dependency imports that make those qualifiers resolve. The importer itself is never added as a dependency of its own imports.
+- **One statement of what is free.** Names are found and replaced through [[Expand Names]]. A path of two names reads a module before a type of the same name.
 - **Reserved qualifiers.** The `__PuduDep_` prefix cannot collide with an authored module name, so a hidden qualifier never shadows a name the importer wrote.
 - **Replaces `qualifyTypeDecl`.** The earlier export rewrite in [[Expand Template]] qualified only type references. Hygiene subsumes it for both templates and types, and that function was removed.
 - **Std declarations depend on explicit imports.** [[Std Types Web]] imports Std.Html, Std.Http, Std.Http.Server, Std.Http.Server.Guard, Std.Http.Server.Route, Std.Http.Sse, and Std.Web.Style. [[Std Types Ui]] imports Std.Html, Std.Ui, and Std.Web.Style. Each declaration reaches its names through those imports, so a caller needs no import under a fixed alias.
@@ -76,4 +78,4 @@ DEPTH 0.7 (DEEP). The module hides scope computation, declaration rewriting, dep
 
 ## Referenced by
 
-[[src/Pudu/Frontend/_MOC]] · [[Expand Template]] · [[Compiler Program]] · [[Std Types]] · [[Std Types Web]] · [[Std Types Ui]] · [[Shape Key]]
+[[src/Pudu/Frontend/_MOC]] · [[Expand Template]] · [[Compiler Program]] · [[Std Types]] · [[Std Types Web]] · [[Std Types Ui]] · [[Shape Key]] · [[Expand Names]]

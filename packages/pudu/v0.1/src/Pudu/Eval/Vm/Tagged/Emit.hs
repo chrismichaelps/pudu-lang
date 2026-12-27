@@ -26,13 +26,13 @@ import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhil
 import Pudu.Eval.Vm.Tagged.Numeric (emitKernel, kernelNamed)
 import Pudu.Eval.Vm.Tagged.Path (emitPathAssign, emitPathGrow, isDeep)
 import Pudu.Eval.Vm.Tagged.Reason (convertName, convertedTo)
-import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
+import Pudu.Eval.Vm.Tagged.Qualified (qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Text (emitShown, emitTextAfter, isShownText)
 import Pudu.Eval.Vm.Tagged.Variant (emitNone, emitSome, emitVariant)
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..))
+import Pudu.Frontend.Syntax.Name (ModuleName (..), namesOwner)
 import Pudu.Frontend.Syntax.Tree (Block (..), Declaration (..), Expression (..), Pattern (..), Statement (..))
 import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.IntegerLiteral (integerKindFits)

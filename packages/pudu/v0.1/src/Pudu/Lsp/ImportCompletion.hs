@@ -14,7 +14,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Doc (DocEntry (..), DocIndex (..))
-import Pudu.Doc.Kind (DocKind (..), KindFacts (..), KindSpace (..), HeaderDoc (..), kindFacts)
+import Pudu.Doc.Kind (DocKind, KindFacts (..), KindSpace (..), HeaderDoc (..), headerOnly, kindFacts)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
@@ -84,7 +84,8 @@ exportCandidates known owner =
     <> [ completionItem entry
        | entry <- indexEntries (analysisProgramIndex known)
        , docModule entry == path
-       , DocTemplate described <- [docKind entry]
+       , factOffered (kindFacts (docKind entry))
+       , Just described <- [headerOnly (docKind entry)]
        , headerExported described
        ]
  where

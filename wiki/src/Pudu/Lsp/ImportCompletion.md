@@ -44,6 +44,8 @@ importQualifiers  :: Analysis -> Analysis -> [(Text, ModuleName)]
   foreign types and functions — and nothing private. Each is presented with the documentation of
   that declaration in that module, joined by module and name together, never by the first entry
   with a matching basename. A variant is described as its type's (`State.Ready`).
+- A template and a shape-bounded declaration bind no symbol, so the export index does not have them. They are
+  offered from the documentation index when `headerOnly` says they are exported ([[Doc Kind]]).
 - The same candidates answer `Q.` for a qualifier an import binds (`moduleMembers`, through
   `importQualifiers`) and a selection being written (`import M { … }`). While a selection is being
   written the document does not parse, so [[Lsp Completion]] answers it from a two-line program

@@ -37,6 +37,13 @@ template's type expression through the type renderer the caller supplies. Both a
 editor's shape renderer, so the header a reader sees in the documentation index and in a hover is the
 header the printer writes.
 
+## Declaration headers
+
+`printFunctionHeader` and `printTypeHeader` render a function without its body and a type without its
+definition, for [[Doc Index]] to describe a declaration no scheme covers. A function's header keeps
+`comptime`, `unsafe` and `async`, which a caller has to meet. A shape bound prints as ` extends { ... }`
+and comes before the traits, which follow a colon.
+
 ## Grill Log
 
 - **Q:** Why does `printTemplateType` take the type renderer as an argument? **A:** The editor renders some types with its own name resolution, and a template's type expression must go through the same renderer as the shape it describes. _Rationale:_ the caller decides how a type name is written, and the printer decides only how the template is laid out. _Rejected:_ a second type renderer inside the template printer.

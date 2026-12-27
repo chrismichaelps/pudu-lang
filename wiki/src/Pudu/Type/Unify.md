@@ -55,6 +55,8 @@ The exported signatures are the module header's export list.
 - **Requires:** [[Type Value]], [[Type Readable]], [[Syntax Tree]], [[Diagnostic Model]].
 - **Consumed by:** [[Type Check]].
 
+- `readableOwner :: NominalId -> Checker Text` names a declared type in a message, or shows the fields of a shape no program names. Missing members, assignments to a field that is not `mut` and values that cannot be iterated use it.
+
 ## Algorithm
 
 Dynamic widening records a complete concrete obligation for [[Type Trait Proof]]

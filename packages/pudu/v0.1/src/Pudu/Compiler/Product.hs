@@ -41,7 +41,7 @@ frontendFor AnalysisProducts _ source = pure (runFrontend source)
 frontendFor ExecutionProducts cache source = do
   stored <- lookupFrontend cache source
   case stored of
-    Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty Set.empty [])
+    Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty Set.empty [] Map.empty)
     Nothing -> do
       let frontend = runFrontend source
           held = wordsOf (frontendTokens frontend)
@@ -50,6 +50,7 @@ frontendFor ExecutionProducts cache source = do
         Just parsed
           | null (frontendDiagnostics frontend)
               && Map.null (frontendTemplates frontend)
+              && Map.null (frontendShapeFunctions frontend)
               && Set.null (frontendRefinements frontend) ->
           storeFrontend cache source held parsed
         _ -> pure ()

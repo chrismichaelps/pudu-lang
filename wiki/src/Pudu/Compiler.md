@@ -32,7 +32,8 @@ data FrontendResult = FrontendResult
   { frontendTokens :: ![Token]
   , frontendModule :: !(Maybe Module)
   , frontendDiagnostics :: ![Diagnostic]
-  , frontendAuthoredTemplates :: ![Located Declaration]
+  , frontendAuthoredGenerics :: ![Located Declaration]
+  , frontendShapeFunctions :: !(Map Text Function)
   }
   deriving stock (Eq, Show)
 
@@ -64,7 +65,9 @@ compileFrontendWithDependencies
 runCompileWith :: CompileContext -> Source -> IO CompileResult
 ```
 
-`frontendAuthoredTemplates` holds the `template` declarations as written, before expansion removes them. The documentation index reads them so every template is documented ([[Doc Index]]); the checked tree does not retain them.
+`frontendAuthoredGenerics` holds the declarations each use of which becomes a copy, as written: templates, and functions and types whose parameter is bounded by a shape (`copiedAtUse`, [[Expand Template]]). Expansion removes them. `documentedModule :: FrontendResult -> Module -> Module` puts them back and drops every declaration with a generated name, which is the module [[Doc Index]] describes.
+
+`frontendShapeFunctions` holds the exported functions whose type parameter is bounded by a shape, as written. Importers make their own copies of them ([[Compiler Program Templates]]), so a module that has any is not read from the syntax store, and a change in a body reaches every module that copied it.
 
 `FrontendResult` also carries `frontendRefinements`, every refinement type the module declares, read from the parsed module before expansion like `frontendTemplates`, so importers can reject direct construction of those types (`E1075`) per [[Expand Template]]. Visibility is applied by [[Compiler Program]], not here.
 

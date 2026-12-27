@@ -7,7 +7,7 @@ module Pudu.Compiler
   , compileFrontendWithDependencies
   , emptyCompileContext
   , recoveredSyntax
-  , withAuthoredTemplates
+  , documentedModule
   , runCompile
   , runCompileWith
   , runFrontend
@@ -21,13 +21,21 @@ import Pudu.Frontend.Parser (ParseResult (..), parseModule)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..), Template)
+import Pudu.Frontend.Syntax.Name (generatedName)
+import Pudu.Frontend.Syntax.Tree
+  ( Declaration (..)
+  , Function (functionName, functionVisibility)
+  , Module (..)
+  , Template
+  , TypeDeclarationValue (typeName)
+  , Visibility (Exported)
+  )
 import Pudu.Frontend.Token (Token)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Eval.Program (foldModuleWith)
 import Pudu.Frontend.Expand (expandModule)
-import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, expandTemplates)
+import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, collectShapeFunctions, copiedAtUse, expandTemplates)
 import Pudu.Semantic
   ( ExportIndex
   , Resolution
@@ -55,9 +63,12 @@ data FrontendResult = FrontendResult
   -- ^ The refinement types the module declares, as written: importers may
   -- not build the exported ones directly, and the import pass must not let
   -- any of them name a generated shape after the local pass lowered them.
-  , frontendAuthoredTemplates :: ![Located Declaration]
-  -- ^ The template declarations as written. Expansion removes them from the
-  -- module, and documentation describes them from here.
+  , frontendAuthoredGenerics :: ![Located Declaration]
+  -- ^ The declarations each use of which becomes a copy, as written. Expansion
+  -- removes them from the module, and documentation describes them from here.
+  , frontendShapeFunctions :: !(Map Text Function)
+  -- ^ The exported functions whose type parameter is bounded by a shape, as
+  -- written: importers make their own copies of them.
   }
   deriving stock (Eq, Show)
 
@@ -215,7 +226,7 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
                     , compileIntegerKinds =
                         maybe Map.empty moduleIntegerKinds typing
                     , compileDocs =
-                        (\checked -> buildIndex frontendTokens checked (withAuthoredTemplates frontend parsed)) <$> typing
+                        (\checked -> buildIndex frontendTokens checked (documentedModule frontend parsed)) <$> typing
                     , compileDiagnostics = diagnostics
                     , compileMethods = maybe [] moduleMethods typing
                     , compileSchemes = maybe [] moduleSchemes typing
@@ -223,11 +234,18 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
                     , compileShapes = moduleShapes <$> typing
                     , compileDynamicWidenings = maybe [] moduleDynamicWidenings typing
                     }
-{-| The module with the template declarations expansion removed, for the
-    documentation index. It is never resolved, checked, or evaluated. -}
-withAuthoredTemplates :: FrontendResult -> Module -> Module
-withAuthoredTemplates frontend parsed =
-  parsed{moduleDeclarations = moduleDeclarations parsed <> frontendAuthoredTemplates frontend}
+{-| The module as its author declared it, for the documentation index: with the
+    declarations expansion took out and without the copies it made of them. It
+    is never resolved, checked, or evaluated. -}
+documentedModule :: FrontendResult -> Module -> Module
+documentedModule frontend parsed =
+  parsed{moduleDeclarations = filter (authored . locatedValue) (moduleDeclarations parsed) <> frontendAuthoredGenerics frontend}
+ where
+  authored declaration = not (copiedAtUse declaration || any generatedName (declaredName declaration))
+  declaredName declaration = case declaration of
+    TypeDeclaration value -> Just (locatedValue (typeName value))
+    FunctionDeclaration value -> Just (locatedValue (functionName value))
+    _ -> Nothing
 
 {-| Evaluate the module's constants at compile time.
 
@@ -284,11 +302,11 @@ runFrontend source =
         if hasErrors frontDiagnostics
           then Set.empty
           else maybe Set.empty collectRefinements parseModuleValue
-      authoredTemplates =
-        [ declaration
-        | Just parsed <- [parseModuleValue]
-        , declaration@(Located _ (TemplateDeclaration _)) <- moduleDeclarations parsed
-        ]
+      shapeFunctions =
+        if hasErrors frontDiagnostics
+          then Map.empty
+          else maybe Map.empty (Map.filter ((== Exported) . functionVisibility) . collectShapeFunctions . moduleDeclarations) parseModuleValue
+      authoredGenerics = maybe [] (filter (copiedAtUse . locatedValue) . moduleDeclarations) parseModuleValue
       (expandedModule, templateDiagnostics) =
         if hasErrors frontDiagnostics
           then (Nothing, [])
@@ -305,5 +323,6 @@ runFrontend source =
         , frontendDiagnostics = diagnostics
         , frontendTemplates = exportedTemplates
         , frontendRefinements = refinements
-        , frontendAuthoredTemplates = authoredTemplates
+        , frontendAuthoredGenerics = authoredGenerics
+        , frontendShapeFunctions = shapeFunctions
         }

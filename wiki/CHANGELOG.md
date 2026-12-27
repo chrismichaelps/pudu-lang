@@ -13,6 +13,33 @@ tags: [changelog]
 
 - A program started by another no longer inherits its sockets. A closed listener's address can be used again at once, a closed connection ends for the other side, and `pudu run --watch` starts a service again that takes more than ten seconds to listen, which answered `AddressInUse`. The time a start has to listen is measured on the starts before it, so requests sent while a large program compiles wait for it. See [[Eval Listener]]. refs #1440
 
+## Unreleased — A shape-bounded declaration is documented (#1455)
+
+- `pudu doc` and `pudu api` show functions and types whose parameter is bounded by a shape, with the header their author wrote. They were left out, and the copies made for each use were listed under generated names. See [[Doc Index]] and [[Doc Kind]].
+- Fixed: the comment above a shape-bounded type was shown on the next declaration.
+- Fixed: a lifecycle attribute on a shape-bounded function was `E3110`, that it describes exported API, wherever the function was used. See [[Expand Template]].
+- Completion offers no generated names, and offers exported templates and shape-bounded declarations in an import. refs #1455
+
+## Unreleased — A shape-bounded function is imported (#1452)
+
+- `import Shapes {nameOf}`, where `Shapes` exports `fn nameOf[T extends { name: Str }]`, was `E2013`, not exported. An importer now calls it by any form of import, and its body reads the names of the module that declares it, whatever the importer declares. See [[Expand Template]], [[Template Hygiene]] and [[Expand Names]].
+- An exported shape-bounded function that reads a private name of its module, or uses a macro, is `E1071` at its declaration.
+- Fixed: `let nameOf = nameOf[User](user)` did not find the function, because a binding hid the name in the whole block. What a binding covers is stated once, in [[Syntax Rewrite]].
+- Fixed: calling a shape-bounded function with a `where` clause was `E2011`, an unresolved type name.
+- Fixed: an exported template or type that names a trait of its own module lost it in an importer. refs #1452
+
+## Unreleased — A shape-bounded body is checked where it is written (#1452)
+
+- The body of `fn f[T extends { name: Str }]` is checked against its bound, whether or not a program calls it. A mistake in a function nothing called was not reported, and a body could read a field that only the caller's type had. See [[Expand Template]].
+- A message about a missing member, a field that is not `mut` or a value that cannot be iterated shows the fields of a shape, `{ name: Str }`, where it showed a generated name. See [[Type Unify]]. refs #1452
+
+## Unreleased — A shape-bounded function is called from any position (#1451)
+
+- Fixed: a call such as `nameOf[User](user)`, where `nameOf` is declared with `T extends { name: Str }`, was an unknown name inside `if`, `match`, loops, blocks, lambdas and other positions. It works wherever an expression may stand, as a value, and in a function that calls itself. See [[Expand Template]].
+- A use without its type argument is `E1072` and says what to write. It was `E2010`, an unresolved name.
+- Fixed: a macro call in the value of a `break` was not expanded.
+- Macro and template expansion share one traversal that names every syntax form. See [[Syntax Rewrite]]. refs #1451
+
 ## Unreleased — The inspector check waits as long as the adapter
 
 - The desktop harness allows an inspector window fifteen seconds to report, where it allowed three and the adapter itself looks for ten. See [[Webview Drive Harness]]. refs #1444

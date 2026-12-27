@@ -568,6 +568,7 @@ library
     Pudu.Frontend.Expand
     Pudu.Frontend.Expand.Substitute
     Pudu.Frontend.Expand.Hygiene
+    Pudu.Frontend.Expand.Names
     Pudu.Frontend.Expand.ShapeKey
     Pudu.Frontend.Expand.Template
     Pudu.Frontend.Expand.Template.Builtin
@@ -623,6 +624,7 @@ library
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
     Pudu.Frontend.Syntax.Tree
+    Pudu.Frontend.Syntax.Rewrite
     Pudu.Frontend.Syntax.Walk
     Pudu.Frontend.Token
     Pudu.DecimalLiteral

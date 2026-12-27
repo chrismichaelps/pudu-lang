@@ -44,6 +44,31 @@ collectRefinements :: Module -> Set Text
 - **One report per place:** A diagnostic at one place is reported once, even when a condition there is answered for every field of a record. A diagnostic identical to one already reported is dropped.
 - **Exported template privacy:** An `export template` that references a private local `type` declaration reports `E1071` at the declaration with help suggesting `export`, rather than failing inside every importer.
 
+## Shape-bounded functions
+
+A use of `fn f[T extends ...]` names its type argument, `f[User]`, and becomes a copy of the function for that type. The use is found in every position through [[Syntax Rewrite]], and brackets after the name are read as a type argument where the parser took them for an index.
+
+- A copy is named before its body is expanded, so a recursive call finds it.
+- A name a parameter, a statement or a pattern binds hides the function in what that binding covers. A copy's body sees the module's functions, whatever the caller binds.
+- A use without its type argument is `E1072`, whose help shows what to write.
+- `checkAtBound` makes a copy of each function for its own bounds, so the body is checked where it is written, used or not. It runs once, after every declaration of the pass is resolved.
+- No such copy is made when a parameter has no `extends` bound, has a trait bound beside it, or has a bound with something left to match (`_`, `infer`), or when the function has a `where` clause. No single type stands for those parameters, so the body is checked for the types it is used with.
+
+`copiedAtUse` says whether each use of a declaration becomes a copy. The compiler keeps those declarations as written for [[Doc Index]]. A copy is private and carries no attributes, so a lifecycle written on the declaration is reported once, for the declaration.
+
+### Across modules
+
+`collectShapeFunctions` gives the functions a module exports as written, and the import pass receives them by the name each import gives, `nameOf` or `Shapes.nameOf`. [[Template Hygiene]] has already made what they read resolve in their own module, so the copy an importer makes means what it meant there.
+
+- `checkExportedShapeFunction` reports `E1071` where an exported function reads a private name of its module or uses a macro, which is expanded only where it is declared. The report is at the declaration, not in each importer.
+- `shapeAmbient` holds the names left to the language, such as `print`. A module that declares one of them gets `E1072` at the call, because the copy would read the module's own.
+- The copy has no type parameters, so it has no `where` clause either. Its body is checked for the types themselves.
+
+Grill Log, #1452:
+
+- **Q:** Why copy the function into the importer rather than compile it once in its own module? **A:** The type it is used for is the importer's, and a module cannot depend on the modules that import it.
+- **Q:** Why must a private name it reads be exported? **A:** The copy is compiled among the importer's names and reads its module as any importer does. An exported template has the same rule.
+
 ## Import-layer deferral
 
 `expandTemplates` is the local pass in the frontend. It runs before the `export template` declarations of imported modules are known, so it first computes the module's import-layer names: selectively imported items (`import Std.Types { Pick }` contributes `Pick`) and `Qualifier.` prefixes for whole-module imports (`import Std.Types.Record as Rec` contributes `Rec.`).
@@ -79,6 +104,10 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 - Built-in names are read from [[Builtin Templates]]; this module holds no list of them.
 
 ## Grill Log
+
+- **Q:** Why check the body at the bound itself? **A:** A bound satisfies itself, and every type it admits has at least its fields with the same types. So a body is right for all admitted types exactly when it is right for the bound. Both directions were proved apart from this repository, together with the converse case: checking only the types a program uses accepts a body that reads a field the bound never promised (#1452).
+- **Q:** Why not import a shape-bounded function here too? **A:** Its copy lives in the importing module and may call private functions of the declaring one. That needs a rule for names of values across modules, so it is left open in #1452.
+- **Q:** Why not infer the type argument? **A:** The copy is made before names are resolved and types are known, because the shape decides which declarations the module has. The message says what to write.
 
 - **Q:** Why must a field's array element be reached? **A:** Otherwise `DeepOptional[{ items: Array[Item] }]` and `DeepOptional[Array[Item]]` disagree about `Item`, and the round trip back to `T` fails for records holding arrays of records. Refs #1157.
 - **Q:** How does a deep template end on a record that contains itself? **A:** It carries the named records it is inside; a reference back to one stays as written.

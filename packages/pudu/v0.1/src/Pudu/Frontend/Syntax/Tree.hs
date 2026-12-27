@@ -25,6 +25,8 @@ module Pudu.Frontend.Syntax.Tree
   , Foreign (..)
   , foreignCallbackNames
   , foreignValueNames
+  , isShapeBound
+  , shapeBounded
   , ForeignCallback (..)
   , ForeignCallbackGroup (..)
   , ForeignDelegate (..)
@@ -228,6 +230,17 @@ data TypeParam = TypeParam
   , typeParamBounds :: ![Located TypeSyntax]
   }
   deriving stock (Eq, Show, Generic)
+
+{-| Whether a parameter is bounded by a shape, `T extends { name: Str }`.
+    Expansion replaces each use of such a declaration with a copy for the types
+    it names. -}
+shapeBounded :: [Located TypeParam] -> Bool
+shapeBounded = any (any isShapeBound . typeParamBounds . locatedValue)
+
+isShapeBound :: Located TypeSyntax -> Bool
+isShapeBound bound = case locatedValue bound of
+  TemplateType (ExtendsBoundExpr _) -> True
+  _ -> False
 
 {-| @Type.Syntax.Constraint — one `where` obligation -}
 data Constraint = Constraint

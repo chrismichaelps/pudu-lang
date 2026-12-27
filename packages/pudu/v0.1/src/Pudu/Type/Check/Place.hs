@@ -64,7 +64,7 @@ import Pudu.Type.Env
   , takeUnwrittenParameters
   )
 import Pudu.Type.Check.Subscript (copiedElement, indexedByMember, readThroughIndex, subscriptAssignment)
-import Pudu.Type.Unify (zonk)
+import Pudu.Type.Unify (readableOwner, zonk)
 import Pudu.Type.Value (NominalId (..), Type (..), nullableLoanInputs, renderType)
 
 {-| Whether a write replaces the binding a name holds, or changes something
@@ -408,9 +408,10 @@ mutableField spanValue owner field = case owner of
         mutable <- isMutableField identity field
         if mutable
           then pure True
-          else
+          else do
+            shown <- readableOwner identity
             refuse "E3079" spanValue
-              (field <> " is not declared mut in " <> nominalName identity)
+              (field <> " is not declared mut in " <> shown)
               ( Just
                   ( "declare the field as mut " <> field <> ": ... to assign it, or build "
                       <> "a new value with " <> nominalName identity <> "{..value, " <> field <> ": ...}"

@@ -44,6 +44,10 @@ data DocKind
   {-| A compile-time type template. Expansion removes it before checking, so it
       is described by its header and never by a scheme. -}
   | DocTemplate !HeaderDoc
+  {-| A function or a type whose parameter is bounded by a shape. Each use
+      becomes a copy for its types, so no scheme describes the declaration. -}
+  | DocShapedFunction !HeaderDoc
+  | DocShapedType !HeaderDoc
   deriving stock (Eq, Ord, Show)
 
 {-| @Doc.Derive — declaration metadata, independent of callable schemes. -}
@@ -118,6 +122,8 @@ kindForm kind = case kind of
   DocForeign _ -> ForeignForm
   DocAttribute _ -> AttributeForm
   DocTemplate _ -> TemplateForm
+  DocShapedFunction _ -> FunctionForm
+  DocShapedType _ -> TypeForm
 
 kindFacts :: DocKind -> KindFacts
 kindFacts = formFacts . kindForm
@@ -152,15 +158,15 @@ kindLabel kind =
 kindHeader :: DocKind -> Maybe Text
 kindHeader kind = case kind of
   DocDerive metadata -> Just (deriveSignature metadata)
-  DocAttribute held -> Just (headerText held)
-  DocTemplate held -> Just (headerText held)
-  _ -> Nothing
+  _ -> headerText <$> headerOnly kind
 
 {-| The description of a name that binds no symbol, for a kind that has one. -}
 headerOnly :: DocKind -> Maybe HeaderDoc
 headerOnly kind = case kind of
   DocAttribute held -> Just held
   DocTemplate held -> Just held
+  DocShapedFunction held -> Just held
+  DocShapedType held -> Just held
   _ -> Nothing
 
 deriveShapeLabel :: DeriveShape -> Text
