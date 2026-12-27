@@ -94,7 +94,18 @@ const READ_BYTES: Int = 65536
 ///
 /// `after` is what arrived behind the request: the first bytes a carrier reads.
 export fn deliver(connection: &Net.Connection, answer: &Http.Response, after: &Bytes, terms: &Terms) -> Bool {
-  if let Err(reason) = sendable(answer) { return deliver(connection, &text(500, reason), after, terms) }
+  sending(connection, &writable(answer), after, terms)
+}
+
+/// The answer itself, or a 500 in the place of one that cannot be written.
+export fn writable(answer: &Http.Response) -> Http.Response {
+  match sendable(answer) {
+    case Ok(_) => *answer
+    case Err(reason) => text(500, reason)
+  }
+}
+
+fn sending(connection: &Net.Connection, answer: &Http.Response, after: &Bytes, terms: &Terms) -> Bool {
   let framing = framingOf(answer, terms)
   let keeping = terms.keeping && framing.reusable && answer.status.code != SWITCHING_PROTOCOLS
   let head = headOf(answer, &framing, statedOf(keeping, terms.chunks))
@@ -153,7 +164,7 @@ fn framingOf(answer: &Http.Response, terms: &Terms) -> Framing {
 
 /// The body a finished answer sends. A 205 tells the client to clear its form
 /// and may not carry one.
-fn payloadOf(answer: &Http.Response) -> Bytes {
+export fn payloadOf(answer: &Http.Response) -> Bytes {
   if answer.status.code == 205 { ByteSeq.empty() } else { Http.responseBytes(answer) }
 }
 
@@ -225,7 +236,7 @@ fn produce(connection: &Net.Connection, producer: Http.Producer, framing: &Frami
     },
     stopping: terms.stopping
   }
-  let outcome = guarded(fn() -> Result[(), Str] { producer(sink) })
+  let outcome = contained(fn() -> Result[(), Str] { producer(sink) })
   let _over = Sync.withLock(&turn, fn() -> () { let _ended = Sync.atomicBoolStore(&ended, true) })
   let gone = holds(&broken)
   let total = Result.unwrapOr(Sync.atomicIntLoad(&sent), 0)
@@ -247,7 +258,7 @@ fn produce(connection: &Net.Connection, producer: Http.Producer, framing: &Frami
 fn holds(flag: &Sync.AtomicBool) -> Bool { Result.unwrapOr(Sync.atomicBoolLoad(flag), true) }
 
 /// What an action answered, or why it stopped.
-fn guarded(action: fn() -> Result[(), Str]) -> Result[(), Str] {
+export fn contained(action: fn() -> Result[(), Str]) -> Result[(), Str] {
   let held: Sync.Cell[Result[(), Str]] = Sync.cell(Ok(()))
   let ran = Concurrent.attemptTraced(fn() -> () { let _kept = Sync.set(&held, action()) })
   let answered = Result.unwrapOr(Sync.get(&held), Ok(()))
@@ -282,7 +293,7 @@ fn carry(connection: &Net.Connection, carrier: Http.Carrier, after: &Bytes, term
     },
     stopping: terms.stopping
   }
-  let outcome = guarded(fn() -> Result[(), Str] {
+  let outcome = contained(fn() -> Result[(), Str] {
       carrier(wire)
       Ok(())
     })

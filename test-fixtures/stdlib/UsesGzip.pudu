@@ -110,7 +110,7 @@ export fn main() -> Int {
     path: "/api/data",
     params: mapOf([]),
     query: mapOf([]),
-    peer: "127.0.0.1:45000",
+    peer: "127.0.0.1:45000", arriving: None,
   }
   let respGzip = gzipMw(clientReqGzip, handler)
   var hasContentEncodingGzip = false
@@ -135,7 +135,7 @@ export fn main() -> Int {
     path: "/api/data",
     params: mapOf([]),
     query: mapOf([]),
-    peer: "127.0.0.1:45001",
+    peer: "127.0.0.1:45001", arriving: None,
   }
   let respPlain = gzipMw(clientReqPlain, handler)
   var hasPlainEncoding = false

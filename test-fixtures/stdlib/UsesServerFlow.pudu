@@ -5,6 +5,7 @@ import Std.Concurrent as Concurrent
 import Std.Env as Env
 import Std.Fs as Fs
 import Std.Http as Http
+import Std.Http.Server.Files as Files
 import Std.Http.Server.Flow as Flow
 import Std.Http.Server.Guard as Guard
 import Std.Http.Server.Reply as Reply
@@ -71,9 +72,9 @@ fn routesOf(folder: Str, slow: Sync.AtomicBool) -> Route.Router {
               loop { out.pause(1000)? }
             })
         }),
-      Route.get("/file", fn(request: Route.Request) -> Http.Response { Flow.file(folder + "/data.bin") }),
-      Route.get("/nofile", fn(request: Route.Request) -> Http.Response { Flow.file(folder + "/none.bin") }),
-      Route.get("/folder", fn(request: Route.Request) -> Http.Response { Flow.file(folder) }),
+      Route.get("/file", fn(request: Route.Request) -> Http.Response { Files.send(&request, folder + "/data.bin") }),
+      Route.get("/nofile", fn(request: Route.Request) -> Http.Response { Files.send(&request, folder + "/none.bin") }),
+      Route.get("/folder", fn(request: Route.Request) -> Http.Response { Files.send(&request, folder) }),
       Route.get("/talk", fn(request: Route.Request) -> Http.Response {
           Talk.over(&request, &[ORIGIN], fn(talk: Talk.Talk) -> () {
               while let Some(message) = talk.receive() {

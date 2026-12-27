@@ -26,7 +26,7 @@ fn asking(routes: &Route.Router, method: Str, path: Str) -> (Int, Str) {
   let Ok(message) = Message.parseRequest("{method} {path} HTTP/1.1\r\nHost: a\r\n\r\n") else {
     panic("the request did not read")
   }
-  let request = Route.Request{message: message, path: path, params: mapOf([]), query: mapOf([]), peer: ""}
+  let request = Route.Request{message: message, path: path, params: mapOf([]), query: mapOf([]), peer: "", arriving: None}
   let answer = Route.dispatch(routes, request)
   (answer.status.code, answer.body)
 }
@@ -67,7 +67,7 @@ export fn main() -> Int {
   // The steps of a server go outside those of its routes.
   let handle = Server.handlerOf(&Server.server(&named).using(marked("server")))
   let Ok(message) = Message.parseRequest("GET /people/ana HTTP/1.1\r\nHost: a\r\n\r\n") else { return held }
-  let request = Route.Request{message: message, path: "/people/ana", params: mapOf([]), query: mapOf([]), peer: ""}
+  let request = Route.Request{message: message, path: "/people/ana", params: mapOf([]), query: mapOf([]), peer: "", arriving: None}
   if handle(request).body == "server(log(page))" { held = held + 1 }
 
   held

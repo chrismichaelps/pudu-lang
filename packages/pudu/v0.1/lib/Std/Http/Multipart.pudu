@@ -2,6 +2,7 @@
 module Std.Http.Multipart
 
 import Std.Bytes as ByteSeq
+import Std.List as List
 import Std.Option as Option
 import Std.Result as Result
 import Std.Set as Set
@@ -16,6 +17,10 @@ export type Part = {
   declaredType: Option[Str],
   content: Bytes
 }
+
+/// What the headers of a part say of it.
+@since("0.1.6")
+export type Heading = { field: Str, filename: Option[Str], declaredType: Option[Str] }
 
 /// How much a read will accept.
 ///
@@ -72,9 +77,9 @@ export fn boundaryOf(contentType: Str) -> Option[Str] {
       None
     } else {
       let rest = contentType.drop(mark + 9).trim()
-      let unquoted = if rest.startsWith("\"") { rest.drop(1) } else { rest }
-      let stop = firstOf(unquoted, "\";")
-      let found = if stop < 0 { unquoted } else { unquoted.take(stop) }
+      let opened = if rest.startsWith("\"") { rest.drop(1) } else { rest }
+      let stop = firstOf(opened, "\";")
+      let found = if stop < 0 { opened } else { opened.take(stop) }
       if found.trim().isEmpty() { None } else { Some(found.trim()) }
     }
   }
@@ -101,36 +106,24 @@ fn partsOf(
 ) -> Result[Array[Part], MultipartError] {
   let marker = ByteSeq.fromText("--" + boundary)
   if ByteSeq.indexOf(body, &marker) < 0 { return Err(BoundaryMissing) }
+  let closing = "--".toBytes()
   var found: Array[Part] = []
-  var failure: Option[MultipartError] = None
-  var index = 0
-  let chunks = ByteSeq.split(body, &marker)
-  while index < chunks.length() && Option.isNone(&failure) {
-    let chunk = chunks[index]
-    if !closingOrEmpty(&chunk) {
-      if found.length() >= held.parts {
-        failure = Some(TooManyParts(held.parts))
-      } else {
-        let one = partOf(&chunk, held)
-        if let Ok(piece) = one { found = found.push(piece) } else { failure = failureOf(one) }
-      }
+  // What comes before the first boundary and after the last is no part.
+  for chunk in List.drop(&ByteSeq.split(body, &marker), 1) {
+    if chunk.startsWith(closing) { return Ok(found) }
+    if !blank(&chunk) {
+      if found.length() >= held.parts { return Err(TooManyParts(held.parts)) }
+      found = found.push(partOf(&chunk, held)?)
     }
-    index = index + 1
   }
-  if let Some(problem) = failure { Err(problem) } else { Ok(found) }
+  Ok(found)
 }
 
-fn failureOf(outcome: Result[Part, MultipartError]) -> Option[MultipartError] {
-  if let Err(problem) = outcome { Some(problem) } else { Some(Malformed("a part could not be read")) }
-}
-
-/// Whether a chunk is the end marker or the empty space around one. Only a
-/// chunk of at most six bytes is examined as text; a part has headers and is
-/// longer, and its content need not be UTF-8.
-fn closingOrEmpty(chunk: &Bytes) -> Bool {
-  if ByteSeq.length(chunk) > 6 { return false }
-  let text = Result.unwrapOr(ByteSeq.toText(chunk), "").trim()
-  text.isEmpty() || text == "--"
+/// Whether a chunk is the empty space around a boundary. Only a chunk of at
+/// most six bytes is examined as text; a part has headers and is longer, and
+/// its content need not be UTF-8.
+fn blank(chunk: &Bytes) -> Bool {
+  ByteSeq.length(chunk) <= 6 && Result.unwrapOr(ByteSeq.toText(chunk), "").trim().isEmpty()
 }
 
 /// One part: its headers, then what it carried.
@@ -140,28 +133,20 @@ fn partOf(chunk: &Bytes, held: &Limits) -> Result[Part, MultipartError] {
   if mark < 0 {
     Err(Malformed("a part with no headers"))
   } else {
-    let headText = Result.unwrapOr(ByteSeq.toText(&ByteSeq.slice(chunk, 0, mark)), "")
+    let heading = headingOf(&ByteSeq.slice(chunk, 0, mark))?
     let body = trimmedEnd(&ByteSeq.slice(chunk, mark + 4, ByteSeq.length(chunk)))
-    let disposition = headerIn(headText, "content-disposition")
-    let sentUnder = valueIn(disposition, "name")
-    if Option.isNone(&sentUnder) {
-      Err(Malformed("a part with no field name"))
-    } else {
-      let named = Option.unwrapOr(sentUnder, "")
-      if ByteSeq.length(&body) > held.partBytes {
-        Err(PartTooLarge(named, held.partBytes))
-      } else {
-        Ok(
-          Part {
-            field: named,
-            filename: valueIn(disposition, "filename"),
-            declaredType: headerIn(headText, "content-type"),
-            content: body
-          }
-        )
-      }
-    }
+    if ByteSeq.length(&body) > held.partBytes { return Err(PartTooLarge(heading.field, held.partBytes)) }
+    Ok(Part{field: heading.field, filename: heading.filename, declaredType: heading.declaredType, content: body})
   }
+}
+
+/// What the head of a part says, read from the bytes before its empty line.
+@since("0.1.6")
+export fn headingOf(head: &Bytes) -> Result[Heading, MultipartError] {
+  let Ok(lines) = ByteSeq.toText(head) else { return Err(Malformed("the headers of a part are not text")) }
+  let disposition = headerIn(lines, "content-disposition")
+  let Some(sentUnder) = valueIn(disposition, "name") else { return Err(Malformed("a part with no field name")) }
+  Ok(Heading{field: sentUnder, filename: valueIn(disposition, "filename"), declaredType: headerIn(lines, "content-type")})
 }
 
 /// A part's body without the line break that separates it from the next
@@ -190,26 +175,33 @@ fn headerIn(headText: Str, name: Str) -> Option[Str] {
 
 /// One parameter of a header value, by name.
 fn valueIn(header: Option[Str], name: Str) -> Option[Str] {
-  if let Some(value) = header {
-    var found: Option[Str] = None
-    for piece in value.split(";") {
-      let trimmed = piece.trim()
-      let mark = trimmed.indexOf("=")
-      if mark > 0 {
-        if trimmed.take(mark).trim().toLower() == name {
-          let raw = trimmed.drop(mark + 1).trim()
-          found = Some(if raw.startsWith("\"") && raw.endsWith("\"") && raw.length() >= 2 {
-              raw.slice(1, raw.length() - 1)
-            } else {
-              raw
-            })
-        }
-      }
-    }
-    found
-  } else {
-    None
+  for piece in parametersOf(header?) {
+    let mark = piece.indexOf("=")
+    if mark > 0 && piece.take(mark).trim().toLower() == name { return Some(unquoted(piece.drop(mark + 1).trim())) }
   }
+  None
+}
+
+/// The parameters of a header value. A semicolon between quotes is part of the
+/// value it is in, as in the name of a file.
+fn parametersOf(value: Str) -> Array[Str] {
+  var found: Array[Str] = []
+  var start = 0
+  var index = 0
+  var quoted = false
+  for character in value.chars() {
+    if character == '"' { quoted = !quoted }
+    if character == ';' && !quoted {
+      found = found.push(value.slice(start, index))
+      start = index + 1
+    }
+    index = index + 1
+  }
+  found.push(value.drop(start))
+}
+
+fn unquoted(raw: Str) -> Str {
+  if raw.startsWith("\"") && raw.endsWith("\"") && raw.length() >= 2 { raw.slice(1, raw.length() - 1) } else { raw }
 }
 
 /// The part sent under a field, if the form carried one.

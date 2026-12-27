@@ -108,6 +108,22 @@ export type Wire = {
   stopping: fn() -> Bool
 }
 
+/// Why the rest of a body does not arrive. Each ends the body.
+@since("0.1.6")
+export type ArrivalError
+  = Broken(Str)
+  | TooLarge(Int)
+  | TooSlow
+  | Misframed(Str)
+
+/// A body read while it arrives. `next` answers the bytes that came, or nothing
+/// once the body is whole; `length` is what the message stated of it.
+@since("0.1.6")
+export type Arriving = {
+  length: Option[Int],
+  next: fn() -> Result[Option[Bytes], ArrivalError]
+}
+
 /// A method written the way the protocol writes it.
 export fn methodName(value: &Method) -> Str {
   match value {
@@ -200,6 +216,20 @@ export fn isIdempotent(value: &Method) -> Bool {
     case Delete => true
     case _ => isSafe(value)
   }
+}
+
+/// The headers that say a repeated request is the same one.
+const IDEMPOTENCY_HEADERS: Array[Str] = ["idempotency-key", "x-idempotency-key"]
+
+/// Whether a request may be sent twice without meaning something different:
+/// its method says so, or it carries a key that makes the second one the first.
+@since("0.1.6")
+export fn isRepeatable(asked: &Request) -> Bool {
+  if isIdempotent(&asked.method) { return true }
+  for name in IDEMPOTENCY_HEADERS {
+    if Option.isSome(&header(&asked.headers, name)) { return true }
+  }
+  false
 }
 
 /// A status built from its number, with the reason the protocol gives.

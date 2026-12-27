@@ -1,0 +1,111 @@
+@since("0.1.6")
+module Std.Http.Server.Arrival
+
+import Std.Bytes as ByteSeq
+import Std.Http as Http
+import Std.Http.Message as Message
+import Std.Http.Safe as Safe
+import Std.Http.Server.Intake as Intake
+import Std.Http.Server.Reply {text}
+import Std.Http.Server.Route as Route
+import Std.Net as Net
+import Std.Net.Read as Read
+import Std.Option as Option
+import Std.Result as Result
+
+/// What ends a request's head.
+const HEAD_END: Bytes = bytesOf([13u8, 10u8, 13u8, 10u8])
+
+/// The most bytes a head and a body may hold, and how long a client has.
+export type Bounds = { head: Int, body: Int, readMillis: Int }
+
+/// A request a connection carried, whether its version keeps the connection
+/// open unless told otherwise, what arrived after it, and the body its route
+/// reads while it arrives.
+export type Arrival = { request: Route.Request, keeping: Bool, after: Bytes, intake: Option[Intake.Intake] }
+
+/// Why a request is refused before it is a request, and whether the client may
+/// still be sending it.
+export type Refusal = { answer: Http.Response, sending: Bool }
+
+fn refused(reason: Str) -> Refusal { Refusal{answer: text(400, reason), sending: false} }
+
+/// The refusal of a body that did not arrive.
+fn unread(problem: Http.ArrivalError) -> Refusal {
+  let (code, reason) = Intake.explained(&problem)
+  Refusal{answer: text(code, reason), sending: true}
+}
+
+/// How the body of a message arrives, when it has one, and its length.
+fn framingOf(message: &Http.Request) -> Result[Option[(Intake.Framing, Int)], Refusal] {
+  let (length, chunked) = Result.mapErr(Safe.framing(&message.headers), fn(problem: Safe.Unsafe) -> Refusal { refused(Safe.explain(&problem)) })?
+  if chunked {
+    let codings = Http.headerValues(&message.headers, "transfer-encoding").join(",")
+    if codings.trim().toLower() != "chunked" { return Err(Refusal{answer: text(501, "this server reads no transfer coding but chunks"), sending: true}) }
+    return Ok(Some((Intake.Chunked, 0)))
+  }
+  Ok(if length == 0 { None } else { Some((Intake.Counted, length)) })
+}
+
+/// A request built from what a connection carried, starting from the bytes that
+/// arrived with the request before, or the reason it was not one. The reason is
+/// a response rather than an error, because a server that was handed a malformed
+/// message is working correctly when it says so.
+export fn read(
+  connection: &Net.Connection,
+  bounds: &Bounds,
+  receivers: Option[fn(Http.Method, Str) -> Option[Int]],
+  arrived: &Bytes,
+  idleMillis: Int,
+  peer: Str
+) -> Result[Arrival, Refusal] {
+  let split = Read.untilAfter(connection, arrived, &HEAD_END, bounds.head, idleMillis, bounds.readMillis)
+  let Ok((carried, behind)) = split else { return Err(refused("the head did not arrive")) }
+  let Ok(head) = ByteSeq.toText(&carried) else { return Err(refused("the head is not UTF-8 text")) }
+  let (message, version) = Result.mapErr(Message.parseHeadVersion(head), fn(problem: Message.MessageError) -> Refusal { refused(Message.explain(&problem)) })?
+  let request = Route.Request {
+    message: message,
+    path: Route.pathOf(message.target),
+    params: mapOf([]),
+    query: Route.queryOf(message.target),
+    peer: peer,
+    arriving: None
+  }
+  let bare = Arrival{request: request, keeping: Http.keepsAlive(&version), after: behind, intake: None}
+  let Some((framing, length)) = framingOf(&message)? else { return Ok(bare) }
+
+  let received = if let Some(wanted) = receivers { wanted(message.method, request.path) } else { None }
+  let limit = Option.unwrapOr(received, bounds.body)
+  if length > limit { return Err(unread(Http.TooLarge(limit))) }
+  if framing == Intake.Counted && behind.length() >= length && Option.isNone(&received) {
+    return Ok(Arrival{..bare, request: bodied(request, &behind.take(length)), after: behind.drop(length)})
+  }
+  let terms = Intake.Terms{limit: limit, readMillis: bounds.readMillis, awaited: expectsContinue(&message)}
+  let intake = Intake.begin(connection, framing, length, &behind, &terms)
+  if Option.isSome(&received) {
+    return Ok(Arrival{..bare, request: Route.Request{..request, arriving: Some(intake.arriving)}, after: ByteSeq.empty(), intake: Some(intake)})
+  }
+  let whole = Intake.gathered(&intake)
+  let after = Option.unwrapOr(Intake.behind(&intake), ByteSeq.empty())
+  Intake.finish(&intake)
+  Ok(Arrival{..bare, request: bodied(request, &Result.mapErr(whole, unread)?), after: after})
+}
+
+/// Whether a client waits to be told that its body is wanted.
+fn expectsContinue(message: &Http.Request) -> Bool {
+  match Http.header(&message.headers, "expect") {
+    case Some(stated) => stated.trim().toLower() == "100-continue"
+    case None => false
+  }
+}
+
+/// A request with its body. One that is UTF-8 text arrives as text; any other,
+/// an uploaded image or a compressed payload, arrives as its exact bytes with
+/// the text empty. `Route.bodyBytes` answers the bytes either way.
+fn bodied(request: Route.Request, payload: &Bytes) -> Route.Request {
+  let message = match ByteSeq.toText(payload) {
+    case Ok(body) => Http.Request{..request.message, body: body, binaryBody: None}
+    case Err(_) => Http.Request{..request.message, body: "", binaryBody: Some(*payload)}
+  }
+  Route.Request{..request, message: message}
+}

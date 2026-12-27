@@ -48,6 +48,10 @@ cookie/authentication helpers, content negotiation, range parsing, request-body 
 protocol renderers declared in `lib/Std/Http.pudu`. Private helpers own base64, percent encoding,
 numeric parsing, and preference ordering.
 
+`Arriving` is a request body read as it arrives: `next` answers the bytes that came, or nothing once the body is whole,
+and `ArrivalError` names why a body stopped (`Broken`, `TooLarge`, `TooSlow`, `Misframed`). `isRepeatable(request)` says
+whether a request may be sent twice: its method is idempotent, or it carries an idempotency key header.
+
 ### Governance
 
 - Protocol values remain pure data. Network transport belongs to a later host boundary.

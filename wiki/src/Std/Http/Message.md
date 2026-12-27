@@ -13,7 +13,8 @@ Parse and render HTTP request/response text, validate declared body length, and 
 ## Interface
 Exports `MessageError`, request/response parsers (`parseHeadVersion` also returns the protocol
 version the request line names) and renderers, response constructors, framing
-completion, `checkLength`, chunk decoding, and `explain`.
+completion, `checkLength`, chunk decoding, `chunkSize` (one chunk's hexadecimal size, for the answer reader and the
+server's body intake), and `explain`.
 ## Governance and algorithm
 Protocol text accepts CRLF or LF, reports structural failures as `Result`, and never performs transport. Parsing separates head/body, validates lines and headers, then constructs [[Std Http]] values.
 Framing completion recognizes a complete declared-length body, terminating chunk stream, bodyless
@@ -60,7 +61,7 @@ server decides from that version whether the connection stays open, so one line 
   the boundary for every response.
 - 2026-12-25 **Q:** Ask for the protocol version as a separate call after parsing the head? **A:** No;
   `parseHeadVersion` returns both. _Rationale:_ the request line is read once, so the request and the
-  keep-alive decision cannot come from two readings of the same line (#1367).
+  keep-alive decision cannot come from two readings of the same line.
 
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http]] · [[Std Http Client]]
@@ -82,11 +83,11 @@ Resolved Grill Log: protocol bytes must remain bytes; verified transport cannot 
 
 ## High-performance header parsing contract
 
-`headLines` splits on the detected line separator (`\r\n` or `\n`) directly and trims any trailing empty slice via a single slice bounds check, avoiding $O(N)$ intermediate array pushes. `parseHeaders` scans colon delimiters and extracts name and value via `take` and `drop`, eliminating redundant `length()` traversals across UTF-16 Text slices. `parseHead` parses a head that has already been split from the body without rescanning for `\r\n\r\n`.
+`headLines` splits on the detected line separator (`\r\n` or `\n`) directly and trims any trailing empty slice via a single slice bounds check, avoiding intermediate array pushes. `parseHeaders` scans colon delimiters and extracts name and value via `take` and `drop`, eliminating redundant `length()` traversals across UTF-16 Text slices. `parseHead` parses a head that has already been split from the body without rescanning for `\r\n\r\n`.
 
 Resolved Grill Log: header parsing must minimize heap allocations and avoid redundant Unicode length counting; array rebuilding on every line pays a linear interpreter penalty for every header carried.
 
-## Header pair fast path (#1021)
+## Header pair fast path
 
 `parseRequest` and `parseHead` call `httpHeaderPairs` first. A non-empty result becomes the request's headers, and the request line comes from `firstLine`, the head up to its first line break split as `headLines` splits it. An empty result falls back to the line-by-line reader, which also reports what is wrong with the head.
 

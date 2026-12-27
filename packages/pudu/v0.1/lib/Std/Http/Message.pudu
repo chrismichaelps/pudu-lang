@@ -234,7 +234,7 @@ export fn decodeChunked(source: Str) -> Str {
     let sizeText = rest.slice(0, lineEnd).trim()
     let semicolon = sizeText.indexOf(";")
     let digits = if semicolon < 0 { sizeText } else { sizeText.slice(0, semicolon) }
-    match hexOf(digits) {
+    match chunkSize(digits) {
       case Some(size) => {
         if size == 0 { return out }
         let from = lineEnd + 2
@@ -400,7 +400,8 @@ fn min(left: Int, right: Int) -> Int { if left < right { left } else { right } }
 ///
 /// A chunk size arrives from the peer, so digits past what an `Int` holds are
 /// refused as not a size rather than stopping the program reading them.
-fn hexOf(text: Str) -> Option[Int] {
+@since("0.1.6")
+export fn chunkSize(text: Str) -> Option[Int] {
   if text.isEmpty() { None } else {
     var total = 0
     for character in text.toLower().chars() {
@@ -443,7 +444,7 @@ export fn decodeChunkedBytes(source: &Bytes, limit: Int) -> Result[Bytes, Messag
     }
     let digits = line.split(";")[0]
     if digits.isEmpty() || digits.length() > 8 { return Err(BadHeader("invalid chunk size")) }
-    let size = match hexOf(digits) {
+    let size = match chunkSize(digits) {
       case Some(value) => value
       case None => { return Err(BadHeader("invalid chunk size")) }
     }

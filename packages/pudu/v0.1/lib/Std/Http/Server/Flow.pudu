@@ -3,12 +3,9 @@ module Std.Http.Server.Flow
 
 import Std.Concurrent as Concurrent
 import Std.Http as Http
-import Std.Http.Server.Reply as Reply
 import Std.Http.Sse as Sse
-import Std.Io as Io
-import Std.Mime as Mime
-import Std.Path as Path
 import Std.Result as Result
+import Std.Sync as Sync
 
 /// Answers whose body is written while it is sent.
 ///
@@ -21,12 +18,6 @@ const HEARTBEAT_MILLIS: Int = 15000
 
 /// The longest sleep before asking whether the server is stopping.
 const WATCH_MILLIS: Int = 250
-
-/// How much of a file is held at once.
-const FILE_CHUNK: Int = 65536
-
-/// The media type of a file whose name says nothing of it.
-const UNKNOWN_TYPE: Str = "application/octet-stream"
 
 /// An answer whose body a producer writes, sent in chunks.
 ///
@@ -99,41 +90,36 @@ export fn events(producer: fn(Events) -> Result[(), Str]) -> Http.Response {
   Http.Response{..answer, headers: answer.headers.push(("Cache-Control", "no-cache")).push(("X-Accel-Buffering", "no"))}
 }
 
-/// A file, read as it is sent. A path that is not a readable file is a 404.
-///
-/// The path is taken as given: `Std.Fs.resolveInside` keeps one that came from a
-/// request inside its directory.
-export fn file(path: Str) -> Http.Response {
-  let Ok(size) = sizeOf(path) else { return Reply.text(404, "not found") }
-  let answer = body(200, mediaTypeOf(path), fn(sink: Http.Sink) -> Result[(), Str] { copied(path, sink) })
-  Http.Response{..answer, headers: answer.headers.push(("Content-Length", show(size)))}
+/// How the sending of a body ended.
+export type Ending
+  = Completed(Int)
+  | Interrupted(Int, Str)
+
+/// The same answer, saying how the sending of its body ended and how many bytes
+/// the connection took. An answer whose body is never sent says nothing.
+export fn reporting(answer: &Http.Response, report: fn(Ending) -> ()) -> Http.Response {
+  let Some(Http.Produced(producer)) = answer.stream else { return *answer }
+  Http.Response{..*answer, stream: Some(Http.Produced(fn(sink: Http.Sink) -> Result[(), Str] { counted(producer, &sink, report) }))}
 }
 
-/// The size of a file this program may read.
-fn sizeOf(path: Str) -> Result[Int, Str] {
-  let opened = Io.withReader(path, fn(_reader: Io.Reader) -> Result[(), Io.IoError] { Ok(()) })
-  if let Err(problem) = opened { return Err(show(problem)) }
-  fileSize(path)
-}
-
-fn mediaTypeOf(path: Str) -> Str {
-  let Some(extension) = Path.extensionOf(path) else { return UNKNOWN_TYPE }
-  Mime.fromExtension(extension)
-}
-
-/// The outer result is whether the file was read, the inner one whether what
-/// was read could be sent.
-fn copied(path: Str, sink: Http.Sink) -> Result[(), Str] {
-  let sent = Io.withReader(path, fn(reader: Io.Reader) -> Result[Result[(), Str], Io.IoError] { drained(&reader, &sink) })
-  if let Err(problem) = sent { return Err(show(problem)) }
-  Result.unwrapOr(sent, Ok(()))
-}
-
-fn drained(reader: &Io.Reader, sink: &Http.Sink) -> Result[Result[(), Str], Io.IoError] {
-  while let Some(chunk) = Io.readFrom(reader, FILE_CHUNK)? {
-    if let Err(reason) = written(sink, chunk) { return Ok(Err(reason)) }
-  }
-  Ok(Ok(()))
+fn counted(producer: Http.Producer, sink: &Http.Sink, report: fn(Ending) -> ()) -> Result[(), Str] {
+  let sent = Sync.atomicInt(0)
+  let write = sink.write
+  let outcome = producer(Http.Sink {
+      write: fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+        write(chunk)?
+        let _counted = Sync.atomicIntFetchAdd(&sent, chunk.length())
+        Ok(())
+      },
+      stopping: sink.stopping
+    })
+  let total = Result.unwrapOr(Sync.atomicIntLoad(&sent), 0)
+  let _disposed = Sync.disposeAtomicInt(&sent)
+  report(match &outcome {
+      case Ok(_) => Completed(total)
+      case Err(reason) => Interrupted(total, reason)
+    })
+  outcome
 }
 
 /// Why bytes were not taken, as a sentence.

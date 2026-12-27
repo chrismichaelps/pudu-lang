@@ -1,0 +1,70 @@
+@since("0.1.6")
+module Std.Http.Range
+
+import Std.Text as Text
+
+/// Which bytes of a body a `Range` header asks for, once its size is known.
+
+/// Bytes `from` up to and not including `until`.
+export type Span = { from: Int, until: Int }
+
+/// What a header asks for: the whole body, parts of it in the order asked, or
+/// parts none of which the body has.
+export type Wanted
+  = Whole
+  | Parts(Array[Span])
+  | Outside
+
+/// The most parts one request may ask for. Each costs a seek and a head of its
+/// own, so a request for more is answered with the whole body.
+const MOST_PARTS: Int = 16
+
+const UNIT: Str = "bytes="
+
+/// What a header asks of a body of this size.
+///
+/// A header that is malformed, counts in another unit, or asks for more bytes
+/// than the body has is answered with the whole body. A part beyond the end is
+/// left out, and one that passes the end stops there.
+export fn wantedOf(header: Str, size: Int) -> Wanted {
+  let stated = header.trim()
+  if !stated.toLower().startsWith(UNIT) { return Whole }
+  let pieces = stated.drop(UNIT.length()).split(",")
+  if pieces.length() > MOST_PARTS { return Whole }
+  var spans: Array[Span] = []
+  var total = 0
+  for piece in pieces {
+    let Some(asked) = spanOf(piece.trim(), size) else { return Whole }
+    if asked.from < asked.until {
+      spans = spans.push(asked)
+      total = total + lengthOf(&asked)
+    }
+  }
+  if spans.isEmpty() { return Outside }
+  if total > size { Whole } else { Parts(spans) }
+}
+
+export fn lengthOf(span: &Span) -> Int { span.until - span.from }
+
+/// What a `Content-Range` header says of a part.
+export fn contentRange(span: &Span, size: Int) -> Str { "bytes {span.from}-{span.until - 1}/{size}" }
+
+/// What it says when no part asked for is in the body.
+export fn outsideRange(size: Int) -> Str { "bytes */{size}" }
+
+/// One piece of the header; an empty span when it lies beyond the end.
+fn spanOf(piece: Str, size: Int) -> Option[Span] {
+  let dash = piece.indexOf("-")
+  if dash < 0 { return None }
+  let first = piece.take(dash).trim()
+  let last = piece.drop(dash + 1).trim()
+  if first.isEmpty() {
+    let count = Text.countOf(last)?
+    return Some(Span{from: if count > size { 0 } else { size - count }, until: size})
+  }
+  let from = Text.countOf(first)?
+  if last.isEmpty() { return Some(Span{from: from, until: size}) }
+  let to = Text.countOf(last)?
+  if to < from { return None }
+  Some(Span{from: from, until: if to < size { to + 1 } else { size }})
+}

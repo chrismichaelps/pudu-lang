@@ -1,0 +1,182 @@
+@since("0.1.6")
+module Std.Http.Server.Files
+
+import Std.Bytes as ByteSeq
+import Std.Fs as Fs
+import Std.Http as Http
+import Std.Http.Precondition as Precondition
+import Std.Http.Range as Range
+import Std.Http.Server.Flow as Flow
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Io as Io
+import Std.Mime as Mime
+import Std.Option as Option
+import Std.Path as Path
+import Std.Random as Random
+import Std.Result as Result
+import Std.Url as Url
+
+/// Files sent as they are read, whole or in the parts a request asks for.
+///
+/// Memory holds one chunk whatever the size of the file. A download that was
+/// cut continues where it stopped, and one the client already has is not sent.
+
+/// How much of a file is held at once.
+const FILE_CHUNK: Int = 65536
+
+/// The media type of a file whose name says nothing of it.
+const UNKNOWN_TYPE: Str = "application/octet-stream"
+
+/// How many random bytes separate the parts of one answer.
+const BOUNDARY_BYTES: Int = 16
+
+/// A file as it was when a request asked for it.
+type Found = { path: Str, size: Int, mediaType: Str, version: Precondition.Version }
+
+/// One stretch of a body: bytes held here, or bytes of the file.
+type Stretch
+  = Held(Bytes)
+  | Within(Range.Span)
+
+/// A file as an answer. A path that is not a readable file is a 404.
+///
+/// The path is taken as given: `within` is for one that came from a request.
+export fn send(request: &Route.Request, path: Str) -> Http.Response {
+  let Some(found) = foundAt(path) else { return missing() }
+  let version = Precondition.describing(&found.version)
+  match Precondition.verdictOf(&request.message, &found.version) {
+    case Precondition.NotModified => headed(Reply.empty(304), &version)
+    case Precondition.Failed => headed(Reply.text(412, "the file has changed"), &version)
+    case Precondition.Proceed => headed(ranged(request, &found), &version.push(("Accept-Ranges", "bytes")))
+  }
+}
+
+/// A file the client saves under this name instead of showing it.
+export fn download(request: &Route.Request, path: Str, name: Str) -> Http.Response {
+  let answer = send(request, path)
+  if answer.status.code >= 300 { return answer }
+  headed(answer, &[("Content-Disposition", "attachment; filename=\"{plain(name)}\"; filename*=UTF-8''{Url.encodeComponent(name)}")])
+}
+
+/// Answers with the file of a folder that the pattern's `*name` captured.
+///
+/// `Route.get("/assets/*path", Files.within("public", "path"))`. A path that
+/// leaves the folder, through `..` or a link, is a 404.
+export fn within(folder: Str, name: Str) -> Route.Handler {
+  fn(request: Route.Request) -> Http.Response {
+    let asked = Url.decodeSegment(Option.unwrapOr(Route.param(&request, name), ""))
+    if asked.isEmpty() || asked.contains("\0") || asked.startsWith("/") { return missing() }
+    let Ok(path) = Fs.resolveInside(folder, asked) else { return missing() }
+    send(&request, path)
+  }
+}
+
+fn missing() -> Http.Response { Reply.text(404, "not found") }
+
+fn headed(answer: Http.Response, added: &Array[(Str, Str)]) -> Http.Response {
+  Http.Response{..answer, headers: answer.headers.concat(*added)}
+}
+
+/// A file name with nothing a quoted string would end at.
+fn plain(name: Str) -> Str {
+  var out = ""
+  for piece in name.chars() {
+    out = out + (if piece >= ' ' && piece <= '~' && piece != '"' && piece != '\\' { piece.toText() } else { "_" })
+  }
+  out
+}
+
+/// The file at a path, when this program may read it.
+fn foundAt(path: Str) -> Option[Found] {
+  if Result.isErr(&Io.withReader(path, fn(_reader: Io.Reader) -> Result[(), Io.IoError] { Ok(()) })) { return None }
+  let size = Result.toOption(fileSize(path))?
+  let changed = Result.toOption(Fs.modifiedAt(path))?
+  Some(Found{path: path, size: size, mediaType: mediaTypeOf(path), version: Precondition.Version{tag: "\"{changed}-{size}\"", changed: changed}})
+}
+
+fn mediaTypeOf(path: Str) -> Str {
+  let Some(extension) = Path.extensionOf(path) else { return UNKNOWN_TYPE }
+  Mime.fromExtension(extension)
+}
+
+fn ranged(request: &Route.Request, found: &Found) -> Http.Response {
+  match wantedBy(request, found) {
+    case Range.Whole => written(200, found.mediaType, found, &[Within(Range.Span{from: 0, until: found.size})])
+    case Range.Outside => headed(Reply.text(416, "the file has no such part"), &[("Content-Range", Range.outsideRange(found.size))])
+    case Range.Parts(spans) => if spans.length() == 1 { single(found, &spans[0]) } else { several(found, &spans) }
+  }
+}
+
+/// A range is asked for by a `GET` alone, and of the version the client has.
+fn wantedBy(request: &Route.Request, found: &Found) -> Range.Wanted {
+  let Some(header) = Route.header(request, "range") else { return Range.Whole }
+  if request.message.method != Http.Get || !Precondition.rangeStands(&request.message, &found.version) { return Range.Whole }
+  Range.wantedOf(header, found.size)
+}
+
+fn single(found: &Found, span: &Range.Span) -> Http.Response {
+  headed(written(206, found.mediaType, found, &[Within(*span)]), &[("Content-Range", Range.contentRange(span, found.size))])
+}
+
+/// Several parts, each with a head of its own between boundaries.
+fn several(found: &Found, spans: &Array[Range.Span]) -> Http.Response {
+  let Ok(random) = Random.secureBytes(BOUNDARY_BYTES) else { return written(200, found.mediaType, found, &[Within(Range.Span{from: 0, until: found.size})]) }
+  let boundary = ByteSeq.encodeHex(&random)
+  var stretches: Array[Stretch] = []
+  for span in *spans {
+    let head = "\r\n--{boundary}\r\nContent-Type: {found.mediaType}\r\nContent-Range: {Range.contentRange(&span, found.size)}\r\n\r\n"
+    stretches = stretches.push(Held(head.toBytes())).push(Within(span))
+  }
+  written(206, "multipart/byteranges; boundary={boundary}", found, &stretches.push(Held("\r\n--{boundary}--\r\n".toBytes())))
+}
+
+fn written(code: Int, mediaType: Str, found: &Found, stretches: &Array[Stretch]) -> Http.Response {
+  let path = found.path
+  let parts = *stretches
+  var length = 0
+  for part in parts { length = length + sizeOf(&part) }
+  let answer = Flow.body(code, mediaType, fn(sink: Http.Sink) -> Result[(), Str] { copied(path, &parts, &sink) })
+  headed(answer, &[("Content-Length", show(length))])
+}
+
+fn sizeOf(part: &Stretch) -> Int {
+  match part {
+    case Held(content) => content.length()
+    case Within(span) => Range.lengthOf(&span)
+  }
+}
+
+/// The outer result is whether the file was read, the inner one whether what
+/// was read could be sent.
+fn copied(path: Str, parts: &Array[Stretch], sink: &Http.Sink) -> Result[(), Str] {
+  let stretches = *parts
+  let out = *sink
+  let sent = Io.withReader(path, fn(reader: Io.Reader) -> Result[Result[(), Str], Io.IoError] {
+      for part in stretches {
+        let outcome = stretched(&reader, &part, &out)?
+        if Result.isErr(&outcome) { return Ok(outcome) }
+      }
+      Ok(Ok(()))
+    })
+  if let Err(problem) = sent { return Err(show(problem)) }
+  Result.unwrapOr(sent, Ok(()))
+}
+
+fn stretched(reader: &Io.Reader, part: &Stretch, sink: &Http.Sink) -> Result[Result[(), Str], Io.IoError] {
+  match part {
+    case Held(content) => Ok(Flow.written(sink, content))
+    case Within(span) => spanned(reader, &span, sink)
+  }
+}
+
+fn spanned(reader: &Io.Reader, span: &Range.Span, sink: &Http.Sink) -> Result[Result[(), Str], Io.IoError] {
+  Io.seekTo(reader, span.from)?
+  var left = Range.lengthOf(span)
+  while left > 0 {
+    let Some(chunk) = Io.readFrom(reader, if left < FILE_CHUNK { left } else { FILE_CHUNK })? else { return Ok(Err("the file became shorter while it was sent")) }
+    left = left - chunk.length()
+    if let Err(reason) = Flow.written(sink, chunk) { return Ok(Err(reason)) }
+  }
+  Ok(Ok(()))
+}
