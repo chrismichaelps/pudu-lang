@@ -623,6 +623,7 @@ library
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
     Pudu.Frontend.Syntax.Tree
+    Pudu.Frontend.Syntax.Rewrite
     Pudu.Frontend.Syntax.Walk
     Pudu.Frontend.Token
     Pudu.DecimalLiteral

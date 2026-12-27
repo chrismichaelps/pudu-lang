@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A shape-bounded function is called from any position (#1451)
+
+- Fixed: a call such as `nameOf[User](user)`, where `nameOf` is declared with `T extends { name: Str }`, was an unknown name inside `if`, `match`, loops, blocks, lambdas and other positions. It works wherever an expression may stand, as a value, and in a function that calls itself. See [[Expand Template]].
+- A use without its type argument is `E1072` and says what to write. It was `E2010`, an unresolved name.
+- Fixed: a macro call in the value of a `break` was not expanded.
+- Macro and template expansion share one traversal that names every syntax form. See [[Syntax Rewrite]]. refs #1451
+
 ## Unreleased — The inspector check waits as long as the adapter
 
 - The desktop harness allows an inspector window fifteen seconds to report, where it allowed three and the adapter itself looks for ten. See [[Webview Drive Harness]]. refs #1444

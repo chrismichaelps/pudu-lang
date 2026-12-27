@@ -44,6 +44,14 @@ collectRefinements :: Module -> Set Text
 - **One report per place:** A diagnostic at one place is reported once, even when a condition there is answered for every field of a record. A diagnostic identical to one already reported is dropped.
 - **Exported template privacy:** An `export template` that references a private local `type` declaration reports `E1071` at the declaration with help suggesting `export`, rather than failing inside every importer.
 
+## Shape-bounded functions
+
+A use of `fn f[T extends ...]` names its type argument, `f[User]`, and becomes a copy of the function for that type. The use is found in every position through [[Syntax Rewrite]], and brackets after the name are read as a type argument where the parser took them for an index.
+
+- A copy is named before its body is expanded, so a recursive call finds it.
+- A name a parameter, a statement or a pattern binds hides the function. A copy's body sees the module's functions, whatever the caller binds.
+- A use without its type argument is `E1072`, whose help shows what to write.
+
 ## Import-layer deferral
 
 `expandTemplates` is the local pass in the frontend. It runs before the `export template` declarations of imported modules are known, so it first computes the module's import-layer names: selectively imported items (`import Std.Types { Pick }` contributes `Pick`) and `Qualifier.` prefixes for whole-module imports (`import Std.Types.Record as Rec` contributes `Rec.`).
@@ -79,6 +87,8 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 - Built-in names are read from [[Builtin Templates]]; this module holds no list of them.
 
 ## Grill Log
+
+- **Q:** Why not infer the type argument? **A:** The copy is made before names are resolved and types are known, because the shape decides which declarations the module has. The message says what to write.
 
 - **Q:** Why must a field's array element be reached? **A:** Otherwise `DeepOptional[{ items: Array[Item] }]` and `DeepOptional[Array[Item]]` disagree about `Item`, and the round trip back to `T` fails for records holding arrays of records. Refs #1157.
 - **Q:** How does a deep template end on a record that contains itself? **A:** It carries the named records it is inside; a reference back to one stays as written.

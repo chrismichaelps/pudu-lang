@@ -18,24 +18,14 @@ import Pudu.Diagnostic
 import Pudu.Frontend.Expand.Substitute (substituteExpression)
 import Pudu.Frontend.Expand.Template (expandTemplates)
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Rewrite (Rewriter (..), rewriteChildren, rewriteDeclaration, rewriteFunction)
 import Pudu.Frontend.Syntax.Tree
-  ( Block (..)
-  , ComptimeFor (..)
-  , Declaration (..)
-  , Derive (..)
+  ( Declaration (..)
   , Expression (..)
-  , FieldInit (..)
-  , Function (..)
-  , FunctionBody (..)
-  , Impl (..)
   , Macro (..)
   , MacroKind (..)
   , MacroParam (..)
-  , MatchArm (..)
   , Module (..)
-  , Parameter (..)
-  , Statement (..)
-  , Trait (..)
   )
 import Pudu.Source (Span)
 
@@ -120,194 +110,27 @@ expansionLimit :: Int
 expansionLimit = 32
 
 expandDeclaration :: Map Text Macro -> Int -> Located Declaration -> Expand (Located Declaration)
-expandDeclaration macros depth (Located declarationSpan declaration) = case declaration of
-  BindingDeclaration visibility kind name annotation value attributes -> do
-    expanded <- expandExpression macros depth value
-    pure (Located declarationSpan (BindingDeclaration visibility kind name annotation expanded attributes))
-  FunctionDeclaration value -> do
-    expanded <- expandFunction macros depth value
-    pure (Located declarationSpan (FunctionDeclaration expanded))
-  TraitDeclaration value -> do
-    members <- mapM (expandLocatedFunction macros depth) (traitMembers value)
-    pure (Located declarationSpan (TraitDeclaration value{traitMembers = members}))
-  ImplDeclaration value -> do
-    functions <- mapM (expandLocatedFunction macros depth) (implFunctions value)
-    pure (Located declarationSpan (ImplDeclaration value{implFunctions = functions}))
-  DeriveDeclaration value -> do
-    functions <- mapM (expandLocatedFunction macros depth) (deriveFunctions value)
-    pure (Located declarationSpan (DeriveDeclaration value{deriveFunctions = functions}))
-  _ -> pure (Located declarationSpan declaration)
+expandDeclaration macros depth = rewriteDeclaration (macroRewriter macros depth)
 
-expandLocatedFunction :: Map Text Macro -> Int -> Located Function -> Expand (Located Function)
-expandLocatedFunction macros depth (Located functionSpan value) =
-  Located functionSpan <$> expandFunction macros depth value
-
-expandFunction :: Map Text Macro -> Int -> Function -> Expand Function
-expandFunction macros depth value = do
-  parameters <- mapM (expandParameter macros depth) (functionParameters value)
-  body <- mapM (expandBody macros depth) (functionBody value)
-  pure value{functionParameters = parameters, functionBody = body}
-
-expandParameter :: Map Text Macro -> Int -> Located Parameter -> Expand (Located Parameter)
-expandParameter macros depth (Located parameterSpan parameter) = do
-  defaultValue <- mapM (expandExpression macros depth) (parameterDefault parameter)
-  pure (Located parameterSpan parameter{parameterDefault = defaultValue})
-
-expandBody :: Map Text Macro -> Int -> Located FunctionBody -> Expand (Located FunctionBody)
-expandBody macros depth (Located bodySpan body) = case body of
-  BlockBody block -> Located bodySpan . BlockBody <$> expandBlock macros depth block
-  ExpressionBody expression ->
-    Located bodySpan . ExpressionBody <$> expandExpression macros depth expression
-
-expandBlock :: Map Text Macro -> Int -> Located Block -> Expand (Located Block)
-expandBlock macros depth (Located blockSpan block) = do
-  statements <- mapM (expandStatement macros depth) (blockStatements block)
-  result <- mapM (expandExpression macros depth) (blockResult block)
-  pure (Located blockSpan (Block statements result))
-
-expandStatement :: Map Text Macro -> Int -> Located Statement -> Expand (Located Statement)
-expandStatement macros depth (Located statementSpan statement) = case statement of
-  DeclarationStatement declaration ->
-    Located statementSpan . DeclarationStatement <$> expandDeclaration macros depth declaration
-  ExpressionStatement expression ->
-    Located statementSpan . ExpressionStatement <$> expandExpression macros depth expression
-  ReturnStatement value ->
-    Located statementSpan . ReturnStatement <$> mapM (expandExpression macros depth) value
-  LetElseStatement pattern' subject fallback ->
-    Located statementSpan
-      <$> ( LetElseStatement pattern'
-              <$> expandExpression macros depth subject
-              <*> expandBlock macros depth fallback
-          )
-  LetPatternStatement bindingKind pattern' annotation subject ->
-    Located statementSpan . LetPatternStatement bindingKind pattern' annotation
-      <$> expandExpression macros depth subject
-  _ -> pure (Located statementSpan statement)
-
+{-| A macro call is replaced by its expansion once its arguments are expanded.
+    A compile-time loop keeps its surface: its element, type and bounds stay as
+    written for the derivation phase. -}
 expandExpression :: Map Text Macro -> Int -> Located Expression -> Expand (Located Expression)
-expandExpression macros depth located@(Located expressionSpan expression) = case expression of
+expandExpression macros depth located@(Located at expression) = case expression of
   MacroCall name arguments -> do
     markChanged
-    expandedArguments <- mapM (expandExpression macros depth) arguments
-    expandCall macros depth expressionSpan name expandedArguments
-  UnaryExpression operator operand ->
-    rebuild (UnaryExpression operator <$> expandExpression macros depth operand)
-  BinaryExpression left operator right ->
-    rebuild
-      ( BinaryExpression
-          <$> expandExpression macros depth left
-          <*> pure operator
-          <*> expandExpression macros depth right
-      )
-  CallExpression callee arguments ->
-    rebuild
-      ( CallExpression
-          <$> expandExpression macros depth callee
-          <*> mapM (expandExpression macros depth) arguments
-      )
-  LambdaExpression function ->
-    rebuild (LambdaExpression <$> expandFunction macros depth function)
-  MemberExpression target member ->
-    rebuild (MemberExpression <$> expandExpression macros depth target <*> pure member)
-  IndexExpression target index ->
-    rebuild
-      ( IndexExpression
-          <$> expandExpression macros depth target
-          <*> expandExpression macros depth index
-      )
-  MultiIndexExpression target indices ->
-    rebuild
-      ( MultiIndexExpression
-          <$> expandExpression macros depth target
-          <*> traverse (expandExpression macros depth) indices
-      )
-  RangeExpression lower inclusive upper ->
-    rebuild
-      ( RangeExpression
-          <$> mapM (expandExpression macros depth) lower
-          <*> pure inclusive
-          <*> mapM (expandExpression macros depth) upper
-      )
-  TryExpression target -> rebuild (TryExpression <$> expandExpression macros depth target)
-  AwaitExpression target -> rebuild (AwaitExpression <$> expandExpression macros depth target)
-  TupleExpression members ->
-    rebuild (TupleExpression <$> mapM (expandExpression macros depth) members)
-  ArrayExpression members ->
-    rebuild (ArrayExpression <$> mapM (expandExpression macros depth) members)
-  SetExpression members ->
-    rebuild (SetExpression <$> mapM (expandExpression macros depth) members)
-  RecordExpression path fields ->
-    rebuild (RecordExpression path <$> mapM (expandFieldInit macros depth) fields)
-  RecordUpdateExpression path source fields ->
-    rebuild
-      ( RecordUpdateExpression path
-          <$> expandExpression macros depth source
-          <*> mapM (expandFieldInit macros depth) fields
-      )
-  BlockExpression block -> rebuild (BlockExpression <$> expandBlock macros depth block)
-  UnsafeExpression capabilities block ->
-    rebuild (UnsafeExpression capabilities <$> expandBlock macros depth block)
-  ScopeExpression block -> rebuild (ScopeExpression <$> expandBlock macros depth block)
-  IfExpression condition thenBlock elseBranch ->
-    rebuild
-      ( IfExpression
-          <$> expandExpression macros depth condition
-          <*> expandBlock macros depth thenBlock
-          <*> mapM (expandExpression macros depth) elseBranch
-      )
-  IfLetExpression pattern' subject thenBlock elseBranch ->
-    rebuild
-      ( IfLetExpression pattern'
-          <$> expandExpression macros depth subject
-          <*> expandBlock macros depth thenBlock
-          <*> mapM (expandExpression macros depth) elseBranch
-      )
-  MatchExpression scrutinee arms ->
-    rebuild
-      ( MatchExpression
-          <$> expandExpression macros depth scrutinee
-          <*> mapM (expandArm macros depth) arms
-      )
-  WhileExpression label condition body ->
-    rebuild
-      ( WhileExpression label
-          <$> expandExpression macros depth condition
-          <*> expandBlock macros depth body
-      )
-  WhileLetExpression label pattern' subject body ->
-    rebuild
-      ( WhileLetExpression label pattern'
-          <$> expandExpression macros depth subject
-          <*> expandBlock macros depth body
-      )
-  LoopExpression label body -> rebuild (LoopExpression label <$> expandBlock macros depth body)
-  ForExpression label binder iterated body ->
-    rebuild
-      ( ForExpression label binder
-          <$> expandExpression macros depth iterated
-          <*> expandBlock macros depth body
-      )
-  {-| A compile-time loop keeps its surface: the source list and the body are
-      macro-expanded where they stand, while the element binding, its type,
-      and the bounds stay exactly as written for the derivation phase. -}
-  ComptimeForExpression loop -> do
-    source <- expandExpression macros depth (comptimeForSource loop)
-    body <- expandBlock macros depth (comptimeForBody loop)
-    rebuild (pure (ComptimeForExpression loop{comptimeForSource = source, comptimeForBody = body}))
-  _ -> pure located
+    expanded <- mapM (expandExpression macros depth) arguments
+    expandCall macros depth at name expanded
+  _ -> rewriteChildren (macroRewriter macros depth) located
+
+macroRewriter :: Map Text Macro -> Int -> Rewriter Expand
+macroRewriter macros depth = rewriter
  where
-  rebuild build' = Located expressionSpan <$> build'
-
-expandFieldInit :: Map Text Macro -> Int -> Located FieldInit -> Expand (Located FieldInit)
-expandFieldInit macros depth (Located fieldSpan field) = do
-  value <- mapM (expandExpression macros depth) (fieldInitValue field)
-  pure (Located fieldSpan field{fieldInitValue = value})
-
-expandArm :: Map Text Macro -> Int -> Located MatchArm -> Expand (Located MatchArm)
-expandArm macros depth (Located armSpan arm) = do
-  guard <- mapM (expandExpression macros depth) (armGuard arm)
-  body <- expandExpression macros depth (armBody arm)
-  pure (Located armSpan arm{armGuard = guard, armBody = body})
+  rewriter = Rewriter
+    { onExpression = expandExpression macros depth
+    , onType = pure
+    , onFunction = rewriteFunction rewriter
+    }
 
 {-| Expand one call: check that the macro exists, that the argument count and
     kinds match what it declared, then substitute into a hygienic copy of the

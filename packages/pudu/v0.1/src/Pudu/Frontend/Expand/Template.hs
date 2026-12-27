@@ -33,14 +33,17 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Rewrite (Rewriter (..), rewriteChildren, rewriteFunction, rewriteFunctionBody)
 import Pudu.Frontend.Syntax.Walk (declarationExpressions)
 import Pudu.Frontend.Expand.Template.Builtin (isBuiltinTemplate)
 import Pudu.Frontend.Expand.ShapeKey (recordKey)
+import Pudu.Frontend.Expand.Substitute (patternNames)
 import Pudu.Frontend.Expand.Template.Rest
   ( Alignment (..), alignRest, elementsOf, holdsSpread, isPacked, packed, written )
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
+  , ComptimeFor (..)
   , Declaration (..)
   , Expression (..)
   , FieldDeclaration (..)
@@ -50,6 +53,7 @@ import Pudu.Frontend.Syntax.Tree
   , Impl (..)
   , Import (..)
   , Literal (StringValue)
+  , MatchArm (..)
   , Module (..)
   , Parameter (..)
   , Statement (..)
@@ -84,6 +88,8 @@ data EvalEnv = EvalEnv
   { envTypes :: !(Map Text TypeDeclarationValue)
   , envExtTypes :: !(Map Text TypeDeclarationValue)
   , envExtFns :: !(Map Text Function)
+  , envHidden :: !(Set Text)
+  -- ^ Names bound around the expression, which stop naming a function of `envExtFns`.
   , envValues :: !(Map Text (Located TypeSyntax))
   , envTemplates :: !(Map Text Template)
   , envBindings :: !(Map Text Expanded)
@@ -614,7 +620,7 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
     else pure ()
   pure (if anyDeferred then expanded <> filter isGenericDecl decls else expanded)
  where
-  mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0 importLayer Set.empty False Nothing
+  mkEnv tm = EvalEnv tm extTypes extFns Set.empty valTypes templates Map.empty Map.empty Set.empty 0 importLayer Set.empty False Nothing
   isGenericDecl (Located _ decl) = case decl of
     TemplateDeclaration _ -> True
     TypeDeclaration td -> hasExtendsTypeParams (typeTypeParams td)
@@ -669,70 +675,94 @@ withOpen params env =
 withSelf :: EvalEnv -> EvalEnv
 withSelf env = env{envOpen = Set.insert "Self" (envOpen env)}
 
+{-| A function's own type parameters are open inside it, and what it binds
+    hides a shape-bounded function of the same name. -}
 expandFunction :: EvalEnv -> Function -> Eval Function
-expandFunction outer fn = do
-  params' <- mapM expandParam (functionParameters fn)
-  ret' <- mapM (evalToSyntax env) (functionReturn fn)
-  body' <- mapM (expandFunctionBody env) (functionBody fn)
-  pure fn{functionParameters = params', functionReturn = ret', functionBody = body'}
- where
-  env = withOpen (functionTypeParams fn) outer
-  expandParam (Located psp p) = do
-    pty' <- mapM (evalToSyntax env) (parameterType p)
-    pure (Located psp p{parameterType = pty'})
+expandFunction outer fn =
+  rewriteFunction (templateRewriter (hiding (functionNames fn) (withOpen (functionTypeParams fn) outer))) fn
 
-expandFunctionBody :: EvalEnv -> Located FunctionBody -> Eval (Located FunctionBody)
-expandFunctionBody env (Located fsp body) = case body of
-  BlockBody blk -> Located fsp . BlockBody <$> expandBlock env blk
-  ExpressionBody e -> Located fsp . ExpressionBody <$> expandExpr env e
+templateRewriter :: EvalEnv -> Rewriter Eval
+templateRewriter env = Rewriter
+  { onExpression = expandExpr env
+  , onType = evalToSyntax env
+  , onFunction = expandFunction env
+  }
 
-expandBlock :: EvalEnv -> Located Block -> Eval (Located Block)
-expandBlock env (Located bsp blk) = do
-  stmts' <- mapM (expandStmt env) (blockStatements blk)
-  res' <- mapM (expandExpr env) (blockResult blk)
-  pure (Located bsp blk{blockStatements = stmts', blockResult = res'})
+hiding :: [Text] -> EvalEnv -> EvalEnv
+hiding names env = env{envHidden = Set.union (Set.fromList names) (envHidden env)}
 
-expandStmt :: EvalEnv -> Located Statement -> Eval (Located Statement)
-expandStmt env loc@(Located sp stmt) = case stmt of
-  DeclarationStatement (Located dsp (BindingDeclaration vis bk nm ann expr attrs)) -> do
-    ann' <- mapM (evalToSyntax env) ann
-    expr' <- expandExpr env expr
-    pure (Located sp (DeclarationStatement (Located dsp (BindingDeclaration vis bk nm ann' expr' attrs))))
-  ExpressionStatement e -> Located sp . ExpressionStatement <$> expandExpr env e
-  ReturnStatement me -> Located sp . ReturnStatement <$> mapM (expandExpr env) me
-  _ -> pure loc
+{-| The shape-bounded function a name stands for where it is written. -}
+shapeBounded :: EvalEnv -> Text -> Maybe Function
+shapeBounded env name
+  | Set.member name (envHidden env) = Nothing
+  | otherwise = Map.lookup name (envExtFns env)
 
+{-| A use of a shape-bounded function becomes its copy for the types written.
+    A name a pattern or a block binds hides the function in the whole form. -}
 expandExpr :: EvalEnv -> Located Expression -> Eval (Located Expression)
-expandExpr env loc@(Located sp expr) = case expr of
+expandExpr outer loc@(Located sp expr) = case expr of
   TypeApplication (Located calleeSp (NameExpression (fnName :| []))) typeArgs
-    | Just extFn <- Map.lookup fnName (envExtFns env) -> do
-        markChanged
-        specializedName <- specializeExtFn env sp fnName extFn typeArgs
-        pure (Located calleeSp (NameExpression (specializedName :| [])))
-  CallExpression callee args -> do
-    callee' <- expandExpr env callee
-    args' <- mapM (expandExpr env) args
-    pure (Located sp (CallExpression callee' args'))
-  UnaryExpression op e -> Located sp . UnaryExpression op <$> expandExpr env e
-  BinaryExpression l op r -> do
-    l' <- expandExpr env l
-    r' <- expandExpr env r
-    pure (Located sp (BinaryExpression l' op r'))
-  MemberExpression target fld -> do
-    target' <- expandExpr env target
-    pure (Located sp (MemberExpression target' fld))
-  IndexExpression arr idx -> do
-    arr' <- expandExpr env arr
-    idx' <- expandExpr env idx
-    pure (Located sp (IndexExpression arr' idx'))
-  TupleExpression es -> Located sp . TupleExpression <$> mapM (expandExpr env) es
-  ArrayExpression es -> Located sp . ArrayExpression <$> mapM (expandExpr env) es
-  RecordExpression nm fields -> do
-    fields' <- mapM (\(Located fsp fi) -> (\v -> Located fsp fi{fieldInitValue = v}) <$> mapM (expandExpr env) (fieldInitValue fi)) fields
-    pure (Located sp (RecordExpression nm fields'))
-  TryExpression e -> Located sp . TryExpression <$> expandExpr env e
-  AwaitExpression e -> Located sp . AwaitExpression <$> expandExpr env e
-  _ -> pure loc
+    | Just extFn <- shapeBounded env fnName -> specialized calleeSp fnName extFn typeArgs
+  {-| Brackets after a name read as an index until the name is known. -}
+  IndexExpression (Located calleeSp (NameExpression (fnName :| []))) index
+    | Just extFn <- shapeBounded env fnName
+    , Just typeArg <- writtenType index -> specialized calleeSp fnName extFn [typeArg]
+  MultiIndexExpression (Located calleeSp (NameExpression (fnName :| []))) indices
+    | Just extFn <- shapeBounded env fnName
+    , Just typeArgs <- mapM writtenType indices -> specialized calleeSp fnName extFn typeArgs
+  NameExpression (fnName :| [])
+    | Just extFn <- shapeBounded env fnName -> do
+        let params = Text.intercalate ", " [locatedValue (typeParamName p) | Located _ p <- functionTypeParams extFn]
+        reportErr "E1072" sp ("`" <> fnName <> "` needs its type argument written")
+          (Just ("write `" <> fnName <> "[" <> params <> "]` with the type it is used for"))
+        pure (Located sp InvalidExpression)
+  _ -> rewriteChildren (templateRewriter env) loc
+ where
+  env = hiding (boundWithin expr) outer
+  specialized calleeSp fnName extFn typeArgs = do
+    markChanged
+    specializedName <- specializeExtFn env sp fnName extFn typeArgs
+    pure (Located calleeSp (NameExpression (specializedName :| [])))
+
+{-| The type an index spells, when it is written as one. -}
+writtenType :: Located Expression -> Maybe (Located TypeSyntax)
+writtenType (Located sp expr) = Located sp <$> case expr of
+  NameExpression path -> Just (NamedType (ModuleName path) [])
+  IndexExpression (Located _ (NameExpression path)) index -> NamedType (ModuleName path) . pure <$> writtenType index
+  MultiIndexExpression (Located _ (NameExpression path)) indices -> NamedType (ModuleName path) <$> mapM writtenType indices
+  _ -> Nothing
+
+{-| The names an expression's own patterns and statements bind. -}
+boundWithin :: Expression -> [Text]
+boundWithin expr = case expr of
+  BlockExpression block -> blockNames block
+  UnsafeExpression _ block -> blockNames block
+  ScopeExpression block -> blockNames block
+  IfExpression _ block _ -> blockNames block
+  IfLetExpression pattern' _ block _ -> patternNames pattern' <> blockNames block
+  MatchExpression _ arms -> concat [patternNames (armPattern arm) | Located _ arm <- arms]
+  WhileExpression _ _ block -> blockNames block
+  WhileLetExpression _ pattern' _ block -> patternNames pattern' <> blockNames block
+  LoopExpression _ block -> blockNames block
+  ForExpression _ pattern' _ block -> patternNames pattern' <> blockNames block
+  ComptimeForExpression loop -> locatedValue (comptimeForElement loop) : blockNames (comptimeForBody loop)
+  _ -> []
+
+-- | The names a function's parameters and the statements of its body bind.
+functionNames :: Function -> [Text]
+functionNames fn = map (locatedValue . parameterName . locatedValue) (functionParameters fn) <> case functionBody fn of
+  Just (Located _ (BlockBody block)) -> blockNames block
+  _ -> []
+
+blockNames :: Located Block -> [Text]
+blockNames (Located _ block) = concat [statementNames statement | Located _ statement <- blockStatements block]
+ where
+  statementNames statement = case statement of
+    DeclarationStatement (Located _ (BindingDeclaration _ _ name _ _ _)) -> [locatedValue name]
+    DeclarationStatement (Located _ (FunctionDeclaration fn)) -> [locatedValue (functionName fn)]
+    LetElseStatement pattern' _ _ -> patternNames pattern'
+    LetPatternStatement _ pattern' _ _ -> patternNames pattern'
+    _ -> []
 
 specializeExtFn :: EvalEnv -> Span -> Text -> Function -> [Located TypeSyntax] -> Eval Text
 specializeExtFn env callSpan fnName extFn typeArgs = do
@@ -756,7 +786,13 @@ specializeExtFn env callSpan fnName extFn typeArgs = do
             Just bindings -> do
               idx <- Eval $ \s -> (stHoistedFnBase s + Map.size (stHoistedFns s) + 1, s)
               let specName = "__PuduExt_" <> fnName <> "_" <> Text.pack (show idx)
-                  fnEnv = env{envBindings = Map.union bindings (envBindings env), envDepth = envDepth env + 1}
+              -- Named before its body is expanded, so a recursive call finds this copy.
+              Eval $ \s -> ((), s{stHoistedFns = Map.insert sigKey specName (stHoistedFns s)})
+              let
+                  fnEnv = env
+                    { envBindings = Map.union bindings (envBindings env)
+                    , envDepth = envDepth env + 1
+                    , envHidden = Set.fromList (functionNames extFn) }
               -- Preserve nominal names when binding parameters in signatures
               rawArgSyntaxes <- mapM (evalToSyntax env) typeArgs
               let synBindings = Map.fromList [(locatedValue (typeParamName tp), ExpSyntax argSyn) | (Located _ tp, argSyn) <- zip tparams rawArgSyntaxes]
@@ -765,7 +801,7 @@ specializeExtFn env callSpan fnName extFn typeArgs = do
                   pty' <- mapM (evalToSyntax sigEnv) (parameterType p)
                   pure (Located psp p{parameterType = pty'})) (functionParameters extFn)
               ret' <- mapM (evalToSyntax sigEnv) (functionReturn extFn)
-              body' <- mapM (expandFunctionBody sigEnv) (functionBody extFn)
+              body' <- mapM (rewriteFunctionBody (templateRewriter sigEnv)) (functionBody extFn)
               let specFn =
                     extFn
                       { functionVisibility = Private
@@ -781,7 +817,6 @@ specializeExtFn env callSpan fnName extFn typeArgs = do
                 , s
                     { stChanged = True
                     , stHoistedRev = decl : stHoistedRev s
-                    , stHoistedFns = Map.insert sigKey specName (stHoistedFns s)
                     }
                 )
 
