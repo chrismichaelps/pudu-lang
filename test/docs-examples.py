@@ -10,7 +10,8 @@ runs first. An `output` block that directly follows an example is the output the
 reader is promised, and the run must print exactly it. Every example is expected to finish on its own: the one that can
 listen for requests asks for a flag before it does, so nothing here is excused
 from running and an example that begins to hang is a failure rather than an
-exception someone has to maintain.
+exception someone has to maintain. A module without a `main` is run by the
+example of its chapter that imports it; one nobody imports is a failure.
 
 Usage: docs-examples.py [--pudu <executable>] [--run] [--jobs N]
 """
@@ -29,6 +30,7 @@ LESSONS = ROOT / "website" / "lessons"
 PLAYGROUND = ROOT / "website" / "playground" / "examples"
 BLOCK = re.compile(r"^```pudu\n(.*?)^```\n(?:[ \t]*\n)*(?:^```output\n(.*?)^```)?", re.S | re.M)
 MODULE = re.compile(r"^module\s+([A-Za-z_][A-Za-z0-9_.]*)", re.M)
+MAIN = re.compile(r"^(?:async\s+)?fn\s+main\b", re.M)
 TEST_IMPORT = re.compile(r"^import\s+Std\.Test\b", re.M)
 
 
@@ -63,6 +65,14 @@ def place(directory, module, source):
   return program
 
 
+def runs_through(module, source, chaptermates):
+  """Whether a module without a `main` is run by a chaptermate that imports it."""
+  imported = re.compile(rf"^import\s+{re.escape(module)}(?![A-Za-z0-9_.])", re.M)
+  return not MAIN.search(source) and any(
+    MAIN.search(othersource) and imported.search(othersource) for _, othersource in chaptermates
+  )
+
+
 def verify(pudu, chapter, index, module, source, expected, run, chaptermates):
   """Check one example, and run it when it is expected to finish.
 
@@ -84,7 +94,7 @@ def verify(pudu, chapter, index, module, source, expected, run, chaptermates):
     )
     if checked.returncode != 0:
       return where, False, "check failed\n" + (checked.stderr or checked.stdout).strip()
-    if not run:
+    if not run or runs_through(module, source, chaptermates):
       return where, True, "checked"
     # A playground example runs exactly as the playground runs it: confined,
     # with its exit status shown to the reader, so one that reaches for a file
