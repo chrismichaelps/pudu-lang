@@ -1,0 +1,115 @@
+module ManyWaiting
+
+import Std.Channel as Channel
+import Std.Concurrent as Concurrent
+import Std.Io as Io
+import Std.Sync as Sync
+
+const WAITING: Int = 400
+const ROUNDS: Int = 10000
+const SENT: Int = 150
+const TURNS: Int = 200
+
+/// Many threads wait for one channel while two others pass messages over other
+/// channels, take turns on a lock, and run out of time on it.
+fn main() -> Int {
+  let quiet: Channel.Channel[Int] = Channel.channel(4)
+  let total = Sync.atomicInt(0)
+  let ended = Sync.atomicInt(0)
+  var waiting: Array[Concurrent.Task] = []
+  for _ in 0..WAITING {
+    if let Ok(thread) = Concurrent.start(fn() -> () { waitOnce(&quiet, &total, &ended) }) { waiting = waiting.push(thread) }
+  }
+  Io.writeLine("waiting {waiting.length()}")
+  Io.writeLine("rounds {exchange()}")
+  Io.writeLine("turns {turns()}")
+  Io.writeLine("in time {inTime()}")
+  for value in 1..=SENT { let _sent = Channel.send(&quiet, value) }
+  let _closed = Channel.close(&quiet)
+  let _joined = Concurrent.joinAll(&waiting)
+  Io.writeLine("total {countOf(&total)} ended {countOf(&ended)}")
+  0
+}
+
+fn countOf(counter: &Sync.AtomicInt) -> Int {
+  match Sync.atomicIntLoad(counter) {
+    case Ok(value) => value
+    case Err(_) => -1
+  }
+}
+
+fn waitOnce(quiet: &Channel.Channel[Int], total: &Sync.AtomicInt, ended: &Sync.AtomicInt) -> () {
+  match Channel.receive(quiet) {
+    case Ok(Some(value)) => { let _added = Sync.atomicIntFetchAdd(total, value) }
+    case _ => { let _added = Sync.atomicIntFetchAdd(ended, 1) }
+  }
+}
+
+/// Messages answered one by one, each side waiting for the other.
+fn exchange() -> Int {
+  let asked: Channel.Channel[Int] = Channel.channel(1)
+  let answered: Channel.Channel[Int] = Channel.channel(1)
+  let partner = Concurrent.start(fn() -> () {
+      while let Ok(Some(value)) = Channel.receive(&asked) { let _sent = Channel.send(&answered, value + 1) }
+    })
+  var last = 0
+  for _ in 0..ROUNDS {
+    let _sent = Channel.send(&asked, last)
+    if let Ok(Some(value)) = Channel.receive(&answered) { last = value }
+  }
+  let _closed = Channel.close(&asked)
+  if let Ok(thread) = partner { let _joined = Concurrent.join(&thread) }
+  last
+}
+
+/// A count that is only right when the lock admits one thread at a time.
+fn turns() -> Int {
+  let guard = Sync.mutex()
+  let held = Sync.cell(0)
+  var threads: Array[Concurrent.Task] = []
+  for _ in 0..8 {
+    if let Ok(thread) = Concurrent.start(fn() -> () { addTurns(&guard, &held) }) { threads = threads.push(thread) }
+  }
+  let _joined = Concurrent.joinAll(&threads)
+  match Sync.get(&held) {
+    case Ok(value) => value
+    case Err(_) => -1
+  }
+}
+
+fn addTurns(guard: &Sync.Mutex, held: &Sync.Cell[Int]) -> () {
+  for _ in 0..TURNS {
+    let _done = Sync.withLock(guard, fn() -> () {
+        if let Ok(value) = Sync.get(held) { let _set = Sync.set(held, value + 1) }
+      })
+  }
+}
+
+/// A wait that runs out leaves the lock to the threads still waiting for it.
+fn inTime() -> Str {
+  let guard = Sync.mutex()
+  let _held = Sync.lock(&guard)
+  let results: Channel.Channel[Str] = Channel.channel(2)
+  let short = Concurrent.start(fn() -> () { attempt(&guard, 20, &results) })
+  let first = Channel.receive(&results)
+  let long = Concurrent.start(fn() -> () { attempt(&guard, 20000, &results) })
+  let _paused = Concurrent.sleep(20)
+  let _released = Sync.unlock(&guard)
+  let second = Channel.receive(&results)
+  if let Ok(thread) = short { let _joined = Concurrent.join(&thread) }
+  if let Ok(thread) = long { let _joined = Concurrent.join(&thread) }
+  match (first, second) {
+    case (Ok(Some(one)), Ok(Some(two))) => one + " then " + two
+    case _ => "lost"
+  }
+}
+
+fn attempt(guard: &Sync.Mutex, millis: Int, results: &Channel.Channel[Str]) -> () {
+  let outcome = match Sync.lockWithin(guard, millis) {
+    case Ok(Sync.Acquired(_)) => "taken"
+    case Ok(_) => "late"
+    case Err(_) => "refused"
+  }
+  if outcome == "taken" { let _released = Sync.unlock(guard) }
+  let _sent = Channel.send(results, outcome)
+}

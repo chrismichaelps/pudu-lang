@@ -26,6 +26,33 @@ Yield checks the scheduler clock while workers are live or an external
 callback can enter. The last worker's exit restores the single-thread path
 in runs without external callback admission.
 
+## Waiting queues (#1442)
+
+A lock, a channel, a reader-writer lock and a thread each hold a `pudu_host_queue` of the threads that
+wait for it. `pudu_host_wait_in` puts the calling thread at the end of one queue and sleeps on that
+thread's own condition. `pudu_host_wake_one` and `pudu_host_wake_all` take threads off the queue and
+signal them. A thread that waits for something else is not touched, so waiting threads add nothing to
+the cost of a message or a request.
+
+- Every change to a queue is made under the gate's lock.
+- A waiter is taken off by whoever wakes it, or by itself when its time is up. A waiter woken as its
+  time ends counts as woken, so a wake is never lost.
+- The object wakes every waiter before it is released, so no waiter refers to a queue that is gone.
+- `pudu_host_wait` and `pudu_host_changed` remain for the rare waits on foreign leases and callbacks,
+  which have no object of their own to wait in.
+
+Measured with `bench/service/Service.pudu`, arm64 macOS, 8 cores, `/json` over 16 kept connections:
+
+| State of the server | Requests per second before | After |
+|---|---|---|
+| Fresh | 33807 | 36522 |
+| 1003 threads, 1000 of them waiting | 577 | 30970 |
+
+- **Q:** Why a queue in each object rather than one condition for all? **A:** With one condition every
+  change wakes every waiting thread, and each looks at its own object and sleeps again. The cost of a
+  request then grows with the threads that have nothing to do. _Rejected:_ a table of queues by token,
+  which makes unrelated objects share a queue.
+
 ## Parallel programs (#1292)
 
 In a program emitted with `PUDU_PARALLEL` the gate is a plain lock, not a
