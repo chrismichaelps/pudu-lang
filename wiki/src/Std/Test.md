@@ -31,7 +31,7 @@ building (`suite`, `group`, `withCheck`, `withGroup`, `filtered`); inspection (`
 ### Governance
 
 - **A check is a value and running a suite is a pure function.** Nothing throws, nothing is
-  discovered by reflection, and nothing is written. That is what lets a suite be built
+  discovered by reflection, and only `report` writes. That is what lets a suite be built
   programmatically, inspected before it runs, run twice with the same answer, and — the test of the
   design — checked by comparing reports.
 - **Every failure is collected.** A framework whose assertion aborts tells a reader about one
@@ -69,7 +69,7 @@ down. Rendering is separate and reads only the report.
 
 - No panic on a failing check; a failure is a value, not an exit.
 - No reflection or automatic discovery; a suite is built by the program.
-- No writing: running answers a report and [[Std Out]] writes it.
+- No writing outside `report`: running answers a report and [[Std Out]] writes it. `report` speaks to `pudu test`, whose answer is one number, so it names the checks that did not hold itself.
 - No pending check counted among the passes.
 - No clock, no ambient state, and nothing that makes two runs of the same suite differ.
 
@@ -93,6 +93,7 @@ DEPTH 0.45 (MEDIUM). One tree walk, three counts, and a vocabulary of checks ove
   run says everything that is wrong; it also makes a suite inspectable before it runs and makes this
   module testable by comparing reports rather than by reading output. _Rejected:_ an aborting
   assertion, which is what most frameworks do and what forces the run-fix-rerun loop.
+- **Q:** Why does `report` write, when nothing else here does? **A:** The runner receives an integer, so the names and the values were lost there: a failing run said how many checks failed and never which. _Rejected:_ a runner that reads the report itself, which would change what a test program answers.
 - **Q:** Why does an empty suite pass? **A:** Because it asserted nothing, and nothing it asserted
   was wrong. _Rationale:_ the alternative is a verdict that depends on a count, which hides the count
   behind a boolean; reporting both leaves the reader with the fact rather than an interpretation.

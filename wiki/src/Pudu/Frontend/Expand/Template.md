@@ -25,7 +25,7 @@ The current field's type is held under a name that carries the comprehension's k
 
 ```haskell
 collectExportedTemplates :: Module -> Map Text Template
-collectExportedTypes :: Module -> Map Text TypeDeclarationValue
+collectExportedTypes :: [Located Declaration] -> Map Text TypeDeclarationValue
 expandTemplates :: Module -> (Module, [Diagnostic])
 expandTemplatesWith :: Map Text Template -> Module -> (Module, [Diagnostic])
 expandTemplatesWithImports :: Map Text Template -> Map Text TypeDeclarationValue -> Set Text -> Set Text -> Module -> (Module, [Diagnostic])
@@ -60,7 +60,9 @@ A use of `fn f[T extends ...]` names its type argument, `f[User]`, and becomes a
 
 `collectShapeFunctions` gives the functions a module exports as written, and the import pass receives them by the name each import gives, `nameOf` or `Shapes.nameOf`. [[Template Hygiene]] has already made what they read resolve in their own module, so the copy an importer makes means what it meant there.
 
-- `checkExportedShapeFunction` reports `E1071` where an exported function reads a private name of its module or uses a macro, which is expanded only where it is declared. The report is at the declaration, not in each importer.
+A type bounded by a shape travels the same way: `collectExportedTypes` gives it with the other exported types, and the import pass sets it apart by its bound, so `Box[User]` in an importer is the record or sum its declaration describes for `User`.
+
+- `checkExportedReach` reports `E1071` where an exported function or type reads a private name of its module, or a function uses a macro, which is expanded only where it is declared. The report is at the declaration, not in each importer.
 - `shapeAmbient` holds the names left to the language, such as `print`. A module that declares one of them gets `E1072` at the call, because the copy would read the module's own.
 - The copy has no type parameters, so it has no `where` clause either. Its body is checked for the types themselves.
 

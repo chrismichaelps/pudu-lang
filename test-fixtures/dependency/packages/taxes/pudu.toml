@@ -1,0 +1,8 @@
+[package]
+name = "taxes"
+version = "0.1.0"
+source = "./code/pudu"
+
+[dependencies]
+prices = { path = "../prices" }
+api = { path = "../api" }

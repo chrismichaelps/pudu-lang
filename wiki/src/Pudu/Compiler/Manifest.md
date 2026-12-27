@@ -37,19 +37,22 @@ manifestSnapshotSearchRoots :: ManifestSnapshot -> [FilePath]
 manifestSnapshotDiagnostics :: ManifestSnapshot -> [Diagnostic]
 manifestSnapshotMetrics :: ManifestSnapshot -> ManifestMetrics
 
+parseManifest :: Text -> Manifest            -- from Compiler.Manifest.Parse
 readManifest :: FilePath -> IO Manifest
 findManifestRoot :: FilePath -> IO (Maybe FilePath)
-manifestSearchRoots :: FilePath -> Manifest -> IO [FilePath]
-projectSearchRoots :: FilePath -> IO [FilePath]
+sourceDirectoryIn :: FilePath -> Manifest -> IO FilePath
 manifestVersionDiagnostics :: FilePath -> IO [Diagnostic]
 manifestPermissions :: Manifest -> [(Text, Text, Int)]
 ```
 
 ### Governance
 
-- A snapshot walks upward at most six directories, reads at most one `pudu.toml`, parses those bytes
-  once, resolves the project's source and dependency paths against that manifest's directory,
+- A snapshot walks upward at most six directories, reads the `pudu.toml` it finds once, and the one of each package
+  reached by path once, resolves the project's source and dependency paths against that manifest's directory,
   deduplicates them in search order, and probes each unique root once.
+- `sourceDirectoryIn` is the one rule for where a package keeps its modules: the `source` its manifest gives, or `src`, or its own directory when that is not there. The project, a package named by path, an installed package and a release all use it.
+- A path dependency that has a `pudu.toml` is a package: it gives its source directory, and the packages it names by path are searched after every one named before them. A directory without a manifest is searched itself.
+- In a workspace ([[Package Workspace]]) a dependency that names one of its packages is followed to its directory, and any other name to what the lock at the top says it needs. Only the locked packages reached this way are searched, so a package cannot import what only a neighbour declares. Elsewhere every locked package is searched.
 - `package.language` validation uses the parsed manifest and retained contents from the same snapshot.
   It never rediscovers or rereads the manifest merely to produce `E2090`.
 - A missing manifest is valid and produces an empty snapshot. An unreadable discovered manifest
@@ -73,7 +76,7 @@ probe unique paths. Derive compatibility results and language diagnostics from t
 
 ## Negative Logic (Prohibited Paths)
 
-- No network, registry fetch, recursive dependency-manifest reading, or process-global cache. A
+- No network, registry fetch, or process-global cache, and no manifest read twice in a snapshot. A
   checked lock contributes installed search roots without fetching packages.
 - No second read for version diagnostics and no repeated dependency probe within a snapshot.
 - No sorting of dependency roots: declaration order is semantic resolution precedence.
@@ -98,9 +101,8 @@ diagnostics, ordered dependency-root resolution, and deterministic measurement o
 - **Q:** Should version validation call `readManifest` after dependency discovery? **A:** No.
   _Rationale:_ two reads can observe different files and double startup IO. One snapshot makes the
   diagnostic and search graph coherent. _Rejected:_ independent convenience calls in the graph walk.
-- **Q:** Should dependency manifests be followed recursively? **A:** No. _Rationale:_ the declared
-  path is a module root; recursive manifests would introduce package resolution semantics absent
-  from the language contract. _Rejected:_ transitive manifest traversal; implicit package manager.
+- **Q:** Should dependency manifests be followed recursively? **A:** Yes, along path dependencies. _Rationale:_ `pudu install` reads them and accepts the project, so a compile that did not left every module of the second package missing after an install that succeeded, and a package made by `pudu init --lib` could not be used by path at all. _Rejected:_ asking the project to name `<package>/src` and every package its packages name, which copies their manifests into its own.
+- **Q:** What if packages named by path name one another? **A:** Each directory is searched once, so reading ends. `pudu install` is what refuses the cycle.
 - **Q:** Should roots be deduplicated by their written spelling? **A:** No, by canonical path.
   _Rationale:_ a compile root and a manifest path can spell one directory differently, which
   searched `src` twice for a file already under it. _Rejected:_ string equality; dropping only the

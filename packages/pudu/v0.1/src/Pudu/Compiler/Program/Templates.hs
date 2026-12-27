@@ -24,7 +24,7 @@ import Pudu.Frontend.Expand.Template
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleQualifier)
-import Pudu.Frontend.Syntax.Tree (Function, Import (..), Module (..), Template, TypeDeclarationValue)
+import Pudu.Frontend.Syntax.Tree (Function, Import (..), Module (..), Template, TypeDeclarationValue (typeTypeParams), shapeBounded)
 
 {-| What a module gives the expansion of the modules that import it, under
     the names it exports. -}
@@ -56,6 +56,7 @@ expandImportedTemplates supplied = Map.map expandOne
   needsPass imported parsed =
     not (Map.null (suppliedTemplates imported))
       || not (Map.null (suppliedFunctions imported))
+      || any (shapeBounded . typeTypeParams) (suppliedTypes imported)
       || not (Set.null (suppliedRefinements imported))
       || hasPendingTemplateWork parsed
 
@@ -98,7 +99,10 @@ expandImportedTemplates supplied = Map.map expandOne
     | otherwise = [Located at imp{importItems = kept}]
    where
     kept = filter (not . expandedAway . locatedValue) (importItems imp)
-    expandedAway name = Map.member name (suppliedTemplates from) || Map.member name (suppliedFunctions from)
+    expandedAway name =
+      Map.member name (suppliedTemplates from)
+        || Map.member name (suppliedFunctions from)
+        || any (shapeBounded . typeTypeParams) (Map.lookup name (suppliedTypes from))
     from = suppliedBy (locatedValue (importModule imp))
 
   owners = Map.fromList [(dependencyQualifier name, name) | name <- Map.keys supplied]

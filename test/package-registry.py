@@ -26,6 +26,8 @@ import tempfile
 import threading
 import urllib.parse
 
+import package_workspace
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FAILURES = []
 TOKENS = {"gho_alice": "alice", "gho_bob": "bob"}
@@ -405,6 +407,33 @@ def main():
         warning = next((line for line in out.splitlines() if "outside the package root" in line), "")
         check("a release names each module outside the package root and still publishes", code == 0 and "outside the package root JsonKit" in warning and "src/App/Context.pudu" in warning and "tagged v1.3.0" in out, out)
         check("the executable entry beside the root is not named", "Main.pudu" not in warning, warning)
+
+        def sourced(source, version):
+            manifest = f'[package]\nname = "@alice/json-kit"\nversion = "{version}"\nsource = "{source}"\n'
+            write(lib / "pudu.toml", manifest)
+            git(lib, "add", "-A")
+            git(lib, "commit", "-qm", f"source {source}")
+
+        wrong = lib / "src" / "JsonKit" / "Wrong.pudu"
+        write(wrong, "module JsonKit.Wrong\n\nexport fn wrong() -> Int {\n  \"text\"\n}\n")
+        for source in ["src/", "./src", "."]:
+            sourced(source, "1.4.0")
+            code, out = run(["release", "1.4.0"], lib)
+            check(f"a module that does not check stops a release whose source is {source}", code != 0 and "E3001" in out and "tagged" not in out, out)
+        wrong.unlink()
+        write(lib / "empty" / "README.md", "No modules here.\n")
+        sourced("empty", "1.4.0")
+        code, out = run(["release", "1.4.0"], lib)
+        check("a release without modules is refused", code != 0 and "no modules" in out and "tagged" not in out, out)
+        nested = lib / "packages" / "extra"
+        library(nested, "1.4.0")
+        code, out = run(["release", "1.4.0"], nested)
+        check("a release from a directory inside its repository is refused", code != 0 and "packages/extra" in out and "[workspace]" in out and "tagged" not in out, out)
+        sourced("src/", "1.4.0")
+        code, out = run(["release", "1.4.0"], lib)
+        check("a source directory written with a slash is released", code == 0 and "tagged v1.4.0" in out, out)
+
+        package_workspace.checks(check, run, git, repository, write, work, GitHub)
 
         code, out = run(["logout"], lib)
         check("logout forgets the token", code == 0 and "signed out" in out, out)

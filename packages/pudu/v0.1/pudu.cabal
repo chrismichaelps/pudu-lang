@@ -213,6 +213,7 @@ library
     Pudu.Cli.Package
     Pudu.Cli.Progress
     Pudu.Cli.Publish
+    Pudu.Cli.WorkspaceTests
     Pudu.Cli.ReleaseCatalogue
     Pudu.Cli.RuntimePack
     Pudu.Package.Concurrent
@@ -229,6 +230,7 @@ library
     Pudu.Package.Progress
     Pudu.Package.Solve
     Pudu.Package.Version
+    Pudu.Package.Workspace
     Pudu.Cli.Terminate
     Pudu.Cli.Doctor
     Pudu.Cli.Judge
@@ -456,6 +458,7 @@ library
     Pudu.Compiler.Lower.Scalar
     Pudu.Compiler.Lower.Types
     Pudu.Compiler.Manifest
+    Pudu.Compiler.Manifest.Parse
     Pudu.Compiler.Program
     Pudu.Compiler.Program.Kept
     Pudu.Compiler.Program.Templates

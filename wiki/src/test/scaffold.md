@@ -14,7 +14,7 @@ aliases: [Generated Project Gate]
 
 Given the path to a freshly built `pudu` executable, create a project outside the repository and
 exercise the commands its README promises: check, run, test, lint, formatter check, build, and bundled
-execution. It also changes one assertion and requires `pudu test` to fail visibly.
+execution. It also changes one assertion and requires `pudu test` to fail, naming the check with both values.
 It additionally creates a named library through the real CLI, adds a local Git dependency, installs
 the graph twice to prove stable lock content, checks and tests it, and verifies its manifest against
 the package identity and publication shape. A separate generated application installs the released

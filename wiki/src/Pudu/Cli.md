@@ -205,6 +205,7 @@ Read arguments, detect the render style once, dispatch to the session, checker, 
 ## Edge Cases
 
 - `pudu check` with no files is a usage error rather than a silent success.
+- The last line counts the suites that passed, the assertions held in them, and the checks that did not hold in the others. A part that counts nothing is left out. The checks themselves are named by `Test.report` ([[Std Test]]), above the line of their file.
 - `pudu test` with no matching test files reports that zero test suites were discovered and exits with an informative message.
 - `pudu init` on an existing package reports that `pudu.toml` already exists and refuses modification.
 - Directory-derived package names are normalized to the lowercase ASCII/hyphen grammar; a name

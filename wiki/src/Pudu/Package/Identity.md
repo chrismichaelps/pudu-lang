@@ -13,7 +13,7 @@ aliases: [Package Identity]
 
 ## Purpose and interface
 
-`@handle/name` and local names (`PackageId`), their grammar (lowercase letters, digits, single hyphens, up to 39 characters; `std`, `core`, `pudu`, `admin` reserved as handles), the default module root (`json-schema` → `JsonSchema`), root validation (`Std` and `Core` refused), the `deps/` directory for each identity, and `parseInstallSpec` for `pudu install` arguments: `@h/n[@version]`, paths, and git URLs (`git+…`, `…​.git`, `#rev`).
+`@handle/name`, `@handle/name/member` for a package in a directory of that repository, and local names (`PackageId`), their grammar (lowercase letters, digits, single hyphens, up to 39 characters; `std`, `core`, `pudu`, `admin` reserved as handles), the default module root (`json-schema` → `JsonSchema`), root validation (`Std` and `Core` refused), the `deps/` directory for each identity, and `parseInstallSpec` for `pudu install` arguments: `@h/n[@version]`, paths, and git URLs (`git+…`, `…​.git`, `#rev`, `#rev:directory`). `insideRepository` reads a directory written from the top of a repository and refuses one that is absolute, leaves it, or holds a character the lock's source line uses. A member is installed in `deps/@handle/name+member`, beside the package at the top and not among its files.
 
 See [[architecture/PACKAGES]].
 

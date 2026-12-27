@@ -1,0 +1,6 @@
+module Api
+
+import Prices
+import Taxes
+
+export fn total(count: Int) -> Int { Taxes.added(Prices.each() * count) }

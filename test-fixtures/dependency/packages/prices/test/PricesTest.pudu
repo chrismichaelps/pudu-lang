@@ -1,0 +1,9 @@
+module PricesTest
+
+import Std.Test as Test
+import Prices
+
+fn main() -> Int {
+  let suite = Test.suite("prices", &[Test.equals("each", &Prices.each(), &400)])
+  Test.report(&Test.run(&suite))
+}

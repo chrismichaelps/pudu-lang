@@ -18,9 +18,11 @@ module Pudu.Package.GitHubIndex
   ( Index (..)
   , githubBase
   , repositoryUrl
-  , lockedCommit
+  , releaseSource
+  , lockedPlace
   , githubRegistry
   , minimumAgeFor
+  , tagPrefix
   , unpublishable
   ) where
 
@@ -36,8 +38,9 @@ import qualified Data.Text.IO as TextIO
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Pudu.Compiler.Manifest (Dependency (..), DependencySource (..), Manifest (..), parseManifest)
 import Pudu.Package.Git (GitCheckout (..), GitSession, bareRepository, checkoutGit, gitIn, gitWith)
-import Pudu.Package.Identity (PackageId (..), defaultRoot, parsePackageId, renderPackageId)
+import Pudu.Package.Identity (PackageId (..), defaultRoot, insideRepository, parsePackageId, renderPackageId)
 import Pudu.Package.Solve (Registry (..), ReleaseInfo (..))
+import Pudu.Package.Workspace (memberDirectories)
 import Pudu.Package.Version (Version, parseVersion, renderVersion)
 import System.Environment (lookupEnv)
 import System.FilePath ((</>))
@@ -47,8 +50,8 @@ data Index = Index
   { indexBase :: !Text
   , indexSession :: !GitSession
   , indexMinimumAgeHours :: !Int
-  , indexLocked :: !(Map.Map PackageId (Text, Text))
-  -- ^ Each locked package's version and commit.
+  , indexLocked :: !(Map.Map PackageId (Text, Text, FilePath))
+  -- ^ Each locked package's version, commit, and directory.
   }
 
 {-| `PUDU_GITHUB_URL`, or `https://github.com`, without a trailing `/`. -}
@@ -68,14 +71,29 @@ minimumAgeFor manifest = do
 repositoryUrl :: Text -> PackageId -> Text
 repositoryUrl base package = case package of
   Registered owner name -> base <> "/" <> owner <> "/" <> name
+  Member owner name _ -> base <> "/" <> owner <> "/" <> name
   LocalName name -> base <> "/" <> name
 
-{-| The commit a lock source `github+<url>#<commit>` records. -}
-lockedCommit :: Text -> Maybe Text
-lockedCommit source = do
+{-| A release's lock source, `github+<url>#<commit>`, with `?dir=` before the
+    commit for a package in a directory. -}
+releaseSource :: Text -> FilePath -> Text -> Text
+releaseSource url directory commit =
+  "github+" <> url <> (if null directory then "" else "?dir=" <> Text.pack directory) <> "#" <> commit
+
+{-| The commit and the directory a release's lock source records. -}
+lockedPlace :: Text -> Maybe (Text, FilePath)
+lockedPlace source = do
   rest <- Text.stripPrefix "github+" source
-  let commit = Text.takeWhileEnd (/= '#') rest
-  if Text.null commit || commit == rest then Nothing else Just commit
+  let (address, commit) = Text.breakOnEnd "#" rest
+      written = Text.drop 5 (snd (Text.breakOn "?dir=" (Text.dropEnd 1 address)))
+  directory <- if Text.null written then Just "" else either (const Nothing) Just (insideRepository written)
+  if Text.null address || Text.null commit then Nothing else Just (commit, directory)
+
+{-| What a package's release tags put before the version. -}
+tagPrefix :: PackageId -> Text
+tagPrefix package = case package of
+  Member _ _ member -> member <> "/v"
+  _ -> "v"
 
 githubRegistry :: Index -> IO Registry
 githubRegistry index =
@@ -84,8 +102,8 @@ githubRegistry index =
       { registryUrl = indexBase index
       , registryReleases = releasesOf index
       , registryLocked = lockedRelease index
-      , registryFetch = \package _ commit -> do
-          fetched <- checkoutGit (indexSession index) (repositoryUrl (indexBase index) package) commit
+      , registryFetch = \package commit directory -> do
+          fetched <- checkoutGit (indexSession index) (repositoryUrl (indexBase index) package) directory commit
           pure (checkoutDirectory <$> fetched)
       }
 
@@ -94,7 +112,7 @@ data Tag = Tag {tagName :: !Text, tagCommit :: !Text, tagTime :: !Integer}
 releasesOf :: Index -> PackageId -> IO (Either Text [ReleaseInfo])
 releasesOf index package = case package of
   LocalName name -> pure (Left (name <> " is not @owner/repo, so it names no GitHub repository"))
-  Registered _ _ -> do
+  _ -> do
     let url = repositoryUrl (indexBase index) package
         locked = Map.lookup package (indexLocked index)
     prepared <- bareRepository (indexSession index) url
@@ -103,21 +121,25 @@ releasesOf index package = case package of
       Right (bare, live) -> do
         listed <- gitIn bare ["for-each-ref", "refs/tags", "--format=%(refname:strip=2) %(objectname) %(*objectname) %(creatordate:unix)"]
         let tags = [t | t <- either (const []) (mapMaybe tagOf . Text.lines) listed, maybe True (Set.member (tagName t)) live]
-            versioned = [(v, t) | t <- tags, Right v <- [parseVersion (Text.dropWhile (== 'v') (tagName t))]]
+            versioned = [(v, t) | t <- tags, Just v <- [versionOf (tagName t)]]
             pinned = [(v, maybe t (\(_, c) -> t{tagCommit = c}) (matching v)) | (v, t) <- versioned]
             matching v = case locked of
-              Just (version, commit) | version == renderVersion v -> Just (version, commit)
+              Just (version, commit, _) | version == renderVersion v -> Just (version, commit)
               _ -> Nothing
-        manifests <- manifestsAt bare (map (tagCommit . snd) pinned)
+        manifests <- packagesAt bare package (Set.toList (Set.fromList (map (tagCommit . snd) pinned)))
         now <- floor <$> getPOSIXTime
         let window = toInteger (indexMinimumAgeHours index) * 3600
         pure . Right $
           [ release
           | (version, tag) <- pinned
-          , Just text <- [Map.lookup (tagCommit tag) manifests]
-          , Just release <- [describedBy package version (tagCommit tag) (window > 0 && now - tagTime tag < window) (parseManifest text)]
+          , Just (directory, text) <- [Map.lookup (tagCommit tag) manifests]
+          , Just release <- [describedBy package version (tagCommit tag) directory (window > 0 && now - tagTime tag < window) (parseManifest text)]
           ]
  where
+  -- A repository of one package may leave out the `v`.
+  versionOf name = case package of
+    Member _ _ _ -> Text.stripPrefix (tagPrefix package) name >>= either (const Nothing) Just . parseVersion
+    _ -> either (const Nothing) Just (parseVersion (Text.dropWhile (== 'v') name))
   tagOf line = case Text.words line of
     [name, object, peeled, time] -> Tag name (if Text.null peeled then object else peeled) <$> readInteger time
     [name, object, time] -> Tag name object <$> readInteger time
@@ -129,19 +151,19 @@ releasesOf index package = case package of
     release's. -}
 lockedRelease :: Index -> PackageId -> IO (Maybe ReleaseInfo)
 lockedRelease index package = case Map.lookup package (indexLocked index) of
-  Just (written, commit) | Right version <- parseVersion written -> do
-    fetched <- checkoutGit (indexSession index) (repositoryUrl (indexBase index) package) commit
+  Just (written, commit, directory) | Right version <- parseVersion written -> do
+    fetched <- checkoutGit (indexSession index) (repositoryUrl (indexBase index) package) directory commit
     case fetched of
       Left _ -> pure Nothing
       Right checkout -> do
         loaded <- try (TextIO.readFile (checkoutDirectory checkout </> "pudu.toml")) :: IO (Either IOException Text)
-        pure (either (const Nothing) (describedBy package version commit False . parseManifest) loaded)
+        pure (either (const Nothing) (describedBy package version commit directory False . parseManifest) loaded)
   _ -> pure Nothing
 
 {-| A release as its own manifest describes it, or nothing when the manifest
     names another package or another version. -}
-describedBy :: PackageId -> Version -> Text -> Bool -> Manifest -> Maybe ReleaseInfo
-describedBy package version commit recent manifest
+describedBy :: PackageId -> Version -> Text -> FilePath -> Bool -> Manifest -> Maybe ReleaseInfo
+describedBy package version commit directory recent manifest
   | manifestName manifest /= Just (renderPackageId package) = Nothing
   | manifestVersion manifest /= Just (renderVersion version) = Nothing
   | otherwise =
@@ -151,6 +173,7 @@ describedBy package version commit recent manifest
           , releaseChecksum = commit
           , releaseDependencies = [(dependencyName d, requirement) | d <- manifestDependencies manifest, RegistrySource requirement <- [dependencySource d]]
           , releaseRoot = fromMaybe (defaultRoot package) (manifestRoot manifest)
+          , releaseDirectory = directory
           , releaseYanked = False
           , releaseRecent = recent
           , releaseProblem = listToMaybe (mapMaybe unpublishable (manifestDependencies manifest))
@@ -163,28 +186,44 @@ unpublishable :: Dependency -> Maybe Text
 unpublishable dependency = case (parsePackageId name, dependencySource dependency) of
   (Left problem, _) -> Just problem
   (_, RegistrySource _) -> Nothing
-  (_, GitSource url _) -> Just (name <> " is named by its repository, " <> url)
+  (_, GitSource url _ _) -> Just (name <> " is named by its repository, " <> url)
   (_, PathSource path) -> Just (name <> " is a directory on its author's machine, " <> Text.pack path)
   (_, UnreadableSource reason) -> Just (name <> ": " <> reason)
  where
   name = dependencyName dependency
 
-{-| The `pudu.toml` at each commit that has one, read in one batch. -}
-manifestsAt :: FilePath -> [Text] -> IO (Map.Map Text Text)
+{-| A package's directory and `pudu.toml` at each commit that has it.
+
+    The workspace at a commit says where its packages are, and a package's
+    name is its directory's, so the places it can be are known without
+    listing the repository. -}
+packagesAt :: FilePath -> PackageId -> [Text] -> IO (Map.Map Text (FilePath, Text))
+packagesAt bare package commits = do
+  tops <- manifestsAt bare [(commit, "") | commit <- commits]
+  case package of
+    Member _ _ member -> do
+      let places = [(commit, directory) | ((commit, _), text) <- Map.toList tops, directory <- memberDirectories (parseManifest text) member]
+      found <- manifestsAt bare places
+      pure (Map.fromListWith (\_ first -> first) [(commit, (directory, text)) | place@(commit, directory) <- places, Just text <- [Map.lookup place found], named text])
+    _ -> pure (Map.fromList [(commit, ("", text)) | ((commit, _), text) <- Map.toList tops])
+ where
+  named text = manifestName (parseManifest text) == Just (renderPackageId package)
+
+{-| The `pudu.toml` in each directory of a commit that has one, read in one batch. -}
+manifestsAt :: FilePath -> [(Text, FilePath)] -> IO (Map.Map (Text, FilePath) Text)
 manifestsAt _ [] = pure Map.empty
-manifestsAt bare commits = do
-  let unique = Set.toList (Set.fromList commits)
-      request = concatMap (\c -> Text.unpack c <> ":pudu.toml\n") unique
+manifestsAt bare unique = do
+  let request = concatMap (\(commit, directory) -> Text.unpack commit <> ":" <> (if null directory then "" else directory <> "/") <> "pudu.toml\n") unique
   answered <- gitWith ["--git-dir", bare, "cat-file", "--batch"] request
   pure (either (const Map.empty) (Map.fromList . parseBatch unique . TextEncoding.encodeUtf8) answered)
  where
   parseBatch [] _ = []
-  parseBatch (commit : rest) bytes =
+  parseBatch (place : rest) bytes =
     let (header, afterHeader) = Char8.break (== '\n') bytes
         body = Char8.drop 1 afterHeader
      in case Char8.words header of
           [_, "blob", size] | Just (count, _) <- Char8.readInt size ->
-            (commit, TextEncoding.decodeUtf8With (\_ _ -> Just '?') (Char8.take count body)) : parseBatch rest (Char8.drop (count + 1) body)
+            (place, TextEncoding.decodeUtf8With (\_ _ -> Just '?') (Char8.take count body)) : parseBatch rest (Char8.drop (count + 1) body)
           _ -> parseBatch rest body
 
 missing :: Text -> Text -> Text
