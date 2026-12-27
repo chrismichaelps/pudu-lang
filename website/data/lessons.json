@@ -1082,6 +1082,99 @@
           "text": "Try it with text, then with a number, and don't write it two times! Show me yours in the comments. Next time, we make a type keep a promise. See you there!"
         }
       ]
+    },
+    {
+      "slug": "traits",
+      "version": "27c74ad98887",
+      "seconds": 176,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 13,
+          "text": "Any type can't say hello"
+        },
+        {
+          "start": 40,
+          "text": "Making the promise"
+        },
+        {
+          "start": 60,
+          "text": "Same promise, another way"
+        },
+        {
+          "start": 85,
+          "text": "No promise, no party"
+        },
+        {
+          "start": 113,
+          "text": "A little help"
+        },
+        {
+          "start": 139,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "I moved into my new house, so of course, I'm having a party. Everybody is invited! My dog, a robot, the neighbor's cat. There's just one rule at my door. You have to say hello."
+        },
+        {
+          "start": 13,
+          "text": "Last time we wrote functions that take any type. So let's try that. Welcome takes a guest, of type T, and asks the guest to say hello. Looks good to me! And Pudu stops me at my own door. It has a point. T can be anything. A number, a list, a sock. And have you ever heard a sock say hello?"
+        },
+        {
+          "start": 32,
+          "text": "What I need is a promise. Something that says, if you come in, you know how to say hello. In Pudu, a promise like that is called a trait."
+        },
+        {
+          "start": 40,
+          "text": "Here it is. The trait is called Greet, and it asks for one thing, hello, which gives back text. Notice, it doesn't say how. Then my dog makes the promise. Impl, Greet, for Dog. And dogs say woof. Now look at the door. T, colon, Greet. Any type, as long as it made the promise."
+        },
+        {
+          "start": 57,
+          "text": "Come in, Coco! Please stay off the couch."
+        },
+        {
+          "start": 60,
+          "text": "Next guest, a robot. It makes the same promise, but it keeps it in its own way. A robot doesn't say woof. It says beep. And I didn't touch the welcome function at all."
+        },
+        {
+          "start": 79,
+          "text": "One door, two guests, and each one says hello like itself. That's the whole idea of a trait."
+        },
+        {
+          "start": 85,
+          "text": "But what if somebody just walks in? Forty-two. It's a very nice number. Does it get in? What do you think?"
+        },
+        {
+          "start": 105,
+          "text": "Sorry, forty-two. Int does not implement Greet. It never made the promise, and Pudu checks the list before the party even starts."
+        },
+        {
+          "start": 113,
+          "text": "And here comes the neighbor's cat. Cats don't like extra work, so let's help. A trait can bring an answer of its own. Now it only asks for a name, and hello is already written, using that name. So the cat writes one short line, and gets hello for free."
+        },
+        {
+          "start": 131,
+          "text": "Welcome, Luna! And if she wants her own hello someday, she can still write one. The free one is just there in case you don't."
+        },
+        {
+          "start": 139,
+          "text": "So, what did we learn at the party? A trait says what a type can do. Impl says how one type does it. And at the door, T, colon, the trait, lets in only the ones who can. Your turn. The party needs music! Write a trait called Sing. Give it to three animals, each with its own song, and write one function,"
+        },
+        {
+          "start": 157,
+          "text": "concert, that lets any of them on stage. Show me your band in the comments. Next time, we take our program apart, and put it in more than one file. See you there!"
+        }
+      ]
     }
   ]
 }
