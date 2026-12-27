@@ -876,6 +876,107 @@
           "text": "Now give it back, and try to read it again. Which error code do you get? Tell me in the comments. Next time, functions inside functions. See you there!"
         }
       ]
+    },
+    {
+      "slug": "closures",
+      "version": "2f0447dd356d",
+      "seconds": 200,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 18,
+          "text": "A function in one line"
+        },
+        {
+          "start": 38,
+          "text": "Hand it to someone else"
+        },
+        {
+          "start": 77,
+          "text": "A function that remembers"
+        },
+        {
+          "start": 105,
+          "text": "It keeps a copy"
+        },
+        {
+          "start": 139,
+          "text": "A function that makes functions"
+        },
+        {
+          "start": 163,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "Welcome to my coffee shop! I have one coffee, and a lot of prices. A large one costs more. Students pay less. And my friends? Well, they never want to pay. Today, every one of those rules is going to be a tiny function. And some of them can remember things."
+        },
+        {
+          "start": 18,
+          "text": "First rule. A large coffee costs one dollar more. Look how short this is. Between the bars, what goes in, a price. After the bars, what comes out, the price plus one. And I give it a name, large, like any other value. Three goes in, four comes out. It's a normal function."
+        },
+        {
+          "start": 35,
+          "text": "It just doesn't need a big announcement."
+        },
+        {
+          "start": 38,
+          "text": "But here's the fun part. A function is a value, so I can hand it to somebody. This is my menu, three prices. And I tell the list, here, take large, and use it on every one of them. Four, five, six. I didn't write a loop. Map did the walking, and my function did the work."
+        },
+        {
+          "start": 55,
+          "text": "And my own functions can take one too. Sell wants a name, a price, and a change. Look at the type of that change. A function, from a number, to a number. So I can sell a coffee with large. Or I can write the rule right there, on the spot. Tea is expensive today."
+        },
+        {
+          "start": 71,
+          "text": "Times two! Four for the coffee, eight for the tea. Same sell, two different rules."
+        },
+        {
+          "start": 77,
+          "text": "Now, watch this one closely. Tip is two. And with tip takes a price, and adds the tip. But wait. Sell only gives it a price. Nobody gives it the tip! Five dollars. It worked! When I made the function, it looked around, saw the tip, and put it in its pocket. A function that carries something with it has a name."
+        },
+        {
+          "start": 96,
+          "text": "It's called a closure. So picture a function with a pocket. The price comes in every time you call it. The tip was in the pocket all along."
+        },
+        {
+          "start": 105,
+          "text": "Quick question. I make the function. And then I get greedy, and I change the tip to one hundred. How much is the coffee now? Take a second."
+        },
+        {
+          "start": 114,
+          "text": "Still five! What's in the pocket is a copy, from the moment I made the function. Whatever I do later, it doesn't care. So what if a function tries to change what's in its pocket? Let's count the cups I sell. Pudu stops me. A change to cups does not leave this closure."
+        },
+        {
+          "start": 131,
+          "text": "I would be counting on a copy, and the real number would stay at zero. That's a nasty bug, and I didn't even get to run it."
+        },
+        {
+          "start": 139,
+          "text": "Okay, last one, and it's my favorite. Discount takes a number, and look what it gives back. A function! It's a little machine that makes rules. Students get one dollar off. Friends get three. I wrote the rule once, and I got two functions. Four for the student, two for my friend."
+        },
+        {
+          "start": 156,
+          "text": "Each one has its own pocket, with its own number inside. And yes, my friend still says it's too expensive."
+        },
+        {
+          "start": 163,
+          "text": "So, let's look back. A function fits in one line. You can hand it to somebody else. A closure remembers what was around it, and it keeps a copy. And a function can make more functions. Your turn. Build a greeting machine. Greeter takes a word, like hello, and gives back a function."
+        },
+        {
+          "start": 180,
+          "text": "That function takes a name, and says hello to it. Make one in English, and one in your own language. Show me yours in the comments! Next time, one name, many types. See you there!"
+        }
+      ]
     }
   ]
 }
