@@ -53,6 +53,7 @@ import Pudu.Type.Check.PrimitiveSpec
   , testTextMethods
   )
 import Pudu.Type.Check.BitwiseSpec (bitwiseProperties)
+import Pudu.Type.Check.ConformSpec (conformProperties)
 import Pudu.Type.Check.MemberSpec (memberProperties)
 import Pudu.Type.Check.SystemSpec
   ( testAsync
@@ -157,5 +158,5 @@ typeProperties =
   , ("places are written and lent only where the language allows", testPlaces)
   ]
     <> neverProperties
-    <> bitwiseProperties
+    <> bitwiseProperties <> conformProperties
     <> memberProperties

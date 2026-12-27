@@ -40,6 +40,11 @@ tags: [changelog]
 - Fixed: a macro call in the value of a `break` was not expanded.
 - Macro and template expansion share one traversal that names every syntax form. See [[Syntax Rewrite]]. refs #1451
 
+## Unreleased — An implementation is held to its trait (#1447, #1449)
+
+- An implementation that leaves out a required member (`E3123`), writes one the trait does not declare (`E3124`), gives one another signature (`E3125`) or writes one twice (`E3126`) is refused. Each was accepted, and a call through the trait stopped the program. See [[Type Check Conform]]. refs #1447
+- Fixed: in an implementation for a type such as `Box[Key]`, `Self` did not equal `Box[Key]` when `Key` is declared by a module, so a correct method was refused with `E3001`. See [[Type Check Method]]. refs #1449
+
 ## Unreleased — The inspector check waits as long as the adapter
 
 - The desktop harness allows an inspector window fifteen seconds to report, where it allowed three and the adapter itself looks for ten. See [[Webview Drive Harness]]. refs #1444

@@ -707,6 +707,7 @@ library
     Pudu.Type.Check.Qualified
     Pudu.Type.Check.Collection
     Pudu.Type.Check.Coherence
+    Pudu.Type.Check.Conform
     Pudu.Type.Check.Derive
     Pudu.Type.Check.Iteration
     Pudu.Type.Check.Bitwise
