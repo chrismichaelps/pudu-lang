@@ -62,7 +62,7 @@ What a derived implementation does is what a person would write by hand, field b
 | --- | --- | --- |
 | `Eq`, `Hash`, `Ord` | `Std.Order` | fields in order; variants in declaration order |
 | `Show` | `Std.Show` | the type's own names |
-| `Json.Encode`, `Json.Decode` | `Std.Json` | `@json(name)`, `@skip`, `@default(json)` |
+| `Json.Encode`, `Json.Decode` | `Std.Json` | `@json(name)`, `@skip`, `@default(value)` |
 | `Row` | `Std.Db.Row` | `@column(name)` |
 
 Sums work the same way. A JSON sum is an object with one key, the variant's name; ordering compares variants by their position, then their payloads:
@@ -144,15 +144,17 @@ fn main() {
 User user="ada" age=36
 ```
 
-A derive's attributes are declared with `attribute name(...)`; writing or reading an undeclared one is an error.
+A derive's attributes are declared with `attribute name(...)`; writing or reading an undeclared one is an error. The kinds between the parentheses are `Str`, `Int`, `Float`, `Decimal`, `Bool` and `Char`, and `Field` for a literal of whatever type the field has. `@default` is declared that way, so `@default(3)` fits an `Int` field, `@default(true)` a `Bool`, and `@default("Ana")` a `Str`, while a value the field cannot hold is refused where it is written.
 
 | Call | Answers |
 | --- | --- |
 | `Meta.nameOf[T]()` | the type's name |
 | `Meta.fields[T]()` | a record's fields, in declaration order |
 | `Meta.variants[T]()` | a sum's variants, in declaration order |
-| `field.name`, `field.get(&value)` | a field's name and value |
+| `field.name`, `field.index`, `field.get(&value)` | a field's name, position and value |
 | `field.has(name)`, `field.attributeOr(name, fallback)` | a field's attributes |
+| `field.uniqueName(name)`, `variant.uniqueName(name)` | the name an attribute gives, refused when a sibling has it too |
+| `field.literal(name)` | the value a `Field` attribute writes, when the field's type settles it |
 | `variant.matches(&value)`, `variant.fields()` | a variant's test and payload fields |
 | `Meta.build[T](each)`, `Meta.collect[T](each)` | a new record, or an array, one field at a time |
 

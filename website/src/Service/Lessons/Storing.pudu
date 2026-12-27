@@ -1,0 +1,62 @@
+module Service.Lessons.Storing
+
+import Std.Concurrent as Concurrent
+import Std.Fs as Fs
+import Std.Io as Io
+import Std.Option as Option
+import Std.Path as Path
+import Std.Set as Set
+import Api.Storage as Storage
+import Api.Supabase.Gateway as Gateway
+import Constants.Media as Media
+import Constants.Supabase as Supabase
+import Domain.Lesson as Lesson
+
+/// Makes the bucket when there is none, limited to the kinds of file a
+/// recording has.
+export fn open(gateway: &Gateway.Gateway, bucket: Str) -> Result[Storage.Made, Str] {
+  Storage.openBucket(gateway, bucket, &Set.fromArray(&Media.MEDIA_TYPES.values()).toArray())
+}
+
+/// Stores one prepared recording and answers how many files it sent.
+///
+/// The file every browser plays goes last, so one that is there says that all
+/// of the recording is, and the recording is not sent again.
+export fn store(gateway: &Gateway.Gateway, bucket: Str, output: Str, recording: &Lesson.Recording) -> Result[Int, Str] {
+  let directory = recording.slug + "/" + recording.version
+  let whole = directory + "/" + Media.UNIVERSAL
+  if Storage.isServed(gateway, bucket, whole)? { return Ok(0) }
+  let files = filesOf(output, directory)?
+  if !files.contains(whole) { return Err(whole + " is missing; prepare the lessons again") }
+  let others = files.filter(|file: Str| file != whole)
+  let held = *gateway
+  match Concurrent.mapResultBounded(&others, Supabase.SENDERS, |file: Str| send(&held, bucket, output, file)) {
+    case Ok(Ok(_)) => { send(gateway, bucket, output, whole)? }
+    case Ok(Err(reason)) => { return Err(reason) }
+    case Err(_) => { return Err("the files could not be sent at once") }
+  }
+  if !Storage.isServed(gateway, bucket, whole)? { return Err(whole + " was stored but cannot be read; the bucket must be public") }
+  Ok(files.length())
+}
+
+fn send(gateway: &Gateway.Gateway, bucket: Str, output: Str, file: Str) -> Result[Storage.Made, Str] {
+  let mediaType = match mediaTypeOf(file) {
+    case Some(found) => found
+    case None => { return Err(file + " is not a kind of file a recording has") }
+  }
+  match Io.readAllBytes(output + "/" + file) {
+    case Ok(content) => Storage.store(gateway, bucket, file, mediaType, content)
+    case Err(_) => Err(file + " could not be read")
+  }
+}
+
+/// Every file below a recording's directory, named from `output`.
+fn filesOf(output: Str, directory: Str) -> Result[Array[Str], Str] {
+  match Fs.walkDir(output + "/" + directory, -1) {
+    case Ok(entries) => Ok(entries.filter(|entry: Fs.WalkEntry| !entry.isDirectory).map(|entry: Fs.WalkEntry| entry.path.drop(output.length() + 1)))
+    case Err(_) => Err(directory + " is not in " + output + "; prepare the lessons first")
+  }
+}
+
+/// The media type a recording's file is served as.
+export fn mediaTypeOf(file: Str) -> Option[Str] { Media.MEDIA_TYPES.get(Path.extensionOf(file)?) }

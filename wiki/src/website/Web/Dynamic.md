@@ -54,6 +54,15 @@ dispatched here. `answer` writes one [[website Web Access]] event per request.
 Resolved Grill Log: `edgeCached` became `fresh`, which reads freshness from the answer rather than
 from a view the router would otherwise have to fetch.
 
+## What the edge keeps
+
+| Answer | Policy | Kept for |
+| --- | --- | --- |
+| A release's files and its tree, read from GitHub | `FILES_CACHE` | a day, then refreshed behind the reader |
+| Other package pages | `LIVE_CACHE`, `SNAPSHOT_CACHE` | five minutes, one minute |
+| A package that may be published | `MISSING_CACHE` | one minute |
+| A search, and an address the site lacks | `DEPLOYED_CACHE` | a day, or until the next deployment |
+
 ## Grill Log
 
 - **Q:** Why are static pages not part of the function's routes? **A:** Vercel serves known pages and assets from static output first, and the bounded router refuses unknown paths rather than loading the full static graph into every cold start.
@@ -62,3 +71,4 @@ from a view the router would otherwise have to fetch.
 ## Referenced by
 
 [[website Site]]
+- **Q:** Why are a release's files kept longer than its overview? **A:** A package has one address for each file, and a crawler asks for each once, so a short life never answers a second request. A new release shows its files within a day, and its overview within minutes.

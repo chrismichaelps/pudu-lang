@@ -202,7 +202,7 @@ parseParameterKinds reversed ending = do
       next (Located (tokenSpan token) parameter : reversed) (tokenSpan token)
     _ -> do
       emitParseError "E1069" (tokenSpan token) "expected a literal kind for an attribute argument"
-        (Just "argument kinds are Str, Int, Float, Decimal, Bool, or Char")
+        (Just "argument kinds are Str, Int, Float, Decimal, Bool, Char, or Field")
       _ <- advanceToken
       next reversed (tokenSpan token)
  where
@@ -221,6 +221,7 @@ parameterKinds =
   , ("Decimal", DecimalParameter)
   , ("Bool", BoolParameter)
   , ("Char", CharParameter)
+  , ("Field", FieldParameter)
   ]
 
 argumentBoundary :: TokenKind -> Bool

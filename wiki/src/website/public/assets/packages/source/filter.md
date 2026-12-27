@@ -17,6 +17,9 @@ aliases: [Source Tree Filter]
 
 ## Algorithm
 
+The page lists only some files, so focusing the input asks [[Package source tree]] for all of them, and typing
+waits for it. If it cannot be read, the filter covers the files already listed.
+
 A file is shown when the query is empty or its recorded path contains the query, compared without case. Folders
 are then visited from the deepest upward, so a folder is shown exactly when one of its files is shown. A folder
 with a visible match is opened while a query is present.

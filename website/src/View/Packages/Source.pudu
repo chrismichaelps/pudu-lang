@@ -82,21 +82,35 @@ fn entriesUnder(files: &Array[Str], directory: Str) -> (Array[Str], Array[Str]) 
   (directories, leaves)
 }
 
+fn firstUnder(files: &Array[Str], directory: Str) -> Str {
+  for file in *files {
+    if file.startsWith(directory + "/") { return file }
+  }
+  ""
+}
+
 fn fileIcon(path: Str) -> H.Node {
   let icon = Option.unwrapOr(ICONS.get(extensionOf(path)), "text.svg")
   H.img().class("code-file-icon").src(Assets.path("packages/files/" + icon)).alt("").at("width", "20").at("height", "20").at("loading", "lazy")
 }
 
-fn tree(project: &Packages.Project, directory: Str, selected: Str) -> H.Node {
+/// Which files a tree lists: every one, or those beside the open file and
+/// beside each directory above it.
+type Extent = Whole | Beside
+
+/// The files under a directory. A directory the extent leaves out is a link to
+/// the first file in it, whose own page lists what is beside that file.
+fn tree(project: &Packages.Project, directory: Str, selected: Str, extent: Extent) -> H.Node {
   let (directories, leaves) = entriesUnder(&project.files, directory)
   var items: Array[H.Node] = []
   for child in directories {
-    let folder = H.details().holding([
-        H.summary().class("code-folder").holding([H.span().class("code-icon code-icon-folder").at("aria-hidden", "true"), H.span().says(nameOf(child))]),
-        tree(project, child, selected)
-      ])
-    let open = selected.startsWith(child + "/") || directory.isEmpty()
-    items = items.push(H.li().class("code-tree-folder").at("data-path", child).holding([if open { folder.at("open", "") } else { folder }]))
+    let open = selected.startsWith(child + "/")
+    let name = [H.span().class("code-icon code-icon-folder").at("aria-hidden", "true"), H.span().says(nameOf(child))]
+    let folder = if open || extent == Whole {
+      let held = H.details().holding([H.summary().class("code-folder").holding(name), tree(project, child, selected, extent)])
+      if open { held.at("open", "") } else { held }
+    } else { H.a().class("code-folder").href(Frame.sourcePath(project, firstUnder(&project.files, child))).at("rel", "nofollow").holding(name) }
+    items = items.push(H.li().class("code-tree-folder").at("data-path", child).holding([folder]))
   }
   for file in leaves {
     let link = H.a().class("code-tree-link").href(Frame.sourcePath(project, file)).holding([fileIcon(file), H.span().says(nameOf(file))])
@@ -113,7 +127,7 @@ fn sidebar(project: &Packages.Project, selected: Str) -> H.Node {
         ]),
       H.labelFor().class("skip").at("for", "code-filter").says("Filter files"),
       H.input().class("code-filter").id("code-filter").kind("search").placeholder("Filter files").at("autocomplete", "off"),
-      H.nav().label("Files").holding([tree(project, "", selected)]),
+      H.nav().label("Files").at("data-tree", Frame.treePath(project)).holding([tree(project, "", selected, Beside)]),
       H.p().class("code-sidebar-foot").says(show(project.files.length()) + " files")
     ])
 }
@@ -200,6 +214,11 @@ fn card(packages: &Packages.Packages, project: &Packages.Project, path: Str) -> 
     ])
   Some(H.article().class("code-card").holding([head, body]))
 }
+
+/// Every file of the latest release as one tree. A source page lists only the
+/// files beside the one it shows, and asks for this when a reader opens another
+/// directory or filters.
+export fn wholeTree(project: &Packages.Project) -> Html.Html { tree(project, "", "", Whole).html() }
 
 /// One file of the latest release in the code view: the file tree, the path,
 /// the file itself, and for a module the declarations it makes. `None` when

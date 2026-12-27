@@ -48,3 +48,7 @@ website/deps/
 website/browser/.build/
 dist-opt/
 dist-fast/
+# Settings and secrets of one machine.
+.env
+.env.*
+!.env.example

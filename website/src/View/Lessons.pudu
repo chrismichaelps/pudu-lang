@@ -1,0 +1,121 @@
+module View.Lessons
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Std.List as List
+import Std.Option as Option
+import Constants as Constants
+import Constants.Media as Media
+import Domain.Lesson as Lesson
+import Domain.Post as Posts
+import Seo as Seo
+import Service.Assets as Assets
+import Service.Lessons as Lessons
+import View.Layout as Layout
+import View.Lessons.Player as Player
+
+/// What a lesson's scripts do: run the player, and reveal each code block's
+/// copy button.
+const SCRIPTS: Array[Str] = [Assets.PLAYER, "docs/copy.js"]
+
+/// The patterns laid behind the covers, taken in turn.
+const COVERS: Array[Str] = ["cover-news", "cover-releases", "cover-multiplatform", "cover-ecosystem"]
+
+/// Every lesson of the course, in the order they are taken.
+export fn index(siteUrl: Str, held: &Lessons.Lessons) -> Html.Html {
+  let shown = Layout.listed(Constants.LESSONS_NAME, Constants.LESSONS_DESCRIPTION, Lesson.PATH)
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      structured: Some(Seo.courseSchema(siteUrl, held)),
+      sheets: [Assets.Lessons],
+      banner: H.div().class("lessons").holding([
+          H.header().class("lessons-hero on-dark").holding([
+              H.div().class("page-width").holding([
+                  H.h1().says(Constants.LESSONS_NAME),
+                  H.p().class("lessons-lead").says(Constants.LESSONS_DESCRIPTION),
+                  H.p().class("lessons-count").says(counted(held))
+                ])
+            ]),
+          H.ol().class("lesson-grid page-width").holding(held.lessons.map(|lesson: Lesson.Lesson| H.li().holding([card(&lesson)])))
+        ])
+    })
+}
+
+/// How many lessons there are and how long they take together.
+fn counted(held: &Lessons.Lessons) -> Str {
+  let seconds = List.fold(&held.lessons, |sum: Int, lesson: Lesson.Lesson| sum + lesson.recording.seconds, 0)
+  show(held.lessons.length()) + " lessons · " + show(seconds / 60) + " minutes · captions in English and Spanish"
+}
+
+fn card(lesson: &Lesson.Lesson) -> H.Node {
+  H.a().class("post-card").href(Lesson.path(lesson)).holding([
+      H.span().class("post-cover lesson-cover " + coverClass(lesson)).at("aria-hidden", "true").holding([H.span().says(lesson.cover), H.span().class("lesson-length").says(Lesson.clock(lesson.recording.seconds))]),
+      H.span().class("post-sort").says("Lesson " + show(lesson.number)),
+      H.h2().says(lesson.article.title),
+      H.p().says(lesson.article.summary)
+    ])
+}
+
+fn coverClass(lesson: &Lesson.Lesson) -> Str { COVERS[(lesson.number - 1) % COVERS.length()] }
+
+/// One lesson, or nothing when there is none at that address.
+export fn page(siteUrl: Str, held: &Lessons.Lessons, slug: Str) -> Option[Html.Html] {
+  let lesson = Lessons.find(held, slug)?
+  let shown = Layout.listed(lesson.article.title, lesson.article.summary, Lesson.path(&lesson))
+  Some(Layout.page(siteUrl, &Layout.Page {
+        ..shown,
+        image: Option.unwrapOr(Lessons.address(held, &lesson, Media.POSTER), ""),
+        structured: Some(Seo.lessonSchema(siteUrl, held, &lesson)),
+        sheets: [Assets.Lessons],
+        scripts: SCRIPTS,
+        banner: H.div().class("lesson-stage on-dark").holding([H.div().class("page-width").holding([watching(held, &lesson)])]),
+        content: H.div().class("lesson-body").holding([reading(&lesson), course(held, &lesson)])
+      }))
+}
+
+fn watching(held: &Lessons.Lessons, lesson: &Lesson.Lesson) -> H.Node {
+  H.div().class("lesson-watch").holding([
+      H.p().class("lesson-place").holding([H.a().href(Lesson.PATH).says(Constants.LESSONS_NAME), H.span().says(" · Lesson " + show(lesson.number))]),
+      H.h1().says(lesson.article.title),
+      Player.player(held, lesson, coverClass(lesson))
+    ])
+}
+
+fn reading(lesson: &Lesson.Lesson) -> H.Node {
+  H.div().class("lesson-reading").holding([
+      H.article().class("doc").holding([
+          H.nothing().raw(lesson.article.body),
+          H.p().class("document-source").holding([
+              H.tag("time").at("datetime", lesson.date).says(Posts.written(lesson.date)),
+              H.span().says(" · "),
+              H.a().href(Constants.REPOSITORY_SOURCE_URL + lesson.article.file).at("rel", "external noopener noreferrer").says("Edit this lesson on GitHub")
+            ])
+        ]),
+      transcript(lesson)
+    ])
+}
+
+/// Everything said in the lesson, each part opening the recording where it is said.
+fn transcript(lesson: &Lesson.Lesson) -> H.Node {
+  H.details().class("lesson-transcript").holding([
+      H.summary().says("Read the transcript"),
+      H.div().holding(lesson.recording.transcript.map(|mark: Lesson.Mark| H.p().holding([H.a().href(Lesson.moment(mark.start)).says(Lesson.clock(mark.start)), H.span().says(mark.text)])))
+    ])
+}
+
+/// The course beside a lesson, with the lesson being watched marked.
+fn course(held: &Lessons.Lessons, opened: &Lesson.Lesson) -> H.Node {
+  let current = opened.number
+  let items = held.lessons.map(fn(lesson: Lesson.Lesson) -> H.Node {
+      let link = H.a().href(Lesson.path(&lesson)).holding([H.span().class("course-number").says(show(lesson.number)), H.span().says(lesson.article.title), H.span().class("course-length").says(Lesson.clock(lesson.recording.seconds))])
+      H.li().holding([if lesson.number == current { link.at("aria-current", "page") } else { link }])
+    })
+  H.nav().class("course").label("Lessons").holding([H.h2().says("The course"), H.ol().holding(items), next(held, opened)])
+}
+
+fn next(held: &Lessons.Lessons, opened: &Lesson.Lesson) -> H.Node {
+  match Lessons.after(held, opened) {
+    case Some(lesson) => H.a().class("button button-primary").href(Lesson.path(&lesson)).says("Next lesson")
+    case None => H.a().class("button button-primary").href("/docs").says("Keep reading in the docs")
+  }
+}

@@ -221,8 +221,8 @@ testRefusals = do
   refusals <- mapM refusalCase
     [ ("sum shape", "type Sample = Ready | Done", "Meta.nameOf[T]()", "record target")
     , ("metadata escape", "type Sample = { number: Int }", "{\n let held = Meta.nameOf\n \"unused\"\n }", "metadata cannot escape")
-    , ("attribute arity", "attribute wire(Str, Str)\ntype Sample = { @wire(\"a\", \"b\") number: Int }",
-       "{\n var names = \"\"\n comptime for field: Meta.Field[T, F] in Meta.fields[T]() {\n names = names + field.attributeOr(\"wire\", field.name)\n }\n names\n }", "exactly one attribute literal")
+    , ("attribute arity", "attribute wire(Str)\ntype Sample = { @wire(\"a\") @wire(\"b\") number: Int }",
+       "{\n var names = \"\"\n comptime for field: Meta.Field[T, F] in Meta.fields[T]() {\n names = names + field.attributeOr(\"wire\", field.name)\n }\n names\n }", "unambiguous attribute")
     ]
   let depth = runResidual at (withinDepth callDepthLimit at)
       allowed = runResidual at (replicateM_ iterationLimit (iteration at))

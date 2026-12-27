@@ -18,6 +18,8 @@ The blog's name and description, `BLOG_NAME` and `BLOG_DESCRIPTION`, title the b
 
 Resolved Grill Log: no user input becomes CSS or a path; constants remain leaf data.
 
+Added in the video lessons work: `LESSONS_NAME` and `LESSONS_DESCRIPTION`, the name and the one-sentence description of the course shown on its listing and in its structured data.
+
 ## Grill Log
 
 - **Q:** Can user input reach CSS or a path? **A:** No; constants remain leaf data and no user input becomes CSS or a filesystem path.

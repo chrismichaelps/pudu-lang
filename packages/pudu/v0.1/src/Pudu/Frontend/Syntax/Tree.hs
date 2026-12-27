@@ -170,6 +170,8 @@ data AttributeParameter
   | DecimalParameter
   | BoolParameter
   | CharParameter
+  {-| A literal the annotated field takes. -}
+  | FieldParameter
   deriving stock (Eq, Ord, Show, Generic)
 
 {-| The declaration as written: `attribute @name` or `attribute @name(Str, Float)`. -}
@@ -186,6 +188,7 @@ attributeSignature value = "attribute @" <> locatedValue (attributeDeclarationNa
     DecimalParameter -> "Decimal"
     BoolParameter -> "Bool"
     CharParameter -> "Char"
+    FieldParameter -> "Field"
 
 {-| @Program.Syntax.Function — carries one complete function signature. The body
     is absent only for a trait member that declares behavior without providing

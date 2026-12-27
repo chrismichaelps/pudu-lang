@@ -1,0 +1,8 @@
+module RepeatedVariantName
+
+import Std.Json as Json
+
+/// `Square` would be read back as `Circle`.
+type Shape = @json("s") Circle(Int) | @json("s") Square(Int) derives Json.Encode, Json.Decode
+
+export fn main() -> Int { 0 }

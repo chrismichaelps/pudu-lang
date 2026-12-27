@@ -76,6 +76,8 @@ name `shasum` and `sha256sum`, and the Windows steps name `Get-FileHash`. The do
 folded contents on a narrow screen and the "On this page" list beside the article. The home page checks
 that the pudu's drawing is present in the news section.
 
+Added in the video lessons work: the regression suite builds the lessons from `website/lessons` and `website/data/lessons.json`, renders `/lessons` and a lesson, checks that an unknown lesson is 404, and checks the lessons are in the sitemap. See [[website lessons suite]].
+
 ## Grill Log
 
 - **Q:** How many documentation pages are required? **A:** All 29 pages, in order, with the derives page seventeenth.

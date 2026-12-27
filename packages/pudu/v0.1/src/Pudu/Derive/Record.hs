@@ -16,6 +16,7 @@ import Pudu.Derive.Context
   , attributes, descriptor, fieldLabel, foldBinary, reflectedName, shadow, typeArguments
   , variantDescriptor, variantLabel, writtenLiteral
   )
+import Pudu.Derive.Names (namedField, namedVariant, uniqueName)
 import Pudu.Derive.Reflection (ReflectionBinding (..))
 import Pudu.Derive.State
   ( ExpansionFailure, FieldObligation, Residual, generated, iteration
@@ -25,6 +26,7 @@ import Pudu.Derive.Sum
 import Pudu.Derive.Syntax
   ( instantiatePattern, isStaticValue, patternNames, retag, sameTypeShape )
 import Pudu.Frontend.Syntax.Inline (inlineStatements)
+import Pudu.Derive.Written (writtenValue)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameSegments)
 import Pudu.Frontend.Syntax.Tree
@@ -237,6 +239,8 @@ expression depth context original@(Located at value) = do
     MemberExpression receiver member | Just field <- descriptor context receiver ->
       case locatedValue member of
         "name" -> literal (StringValue (locatedValue (fieldName (locatedValue field))))
+        "index" -> literal (IntegerValue (Text.pack (show (length
+          (takeWhile ((/= locatedSpan field) . locatedSpan) (siblings field))))))
         _ -> refuse at "a metadata accessor cannot escape as a runtime method value"
     MemberExpression receiver member | Just selected <- variantDescriptor context receiver ->
       case locatedValue member of
@@ -345,11 +349,21 @@ expression depth context original@(Located at value) = do
       name <- generated at (locatedValue (fieldName (locatedValue field)))
       projection <- out (MemberExpression held name)
       out (BinaryExpression projection "=" replaced)
+    ("uniqueName", [name]) -> do
+      key <- stringArgument name
+      uniqueName key (map namedField (siblings field)) (namedField field) >>= literal . StringValue
+    ("literal", [name]) -> stringArgument name >>= writtenValue at (locatedValue field)
     _ -> attributeCall (fieldAttributes (locatedValue field)) member arguments
+  siblings field = maybe (targetFields context) variantFields
+    (Map.lookup (locatedSpan field) (fieldVariants context))
   variantCall selected member arguments = case (member, arguments) of
     ("matches", [target]) -> recurse target >>= matchesVariant at (targetSyntax context) selected
     (gathering, [callback]) | gathering `elem` ["build", "collect"] ->
       unrollCallback walkers (gatherOf gathering) depth context at callback (Just selected) (variantFields selected)
+    ("uniqueName", [name]) -> do
+      key <- stringArgument name
+      uniqueName key (map (namedVariant . selectedSyntax) (targetVariants context))
+        (namedVariant (selectedSyntax selected)) >>= literal . StringValue
     _ -> attributeCall (variantAttributes (locatedValue (selectedSyntax selected))) member arguments
   attributeCall values member arguments = case (member, arguments) of
     ("has", [name]) -> do

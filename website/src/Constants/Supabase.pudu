@@ -1,0 +1,35 @@
+module Constants.Supabase
+
+/// The settings the storage is reached with, read from the environment or
+/// from `SETTINGS_PATH`.
+export const URL_SETTING: Str = "SUPABASE_URL"
+export const SECRET_SETTING: Str = "SUPABASE_SECRET_KEY"
+export const BUCKET_SETTING: Str = "SUPABASE_BUCKET"
+export const SETTINGS_PATH: Str = "website/.env"
+export const DEFAULT_BUCKET: Str = "lessons"
+
+/// The storage's paths under the project's address.
+export const BUCKETS_PATH: Str = "/storage/v1/bucket"
+export const OBJECT_PATH: Str = "/storage/v1/object/"
+export const PUBLIC_PATH: Str = "/storage/v1/object/public/"
+
+/// The header carrying the secret key.
+export const API_KEY_HEADER: Str = "apikey"
+
+/// How a secret key begins. An older service key is itself a token, and is
+/// sent as one as well.
+export const SECRET_KEY_PREFIX: Str = "sb_secret_"
+
+/// The largest file the free plan stores.
+export const FILE_LIMIT_BYTES: Int = 52428800
+
+/// A stored file never changes, so a browser and the network keep it a year.
+export const KEPT: Str = "max-age=31536000"
+
+/// How the storage says that what is being made is already there.
+export const CONFLICT: Int = 409
+
+export const CALL_TIMEOUT_MILLIS: Int = 120000
+
+/// How many files are sent at once.
+export const SENDERS: Int = 6

@@ -17,11 +17,16 @@ export type Target = Static | Vercel | Netlify | CloudflarePages
 /// file is considered — an API, a form post, a search — optionally only for
 /// some methods (none listed means all). `Header` adds a response header to
 /// matching files, such as a cache policy. `Redirect` answers with a
-/// redirect, permanent (308) or temporary (307).
+/// redirect, permanent (308) or temporary (307). `NotFound` is the one rule
+/// that applies after pages are looked for: matching requests no page answers
+/// get the site's `404.html` with status 404 instead of reaching the fallback
+/// function. A site that writes no `/404` page has nothing to answer with, and
+/// the rule is left out.
 export type Route
   = ToFunction{pattern: Str, methods: Array[Str]}
   | Header{pattern: Str, name: Str, value: Str}
   | Redirect{pattern: Str, location: Str, permanent: Bool}
+  | NotFound{pattern: Str}
 
 /// How a site is built.
 ///
@@ -181,6 +186,9 @@ fn isFileName(segment: Str) -> Bool {
   FILE_EXTENSIONS.contains(dot[dot.length() - 1].toLower())
 }
 
+/// The path of the page a host serves for a miss, which may itself answer 404.
+const NOT_FOUND_PATH: Str = "/404"
+
 /// What rendering and writing one path came to.
 type Outcome = Written | Unchanged | Refused(Str)
 
@@ -208,7 +216,7 @@ fn writeIfChanged(target: Str, contents: &Bytes) -> Result[Bool, Str] {
 
 fn renderOne(root: Str, path: Str, render: fn(Str) -> Http.Response) -> Outcome {
   let response = render(path)
-  if response.status.code != 200 {
+  if response.status.code != 200 && !(path == NOT_FOUND_PATH && response.status.code == 404) {
     return Refused("answered " + display(response.status.code))
   }
   let contentType = match Http.header(&response.headers, "content-type") {
@@ -311,27 +319,32 @@ fn routeJson(route: &Route, fallback: Option[Str]) -> Option[Str] {
       let methodsJson = if methods.isEmpty() { "" } else { ", \"methods\": [" + methods.map(jsonText).join(", ") + "]" }
       Some("\{ \"src\": " + jsonText(patternRegex(pattern)) + methodsJson + ", \"dest\": " + jsonText("/" + name) + " \}")
     }
+    case NotFound{pattern} => Some(notFoundJson(patternRegex(pattern)))
   }
 }
 
+fn notFoundJson(source: Str) -> Str { "\{ \"src\": " + jsonText(source) + ", \"status\": 404, \"dest\": \"/404.html\" \}" }
+
 /// The routing a host that reads a Build Output configuration needs: the
 /// declared routes (redirects, headers, then those sent to the function),
-/// files, any page by its directory, then the fallback function or the
-/// site's `404.html`. Derived from the layout rather than from a list of
+/// files, any page by its directory, the addresses declared `NotFound`, then
+/// the fallback function or the site's `404.html`. Derived from the layout rather than from a list of
 /// pages, so a page added later needs no new route. A `ToFunction` route
 /// without a fallback function has nowhere to go and is left out.
 export fn vercelConfig(fallback: Option[Str], hasNotFound: Bool, declared: &Array[Route]) -> Str {
   var routes: Array[Str] = []
-  for kind in [0, 1, 2] {
+  var unanswered: Array[Str] = []
+  for kind in [0, 1, 2, 3] {
     for route in declared {
       let order = match route {
         case Redirect{..} => 0
         case Header{..} => 1
         case ToFunction{..} => 2
+        case NotFound{..} => 3
       }
       if order == kind {
         match routeJson(&route, fallback) {
-          case Some(text) => { routes = routes.push(text) }
+          case Some(text) => { if kind == 3 { unanswered = unanswered.push(text) } else { routes = routes.push(text) } }
           case None => {}
         }
       }
@@ -340,11 +353,12 @@ export fn vercelConfig(fallback: Option[Str], hasNotFound: Bool, declared: &Arra
   routes = routes.push("\{ \"handle\": \"filesystem\" \}")
   routes = routes.push("\{ \"src\": \"^/$\", \"dest\": \"/index.html\", \"check\": true \}")
   routes = routes.push("\{ \"src\": \"^/(.+?)/?$\", \"dest\": \"/$1/index.html\", \"check\": true \}")
+  if hasNotFound { routes = routes.concat(unanswered) }
   match fallback {
     case Some(name) => { routes = routes.push("\{ \"src\": \"/(.*)\", \"dest\": " + jsonText("/" + name) + " \}") }
     case None => {
       if hasNotFound {
-        routes = routes.push("\{ \"src\": \"/(.*)\", \"status\": 404, \"dest\": \"/404.html\" \}")
+        routes = routes.push(notFoundJson("/(.*)"))
       }
     }
   }
@@ -404,6 +418,7 @@ fn validate(settings: &Options) -> Result[(), SiteError] {
       case ToFunction{pattern, ..} => pattern
       case Header{pattern, ..} => pattern
       case Redirect{pattern, ..} => pattern
+      case NotFound{pattern} => pattern
     }
     if !pattern.startsWith("/") || pattern.contains(" ") || pattern.take(pattern.length() - 1).contains("*") {
       return Err(BadOptions("'" + pattern + "' is not a route pattern: a path, with at most a trailing '*'"))
@@ -426,6 +441,7 @@ fn validate(settings: &Options) -> Result[(), SiteError] {
           return Err(BadOptions("'" + location + "' is not a redirect location"))
         }
       }
+      case NotFound{..} => {}
     }
   }
   Ok(())
@@ -436,8 +452,8 @@ fn validate(settings: &Options) -> Result[(), SiteError] {
 /// routing written.
 ///
 /// Pages render `settings.workers` at a time, so a build uses the cores the
-/// machine has. A page that does not answer `200`, or whose path could not
-/// be a file, is reported in `refused` and not written; a file whose bytes
+/// machine has. A page that does not answer `200` (or `404`, for `/404` itself), or
+/// whose path could not be a file, is reported in `refused` and not written; a file whose bytes
 /// are already on disk is left alone and counted as `unchanged`. The build
 /// fails outright only when it cannot write its output at all.
 export fn build(settings: &Options, paths: &Array[Str], render: fn(Str) -> Http.Response) -> Result[Report, SiteError] {

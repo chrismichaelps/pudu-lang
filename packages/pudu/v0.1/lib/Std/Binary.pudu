@@ -214,7 +214,7 @@ export attribute binary(Str)
 export derive Encode for T: Record {
   fn pack(self: &T) -> Node {
     Fields(Meta.collect[T](fn(member: Meta.Field[T, F]) -> Option[(Str, Node)] where F: Encode {
-          if member.has("skip") { None } else { Some((member.attributeOr("binary", member.name), member.get(self).pack())) }
+          if member.has("skip") { None } else { Some((member.uniqueName("binary"), member.get(self).pack())) }
         }))
   }
 }
@@ -224,8 +224,8 @@ export derive Encode for T: Sum {
   fn pack(self: &T) -> Node {
     comptime for variant: Meta.Variant[T] in Meta.variants[T]() {
       if variant.matches(self) {
-        return Choice(variant.attributeOr("binary", variant.name), variant.collect(fn(member: Meta.Field[T, F]) -> Option[(Str, Node)] where F: Encode {
-              if member.has("skip") { None } else { Some((member.attributeOr("binary", member.name), member.get(self).pack())) }
+        return Choice(variant.uniqueName("binary"), variant.collect(fn(member: Meta.Field[T, F]) -> Option[(Str, Node)] where F: Encode {
+              if member.has("skip") { None } else { Some((member.uniqueName("binary"), member.get(self).pack())) }
             }))
       }
     }
@@ -239,7 +239,7 @@ export derive Decode for T: Record {
   fn unpack(node: &Node) -> Result[T, BinaryError] {
     let Record(fields) = *node else { return failed(WrongKind("a record")) }
     Meta.build[T](fn(member: Meta.Field[T, F]) -> Result[F, BinaryError] where F: Decode {
-        let name = member.attributeOr("binary", member.name)
+        let name = member.uniqueName("binary")
         if member.has("skip") { return missingAt(name, F.missing()) }
         match fields.get(name) {
           case Some(held) => within(name, F.unpack(&held))
@@ -254,9 +254,9 @@ export derive Decode for T: Sum {
   fn unpack(node: &Node) -> Result[T, BinaryError] {
     let Picked(chosen, fields) = *node else { return failed(WrongKind("a variant")) }
     comptime for variant: Meta.Variant[T] in Meta.variants[T]() {
-      if chosen == variant.attributeOr("binary", variant.name) {
+      if chosen == variant.uniqueName("binary") {
         return within(chosen, variant.build(fn(member: Meta.Field[T, F]) -> Result[F, BinaryError] where F: Decode {
-              let name = member.attributeOr("binary", member.name)
+              let name = member.uniqueName("binary")
               if member.has("skip") { return missingAt(name, F.missing()) }
               match fields.get(name) {
                 case Some(held) => within(name, F.unpack(&held))

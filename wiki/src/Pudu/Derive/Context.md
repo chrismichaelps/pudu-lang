@@ -29,7 +29,7 @@ Pure helpers: `descriptor`, `variantDescriptor`, `reflectedName`,
 binding hides, so authored names always win. `fieldLabel` names a field as a
 reader does (`Order.lines`, `Shape.Circle.0`) for E3092. `writtenLiteral`
 answers an attribute argument's written form when its reader's fallback is
-text, so `@default(0)` and `@default("0")` reach a text reader alike.
+text, so `@default(0)` and `@default("0")` reach a text reader alike. An integer is written as its digits, without separators or a suffix.
 
 ## Grill Log
 
@@ -45,4 +45,4 @@ Referenced by [[Derive Record Residualizer]] · [[Derive Field Callbacks]] ·
 
 ## Referenced by
 
-[[Derive Field Callbacks]] · [[Derive Record Residualizer]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]
+[[Derive Field Callbacks]] · [[Derive Record Residualizer]] · [[Derive Member Names]] · [[Derive Written Value]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

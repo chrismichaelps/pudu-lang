@@ -10,6 +10,7 @@ import Std.Result as Result
 import Std.Show {Show}
 import Art.Motif as Motif
 import Art.Puda as Puda
+import Script.Player as Player
 
 /// One file a page fetches, as it is served: comments and indentation are gone
 /// from a stylesheet, and comments from a script.
@@ -17,7 +18,7 @@ export type Asset = { mediaType: Str, content: Bytes }
 
 /// A stylesheet: one that every page loads, and one for each family of pages
 /// with rules nothing else needs.
-export type SheetKind = Common | Home | Packages | Playground | Download | Multiplatform | Blog | Community derives Show, Ord
+export type SheetKind = Common | Home | Packages | Playground | Download | Multiplatform | Blog | Community | Lessons derives Show, Ord
 
 /// A sheet's served name, and the layers it is joined from in order.
 type Sheet = { name: Str, layers: Array[Str] }
@@ -66,6 +67,9 @@ const ART: Str = "art/"
 /// The drawing laid behind the panel about PUDA.
 const BEAMS: Str = ART + "puda.svg"
 
+/// The lesson player's script, written by the site.
+export const PLAYER: Str = "lessons/player.js"
+
 /// Every sheet, held ready.
 const SHEETS: Map[SheetKind, Sheet] = mapOf([
     (Common, Sheet{name: "site.css", layers: ["tokens", "base", "controls", "frame", "banner", "finder", "code", "document", "docs", "reference", "library"]}),
@@ -75,11 +79,12 @@ const SHEETS: Map[SheetKind, Sheet] = mapOf([
     (Download, Sheet{name: "download.css", layers: ["download"]}),
     (Multiplatform, Sheet{name: "multiplatform.css", layers: ["multiplatform"]}),
     (Blog, Sheet{name: "blog.css", layers: ["posts", "blog"]}),
-    (Community, Sheet{name: "community.css", layers: ["community", "puda"]})
+    (Community, Sheet{name: "community.css", layers: ["community", "puda"]}),
+    (Lessons, Sheet{name: "lessons.css", layers: ["posts", "lessons", "player"]})
   ])
 
 /// Every sheet, in the order their files are written.
-const SHEET_KINDS: Array[SheetKind] = [Common, Home, Packages, Playground, Download, Multiplatform, Blog, Community]
+const SHEET_KINDS: Array[SheetKind] = [Common, Home, Packages, Playground, Download, Multiplatform, Blog, Community, Lessons]
 
 /// The address of an asset as a view writes it.
 export fn path(name: Str) -> Str { PENDING + name }
@@ -99,6 +104,7 @@ export fn versioned(markup: Str, version: Str) -> Str { markup.replace(PENDING, 
 export fn read(name: Str) -> Option[Asset] {
   if !isName(name) { return None }
   if name.startsWith(ART) { return drawing(name) }
+  if name == PLAYER { return Some(textAsset(name, Player.SOURCE)) }
   if let Some(layers) = layersOf(name) { return styles(&layers) }
   if BUILT.contains(name) { return file(PROGRAMS + "/" + name) }
   if FIXED.contains(name) { return None }
@@ -113,7 +119,7 @@ export fn root(name: Str) -> Option[Asset] { if ROOT.contains(name) { file(PUBLI
 
 /// The names of every asset that belongs to a version, in a fixed order.
 export fn names() -> Result[Array[Str], Fs.FsError] {
-  var found = SHEET_KINDS.map(sheetName).concat(Motif.files().map(|drawn: (Str, Motif.MotifKind, Motif.MotionKind)| ART + drawn[0])).push(BEAMS)
+  var found = SHEET_KINDS.map(sheetName).concat(Motif.files().map(|drawn: (Str, Motif.MotifKind, Motif.MotionKind)| ART + drawn[0])).push(BEAMS).push(PLAYER)
   for name in BUILT.toArray() { found = found.push(name) }
   for entry in Fs.walkDir(SCRIPTS_AND_IMAGES, -1)? {
     let name = entry.path.drop(SCRIPTS_AND_IMAGES.length() + 1)

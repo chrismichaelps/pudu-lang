@@ -17,6 +17,8 @@ without script.
 The Solutions entry opens first with the Multiplatform page, then the solution pages, and last the PUDA story under the name Machine learning. The Community entry lists the community page, the blog, and the rest of the community's pages. The current entry carries
 `aria-current`. The search link goes to `/search` and opens the finder of [[website View Finder]] when script is present.
 
+Added in the video lessons work: the Docs section menu lists "Video lessons", and the `/lessons` address and its lesson pages belong to the Docs section.
+
 ## Interface
 
 | Item | Purpose |
