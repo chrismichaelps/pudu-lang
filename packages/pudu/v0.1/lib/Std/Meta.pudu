@@ -11,8 +11,9 @@ module Std.Meta
 /// nothing for it and editors list no row for it.
 export attribute skip
 
-/// One field of the record `T`, holding values of type `F`.
-export type Field[T, F] = { name: Str }
+/// One field of the record `T`, holding values of type `F`: its name and its
+/// zero-based declaration position.
+export type Field[T, F] = { name: Str, index: Int }
 
 /// One variant of the sum `T`: its name, its zero-based declaration position,
 /// and whether its payload, when it has one, is written by position.
@@ -50,6 +51,14 @@ export trait FieldAccess[T, F] {
   fn has(self: &Self, name: Str) -> Bool
   /// The named attribute's argument, or the fallback when absent.
   fn attributeOr[A](self: &Self, name: Str, fallback: A) -> A
+  /// The field's name under an attribute that renames it: the attribute's text, or the
+  /// field's own name. Two fields under one name are refused where the type is declared.
+  @since("0.1.6")
+  fn uniqueName(self: &Self, name: Str) -> Str
+  /// The value an attribute declared with `Field` writes for this field, built at compile
+  /// time. `None` when the attribute is absent or only the field's own reader can tell.
+  @since("0.1.6")
+  fn literal(self: &Self, name: Str) -> Option[F]
 }
 
 impl [T, F] FieldAccess[T, F] for Field[T, F] {
@@ -57,6 +66,8 @@ impl [T, F] FieldAccess[T, F] for Field[T, F] {
   fn set(self: &Self, value: &mut T, held: F) -> () { panic("Meta runs at compile time") }
   fn has(self: &Self, name: Str) -> Bool { panic("Meta runs at compile time") }
   fn attributeOr[A](self: &Self, name: Str, fallback: A) -> A { panic("Meta runs at compile time") }
+  fn uniqueName(self: &Self, name: Str) -> Str { panic("Meta runs at compile time") }
+  fn literal(self: &Self, name: Str) -> Option[F] { panic("Meta runs at compile time") }
 }
 
 /// Reading one variant's shape.
@@ -69,6 +80,10 @@ export trait VariantAccess[T] {
   fn has(self: &Self, name: Str) -> Bool
   /// The variant attribute argument, or its fallback.
   fn attributeOr[A](self: &Self, name: Str, fallback: A) -> A
+  /// The variant's name under an attribute that renames it, or its own. Two variants under
+  /// one name are refused where the type is declared.
+  @since("0.1.6")
+  fn uniqueName(self: &Self, name: Str) -> Str
   /// Construct this variant by producing each field.
   fn build[F](self: &Self, each: fn(Field[T, F]) -> F) -> T
   /// An array holding what `each` answers for every payload field.
@@ -80,6 +95,7 @@ impl [T] VariantAccess[T] for Variant[T] {
   fn matches(self: &Self, value: &T) -> Bool { panic("Meta runs at compile time") }
   fn has(self: &Self, name: Str) -> Bool { panic("Meta runs at compile time") }
   fn attributeOr[A](self: &Self, name: Str, fallback: A) -> A { panic("Meta runs at compile time") }
+  fn uniqueName(self: &Self, name: Str) -> Str { panic("Meta runs at compile time") }
   fn build[F](self: &Self, each: fn(Field[T, F]) -> F) -> T { panic("Meta runs at compile time") }
   fn collect[F, E](self: &Self, each: fn(Field[T, F]) -> Option[E]) -> Array[E] {
     panic("Meta runs at compile time")

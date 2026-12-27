@@ -22,7 +22,7 @@ A value's wire form, described once and rendered as TypeScript. `Shape` is the d
 ## Semantics
 
 - The description follows exactly what [[Std Json]] `Encode` writes: a record is an object keyed by
-  wire names (`@json` renames, `@skip` omits), an `Option` is `T | null`, a sum is a union of
+  wire names (`@json` renames, `@skip` omits; two siblings under one name are refused, see [[Derive Member Names]]), an `Option` is `T | null`, a sum is a union of
   one-key objects whose value is a tuple for a positional payload, an object for a named one, and
   `[]` for a unit variant. `Bytes` is an `ArrayBuffer`, used only by raw commands.
 - A derived description is a `Reference` holding its name and a function producing its body, so a

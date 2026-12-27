@@ -18,8 +18,13 @@ and returns F; set accepts &mut T and F. Attribute reads preserve the fallback's
 type. A variant matches &T and exposes its payload fields and constructor.
 nameOf, fields, variants and build retain the authored Meta API.
 
-Variant also exposes its zero-based declaration index as Int. Variant attributes
-use the same has/attributeOr contracts as fields. Positional payload fields are
+Variant also exposes its zero-based declaration index as Int, and a field exposes
+its declaration position as `index`, also an Int. Variant attributes use the same
+has/attributeOr contracts as fields. `uniqueName(name)` answers the name a field or
+variant takes under an attribute that renames it, or its own name. `literal(name)`
+answers an `Option` of the value a `Field` attribute writes, built at compile time,
+and `None` when the attribute is absent or only the field's reader can tell; see
+[[Derive Written Value]] and [[Type Field Literal]]. Positional payload fields are
 named by decimal positions; unit variants have an empty field sequence.
 
 Fields[T] and Variants[T] are opaque compile-time sequences. Fields does not
@@ -42,7 +47,7 @@ and selected imports, outside derive definitions.
 
 ## Declared attributes
 
-Declares `export attribute skip`. A derive reads it with `field.has("skip")`.
+Declares `export attribute skip`. A derive reads it with `field.has("skip")`. The attributes a derive reads through `uniqueName` and `literal` are declared by their own modules, such as `json` and `default` in [[Std Json]].
 
 ## Grill Log
 

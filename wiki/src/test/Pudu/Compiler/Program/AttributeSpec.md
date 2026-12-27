@@ -13,7 +13,7 @@ Export `testDeclaredAttributes`, one IO property registered in [[Program Spec]] 
 
 ## Algorithm and invariants
 
-Compile six fixtures with the shared complete-program runner [[Program Test Common]] and compare each fixture's exact diagnostic code list:
+Compile twelve fixtures with the shared complete-program runner [[Program Test Common]] and compare each fixture's exact diagnostic code list:
 
 | Fixture | Expected codes | Refusal |
 |---|---|---|
@@ -23,6 +23,12 @@ Compile six fixtures with the shared complete-program runner [[Program Test Comm
 | [[src/test-fixtures/attributes/conflict/Main]] | E3106 | a second meaning for one attribute name |
 | [[src/test-fixtures/attributes/UndeclaredRead]] | E3104 | a derive reading an undeclared attribute |
 | [[src/test-fixtures/attributes/UnsupportedKind]] | E1069 | a parameter kind that is no literal |
+| [[src/test-fixtures/attributes/RepeatedFieldName]] | E3093 | two fields written under one name |
+| [[src/test-fixtures/attributes/RepeatedVariantName]] | E3093, E3093 | two variants written under one name, one refusal per derive |
+| [[src/test-fixtures/attributes/RepeatedPayloadName]] | E3093 | two named payload fields written under one name |
+| [[src/test-fixtures/attributes/SkippedName]] | none | a skipped field shares a name with a written field |
+| [[src/test-fixtures/attributes/DefaultMisfit]] | E3105, E3105, E3105, E3105, E3105 | five defaults a field cannot hold |
+| [[src/test-fixtures/attributes/MisreadKind]] | E3105, E3105, E3105, E3105 | four derive reads a declaration does not allow |
 
 Each fixture must produce exactly its listed codes, so a missing or extra diagnostic fails the property.
 

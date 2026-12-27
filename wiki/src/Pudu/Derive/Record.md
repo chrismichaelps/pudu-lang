@@ -20,7 +20,7 @@ ExpansionFailure. No individual trait name is known. Graph orchestration must
 validate definitions once and prove the obligations before publishing this product.
 This module is the record phase kernel, not a complete graph-delivery claim.
 
-Field callbacks (`build`, `collect`, and their variant forms) unroll through [[Derive Field Callbacks]], which receives this module's walkers; shared state lives in [[Derive Residual Context]]. A static call through a substituted type parameter, `F.decode(json)`, becomes a member of the field type's canonical owner. `variant.positional` folds to whether the payload is positional or unit. Every generated block passes through [[Statement Inlining]].
+Field callbacks (`build`, `collect`, and their variant forms) unroll through [[Derive Field Callbacks]], which receives this module's walkers; shared state lives in [[Derive Residual Context]]. A static call through a substituted type parameter, `F.decode(json)`, becomes a member of the field type's canonical owner. `variant.positional` folds to whether the payload is positional or unit. Every generated block passes through [[Statement Inlining]]. A member's name under a `uniqueName` read is settled by [[Derive Member Names]], and a `literal` read by [[Derive Written Value]], which reads the value through [[Type Field Literal]].
 
 ## Algorithm
 

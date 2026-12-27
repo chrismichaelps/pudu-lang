@@ -715,6 +715,7 @@ library
     Pudu.Type.Check.Safety
     Pudu.Type.Check.Static
     Pudu.Type.Check.Attribute
+    Pudu.Type.FieldLiteral
     Pudu.Type.Check.Inherit
     Pudu.Type.Check.Method
     Pudu.Type.Check.Method.Binding
@@ -777,6 +778,8 @@ library
     Pudu.Derive.Reflection
     Pudu.Derive.Build
     Pudu.Derive.Context
+    Pudu.Derive.Names
+    Pudu.Derive.Written
     Pudu.Derive.Record
     Pudu.Derive.Catalogue
     Pudu.Derive.Definition

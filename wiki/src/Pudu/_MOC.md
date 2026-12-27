@@ -14,6 +14,7 @@ tags: [moc, module]
 - [[Derive Record Residualizer]] · [[Derive Residual State]] · [[Derive Reflection Facts]] · [[Compile Time Limits]] — bounded shape residualization.
 
 - [[Derive Field Callbacks]] · [[Derive Residual Context]] · [[Derive Expansion Output]] — build/collect unrolling, shared residual state and `pudu expand`.
+- [[Derive Member Names]] · [[Derive Written Value]] — member names unique among siblings, and the value a `Field` attribute writes.
 
 - [[Derive Catalogue]] · [[Validated Derive Definitions]] · [[Derive Target Application]] — canonical requests, generic admission and actual target arguments.
 

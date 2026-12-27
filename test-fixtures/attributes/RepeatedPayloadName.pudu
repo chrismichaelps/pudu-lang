@@ -1,0 +1,7 @@
+module RepeatedPayloadName
+
+import Std.Binary as Binary
+
+type Shape = Dot | Rect{@binary("side") w: Int, @binary("side") h: Int} derives Binary.Encode
+
+export fn main() -> Int { 0 }

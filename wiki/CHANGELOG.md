@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Attributes are checked where they are written
+
+- Two fields or variants written under one name, by `@json`, `@binary` or a derive's own name, are refused at the later one. A `@skip` member holds no name. See [[Derive Member Names]]. refs #1468
+- `@skip` and `@default` are honoured in named variant payloads, as they are on record fields. refs #1469
+- `@default` takes a literal of the field's type. Texts such as `"true"` or `"1"` stay texts for a `Str` field, a misfit is refused when compiling, and a default no longer parses text on every decode. See [[Type Field Literal]] and [[Derive Written Value]]. refs #1470
+- `attributeOr` is checked in the derive definition, where it is written, against the declared arguments and the fallback's kind. refs #1471
+- Reading a derived JSON record whose keys follow its fields looks for no key: six fields take 26 µs in the interpreter where they took 145 µs, and 2.5 µs natively where they took 3.2 µs. A positional variant payload takes 1.2 µs natively where it took 2.0 µs. See [[Std Json]]. refs #1470
+
 ## Unreleased — Waiting threads cost a native program nothing
 
 - A native program wakes only the threads that wait for what changed. A server kept 577 requests per second with 1000 threads waiting and keeps 30970 now. See [[Native Host State]]. refs #1442

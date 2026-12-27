@@ -45,7 +45,7 @@ import_item      = ident ;
 top_declaration  = attribute*, "export"?, (const_decl | function_decl | type_decl | trait_decl | impl_decl | macro_decl | derive_decl | derive_impl_decl | attribute_declaration) ;
 attribute        = "@", lower_ident, ("(", literal, (",", literal)*, ","?, ")")? ;
 attribute_declaration = "attribute", lower_ident, ("(", literal_kind, ("," literal_kind)*, ","?, ")")? ;
-literal_kind     = "Str" | "Int" | "Float" | "Decimal" | "Bool" | "Char" ;
+literal_kind     = "Str" | "Int" | "Float" | "Decimal" | "Bool" | "Char" | "Field" ;
 literal          = integer | decimal | string | char | "true" | "false" | "null" ;
 type_decl        = "type", upper_ident, type_params?, "=", type_definition, derives_clause? ;
 derives_clause   = "derives", trait_ref, (",", trait_ref)*, ","? ;
@@ -359,8 +359,8 @@ scope_expr       = "async", "with", "scope", block ;
 - Implementations are coherent: at least the trait or implementing nominal type must be declared in the current module.
 - A type opts into generated implementations with a trailing `derives` clause naming each trait once; `derive Trait for Param: Shape { ... }` defines the strategy and `derive impl Trait for Type` requests one from another module under the orphan rules.
 - Types, fields, and variants carry attributes (`@name` or `@name(literal, ...)`), inert data only compile-time code reads.
-- Attributes must be declared. `attribute name` or `attribute name(Str, Float, ...)` declares one, optionally `export`ed; `attribute` is a contextual word, special only at a declaration start. Parameter kinds are `Str`, `Int`, `Float` (an integer literal is also accepted), `Decimal`, `Bool`, and `Char`; any other parameter type is `E1069`. An attribute declaration itself takes no attributes (`E1064`).
-  - A use must name a declared attribute, and its arguments must match in count and literal kind: an undeclared name is `E3104` with the nearest declared name as help, a mismatch is `E3105`. Two declarations of one name with different parameters are `E3106` at the later one. Inside a derive definition, `has("name")` or `attributeOr("name", fallback)` on an undeclared name is `E3104`.
+- Attributes must be declared. `attribute name` or `attribute name(Str, Float, ...)` declares one, optionally `export`ed; `attribute` is a contextual word, special only at a declaration start. Parameter kinds are `Str`, `Int`, `Float` (an integer literal is also accepted), `Decimal`, `Bool`, `Char`, and `Field`; any other parameter type is `E1069`. `Field` is a literal the annotated field takes: it is read against that field's type, and a literal the type cannot hold is `E3105` at the literal. An attribute declaration itself takes no attributes (`E1064`).
+  - A use must name a declared attribute, and its arguments must match in count and literal kind: an undeclared name is `E3104` with the nearest declared name as help, a mismatch is `E3105`. Two declarations of one name with different parameters are `E3106` at the later one. Inside a derive definition, `has("name")` or `attributeOr("name", fallback)` on an undeclared name is `E3104`. `attributeOr` reads an attribute declared with one argument and a fallback of its kind, `uniqueName("name")` needs one argument, and `literal("name")` needs a `Field` attribute; a mismatch is `E3105` where the derive is written, whether or not a type uses it.
   - Declaration: `export attribute tag(Str)`.
   - Refused use: `type User = { @tag(1) name: Str }` is `E3105`, since `1` is an `Int` where `Str` is declared.
 - A sum type may carry the type attribute `@static_function`, declared by `Std.Mobile.Memo` as `export attribute static_function`. Every argument of one of its constructors must then name a module-level function (E3103, at the argument). A lambda or a local binding is refused, even one holding a module-level function; an import alias does not change the rule.
