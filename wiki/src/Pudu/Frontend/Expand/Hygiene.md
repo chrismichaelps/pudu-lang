@@ -28,6 +28,7 @@ The module exports these functions. Each works on one module's syntax, and none 
 - `dependencyQualifier` produces the reserved qualifier `__PuduDep_` followed by the module's segments joined with `__`, where an underscore inside a segment is written `_x`. The qualifier is never a name a source file can write, and two distinct modules never share one: `Lib.Shape` gives `__PuduDep_Lib__Shape` and `Lib__Shape` gives `__PuduDep_Lib_x_xShape`.
 - `dependencyImport` produces the hidden import `import M as <qualifier>` for a dependency module.
 - `hygienicTemplate` and `hygienicTypeDecl` rewrite a declaration so that every name its module resolves reads `<dependency qualifier of the declaring module>.<item>`.
+- `hygienicTypeDecl` covers the bounds of the type parameters, the base of an extended record and every type of the definition.
 - `hygienicFunction` does the same for a shape-bounded function: every value, constructor, type and trait its body reads.
 - `templateDependencies`, `typeDeclDependencies` and `functionDependencies` list the modules a rewritten declaration reaches through dependency qualifiers.
 - `readableName :: Text -> Text` rewrites every dependency qualifier in a text back to the module it stands for (`__PuduDep_Std__Http.Method` reads `Std.Http.Method`, decoding `_x` as an underscore and `__` as a segment separator), so editor hover and other reader-facing output never show the reserved qualifier.

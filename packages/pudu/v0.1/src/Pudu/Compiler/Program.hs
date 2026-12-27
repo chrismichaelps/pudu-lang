@@ -359,14 +359,15 @@ finish
 finish rebinds kept products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
   let reused = kept >>= keptGraph rootName settings discoveredSources
       declared = Map.mapMaybe frontendModule discoveredFrontends
-      ownTypes = Map.map collectExportedTypes declared
+      ownTypes = Map.mapWithKey (\name modVal -> collectExportedTypes
+        (moduleDeclarations modVal <> foldMap frontendAuthoredGenerics (Map.lookup name discoveredFrontends))) declared
       scopes = Map.mapWithKey scopeOf declared
       scopeOf name modVal =
         let exported space = Set.fromList [key | (held, key) <- moduleExportKeys (moduleExports modVal), held == space]
             given :: (FrontendResult -> Map Text.Text a) -> Set.Set Text.Text
             given select = foldMap (Map.keysSet . select) (Map.lookup name discoveredFrontends)
          in declarationScope
-              (exported TypeSpace <> given frontendTemplates)
+              (exported TypeSpace <> given frontendTemplates <> foldMap Map.keysSet (Map.lookup name ownTypes))
               (exported ValueSpace <> given frontendShapeFunctions)
               modVal
       supplied name frontend =

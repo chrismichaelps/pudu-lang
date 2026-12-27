@@ -33,3 +33,5 @@ export fn down[T extends { age: Int }](value: T, left: Int = LIMIT) -> Int {
 }
 
 export fn tagged[T extends { name: Str }](value: T) -> Str where T: Tag { value.tag() }
+
+export type Box[T extends { name: Str }] = { item: T, held: Color }

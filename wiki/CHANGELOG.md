@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A shape-bounded type is imported (#1457)
+
+- `import Names {Box}`, where `Names` exports `type Box[T extends { name: Str }]`, was `E2013`, not exported. An importer now uses it by any form of import, as a record, a sum or an extended record, and it reads the names of the module that declares it. See [[Expand Template]] and [[Template Hygiene]].
+- An exported shape-bounded type that reads a private type of its module is `E1071` at its declaration. refs #1457
+
 ## Unreleased — Waiting threads cost a native program nothing
 
 - A native program wakes only the threads that wait for what changed. A server kept 577 requests per second with 1000 threads waiting and keeps 30970 now. See [[Native Host State]]. refs #1442

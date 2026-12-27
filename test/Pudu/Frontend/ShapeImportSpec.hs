@@ -19,6 +19,7 @@ shapeImportProperties =
   , ("an imported shape-bounded function is found by every import form", testImportForms)
   , ("an imported shape-bounded function reads the names of its own module", testImportedNames)
   , ("an exported shape-bounded function reaches only what importers may read", testExportedReach)
+  , ("an imported shape-bounded type is the type it is where it is declared", testImportedTypes)
   , ("an imported shape-bounded function runs as it does where it is declared", testImportedRun)
   ]
 
@@ -45,6 +46,13 @@ library =
   , "export fn tagged[T extends { name: Str }](value: T) -> Str where T: Tag { value.tag() }"
   , "export fn down[T extends { age: Int }](value: T, left: Int = LIMIT) -> Int { if left == 0 { value.age } else { down[T](value, left - 1) } }"
   , "export template Marked[T] { { item: T, tag: dynamic Tag } }"
+  , "export type Named = { name: Str }"
+  , "export type Box[T extends { name: Str }] = { item: T, color: Color, more: Array[Point] }"
+  , "export type Kept[T extends Named] = { item: T }"
+  , "export type Either[T extends { name: Str }] = One(T) | Many(Array[T], Color)"
+  , "export type Row[T extends { name: Str }] extends Named = { item: T }"
+  , "export type Inner[T extends { name: Str }] = T extends { name: infer K } ? { held: K } : { none: Int }"
+  , "export fn boxed[T extends { name: Str }](box: Kept[T]) -> Str { shout(box.item.name) }"
   , "export fn said[T extends { name: Str }](value: T) { print(value.name) }"
   ]
 
@@ -98,6 +106,21 @@ testImportedNames = judged
   , ("a built-in name the importer hides", ["import Lib as L", user, "fn print(x: Str) -> Int { 1 }", "fn run(u: User) { L.said[User](u) }"], ["E1072"])
   ]
 
+testImportedTypes :: IO Property
+testImportedTypes = judged
+  [ ("a selected name", ["import Lib {Box}", user, "type Held = Box[User]", "fn run(h: Held) -> Str { h.item.name }"], [])
+  , ("an alias, where a type is written", ["import Lib as L", user, "fn run(h: L.Box[User]) -> Str { h.item.name }"], [])
+  , ("names the importer also declares", ["import Lib as L", user, "type Color = { depth: Int }", "type Point = Int"
+      , "type Held = L.Box[User]", "fn run(u: User) -> Held { Held{item: u, color: L.colour[User](u), more: []} }"], [])
+  , ("a bound the module names", ["import Lib as L", user, "type Named = { other: Int }", "type Held = L.Kept[User]", "fn run(h: Held) -> Int { h.item.age }"], [])
+  , ("a function that takes one", ["import Lib as L", user, "type Held = L.Kept[User]", "fn run(h: Held) -> Str { L.boxed[User](h) }"], [])
+  , ("a sum", ["import Lib as L", user, "type Held = L.Either[User]", "fn run(h: Held) -> Int { match h { case One(u) => u.age case Many(us, _) => us.length() } }"], [])
+  , ("a base of the module", ["import Lib as L", user, "type Held = L.Row[User]", "fn run(h: Held) -> Str { h.name + h.item.name }"], [])
+  , ("a name its own types bind", ["import Lib as L", user, "type K = Int", "type Held = L.Inner[User]", "fn run(h: Held) -> Str { h.held }"], [])
+  , ("beside other names", ["import Lib {Box, Color}", user, "type Held = Box[User]", "fn run(h: Held) -> Color { h.color }"], [])
+  , ("a type without the shape", ["import Lib {Box}", "type Age = { age: Int }", "type Held = Box[Age]"], ["E1072"])
+  ]
+
 testImportedShadow :: IO Property
 testImportedShadow = do
   diagnostics <- found
@@ -111,6 +134,9 @@ testExportedReach = conjoin <$> mapM one
   , ("a private type", ["type Hid = { name: Str }", "export fn f[T extends { name: Str }](v: T) -> Str { let h = Hid{name: v.name}", "  h.name }"], ["E1071"])
   , ("a macro", ["macro same(e: expr) = e", "export fn f[T extends { name: Str }](v: T) -> Str { same!(v.name) }"], ["E1071"])
   , ("a private function a parameter hides", ["fn hid(x: Str) -> Str { x }", "export fn f[T extends { name: Str }](v: T, hid: fn(Str) -> Str) -> Str { hid(v.name) }"], ["W2001"])
+  , ("a private type of a type", ["type Hid = { name: Str }", "export type B[T extends { name: Str }] = { item: T, held: Hid }"], ["E1071"])
+  , ("a private bound of a type", ["type Hid = { name: Str }", "export type B[T extends Hid] = { item: T }"], ["E1071"])
+  , ("a private type of a private one", ["type Hid = { name: Str }", "type B[T extends { name: Str }] = { item: T, held: Hid }"], [])
   , ("a private function of a private one", ["fn hid(x: Str) -> Str { x }", "fn f[T extends { name: Str }](v: T) -> Str { hid(v.name) }"], [])
   ]
  where
@@ -121,4 +147,4 @@ testExportedReach = conjoin <$> mapM one
 testImportedRun :: IO Property
 testImportedRun = do
   answer <- runEntry "test-fixtures/shapeimport/Main.pudu"
-  pure (counterexample (show answer) (property (answer == Just "\"Ana! Ana! 9 3 user\"")))
+  pure (counterexample (show answer) (property (answer == Just "\"Ana! Ana! 9 3 user Ana 9\"")))
