@@ -1175,6 +1175,91 @@
           "text": "concert, that lets any of them on stage. Show me your band in the comments. Next time, we take our program apart, and put it in more than one file. See you there!"
         }
       ]
+    },
+    {
+      "slug": "modules",
+      "version": "103908c456a3",
+      "seconds": 157,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 11,
+          "text": "Everything in one room"
+        },
+        {
+          "start": 36,
+          "text": "Building the kitchen"
+        },
+        {
+          "start": 59,
+          "text": "Open the window"
+        },
+        {
+          "start": 73,
+          "text": "Keep the secret"
+        },
+        {
+          "start": 93,
+          "text": "Folders, too"
+        },
+        {
+          "start": 124,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "I opened a pizza place! It's small. Very small. The oven, the tables, and the secret sauce are all in the same room. Today, we build a wall."
+        },
+        {
+          "start": 11,
+          "text": "Here's my whole restaurant, in one file. There's the sauce, there's the pizza, and at the bottom, main takes the order. And it works! One mushroom pizza. But a real program grows. A hundred functions in one file? You'll never find the oven. So we give the kitchen its own file."
+        },
+        {
+          "start": 28,
+          "text": "In Pudu, one file is one module, and the two share a name. Kitchen dot pudu starts with, module Kitchen."
+        },
+        {
+          "start": 36,
+          "text": "Look up at the tabs, we have a second file now. The sauce moves in, and the pizza moves in. I didn't change a single word. They just have a new home. Back in main, everything about cooking is gone. I import Kitchen, and I ask for Kitchen, dot, pizza. So clean!"
+        },
+        {
+          "start": 52,
+          "text": "Let's order. Oh. Kitchen exports no pizza. A pizza place, with no pizza. What did I forget?"
+        },
+        {
+          "start": 59,
+          "text": "The wall has no window! In Pudu, whatever you write in a file stays private, until you say, export. So, export, pizza. That's the window where the food comes out. Same order, same pizza. Two files, one program."
+        },
+        {
+          "start": 73,
+          "text": "Now, somebody at table four is asking about the sauce. You saw it, sauce is right there in the kitchen file. Can main just take it? Nope. No export, no sauce. Grandma would be proud. And here's why I love this. Tomorrow I can change the recipe, and I know nobody outside was using it."
+        },
+        {
+          "start": 93,
+          "text": "Pizza makes people thirsty. This time I put the file inside a folder, called Menu. And the name follows the path. Menu, slash, Drinks, becomes Menu, dot, Drinks. There's more than one way to import. With curly braces, I pick just the pizza, and I use it without saying"
+        },
+        {
+          "start": 111,
+          "text": "Kitchen. With as, I give a long name a short one. Dinner is served! And wait, look at line three. Import, Std, dot, Io. You've been doing this since lesson one. That was somebody else's kitchen."
+        },
+        {
+          "start": 124,
+          "text": "So, what do we know? One file is one module. Import brings it in. Export opens the window, and everything else stays in the kitchen. Your turn. The playground holds one file, so for this one, install Pudu on your computer. It's free, the link is below. Make a kitchen, with one dish, and one secret."
+        },
+        {
+          "start": 142,
+          "text": "Then tell me your dish in the comments. But not the secret! See you next time!"
+        }
+      ]
     }
   ]
 }
