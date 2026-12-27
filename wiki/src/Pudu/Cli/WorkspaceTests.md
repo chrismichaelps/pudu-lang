@@ -26,4 +26,4 @@ Resolved Grill Log: behaviour covered by `test/package_workspace.py`.
 
 ## Referenced by
 
-[[Pudu CLI]] · [[Package Workspace]]
+[[Pudu CLI Test Run]] · [[Package Workspace]]

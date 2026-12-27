@@ -102,3 +102,8 @@ Requires [[Compiler Cache]] and [[Compiler Program]]. Consumed by [[Pudu CLI Lin
 - Exports added for [[Compiler Image]]: `Place`, `placeOf`, `placedPaths`, `projectBefore`, `projectNow`, `surroundingsOf` and `verdictKey`. `Verdicts` exports its `verdictCache` field.
 - `placedPaths` lists the paths a module is looked for at, in search order. The verdict's module digests read the same list.
 - `recordClean` reads the project files with `projectNow`, the same reader the image uses.
+
+## An answer kept with a verdict (#1464)
+
+- `recordAnswer` keeps a number with the verdict and `answerBefore` gives it back while the verdict stands. `recordClean` and `cleanBefore` are the same with no number to say. [[Pudu CLI Test Run]] keeps how many checks held.
+- **Q:** Store the count apart? **A:** No; two entries could disagree. Resolved Grill Log: covered by `test/Pudu/Compiler/VerdictSpec.hs`.

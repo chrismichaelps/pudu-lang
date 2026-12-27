@@ -214,6 +214,7 @@ library
     Pudu.Cli.Progress
     Pudu.Cli.Publish
     Pudu.Cli.WorkspaceTests
+    Pudu.Cli.TestRun
     Pudu.Cli.ReleaseCatalogue
     Pudu.Cli.RuntimePack
     Pudu.Package.Concurrent
@@ -667,6 +668,7 @@ library
     Pudu.Lsp.ImportedName
     Pudu.Lsp.Repair
     Pudu.Eval.Confinement
+    Pudu.Eval.Outside
     Pudu.IntegerLiteral
     Pudu.Doc
     Pudu.Doc.Json
