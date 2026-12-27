@@ -35,6 +35,8 @@ The link preview image, `pudu-lang-social.png` in `public/assets`, is served as 
 ground, the P mark, the name `Pudu` and the tagline "Typed. Checked. Clear." The home page names it in its Open Graph
 and Twitter metadata with the `summary_large_image` card, so a shared link shows the same ground as the home page.
 
+Added in the video lessons work: the lesson player script is served at `lessons/player.js`, built from [[website Script Player]], and the `Lessons` sheet of the lesson stylesheet is layered over the posts, lessons and player styles.
+
 ## Interface
 
 | Item | Kind | Purpose |

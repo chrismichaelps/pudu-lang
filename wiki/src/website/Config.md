@@ -13,6 +13,8 @@ errors.
 
 Resolved Grill Log: malformed values fail startup rather than silently disabling a bound.
 
+Added in the video lessons work: `PUDU_LESSONS_PATH` (default `website/lessons`), `PUDU_RECORDINGS_PATH` (default `website/data/lessons.json`) and `PUDU_MEDIA_URL`. The media address must begin with `https://` or `http://`, or be left empty, and is kept without a trailing slash. An empty address makes each lesson page show its text without a video.
+
 ## Playground settings
 
 `loadPlayground` reads the runner, token, sandbox script, compiler, library, workspace, isolation

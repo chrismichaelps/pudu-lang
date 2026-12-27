@@ -1,0 +1,65 @@
+module LessonServe
+
+import Std.Env as Env
+import Std.Http as Http
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Io as Io
+import Std.Option as Option
+import Std.Path as Path
+import Std.Result as Result
+import Service.Lessons.Storing as Storing
+
+const HOST: Str = "127.0.0.1"
+const DEFAULT_PORT: Int = 8091
+const HEAD_BYTES: Int = 65536
+
+/// Serves the prepared recordings on this machine, to work on the site without
+/// the stored ones: `lesson-serve <output> [port]`.
+fn main() -> Int {
+  let output = Option.unwrapOr(Env.at(0), "")
+  if output.isEmpty() { return refused("usage: lesson-serve <output> [port]") }
+  let port = Option.unwrapOr(Option.andThen(Env.at(1), |given: Str| given.toInt()), DEFAULT_PORT)
+  match Server.start(HOST, port) {
+    case Err(_) => refused("lesson-serve: port " + show(port) + " is taken")
+    case Ok(live) => {
+      let _said = Io.writeLine("PUDU_MEDIA_URL=http://" + HOST + ":" + show(port))
+      let routes = Route.routing(&[Route.get("/*file", |asked: Route.Request| answered(output, &asked))])
+      let served = Server.run(&Server.server(&routes).withLimits(HEAD_BYTES, 0), &live, 0)
+      let _stopped = Server.stop(&live)
+      if Result.isOk(&served) { 0 } else { 1 }
+    }
+  }
+}
+
+/// A file, or the part of it that was asked for, which a player needs to move
+/// around a recording.
+fn answered(output: Str, asked: &Route.Request) -> Http.Response {
+  let file = Option.unwrapOr(Route.param(asked, "file"), "")
+  match (Storing.mediaTypeOf(file), Path.isInside(output, Path.join(output, file)), Io.readAllBytes(output + "/" + file)) {
+    case (Some(mediaType), true, Ok(content)) => {
+      let total = content.length()
+      match Http.parseRanges(Option.unwrapOr(Route.header(asked, Http.headerRange()), "")) {
+        case [range] => {
+          let last = Option.unwrapOr(range.to, total - 1)
+          let end = if last < total { last } else { total - 1 }
+          if range.from > end { return shared(Reply.text(416, "no such part"), []) }
+          shared(Reply.bytes(206, mediaType, &content.slice(range.from, end + 1)), [(Http.headerContentRange(), Http.renderContentRange(range.from, end, total))])
+        }
+        case _ => shared(Reply.bytes(200, mediaType, &content), [])
+      }
+    }
+    case _ => shared(Reply.text(404, "no such file"), [])
+  }
+}
+
+/// An answer a page of another address may read.
+fn shared(response: Http.Response, more: Array[(Str, Str)]) -> Http.Response {
+  Http.Response{..response, headers: response.headers.concat([("access-control-allow-origin", "*"), (Http.headerAcceptRanges(), "bytes")]).concat(more)}
+}
+
+fn refused(reason: Str) -> Int {
+  let _said = Io.writeErrorLine(reason)
+  1
+}

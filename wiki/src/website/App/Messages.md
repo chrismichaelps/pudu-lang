@@ -26,6 +26,8 @@ Resolved Grill Log: requests carry only what a reader sent; the state a handler 
 captured when the mediator is built, so a request cannot ask for another site's data. _Rejected:_ the HTTP request itself as the
 message (the application layer would depend on transport details).
 
+Added in the video lessons work: the `Lessons` screen, shown at `/lessons`, and the `lesson` request kind, which answers one lesson's page at its slug through the `pages.lesson` tag. The page is rendered by [[website View Lessons]].
+
 ## Grill Log
 
 - **Q:** Can a request choose which site's data it reads? **A:** No; requests carry only what a reader sent, and handler state is captured when the mediator is built.

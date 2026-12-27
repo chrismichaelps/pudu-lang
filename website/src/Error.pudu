@@ -10,6 +10,8 @@ export type SiteError
   | DocumentUnreadable(Str)
   | PostsUnreadable(Str)
   | PostInvalid(Str)
+  | LessonsUnreadable(Str)
+  | LessonInvalid(Str)
   | ArticlesInvalid(Str)
   | ReleasesUnreadable(Str)
   | ReleaseNotesUnreadable(Str)
@@ -31,6 +33,8 @@ export fn explain(problem: &SiteError) -> Str {
     case DocumentUnreadable(path) => "a published document could not be read at " + path
     case PostsUnreadable(path) => "the blog's posts could not be read at " + path
     case PostInvalid(reason) => "a post of the blog is not complete: " + reason
+    case LessonsUnreadable(path) => "the lessons could not be read at " + path
+    case LessonInvalid(reason) => "a lesson is not complete: " + reason
     case ArticlesInvalid(findings) => "the documentation does not hold together:\n" + findings
     case ReleasesUnreadable(path) => "the published releases could not be read at " + path
     case ReleaseNotesUnreadable(version) => "the release notes for " + version + " could not be read"

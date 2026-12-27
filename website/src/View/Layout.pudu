@@ -27,6 +27,8 @@ export type Page = {
   description: Str,
   path: Str,
   indexable: Bool,
+  /// The picture a link preview shows, or empty for the site's own.
+  image: Str,
   structured: Option[Json.Json],
   sheets: Array[Assets.SheetKind],
   /// Names of script modules below the assets, in the order they run.
@@ -45,7 +47,7 @@ const FINDER_SCRIPT: Str = "finder/main.js"
 
 /// A page search engines may list, with nothing on it yet.
 export fn listed(title: Str, description: Str, path: Str) -> Page {
-  Page{title: title, description: description, path: path, indexable: true, structured: None, sheets: [], scripts: [], banner: H.nothing(), frame: Column, content: H.nothing()}
+  Page{title: title, description: description, path: path, indexable: true, image: "", structured: None, sheets: [], scripts: [], banner: H.nothing(), frame: Column, content: H.nothing()}
 }
 
 /// A page about one reader's request, which search engines are asked to skip.
@@ -86,7 +88,7 @@ fn document(siteUrl: Str, shown: &Page, bodyClass: Str, parts: Array[H.Node]) ->
           H.link().rel("manifest").href(Constants.MANIFEST_PATH),
           H.link().rel("alternate").at("type", "application/rss+xml").title(Constants.BLOG_NAME).href(Feed.PATH),
           H.meta().name("theme-color").at("content", Constants.THEME_COLOR)
-        ].concat(stylesheets(&shown.sheets)).concat(fontPreloads()).concat(Seo.head(siteUrl, shown.title, shown.description, shown.path, shown.indexable, shown.structured))),
+        ].concat(stylesheets(&shown.sheets)).concat(fontPreloads()).concat(Seo.head(siteUrl, shown.title, shown.description, shown.path, shown.indexable, shown.image, shown.structured))),
       body.holding([H.a().class("skip").href("#content").says("Skip to content"), Masthead.masthead(shown.path)].concat(parts).concat([Finder.dialog()]).concat(scripts(&[FINDER_SCRIPT].concat(shown.scripts))))
     ]).html()
 }

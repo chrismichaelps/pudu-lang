@@ -1,0 +1,1418 @@
+{
+  "schemaVersion": 1,
+  "lessons": [
+    {
+      "slug": "first-program",
+      "version": "e8d0b20423cd",
+      "seconds": 217,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 12,
+          "text": "Hello, Pudu"
+        },
+        {
+          "start": 67,
+          "text": "Give things a name"
+        },
+        {
+          "start": 89,
+          "text": "Write a function"
+        },
+        {
+          "start": 117,
+          "text": "Break it on purpose"
+        },
+        {
+          "start": 142,
+          "text": "Cover every case"
+        },
+        {
+          "start": 188,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "Hey! In the next few minutes we're going to write a real program in Pudu. We'll run it, we'll break it on purpose, and then we'll fix it. You don't have to install anything."
+        },
+        {
+          "start": 12,
+          "text": "So, this is the Pudu playground. It's at pudu-lang.org, under Play, and I left the link in the description. Open it and type along with me. First line: module Main. A module is just a file with a name, and this one's called Main. Then I'm going to bring in Std.Io."
+        },
+        {
+          "start": 29,
+          "text": "That's the part of the standard library that prints things on the screen. And I'll call it Io, because I don't want to type the whole thing every time. Okay, now the important bit. Every program needs a place to start, and in Pudu that's a function called main."
+        },
+        {
+          "start": 45,
+          "text": "See this arrow? It says what the function gives back. In this case, a whole number, an Int. And that zero there, on its own? That's the answer. The last line of a function is what it gives back, so you don't write return. Zero just means: all good. Right above it, let's print something."
+        },
+        {
+          "start": 63,
+          "text": "Hit Run... and there you go. That's your first Pudu program."
+        },
+        {
+          "start": 67,
+          "text": "Now, let's say hello to someone in particular. I'll write let name, equals, Ana. So from here on, name means Ana, and it stays that way. And here's a nice part. Inside the text, I open curly braces and drop the name right in. No plus signs, no gluing pieces together."
+        },
+        {
+          "start": 85,
+          "text": "Run it again... hello, Ana."
+        },
+        {
+          "start": 89,
+          "text": "Okay, but what if I've got more friends? I don't want to copy that line over and over. So I'll write a function, greet. It takes a name, and the name is a Str, which is how Pudu calls text. And what comes back is also a Str. So down in main, I just call greet."
+        },
+        {
+          "start": 105,
+          "text": "And now the fun part. I put my friends in a list, with square brackets, and I loop over it. For each friend in the list, say hello. Three friends, three hellos."
+        },
+        {
+          "start": 117,
+          "text": "Alright, let's break it. I'm going to give greet the number forty-two. That's not a name, right? And Pudu says no. Don't be scared of the red, just read it. I expected a Str, and I found an Int. And look, it's pointing right at the forty-two. Here's what I want you to notice."
+        },
+        {
+          "start": 133,
+          "text": "The program never even started. We found the mistake now, and not later, with somebody using it. That's the whole point of types. I'll put friend back, and we're good."
+        },
+        {
+          "start": 142,
+          "text": "Okay, one more idea, and this one's big. In the morning you don't say good evening. So let's tell Pudu about the time of day. A Moment is Morning, or it's Evening. That's it, there's nothing else it can be. Now greet needs to know the moment too. And with match I go through them one by one."
+        },
+        {
+          "start": 160,
+          "text": "If it's morning, say this. If it's evening, say that. Let's ask for the evening... good evening, everybody."
+        },
+        {
+          "start": 168,
+          "text": "Now watch closely. I'm going to add Night up here, and I won't touch anything else. See that? It says, hey, your match doesn't cover Night. I changed one line, and Pudu told me the other place I had to fix. So let's add it. Case Night, good night. And down here, I'll ask for the night."
+        },
+        {
+          "start": 185,
+          "text": "Run it... perfect."
+        },
+        {
+          "start": 188,
+          "text": "And look at what you've got. Functions, text, a list, a loop, types, and match. That's a lot for one little program. Okay, your turn. Add an Afternoon, and make it say good afternoon. When it works, press Share code, and paste your link in the comments, because I want to see it."
+        },
+        {
+          "start": 204,
+          "text": "Next time, we play with numbers. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "numbers",
+      "version": "d7f490e25ab8",
+      "seconds": 361,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 12,
+          "text": "0.1 + 0.2"
+        },
+        {
+          "start": 89,
+          "text": "Whole numbers and leftovers"
+        },
+        {
+          "start": 139,
+          "text": "Split the bill"
+        },
+        {
+          "start": 180,
+          "text": "Round it properly"
+        },
+        {
+          "start": 210,
+          "text": "The missing cent"
+        },
+        {
+          "start": 267,
+          "text": "When numbers get huge"
+        },
+        {
+          "start": 321,
+          "text": "Which one do I use?"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "Quick question. What's 0.1 plus 0.2? If you said 0.3, you're right... and your computer is about to disagree with you. Let me show you."
+        },
+        {
+          "start": 12,
+          "text": "Same place as last time, the Pudu playground. I've got an empty program here, and I'm going to ask it one thing: 0.1 plus 0.2. The curly braces mean, work this out, and put the answer here. Run it... and look at that. 0.3, then a whole lot of zeros, and then a four."
+        },
+        {
+          "start": 30,
+          "text": "That's not a typo. That's the real answer. And it's not just Pudu. You'll see this exact number in most languages, because it comes from the way computers store numbers with a point. Here's the idea. Try to write one third with decimals. Zero point three, three, three, three..."
+        },
+        {
+          "start": 48,
+          "text": "it never ends, right? At some point you stop writing, and you're a tiny bit off. Well, computers count in twos. And when you count in twos, one tenth is the number that never ends. So the computer stops early, and it's a tiny bit off too. For a lot of things, that's fine."
+        },
+        {
+          "start": 65,
+          "text": "If you're measuring the temperature, nobody cares about the seventeenth digit. But if it's money? If it's my money? I care. So watch this. I put the letter d after each number. d, for decimal. That tells Pudu, keep the digits exactly the way I wrote them. Let's run it one more time..."
+        },
+        {
+          "start": 84,
+          "text": "0.3. Exactly 0.3. One little letter, and the problem's gone."
+        },
+        {
+          "start": 89,
+          "text": "Okay, let's go back a step, because there's an even simpler kind of number: whole numbers. Say we've got seven slices of pizza, and two friends. The slash means divide. How much does each one get? Three. Not three and a half, just three. When you divide whole numbers, you get a whole number back, and the rest"
+        },
+        {
+          "start": 108,
+          "text": "gets dropped. But hold on, somebody wants that last slice! So there's a second sign, the percent sign. It's got nothing to do with percentages here. It means, what's left over? Three each, and one left over. You'll use these two together all the time. Like, how many minutes are in two hundred seconds, and how many seconds"
+        },
+        {
+          "start": 127,
+          "text": "are left? Same trick. And if you really do want three and a half, you write the numbers with a point. Seven point zero, divided by two point zero. And there's your half slice."
+        },
+        {
+          "start": 139,
+          "text": "Alright, let's build something useful. Three of us went out for coffee, and now we've got to split the bill. First I bring in Std.Decimal, because it knows how to round money. Then the prices. Coffee is three seventy-five, cake is four forty. And see? There's my d."
+        },
+        {
+          "start": 155,
+          "text": "We had two coffees and one cake. So that's coffee times two, plus cake. And Pudu does the times first, just like they taught you in school. Oh! It says, I expected a Decimal, and I found an Int. See, I wrote a plain two, and a plain two is a whole number. Pudu won't quietly mix the two kinds."
+        },
+        {
+          "start": 173,
+          "text": "It wants me to say what I mean. So I'll say it. Two d. Run it... eleven ninety."
+        },
+        {
+          "start": 180,
+          "text": "Now, the tip. Let's do fifteen percent, so I multiply by zero point one five. One point seven eight five zero. Hmm. That's four decimals. And I don't know about you, but I can't pay half a cent. So I round it. Decimal.round takes the number, then how many digits to keep, that's two,"
+        },
+        {
+          "start": 197,
+          "text": "and then what to do when it lands right in the middle. HalfUp means, go up. It's the one you learned in school. One seventy-nine. And the rule is right there in the code, so nobody has to guess how we round."
+        },
+        {
+          "start": 210,
+          "text": "Now let's add it up, and split it three ways. Dividing is special, because some divisions never end. Remember one third? So I use Decimal.divide, and I tell it, keep two digits. What I get back is either Some share, or None. So I match on it, just like last time."
+        },
+        {
+          "start": 226,
+          "text": "Four fifty-six each. Done, right?"
+        },
+        {
+          "start": 229,
+          "text": "Well, let's check. If all three of us pay that, how much do we have together? Thirteen sixty-eight. But the bill says thirteen sixty-nine. We lost a cent! This happens in real apps, and it's a real headache. But the fix is simple. Two friends pay the share, and the last one pays whatever is left."
+        },
+        {
+          "start": 249,
+          "text": "Four fifty-six, four fifty-six, and four fifty-seven. Now it adds up, right down to the cent. And what if nobody shows up? Let's split it between zero people. Nobody to split with! It didn't crash. That's what the None was for, and Pudu made us write it before we ever"
+        },
+        {
+          "start": 265,
+          "text": "needed it."
+        },
+        {
+          "start": 267,
+          "text": "Okay, last one, and it's my favorite. There's an old story about a chessboard. You put one grain of rice on the first square, two on the next, then four, then eight. You keep doubling, all the way to square sixty-four."
+        },
+        {
+          "start": 282,
+          "text": "Two new things here. This one says var, not let, because grains is going to change. And the two dots with the equals sign mean, count from two, up to and including sixty-four. Run it... and it stops. Int cannot hold the result. An Int goes up to about nine quintillion, and we just went past it."
+        },
+        {
+          "start": 301,
+          "text": "And honestly? I like that it stops. The alternative is a program that hands you a wrong number, and doesn't say a word. So I tell it, grains is a BigInt. A BigInt takes as much room as it needs. And there it is. More than nine quintillion grains of rice, and that's just the last"
+        },
+        {
+          "start": 318,
+          "text": "square. That's a lot of dinner."
+        },
+        {
+          "start": 321,
+          "text": "So, which one do you use? If you count it, Int. If it's money, Decimal, with the d. If you measure it, a number with a point, and Pudu calls that a Float64. And if it gets enormous, BigInt. That's really all there is to it. Your turn. Same bill, but now there are four of you."
+        },
+        {
+          "start": 338,
+          "text": "How much does the last one pay, so that nobody loses a cent? Put your answer in the comments, and no peeking at the others! Next time, we play with text, and I'll ask you how long an emoji is. It's not what you think. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "text",
+      "version": "90836c4dab4c",
+      "seconds": 229,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 12,
+          "text": "How long is a word?"
+        },
+        {
+          "start": 27,
+          "text": "How long is an emoji?"
+        },
+        {
+          "start": 85,
+          "text": "Clean up a name"
+        },
+        {
+          "start": 156,
+          "text": "When a number is text"
+        },
+        {
+          "start": 196,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "How long is an emoji? One, right? It's one little picture. Well... I'm going to show you one that's three. And by the end, you'll know why some apps mess up your name."
+        },
+        {
+          "start": 12,
+          "text": "Let's start easy. This is the playground, and I'm going to ask how long a name is. Zoë, with the two dots on the e. Anything between double quotes is text, and dot length counts the characters. Three. Good. The dots didn't confuse it."
+        },
+        {
+          "start": 27,
+          "text": "Now a waving hand. Let's run that... One. So far, so good. An emoji is just another character. And now, this one. An astronaut. Take a guess before I run it. One? Two? Let's put her in, and run it. And the answer is... three! One picture, three characters. So what are the other two?"
+        },
+        {
+          "start": 46,
+          "text": "Let's open it up. A for loop can walk through text, one character at a time. So for each piece in the astronaut, print the piece. Look at that. A woman, then something you can't see, and then... a rocket! That invisible thing is glue. It's a real character, and its only job is to say, draw these together."
+        },
+        {
+          "start": 64,
+          "text": "So your phone sees a woman, some glue, and a rocket, and it draws an astronaut. And why should you care? Well, say your app only has room for one character, so it cuts the text. In Pudu that's take. Take one. Oh no. She lost her rocket! That's a real bug, and real apps have it."
+        },
+        {
+          "start": 81,
+          "text": "So when you cut text that people wrote, be careful."
+        },
+        {
+          "start": 85,
+          "text": "Okay, let's do something you'll need every single week. Somebody fills in a form, and types their name like this. Extra spaces, tiny letters, big letters. People do this. I do this. And if you just print it, you get this. Welcome, big gap, ana LOPEZ. Not great."
+        },
+        {
+          "start": 102,
+          "text": "First, trim. Trim cuts the spaces off both ends, and it leaves the one in the middle alone. Better. Then, toLower. That makes everything small. And see how I just put one after the other? Trim it, then lower it. Now I want a capital letter on each word. So first I need the words."
+        },
+        {
+          "start": 121,
+          "text": "Std.Text has exactly that. I bring it in, and I ask for the words. And I get a list. Two words. And notice, no spaces left anywhere, so I don't even need the trim. Next, map. Map means, do this to every one of them. So, capitalize every word. And then join puts them back together, with one space in between."
+        },
+        {
+          "start": 142,
+          "text": "Welcome, Ana Lopez. There we go! That looks like somebody cared. One more thing. What happened to what they typed? Let's print it. It's still there, spaces and all. In Pudu, text never changes. You always get a new one back."
+        },
+        {
+          "start": 156,
+          "text": "Last part. The form also asks for your age, and somebody types twenty-nine. How old are they next year? Easy, add one. Nope! And look at the quotes. That's not the number twenty-nine, that's a two and a nine, written down. It's text. And you can't add one to text."
+        },
+        {
+          "start": 173,
+          "text": "So we ask it nicely. Age, dot, toInt. It tries to read a number, and it might not work, because people type all kinds of things. So we get Some number, or None. You know this one by now. Next year, thirty. Happy birthday!"
+        },
+        {
+          "start": 187,
+          "text": "And if they write it out, in letters? Let's see... That is not a number. No crash, no mystery. Just an answer you decided on."
+        },
+        {
+          "start": 196,
+          "text": "So, that's text. Length counts characters, and now you know a picture can be more than one. You can clean it up, take it apart, and put it back together. And when text should be a number, you ask, and you check. Your turn. Take the flag of your country, the emoji."
+        },
+        {
+          "start": 210,
+          "text": "How long is it? And what's hiding inside? Put your flag and your number in the comments, I want to see how many countries we get. Next time, lists. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "lists",
+      "version": "6bd89894f771",
+      "seconds": 256,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 10,
+          "text": "Your first list"
+        },
+        {
+          "start": 39,
+          "text": "Why didn't my list change?"
+        },
+        {
+          "start": 76,
+          "text": "Asking for someone who isn't there"
+        },
+        {
+          "start": 104,
+          "text": "One by one, and ranges"
+        },
+        {
+          "start": 139,
+          "text": "Pick and sort"
+        },
+        {
+          "start": 162,
+          "text": "No duplicates"
+        },
+        {
+          "start": 188,
+          "text": "Sets: who is missing?"
+        },
+        {
+          "start": 223,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "We're throwing a party today. And I'm going to add a friend to the guest list, and he won't be on it. This one gets everybody, so let's get it out of the way."
+        },
+        {
+          "start": 10,
+          "text": "Here's a list. Square brackets, and the things inside, with commas. Three friends. And to get one of them, you write its position in brackets. So, guests, one. Who's that going to be? And we get... Ben! Not Maya. Did you say Maya? Lists start counting at zero."
+        },
+        {
+          "start": 27,
+          "text": "Think of it as how many steps you take from the start. Maya is right there, so zero steps. Ben is one step away. So if I want the first one, I ask for zero. And there's Maya."
+        },
+        {
+          "start": 39,
+          "text": "Now, Leo wants to come too. The word for adding to a list is push. So, guests, push, Leo. Then I print the list. And let's see... Maya, Ben, Zoe. Where's Leo? Poor guy. But look, Pudu noticed. It says, push gives you a new list, and you threw it away. It's like text in the last lesson."
+        },
+        {
+          "start": 57,
+          "text": "The old one never changes. Push makes a new list, with Leo in it, and hands it to you. And if you don't keep it, it's gone. So, keep it. I change let to var, because now guests is going to change. And I say, guests is now guests with Leo. Run it again, and... there he is!"
+        },
+        {
+          "start": 74,
+          "text": "Welcome to the party, Leo."
+        },
+        {
+          "start": 76,
+          "text": "Four guests now. So what if I ask for number four? Remember, we start at zero. So the last one is three. And the program stops. Index out of range. That means, there's nobody in that spot. It doesn't make something up, it shows you the exact place. And if you're not sure somebody's there?"
+        },
+        {
+          "start": 94,
+          "text": "Then you ask with List.get, and the little and sign just means, take a look, don't take it away. Now I get None. No crash. Just, nobody here."
+        },
+        {
+          "start": 104,
+          "text": "Time to say hi to everybody. You already know this one from last time. For each guest in guests, say hi. And everybody gets a hello. Four friends or four thousand, it's the same three lines. What about numbers? Say I have four tables, and I want a sign for each."
+        },
+        {
+          "start": 121,
+          "text": "I don't need to write a list. One, dot dot, four. That's a range. Table one, two, three... and that's it. Hey, where's table four? Two dots means, stop just before the four. If you want the four too, add an equals sign. Dot dot equals. And now we have all four."
+        },
+        {
+          "start": 139,
+          "text": "Next. Some guests are kids, and we need the right number of juice boxes. Here are the ages. Filter keeps only the ones that pass a test. And the test is, age less than eighteen. Eight and twelve. So, two juice boxes. And if you want them in order, there's List.sorted."
+        },
+        {
+          "start": 156,
+          "text": "Give it the list, run it, and you get them from smallest to biggest."
+        },
+        {
+          "start": 162,
+          "text": "Now, the sign-up sheet. People click the button twice. Maya's in there twice, and so is Ben. So how many people is that? It says five. But it's three people, and we just ordered too much pizza. One line fixes it. List.distinct. It keeps the first time it sees each name, and skips the rest."
+        },
+        {
+          "start": 183,
+          "text": "And there we go. Three people, in the same order they signed up."
+        },
+        {
+          "start": 188,
+          "text": "Last one, and it's my favorite. If you put a hash sign and curly braces, you get a set. A set is a bag of names. No repeats, no positions. It's really good at one question. Is it in there? Is Zoe here yet? False. Not yet."
+        },
+        {
+          "start": 203,
+          "text": "And look at this. Invited, difference, arrived. That's everyone I invited, minus everyone who came. So we're missing Maya and Zoe. Let me add one more line, and turn it around. Everyone who arrived, minus the ones I invited. And we get... Sam. Who is Sam? Nobody invited Sam!"
+        },
+        {
+          "start": 221,
+          "text": "Ah, let him stay."
+        },
+        {
+          "start": 223,
+          "text": "So, lists count from zero. Push gives you a new list, so keep it. Ranges are for counting. And when repeats get in the way, use distinct, or a set. Your turn. Add up all the numbers from one to a hundred, with a range. A range has a sum, so it's one line. But careful with the dots!"
+        },
+        {
+          "start": 241,
+          "text": "Tell me the number you got in the comments. Next time, we make the program decide. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "decisions",
+      "version": "6b3980c364a0",
+      "seconds": 219,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 14,
+          "text": "If gives you a value"
+        },
+        {
+          "start": 31,
+          "text": "The baby bug"
+        },
+        {
+          "start": 70,
+          "text": "Match: a price list"
+        },
+        {
+          "start": 92,
+          "text": "Did you forget a day?"
+        },
+        {
+          "start": 118,
+          "text": "Two questions at once"
+        },
+        {
+          "start": 136,
+          "text": "Loops: for, while and break"
+        },
+        {
+          "start": 182,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "This movie theater is free for babies. And today, it just charged a baby five dollars. The program ran, no errors, nothing red. So, what went wrong? Let's build the ticket machine and find out."
+        },
+        {
+          "start": 14,
+          "text": "We start simple. Somebody's thirty. If the age is less than twelve, it's five dollars, or else, it's ten. And look where I put it. The whole if sits right after the equals sign, because in Pudu, an if gives you back a value. Let's try it. Ten dollars. Easy."
+        },
+        {
+          "start": 31,
+          "text": "Now, the babies. If you're under three, you get in for free. So I'll add one more question. Else, if age is less than three, zero. And here comes our baby. She's one. And it says... five dollars! For a baby! Can you see why? Take a second, look at the order."
+        },
+        {
+          "start": 48,
+          "text": "The machine asks from top to bottom, and it stops at the first yes. Is one less than twelve? Yes! Five dollars, thank you, next. It never even gets to the baby question. So the fix is the order. Put the pickiest question first. Under three, then under twelve, then everybody else."
+        },
+        {
+          "start": 66,
+          "text": "One more time, and... zero. Sorry about that, baby."
+        },
+        {
+          "start": 70,
+          "text": "But this is getting hard to read, right? And now seniors want a discount too. So let's use match instead. It reads like the price list on the wall. Zero to two, free. Three to eleven, five. Twelve to sixty-four, ten. And the underscore means, anybody else. Grandpa's seventy, so he pays..."
+        },
+        {
+          "start": 88,
+          "text": "seven. And you already know those dots, from the last lesson."
+        },
+        {
+          "start": 92,
+          "text": "Match works with text too. Tuesday is cheap day. And on the weekend, that little bar means or, so Saturday or Sunday, twelve dollars. And today is Monday. And Pudu stops me. It says, this doesn't cover every value. And it's right! I never said what happens on a Monday."
+        },
+        {
+          "start": 110,
+          "text": "So I add one more case. The underscore, for any other day, ten dollars. And let's run it... ten. Now every day has a price."
+        },
+        {
+          "start": 118,
+          "text": "Now, here's my favorite trick. What if the price depends on the day, and on the age? You put both in parentheses, and match them together. Babies are free on any day. Tuesday is five for any age. And everybody else pays ten. I'm thirty, it's Tuesday... five dollars."
+        },
+        {
+          "start": 134,
+          "text": "I love Tuesdays."
+        },
+        {
+          "start": 136,
+          "text": "Okay, there's a line outside. You know this one, the for loop. For each age in the line, find the price, and print it."
+        },
+        {
+          "start": 145,
+          "text": "The baby, the kid, and the grown-up. Zero, five, ten. All good! But sometimes you don't have a list. You just want to keep going until something happens. That's while. While there are seats left, sell one. And this line here is the important one. Take one away."
+        },
+        {
+          "start": 160,
+          "text": "If you forget it, the loop never ends. Let's run it. Three, two, one, sold out! And last one, break. Ben lost his ticket, so we go through the names. When we find Ben, we say so, and break. That means, stop looking, we're done here. Checking Maya, checking Ben, found him!"
+        },
+        {
+          "start": 178,
+          "text": "And see, it never even looked at Zoe."
+        },
+        {
+          "start": 182,
+          "text": "So now your program can decide. With if, the first yes wins. With match, you write it like a price list. For goes one by one, while keeps going, and break gets you out. Your turn, with a famous one. They really ask this in job interviews. Count from one to a hundred."
+        },
+        {
+          "start": 198,
+          "text": "If three divides the number, say Fizz. If five does, say Buzz. If both do, FizzBuzz. How many FizzBuzzes do you get? Tell me in the comments. Next time, we build our own types. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "types",
+      "version": "0c79a828c7b4",
+      "seconds": 217,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 14,
+          "text": "Records: keep it together"
+        },
+        {
+          "start": 41,
+          "text": "Forget a field, get caught"
+        },
+        {
+          "start": 51,
+          "text": "Copy with one change"
+        },
+        {
+          "start": 72,
+          "text": "The impossible order"
+        },
+        {
+          "start": 100,
+          "text": "One of these, never two"
+        },
+        {
+          "start": 127,
+          "text": "Pudu finds what you forgot"
+        },
+        {
+          "start": 157,
+          "text": "Put them together"
+        },
+        {
+          "start": 178,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "I ordered a pizza. And the app says it's delivered. It also says it's cancelled. Both, at the same time! So, where's my pizza? Today we build our own types, and we make that bug impossible."
+        },
+        {
+          "start": 14,
+          "text": "Let's start with the pizza. It has a name, and it has a price. But look, these are two loose values. Nothing says they belong together. Now imagine fifty pizzas. So let's make our own type. A pizza has a name, which is text, and a price, which is a whole number."
+        },
+        {
+          "start": 30,
+          "text": "That's called a record. And here's mine. Veggie, twelve dollars. To read a part of it, you use a dot. Let's run it. Veggie costs twelve. One pizza, one value."
+        },
+        {
+          "start": 41,
+          "text": "Now, let's break it. What if I forget the price? Pudu won't run it. It says, this pizza is missing its price. And that's great! No free pizza by accident."
+        },
+        {
+          "start": 51,
+          "text": "Okay, the price is back. And now I want a large one. Same pizza, new price. So I write two dots and mine, which means, copy everything from my pizza. And then, just the part that changes. Sixteen. The large one costs sixteen. And look at the second line. My first pizza is still twelve."
+        },
+        {
+          "start": 69,
+          "text": "A copy never touches the original."
+        },
+        {
+          "start": 72,
+          "text": "Alright, back to my lost pizza. This is how the app was written. An order has two switches. Delivered, yes or no. And cancelled, yes or no. It looks fine, right? But nobody stops me from turning on both. Enjoy your pizza! Your order was cancelled. Thanks, app."
+        },
+        {
+          "start": 89,
+          "text": "Two switches give you four combinations, and one of them makes no sense. You could check for it everywhere, and hope you never forget. Or, you pick a type where it just can't happen."
+        },
+        {
+          "start": 100,
+          "text": "Here it is. A status is cooking, or on the way, or delivered. That bar means or. So it's always one of them, and never two. And on the way carries a number with it, the minutes left. And to read it, you already know the tool. Match, from the last lesson. Cooking, it's in the oven."
+        },
+        {
+          "start": 117,
+          "text": "On the way, and here I give that number a name, minutes, so I can use it. And delivered, enjoy your pizza. Let's see. Eight minutes away! I can wait eight minutes."
+        },
+        {
+          "start": 127,
+          "text": "But the kitchen can run out of cheese. So let's add cancelled, and it carries some text, the reason why. Now, I changed the type, but I didn't touch the match. Watch this. It says, this match does not cover cancelled. You add one new idea, and Pudu takes you to the place you forgot."
+        },
+        {
+          "start": 144,
+          "text": "In a big program, that saves your day. So I add the missing case. Cancelled, and tell me why. Run it again, and... cancelled, no cheese. Sad, but at least it's clear."
+        },
+        {
+          "start": 157,
+          "text": "And now the best part. Types fit inside other types. Here's our pizza again. And an order has a pizza, and it has a status. So I make my pizza, I put it in an order, and I go in with dots. Order, pizza, name. Veggie, eight minutes away. And this order can never be delivered and cancelled."
+        },
+        {
+          "start": 176,
+          "text": "You can't even write it."
+        },
+        {
+          "start": 178,
+          "text": "So, let's look back. A record keeps things together, this and this. Two dots make a copy with one change. The bar means one of these, never two. And match makes sure you covered them all. Your turn. Make a type called shape. It's a circle, with a radius, or a rectangle, with a width and a height."
+        },
+        {
+          "start": 195,
+          "text": "Then write a function that gives you the area. Which one is bigger, a circle of three, or a rectangle of four by five? Tell me in the comments. Next time, what happens when things go wrong. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "errors",
+      "version": "c0b249c27d45",
+      "seconds": 192,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 14,
+          "text": "It works, until it doesn't"
+        },
+        {
+          "start": 41,
+          "text": "A function that can say no"
+        },
+        {
+          "start": 70,
+          "text": "You can't forget to check"
+        },
+        {
+          "start": 86,
+          "text": "People type anything"
+        },
+        {
+          "start": 121,
+          "text": "The question mark"
+        },
+        {
+          "start": 152,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "I made a little app that splits the bill. It worked for weeks. And then, one night, nobody came to dinner. Zero friends. And my app crashed. Today, we make sure that never surprises us again."
+        },
+        {
+          "start": 14,
+          "text": "Here it is. Dinner is twenty-four dollars. We're three friends. So I divide the price by the friends. Eight each. Easy."
+        },
+        {
+          "start": 23,
+          "text": "Now, zero friends. And... division by zero. The program just stops, right there. Anything after this line never happens. So here's the idea. A function that can fail should say so. It gives you one of two answers. Okay, here is your value. Or error, and here is why not."
+        },
+        {
+          "start": 41,
+          "text": "Let's write share. Look at what it gives back. A result, with a number if it goes well, or some text if it doesn't. If there are zero friends, we return an error, nobody to share with. If not, okay, and the price divided by the friends. And to open that answer, our old friend, match."
+        },
+        {
+          "start": 59,
+          "text": "If it's okay, I show how much each one pays. And if it's an error, I say sorry, and I say why. Zero friends again. Sorry, nobody to share with. A little sad. But no crash!"
+        },
+        {
+          "start": 70,
+          "text": "But what if I'm in a hurry? I skip the match, and I use the answer like a normal number. Pudu stops me before the program even runs. This isn't a number yet. It's a result, so open it first. You can't forget the error, because it's part of the type."
+        },
+        {
+          "start": 86,
+          "text": "Okay, next problem. In a real app, people type things, so you get text. To make it a number, there's to int. And look at the answer. Not twenty-four. Some twenty-four. Because somebody will type this. How many friends? Lots. And there's no number in that, so you get none."
+        },
+        {
+          "start": 102,
+          "text": "Some, or none. That's called an option. None doesn't tell you why, though. So let's add the reason. If there's some number, okay. If there's none, an error that says what they typed."
+        },
+        {
+          "start": 115,
+          "text": "Sorry, lots is not a number. Now that's a message a person can understand."
+        },
+        {
+          "start": 121,
+          "text": "Now let's put it all together. The bill reads the price, it reads the friends, and then it shares. That's three things that can fail. Do we need three matches? No! See that little question mark at the end? It means, if it's okay, give me the number. If it's an error, stop here, and pass it on."
+        },
+        {
+          "start": 136,
+          "text": "Twenty-four, and three. Eight each. What about lots of friends? Lots is not a number. It stopped at the second question mark. And zero? Nobody to share with. Every problem has its own clear answer. And nothing crashed."
+        },
+        {
+          "start": 152,
+          "text": "So, let's look back. A result is okay, or an error with a reason. An option is some, or none. You open them with match. And the question mark gives you the value, or passes the error on. Your turn. Write a function called discount. It takes a price and a percent."
+        },
+        {
+          "start": 168,
+          "text": "And if the percent is more than one hundred, it gives you an error, with a good reason. Try eighty with twenty-five percent, and then with one hundred and twenty. Tell me your error message in the comments, make it funny! Next time, who owns this value? See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "ownership",
+      "version": "bd6e63c8ff09",
+      "seconds": 160,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 14,
+          "text": "Most values are easy"
+        },
+        {
+          "start": 30,
+          "text": "A value with an ending"
+        },
+        {
+          "start": 63,
+          "text": "Give it away"
+        },
+        {
+          "start": 78,
+          "text": "Why the compiler says no"
+        },
+        {
+          "start": 93,
+          "text": "Just lend it"
+        },
+        {
+          "start": 123,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "I have one ticket for a concert. I give it to the man at the door, and he tears it up. Can I use it again? Of course not! But a lot of programs make exactly that mistake. Today we'll see how Pudu catches it."
+        },
+        {
+          "start": 14,
+          "text": "Let's start with the good news. Most values are like a song. I sing it once, and I sing it again. Nobody runs out of a song. See? Twice, no problem. Names, numbers, lists, your own records. Use them as many times as you want."
+        },
+        {
+          "start": 30,
+          "text": "But a ticket is different. When we're done with it, something has to happen. So I tell Pudu about that ending. It's called drop. When a ticket is over, tear it up. Those empty parentheses just mean, there's nothing to give back. Now I make one, seat A seven, and I show it."
+        },
+        {
+          "start": 45,
+          "text": "And look at the last line. Torn up. But I never asked for that! My program ended, and Pudu cleaned up for me. Real programs are full of these. A file you have to close. A connection you have to hang up. Someone has to clean it up, exactly once. So each one has one owner."
+        },
+        {
+          "start": 63,
+          "text": "So, let's go to the concert. Enter takes a ticket. And when I call it with mine, I'm giving my ticket away. Enter is the owner now. Welcome, seat A seven. Torn up, right there at the door. And then the show starts. The new owner cleaned it up."
+        },
+        {
+          "start": 78,
+          "text": "And now, the trick. I'm going to use the same ticket twice. For my friend, you know. Pudu says no. Use of moved value, mine. Moved means, you gave it away. It isn't yours anymore. And it caught me before anyone got to the door."
+        },
+        {
+          "start": 93,
+          "text": "But my friend only wants to look at it. I don't have to give it away for that. I can lend it. See this little sign, the and? It means, you can look, but it's still mine. So look borrows a ticket. And when I call it, I write the sign too, so everybody can see that I'm"
+        },
+        {
+          "start": 107,
+          "text": "only lending. Wow. Wow! He looked at it twice, and I still had my ticket. Then I went in, and it was torn up. Once. One last test. Can he look at it after I go in? No. There's no ticket to look at. Lend first, give away last."
+        },
+        {
+          "start": 123,
+          "text": "So, let's look back. Most values, you can use all you want. Drop says what happens at the end. If a value has a drop, it has one owner. Pass it, and you give it away. Add the sign, and you only lend it. Your turn. Make a library book, with a drop. Write read, that borrows the book, and give back, that takes it."
+        },
+        {
+          "start": 142,
+          "text": "Now give it back, and try to read it again. Which error code do you get? Tell me in the comments. Next time, functions inside functions. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "closures",
+      "version": "2f0447dd356d",
+      "seconds": 200,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 18,
+          "text": "A function in one line"
+        },
+        {
+          "start": 38,
+          "text": "Hand it to someone else"
+        },
+        {
+          "start": 77,
+          "text": "A function that remembers"
+        },
+        {
+          "start": 105,
+          "text": "It keeps a copy"
+        },
+        {
+          "start": 139,
+          "text": "A function that makes functions"
+        },
+        {
+          "start": 163,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "Welcome to my coffee shop! I have one coffee, and a lot of prices. A large one costs more. Students pay less. And my friends? Well, they never want to pay. Today, every one of those rules is going to be a tiny function. And some of them can remember things."
+        },
+        {
+          "start": 18,
+          "text": "First rule. A large coffee costs one dollar more. Look how short this is. Between the bars, what goes in, a price. After the bars, what comes out, the price plus one. And I give it a name, large, like any other value. Three goes in, four comes out. It's a normal function."
+        },
+        {
+          "start": 35,
+          "text": "It just doesn't need a big announcement."
+        },
+        {
+          "start": 38,
+          "text": "But here's the fun part. A function is a value, so I can hand it to somebody. This is my menu, three prices. And I tell the list, here, take large, and use it on every one of them. Four, five, six. I didn't write a loop. Map did the walking, and my function did the work."
+        },
+        {
+          "start": 55,
+          "text": "And my own functions can take one too. Sell wants a name, a price, and a change. Look at the type of that change. A function, from a number, to a number. So I can sell a coffee with large. Or I can write the rule right there, on the spot. Tea is expensive today."
+        },
+        {
+          "start": 71,
+          "text": "Times two! Four for the coffee, eight for the tea. Same sell, two different rules."
+        },
+        {
+          "start": 77,
+          "text": "Now, watch this one closely. Tip is two. And with tip takes a price, and adds the tip. But wait. Sell only gives it a price. Nobody gives it the tip! Five dollars. It worked! When I made the function, it looked around, saw the tip, and put it in its pocket. A function that carries something with it has a name."
+        },
+        {
+          "start": 96,
+          "text": "It's called a closure. So picture a function with a pocket. The price comes in every time you call it. The tip was in the pocket all along."
+        },
+        {
+          "start": 105,
+          "text": "Quick question. I make the function. And then I get greedy, and I change the tip to one hundred. How much is the coffee now? Take a second."
+        },
+        {
+          "start": 114,
+          "text": "Still five! What's in the pocket is a copy, from the moment I made the function. Whatever I do later, it doesn't care. So what if a function tries to change what's in its pocket? Let's count the cups I sell. Pudu stops me. A change to cups does not leave this closure."
+        },
+        {
+          "start": 131,
+          "text": "I would be counting on a copy, and the real number would stay at zero. That's a nasty bug, and I didn't even get to run it."
+        },
+        {
+          "start": 139,
+          "text": "Okay, last one, and it's my favorite. Discount takes a number, and look what it gives back. A function! It's a little machine that makes rules. Students get one dollar off. Friends get three. I wrote the rule once, and I got two functions. Four for the student, two for my friend."
+        },
+        {
+          "start": 156,
+          "text": "Each one has its own pocket, with its own number inside. And yes, my friend still says it's too expensive."
+        },
+        {
+          "start": 163,
+          "text": "So, let's look back. A function fits in one line. You can hand it to somebody else. A closure remembers what was around it, and it keeps a copy. And a function can make more functions. Your turn. Build a greeting machine. Greeter takes a word, like hello, and gives back a function."
+        },
+        {
+          "start": 180,
+          "text": "That function takes a name, and says hello to it. Make one in English, and one in your own language. Show me yours in the comments! Next time, one name, many types. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "generics",
+      "version": "b04b38c27094",
+      "seconds": 193,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 16,
+          "text": "The same box, twice"
+        },
+        {
+          "start": 33,
+          "text": "One box, any type"
+        },
+        {
+          "start": 67,
+          "text": "One function, any type"
+        },
+        {
+          "start": 82,
+          "text": "It never forgets the type"
+        },
+        {
+          "start": 112,
+          "text": "You already used generics"
+        },
+        {
+          "start": 135,
+          "text": "Two blanks"
+        },
+        {
+          "start": 155,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "It's moving day! I have shoes, I have marbles, and somehow I have forty-two of them. I need boxes. And I really don't want to invent a new kind of box for every single thing I own. So today, we write one box, and it fits everything."
+        },
+        {
+          "start": 16,
+          "text": "Here's my first try. A shoe box holds text. A marble box holds a number. And look at them, side by side. They're the same box! Only the thing inside is different. It works. But I still have books, plates, and a very angry cat. I'm not writing a type for each one."
+        },
+        {
+          "start": 33,
+          "text": "So watch this. One box. And in the square brackets, a T. T is not a real type. It's a blank. It means, I'll tell you later. And the item inside is a T too, whatever that turns out to be. Same answer, one type. I put in text, so T became text. I put in a number, so T became a number."
+        },
+        {
+          "start": 52,
+          "text": "And I never had to say it. Pudu looked inside the box. Think of the label on a moving box. It's printed with a blank line. You write shoes, or you write marbles. That blank is the T. And this idea has a name. It's called generics."
+        },
+        {
+          "start": 67,
+          "text": "Functions can have a blank too. Open takes a box of T, and gives you back a T. Read it out loud. Whatever is in the box, that's what you get."
+        },
+        {
+          "start": 78,
+          "text": "Shoes from one, marbles from the other. One function opened both."
+        },
+        {
+          "start": 82,
+          "text": "Now, you may be thinking, if a box can hold anything, does Pudu forget what's inside? Let's find out. I open the marbles, and I add one. Forty-three. It knew that was a number. So what if I grab the wrong box, and add one to my shoes? Shoes, plus one. What do you think?"
+        },
+        {
+          "start": 99,
+          "text": "Take a second."
+        },
+        {
+          "start": 101,
+          "text": "Nope! Expected text, found a number. Any type does not mean no type. The blank was filled in the moment I packed the box, and Pudu remembers it all the way to the new house."
+        },
+        {
+          "start": 112,
+          "text": "And here's a secret. You've been using generics since lesson four. A list! Array of T. A list of names, a list of numbers, same list. So let me write something useful. Give me the first one in the list, or, if it's empty, a spare. Ana came to help first. Thank you, Ana!"
+        },
+        {
+          "start": 129,
+          "text": "And the tips? The list was empty, so I got the spare. Zero. One function, text and numbers."
+        },
+        {
+          "start": 135,
+          "text": "Last one. What if I have two different things? Then I use two blanks, A and B. Swap takes an A and a B, and gives them back the other way around. The types trade places too."
+        },
+        {
+          "start": 148,
+          "text": "The lamp was on the left, and now it's on the right. T, A, B, they're just names. You could call it Thing if you like."
+        },
+        {
+          "start": 155,
+          "text": "So, let's look back. T is a blank, for a type you choose later. Types can have one, and functions can too. Pudu fills it in for you, and never forgets it. And your lists were generic all along. Your turn. Build a copy machine. Twice takes one item, of any type, and gives back a list with two of them."
+        },
+        {
+          "start": 174,
+          "text": "Try it with text, then with a number, and don't write it two times! Show me yours in the comments. Next time, we make a type keep a promise. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "traits",
+      "version": "27c74ad98887",
+      "seconds": 176,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 13,
+          "text": "Any type can't say hello"
+        },
+        {
+          "start": 40,
+          "text": "Making the promise"
+        },
+        {
+          "start": 60,
+          "text": "Same promise, another way"
+        },
+        {
+          "start": 85,
+          "text": "No promise, no party"
+        },
+        {
+          "start": 113,
+          "text": "A little help"
+        },
+        {
+          "start": 139,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "I moved into my new house, so of course, I'm having a party. Everybody is invited! My dog, a robot, the neighbor's cat. There's just one rule at my door. You have to say hello."
+        },
+        {
+          "start": 13,
+          "text": "Last time we wrote functions that take any type. So let's try that. Welcome takes a guest, of type T, and asks the guest to say hello. Looks good to me! And Pudu stops me at my own door. It has a point. T can be anything. A number, a list, a sock. And have you ever heard a sock say hello?"
+        },
+        {
+          "start": 32,
+          "text": "What I need is a promise. Something that says, if you come in, you know how to say hello. In Pudu, a promise like that is called a trait."
+        },
+        {
+          "start": 40,
+          "text": "Here it is. The trait is called Greet, and it asks for one thing, hello, which gives back text. Notice, it doesn't say how. Then my dog makes the promise. Impl, Greet, for Dog. And dogs say woof. Now look at the door. T, colon, Greet. Any type, as long as it made the promise."
+        },
+        {
+          "start": 57,
+          "text": "Come in, Coco! Please stay off the couch."
+        },
+        {
+          "start": 60,
+          "text": "Next guest, a robot. It makes the same promise, but it keeps it in its own way. A robot doesn't say woof. It says beep. And I didn't touch the welcome function at all."
+        },
+        {
+          "start": 79,
+          "text": "One door, two guests, and each one says hello like itself. That's the whole idea of a trait."
+        },
+        {
+          "start": 85,
+          "text": "But what if somebody just walks in? Forty-two. It's a very nice number. Does it get in? What do you think?"
+        },
+        {
+          "start": 105,
+          "text": "Sorry, forty-two. Int does not implement Greet. It never made the promise, and Pudu checks the list before the party even starts."
+        },
+        {
+          "start": 113,
+          "text": "And here comes the neighbor's cat. Cats don't like extra work, so let's help. A trait can bring an answer of its own. Now it only asks for a name, and hello is already written, using that name. So the cat writes one short line, and gets hello for free."
+        },
+        {
+          "start": 131,
+          "text": "Welcome, Luna! And if she wants her own hello someday, she can still write one. The free one is just there in case you don't."
+        },
+        {
+          "start": 139,
+          "text": "So, what did we learn at the party? A trait says what a type can do. Impl says how one type does it. And at the door, T, colon, the trait, lets in only the ones who can. Your turn. The party needs music! Write a trait called Sing. Give it to three animals, each with its own song, and write one function,"
+        },
+        {
+          "start": 157,
+          "text": "concert, that lets any of them on stage. Show me your band in the comments. Next time, we take our program apart, and put it in more than one file. See you there!"
+        }
+      ]
+    },
+    {
+      "slug": "modules",
+      "version": "103908c456a3",
+      "seconds": 157,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 11,
+          "text": "Everything in one room"
+        },
+        {
+          "start": 36,
+          "text": "Building the kitchen"
+        },
+        {
+          "start": 59,
+          "text": "Open the window"
+        },
+        {
+          "start": 73,
+          "text": "Keep the secret"
+        },
+        {
+          "start": 93,
+          "text": "Folders, too"
+        },
+        {
+          "start": 124,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "I opened a pizza place! It's small. Very small. The oven, the tables, and the secret sauce are all in the same room. Today, we build a wall."
+        },
+        {
+          "start": 11,
+          "text": "Here's my whole restaurant, in one file. There's the sauce, there's the pizza, and at the bottom, main takes the order. And it works! One mushroom pizza. But a real program grows. A hundred functions in one file? You'll never find the oven. So we give the kitchen its own file."
+        },
+        {
+          "start": 28,
+          "text": "In Pudu, one file is one module, and the two share a name. Kitchen dot pudu starts with, module Kitchen."
+        },
+        {
+          "start": 36,
+          "text": "Look up at the tabs, we have a second file now. The sauce moves in, and the pizza moves in. I didn't change a single word. They just have a new home. Back in main, everything about cooking is gone. I import Kitchen, and I ask for Kitchen, dot, pizza. So clean!"
+        },
+        {
+          "start": 52,
+          "text": "Let's order. Oh. Kitchen exports no pizza. A pizza place, with no pizza. What did I forget?"
+        },
+        {
+          "start": 59,
+          "text": "The wall has no window! In Pudu, whatever you write in a file stays private, until you say, export. So, export, pizza. That's the window where the food comes out. Same order, same pizza. Two files, one program."
+        },
+        {
+          "start": 73,
+          "text": "Now, somebody at table four is asking about the sauce. You saw it, sauce is right there in the kitchen file. Can main just take it? Nope. No export, no sauce. Grandma would be proud. And here's why I love this. Tomorrow I can change the recipe, and I know nobody outside was using it."
+        },
+        {
+          "start": 93,
+          "text": "Pizza makes people thirsty. This time I put the file inside a folder, called Menu. And the name follows the path. Menu, slash, Drinks, becomes Menu, dot, Drinks. There's more than one way to import. With curly braces, I pick just the pizza, and I use it without saying"
+        },
+        {
+          "start": 111,
+          "text": "Kitchen. With as, I give a long name a short one. Dinner is served! And wait, look at line three. Import, Std, dot, Io. You've been doing this since lesson one. That was somebody else's kitchen."
+        },
+        {
+          "start": 124,
+          "text": "So, what do we know? One file is one module. Import brings it in. Export opens the window, and everything else stays in the kitchen. Your turn. The playground holds one file, so for this one, install Pudu on your computer. It's free, the link is below. Make a kitchen, with one dish, and one secret."
+        },
+        {
+          "start": 142,
+          "text": "Then tell me your dish in the comments. But not the secret! See you next time!"
+        }
+      ]
+    },
+    {
+      "slug": "tests",
+      "version": "3c6c30b93f89",
+      "seconds": 397,
+      "captions": [
+        "en",
+        "es"
+      ],
+      "chapters": [
+        {
+          "start": 0,
+          "text": "Intro"
+        },
+        {
+          "start": 12,
+          "text": "Checking by hand"
+        },
+        {
+          "start": 64,
+          "text": "Your first test"
+        },
+        {
+          "start": 120,
+          "text": "Make it fail on purpose"
+        },
+        {
+          "start": 154,
+          "text": "The missing cent"
+        },
+        {
+          "start": 230,
+          "text": "Fix it, and stay safe"
+        },
+        {
+          "start": 286,
+          "text": "Try the strange cases"
+        },
+        {
+          "start": 322,
+          "text": "Many tests in one line"
+        },
+        {
+          "start": 357,
+          "text": "Recap and challenge"
+        }
+      ],
+      "transcript": [
+        {
+          "start": 2,
+          "text": "Three friends eat pizza, and they split the bill. Everybody pays. And one cent is missing. Nobody saw it leave. Today we catch it, and we make sure it never happens again."
+        },
+        {
+          "start": 12,
+          "text": "Here's the program. One little function, called share. You give it the bill, and how many friends are at the table. It divides, and that's what each one pays. And in main I try it. The bill is ten dollars. I write it in cents, so, one thousand. We learned that in lesson two, money is safer in cents."
+        },
+        {
+          "start": 30,
+          "text": "And there are four friends. Two hundred and fifty cents. Two fifty each. I check it in my head... yes. That's right. But look at what I just did. The computer gave me a number, and I was the one who checked it. Tomorrow I change something, and I have to check again."
+        },
+        {
+          "start": 46,
+          "text": "And next week, again. I'm going to get tired, and one day I'm going to stop looking. So let's give that job to the computer. That's all a test is. It's a question, together with the answer you already know. The computer asks the question, compares the two answers, and only bothers"
+        },
+        {
+          "start": 62,
+          "text": "you when they're different."
+        },
+        {
+          "start": 64,
+          "text": "Let's write one. At the top, I import Std, dot, Test. It comes with Pudu, there's nothing to install. The function doesn't change at all. But main is new, so let's read it slowly."
+        },
+        {
+          "start": 77,
+          "text": "This is the test, right here. Test, dot, equals. It says, these two things must be equal. And it takes three pieces. First, a name, in plain English. Four friends. Second, the question. What does share give me for a thousand and four? And third, the answer I expect."
+        },
+        {
+          "start": 93,
+          "text": "Two hundred and fifty. And those little and signs? You've met them before. They mean, take a look at this, and don't take it away. The test only wants to compare. Around it, there's a suite. A suite is just a list of tests with a name. Then Test, dot, run, asks all the questions."
+        },
+        {
+          "start": 110,
+          "text": "And the last two lines print the report, and tell the computer if everything went well. Run it. One passed! And that's it. No news is good news."
+        },
+        {
+          "start": 120,
+          "text": "Now I'm going to do something strange. I'm going to break it, on purpose. I'll say that I expect three hundred. Why? Because I want to know that my alarm really rings. What do you think we'll see? There it is. Fail. And read the rest, because it's so helpful. It tells you which test."
+        },
+        {
+          "start": 138,
+          "text": "Four friends. It tells you what you expected, three hundred. And what it really found, two fifty. In this case, the function is fine, and the test is wrong. That happens too! When a test fails, don't panic. Just ask, who's right? The code, or the test?"
+        },
+        {
+          "start": 154,
+          "text": "I put two fifty back. And now, the three friends. A thousand, divided by three, is three hundred thirty three. So that's my second test. Two passed. Everything's good. Right? Well... let's do the math together. Three thirty three, plus three thirty three, plus three thirty three."
+        },
+        {
+          "start": 171,
+          "text": "That's nine hundred ninety nine. But the bill was a thousand! There's our missing cent. And both of my tests passed, because I asked the wrong question. A test is only as good as its question. The pizza place doesn't care how much one friend pays. It cares about this."
+        },
+        {
+          "start": 188,
+          "text": "When everybody has paid, is the bill covered? So let's ask that. So the function changes a little. Now it's called split, and it gives me a list, with what every friend pays. One number for each friend. And below it, total adds up a list. If the list is empty, the answer is zero."
+        },
+        {
+          "start": 207,
+          "text": "And here's the better question. Split a thousand between three, and add it up. That's what they pay together. Three pay it all, so I expect one thousand. Ready? Caught it! Expected one thousand, found nine hundred ninety nine. That's our thief. And I love this moment."
+        },
+        {
+          "start": 224,
+          "text": "We didn't fix anything yet, but now we can see the problem, every single time we press run."
+        },
+        {
+          "start": 230,
+          "text": "So how do we fix it? When you divide a thousand by three, one cent is left over. The percent sign gives you exactly that, what's left. So the first friend pays one more cent. If two cents are left, the first two friends do. In code, it's almost the same sentence."
+        },
+        {
+          "start": 246,
+          "text": "Left, is what's left over. And if the friend's number is up to left, they pay their share, plus one. Everybody else pays the normal share. Run it again... Two passed! The cent is back. And notice, four friends still works too. I fixed one thing, and I know I didn't break the other."
+        },
+        {
+          "start": 264,
+          "text": "And this is where tests really pay you back. Imagine it's six months later. You're cleaning up the code, it's late, and you delete one tiny character. This equals sign. Everything still looks fine. Would you notice? I wouldn't. But the test did. The same thief, and it got caught in one second."
+        },
+        {
+          "start": 282,
+          "text": "You wrote that test once, and it's going to guard this function forever."
+        },
+        {
+          "start": 286,
+          "text": "I put the equals sign back. Now, good testers love strange questions. What if there's nobody at the table? Zero friends. I think the answer should be an empty list, because nobody pays. So I write that down. Oh! Division by zero. The program stopped completely."
+        },
+        {
+          "start": 303,
+          "text": "And I'm so happy it happened here, with me, and not on a Friday night, with a restaurant full of people. One line fixes it. If friends is less than one, return an empty list, before we ever divide. And run. Three passed. We asked a strange question, and our function got stronger."
+        },
+        {
+          "start": 322,
+          "text": "One last trick. I want to try a lot of tables. One friend, two, three, seven, twelve. I don't want to write five tests by hand. So I put the sizes in a list, and Test, dot, each, makes one test for every size."
+        },
+        {
+          "start": 337,
+          "text": "It needs two little functions. The first one gives each test its name. Table of three, table of seven. And the second one, covered, is the question. Do the shares add up to a thousand? Yes, or no? Five passed! Five tables, and not a single cent missing. If you want fifty tables, you just make the list longer."
+        },
+        {
+          "start": 357,
+          "text": "Let's go over it. A test is a question, and the answer you expect. Make it fail once, so you know the alarm works. Ask about what really matters, like the whole bill, and not just one share. And always try the strange cases, like zero. Your turn! Write a function that calculates the tip."
+        },
+        {
+          "start": 374,
+          "text": "You give it the bill, and the percent. But write the tests first. Three of them, and make one of them strange. Then make them pass. Everything today works in the playground, the link is below. Tell me your strangest test in the comments. See you next time!"
+        }
+      ]
+    }
+  ]
+}

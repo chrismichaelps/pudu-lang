@@ -59,7 +59,7 @@ fn main() -> Int {
   // Package pages stay in the sitemap but are not written: the function
   // answers every one of them from the snapshot with GitHub laid over it, so
   // a file here would only be a stale copy nobody is sent to.
-  var routes = Seo.paths(&site.catalog, &site.docs, &site.blog, &site.playground.examples, &site.packages).filter(|path: Str| !answeredLive(path))
+  var routes = Seo.paths(&site.catalog, &site.docs, &site.blog, &site.lessons, &site.playground.examples, &site.packages).filter(|path: Str| !answeredLive(path))
   routes = routes.push("/robots.txt")
   routes = routes.push("/sitemap.xml")
   routes = routes.push(Feed.PATH)

@@ -15,6 +15,8 @@ starting a server or making loopback requests.
 Resolved Grill Log: the sitemap path source and prerender path source are identical, and any route
 that fails to answer with HTTP 200 makes the build fail instead of publishing an error page.
 
+Added in the video lessons work: the lesson addresses from [[website Service Lessons]] are passed to the path list, so each lesson page is rendered ahead of time.
+
 ## Built through Std.Site (#351)
 
 The pages are written by [[Std Site]] `build` rather than a loop of its own: eight at a time, with

@@ -2,19 +2,6 @@
   margin: 0 0 10px;
 }
 
-.profile-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  padding: 0;
-  list-style: none;
-  font-weight: 600;
-}
-
-.about li {
-  margin: 8px 0;
-}
-
 .doc {
   max-width: var(--measure);
   overflow-wrap: break-word;

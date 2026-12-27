@@ -1,0 +1,63 @@
+module Api.Storage
+
+import Std.Bytes as Bytes
+import Std.Http as Http
+import Std.Json as Json
+import Std.Option as Option
+import Api.Supabase.Gateway as Gateway
+import Constants.Supabase as Supabase
+
+/// What came of making something: it is new, or it was there before.
+export type Made = Created | Present
+
+/// Makes a bucket anyone may read, which takes only files of the given media
+/// types, or finds it there.
+export fn openBucket(gateway: &Gateway.Gateway, name: Str, mediaTypes: &Array[Str]) -> Result[Made, Str] {
+  let settings = Json.object(&[
+      ("id", Json.Text(name)),
+      ("name", Json.Text(name)),
+      ("public", Json.Boolean(true)),
+      ("file_size_limit", Json.Number(Supabase.FILE_LIMIT_BYTES)),
+      ("allowed_mime_types", Json.list(&mediaTypes.map(|mediaType: Str| Json.Text(mediaType))))
+    ])
+  made("the bucket " + name, &Gateway.call(gateway, Gateway.Call {
+        method: Http.Post,
+        path: Supabase.BUCKETS_PATH,
+        headers: [("content-type", "application/json")],
+        content: Bytes.fromText(Json.encode(&settings))
+      })?)
+}
+
+/// Stores a file where there is none. One already there is left as it is.
+export fn store(gateway: &Gateway.Gateway, bucket: Str, file: Str, mediaType: Str, content: Bytes) -> Result[Made, Str] {
+  made(file, &Gateway.call(gateway, Gateway.Call {
+        method: Http.Post,
+        path: Supabase.OBJECT_PATH + bucket + "/" + file,
+        headers: [("content-type", mediaType), ("cache-control", Supabase.KEPT), ("x-upsert", "false")],
+        content: content
+      })?)
+}
+
+/// Whether anyone can read a file, asked without fetching it.
+export fn isServed(gateway: &Gateway.Gateway, bucket: Str, file: Str) -> Result[Bool, Str] {
+  let answer = Gateway.call(gateway, Gateway.Call{method: Http.Head, path: Supabase.PUBLIC_PATH + bucket + "/" + file, headers: [], content: Bytes.fromText("")})?
+  Ok(Gateway.succeeded(&answer))
+}
+
+/// What an answer says happened. The storage may give its own status in the
+/// answer's body, under a plainer one.
+fn made(what: Str, answer: &Gateway.Answer) -> Result[Made, Str] {
+  if Gateway.succeeded(answer) { return Ok(Created) }
+  let document = match Json.decode(answer.content) {
+    case Ok(found) => found
+    case Err(_) => Json.Null
+  }
+  let stated = Option.unwrapOr(Option.andThen(textAt(&document, "statusCode"), |code: Str| code.toInt()), answer.status)
+  if stated == Supabase.CONFLICT || answer.status == Supabase.CONFLICT { return Ok(Present) }
+  Err(what + " could not be stored (" + show(stated) + "): " + Option.unwrapOr(textAt(&document, "message"), "no reason was given"))
+}
+
+fn textAt(document: &Json.Json, name: Str) -> Option[Str] {
+  let found = Json.field(document, name)?
+  Json.asText(&found)
+}

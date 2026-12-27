@@ -19,6 +19,8 @@ loaded.
 Resolved Grill Log: handlers close over the site they were built with, so a suite that serves two sites builds two
 applications. _Rejected:_ reading the site from the message context (a lookup that can miss, on every message).
 
+Added in the video lessons work: the static pages include the course listing at `/lessons` and each lesson's page, built from the lessons held at start-up by [[website Service Lessons]].
+
 ## Grill Log
 
 - **Q:** Why do handlers close over the site instead of reading it from the message context? **A:** A context lookup can miss on every message; closing over the site builds the mediator once.

@@ -35,6 +35,8 @@ drives prerendering, and each discussion detail is its own canonical page. Symbo
 declaration kind to remain distinct on case-insensitive filesystems. It uses absolute UTF-8 URLs and stays one file while the
 catalogue remains below 50,000 URLs.
 
+Added in the video lessons work: the head takes an image for link previews, which a lesson sets to its poster when the site has a media address. `lessonSchema` describes a lesson as a video object with its chapters as clips and its transcript as text, and `courseSchema` lists the course as an item list. The sitemap and the path list include the lesson pages.
+
 ## Grill Log
 
 - **Q:** Add every search query to the sitemap? **A:** No. _Rationale:_ query combinations create duplicate thin pages and
@@ -55,4 +57,4 @@ text, define indexable API pages.
 
 ## Referenced by
 
-[[Website source]] · [[website View Blog]] · [[website Prerender]]
+[[src/website/_MOC|Website source]] · [[website View Blog]] · [[website Prerender]]

@@ -21,6 +21,8 @@ The head links the favicon sizes, the manifest, the theme colour, the blog's fee
 page's own sheets. It preloads the two self-hosted fonts, Inter and JetBrains Mono. Scripts are module scripts, loaded in the order the
 page names them.
 
+Added in the video lessons work: the page record has an `image` field, which a page sets for its link preview. It is empty for the site's own image.
+
 ## Interface
 
 | Item | Kind | Purpose |

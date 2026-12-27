@@ -9,6 +9,7 @@ import Service.Blog as Blog
 import Service.Catalog as Catalog
 import Service.Docs as Docs
 import Service.Documents as Documents
+import Service.Lessons as Lessons
 import Service.Packages as Packages
 import Service.Playground.Examples as Examples
 import Service.Playground as Playground
@@ -29,6 +30,7 @@ export type Site = {
   search: Search.Index,
   docs: Docs.Docs,
   blog: Blog.Blog,
+  lessons: Lessons.Lessons,
   release: Releases.Release,
   /// The documents published at the top of the site.
   documents: Array[Article],
@@ -43,12 +45,14 @@ export fn load(settings: &Config.Config) -> Result[Site, SiteError.SiteError] {
   let release = Releases.load(settings.releasesPath, settings.releaseNotesPath)?
   let examples = Examples.load(settings.playground.examplesPath)?
   let posts = Blog.read(settings.blogPath)?
-  let written = Docs.read(settings.docsPath)?.concat(Documents.read(settings.documentsPath)?).concat(posts)
+  let taught = Lessons.read(settings.lessonsPath)?
+  let written = Docs.read(settings.docsPath)?.concat(Documents.read(settings.documentsPath)?).concat(posts).concat(taught)
   let articles = match Articles.publish(&written, &Seo.linkable(&catalog, &examples)) {
     case Ok(found) => found
     case Err(findings) => { return Err(SiteError.ArticlesInvalid(findings)) }
   }
   let blog = Blog.among(&posts, &articles)?
+  let lessons = Lessons.among(&taught, &articles, &Lessons.recordings(settings.recordingsPath)?, settings.mediaUrl)?
   Ok(Site {
       siteUrl: settings.siteUrl,
       assetVersion: settings.assetVersion,
@@ -57,6 +61,7 @@ export fn load(settings: &Config.Config) -> Result[Site, SiteError.SiteError] {
       search: Search.index(&catalog.entries),
       docs: Docs.among(&articles),
       blog: blog,
+      lessons: lessons,
       release: release,
       documents: articles,
       playground: Playground.configured(&settings.playground, &examples),
