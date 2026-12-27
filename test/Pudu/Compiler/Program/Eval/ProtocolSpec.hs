@@ -96,6 +96,8 @@ testProtocolEvaluation = do
   exportedSpans <- runEntry "test-fixtures/stdlib/UsesOtlp.pudu"
   commandLines <- runEntry "test-fixtures/stdlib/UsesArgs.pudu"
   overflowGuards <- runEntry "test-fixtures/stdlib/UsesOverflowGuards.pudu"
+  servedFiles <- runEntry "test-fixtures/stdlib/UsesServerFiles.pudu"
+  heldServices <- runEntry "test-fixtures/stdlib/UsesHttpService.pudu"
   pure $ conjoin
     [ counterexample "watched application refresh preserves ordinary responses" (appReload === Just "0")
     , counterexample "concurrent application requests retain every measurement" (appMeasurements === Just "0")
@@ -583,4 +585,8 @@ testProtocolEvaluation = do
         bound where it is read. -}
     , counterexample "an oversized number read from outside refuses rather than stopping the program"
         (overflowGuards === Just "7")
+    , counterexample "files are sent whole, in part and conditionally, and uploads reach the disk in pieces"
+        (servedFiles === Just "53")
+    , counterexample "connections are used again and a failing service is left alone until it recovers"
+        (heldServices === Just "62")
     ]

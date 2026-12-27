@@ -323,3 +323,9 @@ Compiler, evaluator, and harness test modules.
 ## Failure call trace (#1336)
 
 - [[Call Trace Properties]] — innermost-first call lists with positions, named method and closure calls, bounded runaway recursion, and no trace on success.
+
+## Evaluation suites for the service release
+
+- [[Data Spec]] — data programs of the evaluation suite, each answer compared to its expected value.
+- [[Protocol Spec]] — protocol fixtures with exact rendered answers and one counterexample per check.
+- [[Service Spec]] — service fixtures with exact rendered answers and one counterexample per check.

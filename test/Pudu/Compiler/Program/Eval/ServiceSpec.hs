@@ -65,6 +65,11 @@ testServiceEvaluation = do
   cached <- runEntry "test-fixtures/stdlib/UsesCache.pudu"
   contracts <- runEntry "test-fixtures/stdlib/UsesAppContractsAll.pudu"
   wiring <- runEntry "test-fixtures/stdlib/UsesAppWiringAll.pudu"
+  sharedStores <- runEntry "test-fixtures/stdlib/UsesSharedStore.pudu"
+  signedIn <- runEntry "test-fixtures/stdlib/UsesOidc.pudu"
+  typedSettings <- runEntry "test-fixtures/stdlib/UsesTyped.pudu"
+  queuedJobs <- runEntry "test-fixtures/stdlib/UsesJobs.pudu"
+  testedApps <- runEntry "test-fixtures/stdlib/UsesTestClient.pudu"
   pure $ conjoin
     [ {-| Checked against a server written in the fixture that speaks the wire
           protocol, so what the client sends is observable: that a value is sent
@@ -513,4 +518,14 @@ testServiceEvaluation = do
     , counterexample
         "events, the API description, and calendar jobs connect through the application"
         (wiring === Just "11160404")
+    , counterexample "sessions, caches and limits agree between instances of a service"
+        (sharedStores === Just "148")
+    , counterexample "a sign-in with a provider is checked end to end and keys are renewed"
+        (signedIn === Just "70")
+    , counterexample "settings and requests are read as types, with every problem named"
+        (typedSettings === Just "33")
+    , counterexample "jobs survive a restart, are tried again and are buried in the end"
+        (queuedJobs === Just "54")
+    , counterexample "an application answers its test client as it answers a connection"
+        (testedApps === Just "44")
     ]
