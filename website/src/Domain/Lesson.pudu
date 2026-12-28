@@ -1,0 +1,46 @@
+module Domain.Lesson
+
+import Domain.Article as Articles
+
+/// A moment of a recording a reader can jump to, `start` seconds in.
+export type Mark = { start: Int, text: Str }
+
+/// What was measured from a lesson's recording when it was prepared: the
+/// version its files are stored under, how long it runs, the languages it is
+/// captioned in, its chapters, and what is said in it.
+export type Recording = { slug: Str, version: Str, seconds: Int, captions: Array[Str], chapters: Array[Mark], transcript: Array[Mark] }
+
+/// One lesson: the article under its recording, its place in the course, the
+/// day it was published as `2026-12-26`, the few words on its cover, and the
+/// recording.
+export type Lesson = { article: Articles.Article, number: Int, date: Str, cover: Str, recording: Recording }
+
+/// Where the course begins.
+export const PATH: Str = "/lessons"
+
+const LANGUAGES: Map[Str, Str] = mapOf([("en", "English"), ("es", "Español")])
+
+const MINUTE: Int = 60
+
+/// The address of a lesson.
+export fn path(lesson: &Lesson) -> Str { "/" + lesson.article.address }
+
+/// The name a caption's language is offered under.
+export fn languageName(code: Str) -> Str {
+  match LANGUAGES.get(code) {
+    case Some(name) => name
+    case None => code
+  }
+}
+
+/// A length or a moment as a player shows it, `3:07`.
+export fn clock(seconds: Int) -> Str {
+  let rest = seconds % MINUTE
+  show(seconds / MINUTE) + ":" + (if rest < 10 { "0" } else { "" }) + show(rest)
+}
+
+/// A length as structured data carries it, `PT3M7S`.
+export fn stamped(seconds: Int) -> Str { "PT" + show(seconds / MINUTE) + "M" + show(seconds % MINUTE) + "S" }
+
+/// The part of an address that opens a recording at a moment.
+export fn moment(seconds: Int) -> Str { "#t=" + show(seconds) }

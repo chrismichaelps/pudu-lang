@@ -1,0 +1,233 @@
+@since("0.1.6")
+module Std.Http.Server.Upload
+
+import Std.Bytes as ByteSeq
+import Std.Fs as Fs
+import Std.Http as Http
+import Std.Http.Multipart as Multipart
+import Std.Http.Multipart.Reader as Reader
+import Std.Http.Server.Intake as Intake
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Io as Io
+import Std.List as List
+import Std.Option as Option
+import Std.Path as Path
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// Bodies kept on disk while they arrive.
+///
+/// A route made with `receiving` is asked before its body arrives, so the steps
+/// around it refuse a request without reading the rest. The same handler reads
+/// the body of a request that arrived whole, which is how a test calls it.
+
+/// Why a body was not kept. Nothing of it stays on disk.
+export type UploadError
+  = Unread(Http.ArrivalError)
+  | Unkept(Str)
+  | Unformed(Multipart.MultipartError)
+
+/// A file of a form. `filename` is what the sender called it, which is not a
+/// path; `path` is where the program finds it, under a name no sender chose.
+export type Kept = { field: Str, filename: Option[Str], declaredType: Option[Str], size: Int, path: Str }
+
+/// A form whose files are on disk and whose other fields are here.
+export type Form = { fields: Array[(Str, Str)], files: Array[Kept] }
+
+/// The names of the files kept.
+const PREFIX: Str = "upload-"
+
+/// The most bytes the fields of a form that are not files may take together.
+const FIELD_BYTES: Int = 1048576
+
+/// The bytes still to come: those arriving, and the form they are part of.
+type Walk = { next: fn() -> Result[Option[Bytes], Http.ArrivalError], reader: Reader.Reader }
+
+/// The answers a body that was not kept gives.
+export fn refusal(problem: &UploadError) -> Http.Response {
+  match problem {
+    case Unread(reason) => {
+      let (code, words) = Intake.explained(&reason)
+      Reply.text(code, words)
+    }
+    case Unkept(_) => Reply.text(500, "the body could not be kept")
+    case Unformed(reason) => Reply.text(if tooLarge(&reason) { 413 } else { 400 }, Multipart.explain(&reason))
+  }
+}
+
+fn tooLarge(problem: &Multipart.MultipartError) -> Bool {
+  match problem {
+    case Multipart.PartTooLarge(_, _) => true
+    case Multipart.WholeTooLarge(_) => true
+    case Multipart.TooManyParts(_) => true
+    case _ => false
+  }
+}
+
+/// What reads the body of a request, whichever way it arrives.
+export fn source(request: &Route.Request) -> Http.Arriving {
+  if let Some(arriving) = request.arriving { return arriving }
+  let whole = Route.bodyBytes(request)
+  let left = Sync.cell(whole)
+  Http.Arriving {
+    length: Some(whole.length()),
+    next: fn() -> Result[Option[Bytes], Http.ArrivalError] {
+      let rest = Result.unwrapOr(Sync.swap(&left, ByteSeq.empty()), ByteSeq.empty())
+      Ok(if rest.isEmpty() { None } else { Some(rest) })
+    }
+  }
+}
+
+/// Give a body to an action as it arrives, and answer how many bytes it had.
+export fn each(request: &Route.Request, action: fn(Bytes) -> Result[(), Str]) -> Result[Int, UploadError] {
+  let next = source(request).next
+  var total = 0
+  while let Some(chunk) = Result.mapErr(next(), fn(problem: Http.ArrivalError) -> UploadError { Unread(problem) })? {
+    total = total + chunk.length()
+    Result.mapErr(action(chunk), fn(reason: Str) -> UploadError { Unkept(reason) })?
+  }
+  Ok(total)
+}
+
+/// Keep a body as the file at a path, and answer its size. The file appears
+/// once it is whole, in place of the one that was there.
+export fn save(request: &Route.Request, path: Str) -> Result[Int, UploadError] {
+  let partial = stored(Fs.temporaryFileIn(Option.unwrapOr(Path.parentOf(path), "."), PREFIX))?
+  let asked = *request
+  let outcome = writing(partial, fn(writer: Io.Writer) -> Result[Int, UploadError] {
+      each(&asked, fn(chunk: Bytes) -> Result[(), Str] { Result.mapErr(Io.writeTo(&writer, &chunk), fn(problem: Io.IoError) -> Str { show(problem) }) })
+    })
+  let settled = Result.andThen(outcome, fn(size: Int) -> Result[Int, UploadError] {
+      stored(Fs.rename(partial, path))?
+      Ok(size)
+    })
+  if Result.isErr(&settled) { let _removed = Io.remove(partial) }
+  settled
+}
+
+/// Keep the files of a form in a folder while they arrive.
+///
+/// `partBytes` bounds each file. The program moves the files it wants, and
+/// `discard` removes the rest.
+export fn form(request: &Route.Request, folder: Str, limits: &Multipart.Limits) -> Result[Form, UploadError] {
+  let declared = Option.unwrapOr(Route.header(request, "content-type"), "")
+  let walk = Walk{next: source(request).next, reader: formed(Reader.reading(declared, limits))?}
+  var gathered = Form{fields: [], files: []}
+  let outcome = collected(walk, folder, limits, &mut gathered)
+  if let Err(problem) = outcome {
+    let _removed = discard(&gathered)
+    return Err(problem)
+  }
+  Ok(gathered)
+}
+
+/// Remove the files of a form that are still where they were kept.
+export fn discard(held: &Form) -> () {
+  for file in held.files { if Io.exists(file.path) { let _removed = Io.remove(file.path) } }
+}
+
+/// The first file a field carried.
+export fn fileOf(held: &Form, field: Str) -> Option[Kept] { List.find(&held.files, fn(file: Kept) -> Bool { file.field == field }) }
+
+/// The first value of a field that is not a file.
+export fn fieldOf(held: &Form, field: Str) -> Option[Str] {
+  let found = List.find(&held.fields, fn(entry: (Str, Str)) -> Bool { entry[0] == field })?
+  Some(found[1])
+}
+
+fn collected(from: Walk, folder: Str, limits: &Multipart.Limits, into: &mut Form) -> Result[(), UploadError] {
+  var walk = from
+  var room = FIELD_BYTES
+  while let Some((piece, after)) = advanced(walk)? {
+    walk = after
+    if let Reader.Began(heading) = piece {
+      if Option.isSome(&heading.filename) {
+        let (kept, rest) = filed(walk, &heading, folder, limits.partBytes)?
+        *into = Form{..*into, files: into.files.push(kept)}
+        walk = rest
+      } else {
+        let (value, rest) = valued(walk, &heading, room)?
+        *into = Form{..*into, fields: into.fields.push((heading.field, value))}
+        room = room - value.toBytes().length()
+        walk = rest
+      }
+    }
+  }
+  Ok(())
+}
+
+/// The next piece of a form, reading more of it when needed, or nothing once it
+/// is whole.
+fn advanced(from: Walk) -> Result[Option[(Reader.Piece, Walk)], UploadError] {
+  var walk = from
+  loop {
+    match formed(Reader.look(&walk.reader))? {
+      case Reader.Found(piece, reader) => { return Ok(Some((piece, Walk{..walk, reader: reader}))) }
+      case Reader.Complete => { return Ok(None) }
+      case Reader.Hungry(reader) => {
+        let Some(chunk) = Result.mapErr((walk.next)(), fn(problem: Http.ArrivalError) -> UploadError { Unread(problem) })? else {
+          return Err(Unformed(Multipart.Malformed("the form ends before its last boundary")))
+        }
+        walk = Walk{..walk, reader: formed(Reader.fed(&reader, &chunk))?}
+      }
+    }
+  }
+}
+
+/// The content of one part combined until the part finishes, with its size.
+fn content[A](
+  from: Walk,
+  heading: &Multipart.Heading,
+  most: Int,
+  start: A,
+  combine: fn(A, Bytes) -> Result[A, UploadError]
+) -> Result[(A, Int, Walk), UploadError] {
+  var walk = from
+  var held = start
+  var size = 0
+  while let Some((piece, after)) = advanced(walk)? {
+    walk = after
+    let Reader.Carried(chunk) = piece else { return Ok((held, size, walk)) }
+    size = size + chunk.length()
+    if size > most { return Err(Unformed(Multipart.PartTooLarge(heading.field, most))) }
+    held = combine(held, chunk)?
+  }
+  Ok((held, size, walk))
+}
+
+fn valued(from: Walk, heading: &Multipart.Heading, most: Int) -> Result[(Str, Walk), UploadError] {
+  let start: Array[Bytes] = []
+  let (pieces, _, walk) = content(from, heading, most, start, fn(held: Array[Bytes], chunk: Bytes) -> Result[Array[Bytes], UploadError] { Ok(held.push(chunk)) })?
+  let Some(value) = ByteSeq.join(&pieces).toText() else { return Err(Unformed(Multipart.Malformed("the field {heading.field} is not text"))) }
+  Ok((value, walk))
+}
+
+fn filed(from: Walk, heading: &Multipart.Heading, folder: Str, most: Int) -> Result[(Kept, Walk), UploadError] {
+  let path = stored(Fs.temporaryFileIn(folder, PREFIX))?
+  let part = *heading
+  let outcome = writing(path, fn(writer: Io.Writer) -> Result[((), Int, Walk), UploadError] {
+      content(from, &part, most, (), fn(_held: (), chunk: Bytes) -> Result[(), UploadError] {
+          Result.mapErr(Io.writeTo(&writer, &chunk), fn(problem: Io.IoError) -> UploadError { Unkept(show(problem)) })
+        })
+    })
+  if Result.isErr(&outcome) { let _removed = Io.remove(path) }
+  let (_, size, walk) = outcome?
+  Ok((Kept{field: part.field, filename: part.filename, declaredType: part.declaredType, size: size, path: path}, walk))
+}
+
+/// Write a file, with the reason it stopped whichever side it came from.
+fn writing[T](path: Str, action: fn(Io.Writer) -> Result[T, UploadError]) -> Result[T, UploadError] {
+  match Io.withWriter(path, fn(writer: Io.Writer) -> Result[Result[T, UploadError], Io.IoError] { Ok(action(writer)) }) {
+    case Ok(outcome) => outcome
+    case Err(problem) => Err(Unkept(show(problem)))
+  }
+}
+
+fn formed[T](outcome: Result[T, Multipart.MultipartError]) -> Result[T, UploadError] {
+  Result.mapErr(outcome, fn(problem: Multipart.MultipartError) -> UploadError { Unformed(problem) })
+}
+
+fn stored[T](outcome: Result[T, Fs.FsError]) -> Result[T, UploadError] {
+  Result.mapErr(outcome, fn(problem: Fs.FsError) -> UploadError { Unkept(show(problem)) })
+}

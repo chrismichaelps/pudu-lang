@@ -38,6 +38,9 @@ mutFieldPatternProperties :: [(String, IO Property)]
   does not match: `{ mut address: { city: Str } }` against an `address` record
   that also has `zip` takes the false branch.
 
+Each case declares only the template it needs. A template whose answer names nothing is refused where it is
+written, so a shared prelude with unused templates would fail before the case under test runs.
+
 ## Algorithm
 
 The property compiles one small module whose prelude declares the records and

@@ -356,6 +356,20 @@ hostNetParts =
       , "  return pudu_host_socket_receiving(token, count, budget < 0 ? -1 : budget);"
       , "}"
       ])
+  , ("host_socket_await", ["host_sockets"],
+      [ "/* Whether a read would answer at once, taking nothing. A wait that finds"
+      , "   nothing leaves the endpoint as it was. */"
+      , "static int pudu_host_socket_await(pudu_int token, pudu_int within) {"
+      , "  int64_t budget = pudu_kernel_signed(within.bits);"
+      , "  int descriptor = pudu_host_socket_find(token), ready;"
+      , "  if (descriptor < 0) { pudu_host_fail(\"the endpoint is closed\"); return 0; }"
+      , "  pudu_host_leave();"
+      , "  ready = pudu_host_socket_ready(descriptor, POLLIN, budget < 0 ? -1 : budget, pudu_host_socket_clock());"
+      , "  pudu_host_enter();"
+      , "  pudu_host_done(0);"
+      , "  return ready;"
+      , "}"
+      ])
   , ("host_socket_finish", ["host_sockets"],
       [ "/* Nothing more will be sent; what arrives is still read. */"
       , "static int pudu_host_socket_finish(pudu_int token) {"

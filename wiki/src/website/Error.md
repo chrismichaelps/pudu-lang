@@ -26,6 +26,8 @@ means the application's mediator could not be built, which is a defect and stops
 
 Resolved Grill Log: preserve the failed setting or path name, never its secret value.
 
+Added in the video lessons work: `LessonsUnreadable`, when the lessons directory or the recordings document cannot be read, and `LessonInvalid`, when a lesson or the document is not complete. Both stop the site from starting and name the file or path concerned.
+
 ## Grill Log
 
 - **Q:** Can an error message expose a secret value? **A:** No; it names the failed setting or path but never its value, and it never lists catalogue contents.

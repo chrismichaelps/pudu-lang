@@ -20,6 +20,10 @@ Beneath it, a configuration built from layers, and the layers themselves: declar
 exact decimal, or a list, each answering a `Result` that says what was expected and what was found.
 Reading with a fallback. Requiring a setting, which fails when it is absent. Selecting a
 profile, and asking which one is active. Asking which layer an answer came from.
+
+`consulting(keys)` adds the named keys from the environment and the arguments, whether or not the
+document or a default mentions them. [[Std App Settings]] uses it so a typed configuration reads its
+own names without importing the whole environment. `environmentName` is exported for the same use.
 ## Governance and algorithm
 Layers are consulted last to first, so the later wins: a default is overridden by a file, a file by
 the environment, and the environment by an argument. That order is fixed rather than configurable,

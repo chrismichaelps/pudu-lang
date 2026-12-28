@@ -216,7 +216,7 @@ fn requestWith(headers: &Array[(Str, Str)]) -> Route.Request {
     path: "/live",
     params: mapOf([]),
     query: mapOf([]),
-    peer: "test"
+    peer: "test", arriving: None
   }
 }
 

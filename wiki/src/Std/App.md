@@ -194,3 +194,25 @@ allowed a bounded draining window before server shutdown terminates.
 
 Resolved Grill Log:
 - **Q:** Should draining be unlimited if `server.drainMillis` is omitted? **A:** No; defaulting to 10000ms prevents hanging processes during orchestrator rolling updates.
+- 2026-12-27 **Q:** Does `sharing` start the steps over? **A:** No; the protections (`guards`) and
+  the steps a program added (`steps`) are separate fields, and `sharing` changes only the first.
+  `steppedBy` replaces both. _Rationale:_ a rate limit written above a `sharing` line stopped running
+  and nothing said so (#1476). _Rejected:_ asking programs to call `sharing` first.
+
+## Server built before start
+
+`serverOf(app)` builds the server an application is served by without listening on anything: its
+routes, its limits, its forwarding step and its steps, with every configured limit validated
+first. `run` calls it before the refresh steps are added and before any stage starts, so an
+invalid limit is refused before a database or any other resource opens. A test that needs the
+server, such as [[Std App TestClient]], uses the same value and never binds a port.
+
+Forwarded client addresses are read from `server.proxies`, a list of the addresses of proxies in
+front of the service, and `server.proxyHeader`, which is `x-forwarded-for` by default or
+`forwarded`. The step trusts the header only when the connection comes from one of the listed
+proxies, and it sits outside every other step so the address is known to all of them. A proxy
+list that does not parse, or a header name that is neither of the two, is a Configuration refusal.
+
+Deadlines for reading, writing and draining are each validated in `1..86400000` milliseconds at
+startup, with the same defaults as before.
+

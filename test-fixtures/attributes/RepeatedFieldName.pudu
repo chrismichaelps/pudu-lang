@@ -1,0 +1,8 @@
+module RepeatedFieldName
+
+import Std.Json as Json
+
+/// Both fields would be written under "k".
+type Pair = { @json("k") left: Int, k: Int } derives Json.Encode
+
+export fn main() -> Int { 0 }

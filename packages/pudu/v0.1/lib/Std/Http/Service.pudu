@@ -1,0 +1,140 @@
+@since("0.1.6")
+module Std.Http.Service
+
+import Std.Concurrent.Breaker as Breaker
+import Std.Http.Client as Client
+import Std.Http.Client.Pool as Pool
+import Std.Http as Http
+import Std.Http.Retry as Retry
+import Std.Option as Option
+import Std.Result as Result
+import Std.Url as Url
+
+/// Another service this program calls: where it is, how long it may take, and
+/// what to do when it does not answer. One value serves every task, and its
+/// connections and its breaker are shared between them.
+export type Service = {
+  base: Str,
+  pool: Pool.Pool,
+  limits: Client.Limits,
+  retries: Option[Retry.Backoff],
+  breaker: Option[Breaker.Breaker],
+  headers: Array[(Str, Str)]
+}
+
+/// Why a service did not answer. `Resting` is a service that kept failing and
+/// is not being called, with the milliseconds until it is tried again.
+export type ServiceError
+  = Resting(Int)
+  | Failed(Client.ClientError)
+
+/// The service at an address such as `https://prices.example.com/v1`. The host
+/// named here may be an internal one, since the program names it itself;
+/// redirects to other internal hosts are still refused.
+export fn at(address: Str) -> Result[Service, Client.ClientError] {
+  let Ok(place) = Url.parse(address) else { return Err(Client.BadUrl(address)) }
+  Ok(Service {
+      base: if address.endsWith("/") { address.slice(0, address.length() - 1) } else { address },
+      pool: Pool.pool(&Pool.keeping()),
+      limits: Client.limits().reaching(&[place.host]),
+      retries: None,
+      breaker: None,
+      headers: []
+    })
+}
+
+/// How a service is called, each step answering the service so they read down
+/// the page.
+export trait Calling {
+  /// Allow each attempt this many milliseconds.
+  fn within(self: &Self, millis: Int) -> Self
+  /// Read answers of at most this many bytes.
+  fn accepting(self: &Self, bytes: Int) -> Self
+  /// Try again when trying again could help, for requests that may repeat.
+  fn retrying(self: &Self, backoff: &Retry.Backoff) -> Self
+  /// Stop calling while the service keeps failing.
+  fn breaking(self: &Self, rule: &Breaker.Rule) -> Self
+  /// Keep this many connections between requests.
+  fn keeping(self: &Self, keep: &Pool.Keep) -> Self
+  /// Send this header with every request that does not state it.
+  fn carrying(self: &Self, name: Str, value: Str) -> Self
+  /// Send a request whose target is a path of this service.
+  fn send(self: &Self, request: &Http.Request) -> Result[Http.Response, ServiceError]
+  /// Ask for a path of this service.
+  fn fetch(self: &Self, path: Str) -> Result[Http.Response, ServiceError]
+  /// Close the connections that wait for a request.
+  fn close(self: &Self) -> ()
+}
+
+impl Calling for Service {
+  fn within(self: &Self, millis: Int) -> Self { Service{..*self, limits: self.limits.within(millis)} }
+
+  fn accepting(self: &Self, bytes: Int) -> Self { Service{..*self, limits: self.limits.reading(bytes)} }
+
+  fn retrying(self: &Self, backoff: &Retry.Backoff) -> Self { Service{..*self, retries: Some(*backoff)} }
+
+  fn breaking(self: &Self, rule: &Breaker.Rule) -> Self { Service{..*self, breaker: Some(Breaker.breaker(rule))} }
+
+  fn keeping(self: &Self, keep: &Pool.Keep) -> Self { Service{..*self, pool: Pool.pool(keep)} }
+
+  fn carrying(self: &Self, name: Str, value: Str) -> Self { Service{..*self, headers: self.headers.push((name, value))} }
+
+  fn send(self: &Self, request: &Http.Request) -> Result[Http.Response, ServiceError] {
+    let addressed = Http.Request{..*request, target: placed(self.base, request.target), headers: joined(&request.headers, &self.headers)}
+    let Some(backoff) = self.retries else { return attempted(self, &addressed) }
+    Retry.over(&addressed, &backoff, fn(once: &Http.Request) -> Result[Http.Response, ServiceError] { attempted(self, once) }, worthAnother)
+  }
+
+  fn fetch(self: &Self, path: Str) -> Result[Http.Response, ServiceError] {
+    self.send(&Http.Request{method: Http.Get, target: path, headers: [], body: "", binaryBody: None})
+  }
+
+  fn close(self: &Self) -> () { Pool.close(&self.pool) }
+}
+
+/// A sentence for a log.
+export fn explain(problem: &ServiceError) -> Str {
+  match problem {
+    case Resting(millis) => "the service keeps failing and is not called for another " + show(millis) + " ms"
+    case Failed(cause) => Client.explain(&cause)
+  }
+}
+
+fn attempted(service: &Service, request: &Http.Request) -> Result[Http.Response, ServiceError] {
+  let calling = fn() -> Result[Http.Response, Client.ClientError] { Client.sendOver(&service.pool, request, &service.limits) }
+  let Some(breaker) = service.breaker else { return Result.mapErr(calling(), Failed) }
+  let guarded = Result.mapErr(Breaker.run(&breaker, calling, atFault), Resting)?
+  Result.mapErr(guarded, Failed)
+}
+
+/// Whether an outcome speaks against the service. A refusal of this program's
+/// own, before anything was sent, does not.
+fn atFault(outcome: &Result[Http.Response, Client.ClientError]) -> Bool {
+  match *outcome {
+    case Ok(answer) => answer.status.code >= 500
+    case Err(Client.Unreachable(_)) => true
+    case Err(Client.TimedOut(_)) => true
+    case Err(Client.Malformed(_)) => true
+    case Err(_) => false
+  }
+}
+
+fn worthAnother(outcome: &Result[Http.Response, ServiceError]) -> Bool {
+  match *outcome {
+    case Ok(answer) => Retry.askedLater(&answer)
+    case Err(Failed(cause)) => Retry.mayPass(&cause)
+    case Err(Resting(_)) => false
+  }
+}
+
+fn placed(base: Str, path: Str) -> Str {
+  if path.isEmpty() || path.startsWith("/") || path.startsWith("?") { base + path } else { base + "/" + path }
+}
+
+fn joined(stated: &Array[(Str, Str)], usual: &Array[(Str, Str)]) -> Array[(Str, Str)] {
+  var headers = *stated
+  for (name, value) in *usual {
+    if Option.isNone(&Http.header(stated, name)) { headers = headers.push((name, value)) }
+  }
+  headers
+}

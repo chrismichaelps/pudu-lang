@@ -9,9 +9,11 @@ import Std.App.Reload as Reload
 import Std.App.Stage as Lifecycle
 import Std.Http as Http
 import Std.Http.Server.Guard as Guard
+import Std.Http.Server.Proxy as Proxy
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Route as Route
 import Std.Http.Server as Server
+import Std.Ip as Ip
 import Std.Option as Option
 import Std.Result as Result
 import Std.Sync as Sync
@@ -36,6 +38,9 @@ export type App = {
   config: Config.Config,
   router: Route.Router,
   stages: Array[Stage],
+  /// The protections every service starts with, outside every other step.
+  guards: Array[Route.Middleware],
+  /// The steps the program added, the first outermost.
   steps: Array[Route.Middleware]
 }
 
@@ -67,6 +72,9 @@ const DEFAULT_HOST: Str = "0.0.0.0"
 /// Where a program's own settings are, when it does not say.
 const DEFAULT_CONFIG_PATH: Str = "app.toml"
 
+/// The longest a deadline of the server may be, in milliseconds: a day.
+const LONGEST_WAIT: Int = 86400000
+
 /// The settings a service has whether or not anyone wrote them down.
 const DEFAULT_SETTINGS: Array[(Str, Str)] = [
   ("server.host", DEFAULT_HOST),
@@ -79,8 +87,13 @@ const DEFAULT_SETTINGS: Array[(Str, Str)] = [
   ("server.workers", "16"),
   ("server.openConnections", "1024"),
   ("server.queueCapacity", "64"),
-  ("server.drainMillis", "10000")
+  ("server.drainMillis", "10000"),
+  ("server.proxies", ""),
+  ("server.proxyHeader", "x-forwarded-for")
 ]
+
+/// The header the proxies write, by the name a setting gives it.
+const PROXY_HEADERS: Map[Str, Proxy.HeaderKind] = mapOf([("x-forwarded-for", Proxy.Separate), ("forwarded", Proxy.Combined)])
 
 /// A name and a router, and a service is running.
 ///
@@ -108,7 +121,8 @@ export fn web(name: Str, routes: &Route.Router) -> Result[App, AppError] {
         config: Result.unwrapOr(found, Config.empty()),
         router: *routes,
         stages: [],
-        steps: Guard.strict()
+        guards: Guard.strict(),
+        steps: []
       }
     )
   }
@@ -117,7 +131,7 @@ export fn web(name: Str, routes: &Route.Router) -> Result[App, AppError] {
 /// An application over settings the caller already has, for a program whose
 /// configuration comes from somewhere this module does not know about.
 export fn over(name: Str, settings: &Config.Config, routes: &Route.Router) -> App {
-  App{name: name, config: *settings, router: *routes, stages: [], steps: Guard.strict()}
+  App{name: name, config: *settings, router: *routes, stages: [], guards: Guard.strict(), steps: []}
 }
 
 /// An application with one more thing to start.
@@ -132,13 +146,14 @@ export fn using(base: &App, step: Stage) -> App {
 /// An application with different routes.
 export fn serving(base: &App, routes: &Route.Router) -> App { App{..*base, router: *routes} }
 
-/// The application, permitting the named origins to read its answers.
+/// The application, permitting the named origins to read its answers. The steps
+/// a program added stay as they are.
 export fn sharing(base: &App, origins: &Array[Str]) -> App {
-  App{..*base, steps: Guard.standard(&Guard.shareWith(origins))}
+  App{..*base, guards: Guard.standard(&Guard.shareWith(origins))}
 }
 
-/// The application with one more step around every handler, outside the ones
-/// already there.
+/// The application with one more step around every handler, inside the ones
+/// already there: the first added sees a request first and its answer last.
 export fn wrapping(base: &App, step: Route.Middleware) -> App {
   App{..*base, steps: base.steps.push(step)}
 }
@@ -149,11 +164,11 @@ export fn wrapping(base: &App, step: Route.Middleware) -> App {
 /// somebody wrote rather than a line nobody wrote — which is the same reason
 /// a route states what it requires.
 export fn steppedBy(base: &App, steps: &Array[Route.Middleware]) -> App {
-  App{..*base, steps: *steps}
+  App{..*base, guards: [], steps: *steps}
 }
 
-/// The steps wrapped around this application's handlers.
-export fn stepsOf(base: &App) -> Array[Route.Middleware] { base.steps }
+/// The steps wrapped around this application's handlers, the outermost first.
+export fn stepsOf(base: &App) -> Array[Route.Middleware] { base.guards.concat(base.steps) }
 
 /// The application answering what it is asked about itself.
 ///
@@ -322,38 +337,17 @@ export fn run(target: &App) -> Result[Int, AppError] {
   let host = Config.textOr(&target.config, "server.host", DEFAULT_HOST)
   let port = serverNumber(&target.config, "server.port", DEFAULT_PORT)?
   let limit = serverNumber(&target.config, "server.connections", 0)?
-  let workers = serverNumber(&target.config, "server.workers", 16)?
-  let queueCapacity = serverNumber(&target.config, "server.queueCapacity", 64)?
-  if workers < 1 || workers > 1024 { return Err(Configuration("server.workers must be in 1..1024")) }
-  if queueCapacity < 1 || queueCapacity > 65536 { return Err(Configuration("server.queueCapacity must be in 1..65536")) }
-  let openConnections = serverNumber(&target.config, "server.openConnections", 1024)?
-  if openConnections < 1 || openConnections > 65536 { return Err(Configuration("server.openConnections must be in 1..65536")) }
-  let writeMillis = serverNumber(&target.config, "server.writeMillis", 30000)?
-  if writeMillis < 1 || writeMillis > 86400000 { return Err(Configuration("server.writeMillis must be in 1..86400000")) }
-  let readMillis = serverNumber(&target.config, "server.readMillis", 30000)?
-  if readMillis < 1 || readMillis > 86400000 { return Err(Configuration("server.readMillis must be in 1..86400000")) }
-  let drainMillis = serverNumber(&target.config, "server.drainMillis", 10000)?
-  if drainMillis < 1 || drainMillis > 86400000 { return Err(Configuration("server.drainMillis must be in 1..86400000")) }
-  let headBytes = serverNumber(&target.config, "server.headBytes", 65536)?
-  let bodyBytes = serverNumber(&target.config, "server.bodyBytes", 8388608)?
   if host.trim().isEmpty() { return Err(Configuration("server.host must not be empty")) }
   if port < 0 || port > 65535 { return Err(Configuration("server.port must be in 0..65535")) }
   if limit < 0 { return Err(Configuration("server.connections must be nonnegative")) }
-  if headBytes < 1 { return Err(Configuration("server.headBytes must be positive")) }
-  if bodyBytes < 0 { return Err(Configuration("server.bodyBytes must be nonnegative")) }
+  var listening = serverOf(target)?
   let refresh = match Reload.watched() {
     case Ok(steps) => steps
     case Err(_) => { return Err(Configuration("could not create a refresh revision")) }
   }
+  for step in refresh { listening = listening.using(step) }
   let coming = start(target)
   if let Some(problem) = coming.failure { return Err(StageFailed(problem[0], problem[1])) }
-  var listening = Server.server(&target.router).withLimits(headBytes, bodyBytes)
-  listening = listening.withReadDeadline(readMillis)
-  listening = listening.withWriteDeadline(writeMillis)
-  listening = listening.withDrainDeadline(drainMillis)
-  listening = listening.withWorkers(workers, queueCapacity).withConnections(openConnections)
-  for step in target.steps { listening = listening.using(step) }
-  for step in refresh { listening = listening.using(step) }
   let served = Server.listenAndServe(&listening, host, port, limit)
   let stopped = stop(target)
   if let Err(problem) = served {
@@ -362,6 +356,50 @@ export fn run(target: &App) -> Result[Int, AppError] {
   } else if let Some(problem) = stopped.failure {
     Err(StopFailed(problem[0], problem[1]))
   } else { Ok(Result.unwrapOr(served, 0)) }
+}
+
+/// The server an application is served by: its routes, its steps and its
+/// limits, listening nowhere yet.
+@since("0.1.6")
+export fn serverOf(target: &App) -> Result[Server.Server, AppError] {
+  let bounded = fn(key: Str, fallback: Int, least: Int, most: Int) -> Result[Int, AppError] {
+    let found = serverNumber(&target.config, key, fallback)?
+    if found < least || found > most { return Err(Configuration(key + " must be in " + show(least) + ".." + show(most))) }
+    Ok(found)
+  }
+  let workers = bounded("server.workers", 16, 1, 1024)?
+  let queueCapacity = bounded("server.queueCapacity", 64, 1, 65536)?
+  let openConnections = bounded("server.openConnections", 1024, 1, 65536)?
+  let writeMillis = bounded("server.writeMillis", 30000, 1, LONGEST_WAIT)?
+  let readMillis = bounded("server.readMillis", 30000, 1, LONGEST_WAIT)?
+  let drainMillis = bounded("server.drainMillis", 10000, 1, LONGEST_WAIT)?
+  let headBytes = serverNumber(&target.config, "server.headBytes", 65536)?
+  let bodyBytes = serverNumber(&target.config, "server.bodyBytes", 8388608)?
+  if headBytes < 1 { return Err(Configuration("server.headBytes must be positive")) }
+  if bodyBytes < 0 { return Err(Configuration("server.bodyBytes must be nonnegative")) }
+  var built = Server.server(&target.router)
+    .withLimits(headBytes, bodyBytes)
+    .withReadDeadline(readMillis)
+    .withWriteDeadline(writeMillis)
+    .withDrainDeadline(drainMillis)
+    .withWorkers(workers, queueCapacity)
+    .withConnections(openConnections)
+  for step in forwarding(&target.config)? { built = built.using(step) }
+  for step in stepsOf(target) { built = built.using(step) }
+  Ok(built)
+}
+
+/// The step that gives a request its client's address, when `server.proxies`
+/// names the proxies before this service. It is outside every other step.
+fn forwarding(settings: &Config.Config) -> Result[Array[Route.Middleware], AppError] {
+  let proxies = Result.unwrapOr(Config.list(settings, "server.proxies"), [])
+  if proxies.isEmpty() { return Ok([]) }
+  let named = Config.textOr(settings, "server.proxyHeader", "x-forwarded-for").trim().toLower()
+  let Some(kind) = PROXY_HEADERS.get(named) else { return Err(Configuration("server.proxyHeader must be x-forwarded-for or forwarded")) }
+  match Proxy.trusting(&proxies, kind) {
+    case Ok(step) => Ok([step])
+    case Err(problem) => Err(Configuration("server.proxies: " + Ip.explain(&problem)))
+  }
 }
 
 /// What a refusal says.

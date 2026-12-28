@@ -30,3 +30,5 @@ Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
 ## Referenced by
 
 [[src/Pudu/_MOC]] · [[Package Install]]
+
+Reads its manifest through [[Package Project File]].

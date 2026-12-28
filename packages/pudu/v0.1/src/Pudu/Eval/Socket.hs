@@ -2,6 +2,8 @@
 module Pudu.Eval.Socket
   ( SocketStore
   , acceptOn
+  , awaitOn
+  , readableWithin
   , closeSocketStore
   , closeSocketAt
   , connectTo
@@ -26,6 +28,7 @@ module Pudu.Eval.Socket
   , setKeepAliveAt
   ) where
 
+import Control.Concurrent (threadWaitRead)
 import Control.Exception (IOException, SomeException, bracketOnError, try)
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Char8 as Char8
@@ -35,7 +38,7 @@ import qualified Data.IntMap.Strict as IntMap
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (mapMaybe)
+import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Network.Socket as Net
@@ -173,6 +176,20 @@ receiveFromWithin store token count millis
             Right (Just chunk)
               | ByteString.null chunk -> pure (IoDone Nothing)
               | otherwise -> pure (IoDone (Just chunk))
+
+{-| Wait until a read would answer at once, taking nothing. Unlike a read whose
+    budget is spent, a wait that finds nothing leaves the endpoint as it was. -}
+awaitOn :: SocketStore -> Int -> Integer -> IO (IoOutcome Bool)
+awaitOn store token millis = withSocket store token (`readableWithin` millis)
+
+{-| Whether a socket has something to read within a budget. No budget at all is
+    still long enough to look once. -}
+readableWithin :: Net.Socket -> Integer -> IO (IoOutcome Bool)
+readableWithin socket millis = do
+  attempted <- attemptWithin (if millis == 0 then 1 else millis) (Net.withFdSocket socket (threadWaitRead . fromIntegral))
+  pure $ case attempted of
+    Left problem -> IoFailed (Text.pack (show problem))
+    Right found -> IoDone (isJust found)
 
 {-| Say that nothing more will be sent, while still reading what arrives.
 

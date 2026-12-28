@@ -16,6 +16,7 @@ testProtocolEvaluation = do
   htmlBuild <- runEntry "test-fixtures/stdlib/UsesHtmlBuild.pudu"
   httpAll <- runEntry "test-fixtures/stdlib/UsesHttpAll.pudu"
   routeAll <- runEntry "test-fixtures/stdlib/UsesRouteAll.pudu"
+  routeSteps <- runEntry "test-fixtures/stdlib/UsesRouteSteps.pudu"
   wireAll <- runEntry "test-fixtures/stdlib/UsesDbProtocolAll.pudu"
   cursorAll <- runEntry "test-fixtures/stdlib/UsesCursorAll.pudu"
   urlAll <- runEntry "test-fixtures/stdlib/UsesUrlAll.pudu"
@@ -52,6 +53,7 @@ testProtocolEvaluation = do
   secured <- runEntry "test-fixtures/stdlib/UsesTls.pudu"
   lasting <- runEntry "test-fixtures/stdlib/UsesSocket.pudu"
   endpoints <- runEntry "test-fixtures/stdlib/UsesNet.pudu"
+  flow <- runEntry "test-fixtures/stdlib/UsesServerFlow.pudu"
   uploaded <- runEntry "test-fixtures/stdlib/UsesMultipart.pudu"
   posted <- runEntry "test-fixtures/stdlib/UsesMail.pudu"
   smtping <- runEntry "test-fixtures/stdlib/UsesSmtp.pudu"
@@ -94,6 +96,8 @@ testProtocolEvaluation = do
   exportedSpans <- runEntry "test-fixtures/stdlib/UsesOtlp.pudu"
   commandLines <- runEntry "test-fixtures/stdlib/UsesArgs.pudu"
   overflowGuards <- runEntry "test-fixtures/stdlib/UsesOverflowGuards.pudu"
+  servedFiles <- runEntry "test-fixtures/stdlib/UsesServerFiles.pudu"
+  heldServices <- runEntry "test-fixtures/stdlib/UsesHttpService.pudu"
   pure $ conjoin
     [ counterexample "watched application refresh preserves ordinary responses" (appReload === Just "0")
     , counterexample "concurrent application requests retain every measurement" (appMeasurements === Just "0")
@@ -163,6 +167,11 @@ testProtocolEvaluation = do
     , counterexample
         "a connection carries a message and the reply comes back"
         (endpoints === Just "27")
+    {-| Bodies written while they are sent, files, lists of events and
+        WebSocket conversations, read off the connection by a client of its
+        own, and both kinds of open answer ended by stopping the server. -}
+    , counterexample "a body written while it is sent arrives framed, and an open one ends with its server"
+        (flow === Just "30")
     {-| Routing, the chain of steps, and the method that carries its terms in
         its own body are checked by calling the handler directly; a request
         arriving and a reply going back are checked over a real socket. -}
@@ -173,7 +182,7 @@ testProtocolEvaluation = do
         or split across writes, and the framing of each kind of answer. -}
     , counterexample
         "a server keeps many connections open and answers every request on one"
-        (servingOpen === Just "14")
+        (servingOpen === Just "15")
     {-| That a client bounds what a request may cost and where it may go: an
         address the network trusts is refused unless the caller named it, and
         refused again at every redirect rather than only at the first, since a
@@ -520,6 +529,9 @@ testProtocolEvaluation = do
     , counterexample
         "a request reaches the route written for its method, and no other"
         (routeAll === Just "53")
+    , counterexample
+        "steps go around one route or a group, the first outermost"
+        (routeSteps === Just "13")
     {-| Every export of the cursor module, each read checked for the value and
         for the cursor that follows it. A reader answering the right number
         without moving on would pass a check that looked only at the value,
@@ -573,4 +585,8 @@ testProtocolEvaluation = do
         bound where it is read. -}
     , counterexample "an oversized number read from outside refuses rather than stopping the program"
         (overflowGuards === Just "7")
+    , counterexample "files are sent whole, in part and conditionally, and uploads reach the disk in pieces"
+        (servedFiles === Just "53")
+    , counterexample "connections are used again and a failing service is left alone until it recovers"
+        (heldServices === Just "62")
     ]

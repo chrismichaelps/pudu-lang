@@ -108,6 +108,10 @@ Optimized build, same host. `bench/graph.mjs` sparse graphs (best of three):
 
 Allocation now doubles with the module count (x2.0 per doubling, from x3.0–x3.8).
 
+## Implementers of traits
+
+`implementersOf` returns the imported interfaces whose module implements any trait in a given set, whichever module imports which. `graphDefaults` is exported beside it.
+
 ## Grill Log
 
 - **Q:** Must a module import `Std.Index` to write `grid[i, j]`? **A:** No; `operatorTraits` adds `Std.Index.Index` and `Std.Index.IndexMut` to every module's visible traits, because operator syntax cannot depend on an import. No other trait is visible this way (#534).
@@ -122,6 +126,7 @@ Allocation now doubles with the module count (x2.0 per doubling, from x3.0–x3.
   nothing. _Rejected:_ import-scoped implementation tables.
 - **Q:** Where does installation code live? **A:** [[Type Check Install]], below both this module
   and [[Type Check Import]], so preparation and consumers share one definition without a cycle.
+- **Q:** Whose interfaces does `implementersOf` return? **A:** Any imported interface whose module implements one of the given traits.
 
 ## Resolved Grill Log for #876
 

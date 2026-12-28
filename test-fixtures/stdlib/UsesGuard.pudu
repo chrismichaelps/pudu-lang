@@ -249,6 +249,13 @@ export fn main() -> Int {
     held = held + 1
   }
 
+  // The handler reads the identity its answer will carry, whichever case the
+  // header arrived in.
+  let echoing = wrapped(&Route.routing(&[Route.get("/x", fn(request: Route.Request) -> Http.Response { Reply.text(200, Guard.identityOf(&request)) })]), Guard.identified())
+  let given = echoing(requestFor(Http.Get, "/x", &[]))
+  if !given.body.isEmpty() && given.body == headerOf(&given, "X-Request-Id") { held = held + 1 }
+  if echoing(requestFor(Http.Get, "/x", &[("x-request-id", "abc123")])).body == "abc123" { held = held + 1 }
+
   // An identity that arrived is held to what a header may hold, rather than
   // trusted for having arrived.
   if headerOf(&tagged(requestFor(Http.Get, "/x", &[("X-Request-Id", "a\r\nb")])), "X-Request-Id")
@@ -360,7 +367,7 @@ fn requestFor(method: Http.Method, path: Str, headers: &Array[(Str, Str)]) -> Ro
     path: path,
     params: mapOf([]),
     query: mapOf([]),
-    peer: "test"
+    peer: "test", arriving: None
   }
 }
 

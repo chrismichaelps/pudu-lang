@@ -73,3 +73,5 @@ Medium: a line scanner over two tables and two keys, and a clause reader for the
 ## Referenced by
 
 [[architecture/API-LIFECYCLE]] · [[Compiler Program]] · [[Lifecycle Use]] · [[Type Interface Graph]] · [[Compiler]] · [[Type Check]]
+
+Reads `pudu.toml` through [[Package Project File]].

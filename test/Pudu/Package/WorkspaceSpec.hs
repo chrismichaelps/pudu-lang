@@ -4,6 +4,7 @@ module Pudu.Package.WorkspaceSpec
   ) where
 
 import Control.Monad (forM_)
+import qualified Data.ByteString as ByteString
 import Data.List (sort)
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -13,6 +14,7 @@ import Pudu.Package.GitHubIndex (lockedPlace, releaseSource)
 import Pudu.Package.Identity (InstallSpec (..), PackageId (..), defaultRoot, installDirectory, parseInstallSpec, parsePackageId, renderPackageId)
 import Pudu.Package.Install (Outcome (..), defaultOptions, synchronise)
 import Pudu.Package.Lock (emptyLock)
+import Pudu.Package.ProjectFile (readProjectFile)
 import Pudu.Package.Solve (noRegistry)
 import Pudu.Package.Workspace (Workspace (..), WorkspacePackage (..), holdsDirectory, memberDirectories, workspacePackagesOf)
 import System.Directory (createDirectoryIfMissing)
@@ -25,11 +27,26 @@ packageWorkspaceProperties :: [(String, IO Property)]
 packageWorkspaceProperties =
   [ ("a package in a directory of a repository has its own name and place", pure testNames)
   , ("a package manifest lists a workspace and names directories of repositories", pure testManifest)
+  , ("a manifest that is not UTF-8 is refused by name", testEncoding)
   , ("a package's directory follows from its name", pure testDirectories)
   , ("a package workspace that is not well formed is refused by name", testRefusals)
   , ("a package brings the native parts of what it depends on and no others", testNative)
   , ("a package workspace of many packages is installed at once", testMany)
   ]
+
+testEncoding :: IO Property
+testEncoding = withSystemTempDirectory "pudu-manifest" $ \root -> do
+  let path = root </> "pudu.toml"
+  ByteString.writeFile path (ByteString.pack [0x6E, 0x61, 0xFF, 0x0A])
+  wrong <- readProjectFile path
+  ByteString.writeFile path (ByteString.pack [0x23, 0x20, 0xC3, 0xA9, 0x0A])
+  right <- readProjectFile path
+  missing <- readProjectFile (root </> "none.toml")
+  pure $ conjoin
+    [ wrong === Left (Text.pack path <> " is not UTF-8 text")
+    , right === Right "# \233\n"
+    , counterexample "a missing file is an answer" (either (const True) (const False) missing)
+    ]
 
 testNames :: Property
 testNames = conjoin

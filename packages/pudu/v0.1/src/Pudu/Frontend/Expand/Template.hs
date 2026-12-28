@@ -6,6 +6,7 @@ module Pudu.Frontend.Expand.Template
   , collectRefinements
   , collectExportedTemplates
   , collectExportedTypes
+  , exportedTraits
   , collectShapeFunctions
   , copiedAtUse
   , expandTemplates
@@ -30,11 +31,13 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Diagnostic
   ( Diagnostic
+  , Related (..)
   , Severity (Error)
   , diagnostic
   , mkDiagnosticCode
   , sortDiagnostics
   , withHelp
+  , withRelated
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Rewrite (Rewriter (..), rewriteChildren, rewriteFunction)
@@ -45,7 +48,9 @@ import Pudu.Frontend.Expand.Hygiene (readableName)
 import Pudu.Frontend.Expand.Names (FreeName (..), NameUse (..), declarationFreeNames, freeNames)
 import Pudu.Frontend.Expand.Template.Rest
   ( Alignment (..), alignRest, elementsOf, holdsSpread, isPacked, packed, written )
+import Pudu.Frontend.Expand.Template.Written (Mistake (..), conditionMistakes, nameMistakes)
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
+import Pudu.Semantic.Prelude (preludeTraitNames)
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , Declaration (..)
@@ -236,11 +241,14 @@ hoistRecord rSp fs = Eval $ \s ->
 {-| Report an error once for a place, though a condition there is answered for
     every field of a record. -}
 reportErr :: Text -> Span -> Text -> Maybe Text -> Eval ()
-reportErr code spanVal msg help =
+reportErr = reportWith id
+
+reportWith :: (Diagnostic -> Diagnostic) -> Text -> Span -> Text -> Maybe Text -> Eval ()
+reportWith complete code spanVal msg help =
   case mkDiagnosticCode code >>= \c -> diagnostic c Error spanVal msg of
     Nothing -> pure ()
     Just d ->
-      let full = maybe d (`withHelp` d) help
+      let full = complete (maybe d (`withHelp` d) help)
           report s
             | full `elem` stDiagnosticsRev s = s
             | otherwise = s{stDiagnosticsRev = full : stDiagnosticsRev s}
@@ -315,6 +323,14 @@ collectExportedTypes decls =
     , typeVisibility td == Exported
     ]
 
+{-| The traits a module exports. -}
+exportedTraits :: Module -> Set Text
+exportedTraits modVal = Set.fromList
+  [ locatedValue (traitName trait)
+  | Located _ (TraitDeclaration trait) <- moduleDeclarations modVal
+  , traitVisibility trait == Exported
+  ]
+
 {-| Expand all `template` declarations, `type B extends A = { ... }`, `only`,
     `without`, conditional `extends ? :`, `infer`, and built-in templates in a
     module before name resolution.
@@ -323,7 +339,43 @@ collectExportedTypes decls =
     that reaches an imported name is left as written, together with every
     declaration that depends on it, for 'expandTemplatesWithImports'. -}
 expandTemplates :: Module -> (Module, [Diagnostic])
-expandTemplates modVal = expandInLayer (importLayerNames modVal) Map.empty Map.empty Map.empty Set.empty Set.empty modVal
+expandTemplates modVal = expandInLayer (importLayerNames modVal) (checkWritten modVal) Map.empty Map.empty Map.empty Set.empty Set.empty modVal
+
+{-| Report what is wrong in the templates a module declares, whether or not it
+    uses them: a name declared twice, a name with no meaning, and a condition
+    on a trait. -}
+checkWritten :: Module -> Eval ()
+checkWritten modVal = do
+  mapM_ repeated (Map.elems (Map.fromListWith (flip (<>)) [(locatedValue (templateName t), [templateName t]) | t <- templates]))
+  mapM_ unresolved (concatMap (nameMistakes known) templates)
+  checkConditions traits decls
+ where
+  decls = moduleDeclarations modVal
+  templates = [t | Located _ (TemplateDeclaration t) <- decls]
+  declared = Set.map snd (Set.filter ((== TypeUse) . fst) (declaredNames modVal))
+  known = declared <> Set.fromList (map (locatedValue . templateName) templates)
+  own = Set.fromList [locatedValue (traitName trait) | Located _ (TraitDeclaration trait) <- decls]
+  traits = own <> (Set.fromList preludeTraitNames `Set.difference` known)
+  repeated names = case names of
+    first : later -> mapM_ (duplicate (locatedSpan first)) later
+    [] -> pure ()
+  duplicate earlier (Located at name) = reportWith
+    (withRelated (Related earlier "first declared here")) "E2001" at
+    ("duplicate declaration of " <> name)
+    (Just "rename one declaration; a name may be declared once per scope")
+  unresolved mistake = reportErr "E2011" (mistakeSpan mistake)
+    ("unresolved type name " <> mistakeName mistake)
+    (Just "declare the type, import it, or check the spelling")
+
+{-| Refuse to compare a type with one of these traits. -}
+checkConditions :: Set Text -> [Located Declaration] -> Eval ()
+checkConditions traits decls
+  | Set.null traits = pure ()
+  | otherwise = mapM_ refuse (concatMap (conditionMistakes traits . locatedValue) decls)
+ where
+  refuse mistake = reportErr "E1081" (mistakeSpan mistake)
+    ("`" <> readableName (mistakeName mistake) <> "` is a trait, and `extends` compares types")
+    (Just ("compare with a type, or require the trait where the value is used, as in `fn name[T: " <> readableName (mistakeName mistake) <> "]`"))
 
 {-| Whether a module still holds template work after 'expandTemplates': it
     deferred a declaration to the import layer, or kept the generic
@@ -335,24 +387,14 @@ hasPendingTemplateWork = any needsTemplatePass . moduleDeclarations
     template` declarations (both unqualified selective imports and qualified
     `Alias.Template` names). -}
 expandTemplatesWith :: Map Text Template -> Module -> (Module, [Diagnostic])
-expandTemplatesWith importedTemplates = expandTemplatesWithImports importedTemplates Map.empty Map.empty Set.empty Set.empty
+expandTemplatesWith importedTemplates = expandTemplatesWithImports Set.empty importedTemplates Map.empty Map.empty Set.empty Set.empty
 
-{-| Expand templates in a module with imported `export template`
-    declarations, imported `export type` declarations, imported shape-bounded
+{-| Expand templates in a module with the names of imported traits, imported
+    `export template` declarations, imported `export type` declarations, imported shape-bounded
     functions, the names of imported refinement types, which the module may not
     build directly, and the module's own refinement types, which the local pass
     has already lowered to records. -}
 expandTemplatesWithImports
-  :: Map Text Template
-  -> Map Text TypeDeclarationValue
-  -> Map Text Function
-  -> Set Text
-  -> Set Text
-  -> Module
-  -> (Module, [Diagnostic])
-expandTemplatesWithImports = expandInLayer Set.empty
-
-expandInLayer
   :: Set Text
   -> Map Text Template
   -> Map Text TypeDeclarationValue
@@ -361,7 +403,20 @@ expandInLayer
   -> Set Text
   -> Module
   -> (Module, [Diagnostic])
-expandInLayer importLayer importedTemplates suppliedTypes importedFunctions importedRefined lowered modVal =
+expandTemplatesWithImports importedTraits templates types functions refined lowered modVal =
+  expandInLayer Set.empty (checkConditions importedTraits (moduleDeclarations modVal)) templates types functions refined lowered modVal
+
+expandInLayer
+  :: Set Text
+  -> Eval ()
+  -> Map Text Template
+  -> Map Text TypeDeclarationValue
+  -> Map Text Function
+  -> Set Text
+  -> Set Text
+  -> Module
+  -> (Module, [Diagnostic])
+expandInLayer importLayer checks importedTemplates suppliedTypes importedFunctions importedRefined lowered modVal =
   let decls = moduleDeclarations modVal
       (importedShaped, importedTypes) = Map.partition (shapeBounded . typeTypeParams) suppliedTypes
       refined = Set.union (localRefinements decls) importedRefined
@@ -390,7 +445,7 @@ expandInLayer importLayer importedTemplates suppliedTypes importedFunctions impo
               initState names = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty existingHoisted existingSpecialized False False names
               run names =
                 runEval
-                  (checkRefinedConstruction refined decls >> expandAllDecls importLayer templates importedTypes extTypes extFns declared valTypes decls)
+                  (checks >> checkRefinedConstruction refined decls >> expandAllDecls importLayer templates importedTypes extTypes extFns declared valTypes decls)
                   (initState names)
               (expandedDecls, finalState) = settleShapeNames (Set.union refined lowered) decls run
               allDecls = reverse (stHoistedRev finalState) <> expandedDecls

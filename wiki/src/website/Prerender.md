@@ -15,6 +15,8 @@ starting a server or making loopback requests.
 Resolved Grill Log: the sitemap path source and prerender path source are identical, and any route
 that fails to answer with HTTP 200 makes the build fail instead of publishing an error page.
 
+Added in the video lessons work: the lesson addresses from [[website Service Lessons]] are passed to the path list, so each lesson page is rendered ahead of time.
+
 ## Built through Std.Site (#351)
 
 The pages are written by [[Std Site]] `build` rather than a loop of its own: eight at a time, with
@@ -70,6 +72,15 @@ The paths of every post come from `Seo.paths`, so the prerender renders each pos
 
 - **Q:** What happens when a route does not answer with HTTP 200? **A:** The build fails instead of publishing an error page.
 - **Q:** Why is the file write delegated to the standard site builder? **A:** It writes eight pages at a time and leaves a file whose bytes are already current untouched, so a rebuild with no changes writes nothing.
+
+## Unknown addresses
+
+`rules(assetVersion)` lists the host's rules. Every address the function answers is named there, and
+`NotFound{pattern: "/*"}` closes the list, so any other address gets the written `/404` page and starts
+nothing. The missing page names no address, since one file answers them all.
+
+- **Q:** How is a new function route kept from being closed by accident? **A:** [[website live pages suite]]
+  checks each address the function answers against `rules`.
 
 ## Referenced by
 

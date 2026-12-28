@@ -13,7 +13,8 @@ placeholders. `connect` accepts `sqlite::memory:` or `sqlite:/path/to/file.db` (
 The suffix is a literal filename, not a libpq or SQLite file URI; NUL, empty paths, file: names and
 query/fragment syntax are refused. Each client owns one serialized connection; capacity is a
 positive upper bound, so even a larger requested capacity uses one connection. The driver states
-engine `Sqlite` and plain capabilities (no advisory lock).
+engine `Sqlite`, no advisory lock, no skipped rows, and a clock expression that reads the database's own Julian day as
+whole microseconds since the epoch. Its capabilities carry no skip suffix, because one writer at a time holds the file.
 
 Also exported: the defaults `DEFAULT_WAIT_MILLISECONDS`, `DEFAULT_BUSY_MILLISECONDS` and `DEFAULT_STATEMENT_CACHE`, and the names `Begin`, `Journal`, `Locator`, `Options`, `options` and `savepoint`.
 
@@ -96,7 +97,7 @@ ABI contracts are based on SQLite's [opening API](https://www.sqlite.org/c3ref/o
 [column access](https://www.sqlite.org/c3ref/column_blob.html).
 Earlier validation evidence belongs to its original deliveries; current admission evidence is recorded in [[Database Mutex Delivery]].
 
-## Local client admission (#476)
+## Local client admission
 
 The Pudu local connector defaults to 10000 milliseconds and exposes driverWithWait/connectWithWait. Overrides admit 0..3600000 before opening. Query, execute, transaction and close share a finite outer mutex wait; expiry returns admission-timeout with fixed redacted text and executes nothing. Self-reentry returns synchronization. The admitted owner retains the mutex through commands, callback, settlement and native file-lock waiting.
 Resolved Grill Log: do not time out scope revocation or release an unfinished transaction. Typed callback failure rolls back before returning; rollback failure retires the connection and retains cleanup evidence. Command, callback, runtime abort and cancellation budgets remain separate work. [[Mutex Admission Fixture]] tests real local contention.

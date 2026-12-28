@@ -125,7 +125,7 @@ import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Program (evaluateProgramEntryPlaced, evaluateProgramTalliedFolded)
 import Pudu.Eval.Render (renderValue)
 import Pudu.Eval.Value (Value (..))
-import Pudu.Doc (DocIndex, indexEntries, renderEntryLines)
+import Pudu.Doc (DocIndex, indexEntries, renderEntryLines, withoutRepeats)
 import Pudu.Derive.Expand (expansionText)
 import Pudu.Format (FormatResult (..), formatSource)
 import Pudu.Lsp.Server (runServer)
@@ -1794,7 +1794,7 @@ initProject target identity library = do
 indexPaths :: [FilePath] -> IO (DocIndex, Bool)
 indexPaths paths = do
   indexed <- mapM one paths
-  pure (mconcat (map fst indexed), or (map snd indexed))
+  pure (withoutRepeats (mconcat (map fst indexed)), or (map snd indexed))
  where
   one path = do
     program <- compileProgram path

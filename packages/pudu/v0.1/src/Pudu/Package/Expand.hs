@@ -22,7 +22,6 @@ import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Manifest
   ( Dependency (..)
   , DependencySource (..)
@@ -34,6 +33,7 @@ import Pudu.Package.Git (GitCheckout (..), GitSession, checkoutGit)
 import Pudu.Package.Identity (PackageId, defaultRoot, parsePackageId, renderPackageId, validRoot)
 import Pudu.Package.Lock (Lock, LockEntry (..), findEntry)
 import Pudu.Package.Solve (NodeSource (..), Want (..))
+import Pudu.Package.ProjectFile (readProjectFile)
 import Pudu.Package.Workspace (WorkspacePackage (..))
 import System.Directory (canonicalizePath, doesDirectoryExist, doesFileExist)
 import System.FilePath (dropTrailingPathSeparator, isAbsolute, joinPath, normalise, splitDirectories, (</>))
@@ -191,7 +191,10 @@ load expansion named = case origin of
  where
   Key package origin = namedKey named
   readFrom source directory repository = do
-    own <- maybe (parseManifest <$> TextIO.readFile (directory </> manifestFile)) (pure . packageManifest) (Map.lookup directory (expansionWorkspace expansion))
+    loaded <- maybe (fmap parseManifest <$> readProjectFile (directory </> manifestFile)) (pure . Right . packageManifest)
+      (Map.lookup directory (expansionWorkspace expansion))
+    either (\problem -> pure (Left (namedAt named <> renderPackageId package <> ": " <> problem))) (describedBy source directory repository) loaded
+  describedBy source directory repository own = do
     let identity = fromMaybe package (manifestName own >>= either (const Nothing) Just . parsePackageId)
         root = fromMaybe (defaultRoot identity) (manifestRoot own)
     case validRoot root of

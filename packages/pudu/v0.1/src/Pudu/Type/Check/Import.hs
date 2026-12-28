@@ -2,6 +2,7 @@
 module Pudu.Type.Check.Import
   ( collectImportedDeclared
   , declareImportedTypes
+  , declareImplementationsOfOwn
   ) where
 
 import qualified Data.Map.Strict as Map
@@ -21,8 +22,11 @@ import Pudu.Type.Interface.Graph
   , consumerTraits
   , contributesTo
   , graphDeclared
+  , graphDefaults
+  , implementersOf
   )
-import Pudu.Type.Value (nominalKey)
+import Pudu.Frontend.Syntax.Tree (Trait)
+import Pudu.Type.Value (NominalId, nominalKey)
 
 {-| The declarations every imported interface collects to, overlaid with the
     consumer's spellings for what it imported and then the built-in types.
@@ -71,3 +75,23 @@ declareImportedTypes declared imported = do
   bindImportedValue (localName, canonicalName) = do
     aliasName canonicalName localName
     inheritRestrictions canonicalName localName
+
+{-| Install what other modules implement of this module's own traits.
+
+    A derive's implementation belongs to the module that wrote the strategy,
+    while the fields it reads may be of types whose implementation was written
+    by hand anywhere in the program. Its body calls them by their type, so the
+    host sees them although it imports none of their modules. -}
+declareImplementationsOfOwn :: DeclaredTypes -> Map.Map NominalId Trait -> Set.Set NominalId -> ImportTypes -> Checker ()
+declareImplementationsOfOwn declared traits own imported =
+  mapM_ installOne (implementersOf unseen imported)
+ where
+  unseen = Set.difference own (importedTraits imported)
+  installOne value =
+    installWanted
+      (interfaceScope declared (consumerNames imported value) value)
+      unseen
+      Set.empty
+      traits
+      (graphDefaults (importedGraph imported))
+      value

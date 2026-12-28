@@ -33,15 +33,16 @@ data Supplied = Supplied
   , suppliedTypes :: !(Map Text TypeDeclarationValue)
   , suppliedFunctions :: !(Map Text Function)
   , suppliedRefinements :: !(Set Text)
+  , suppliedTraits :: !(Set Text)
   }
 
 {-| Declarations of several modules, each under a name no other has. -}
 instance Semigroup Supplied where
-  Supplied templates types functions refinements <> Supplied templates' types' functions' refinements' =
-    Supplied (templates <> templates') (types <> types') (functions <> functions') (refinements <> refinements')
+  Supplied templates types functions refinements traits <> Supplied templates' types' functions' refinements' traits' =
+    Supplied (templates <> templates') (types <> types') (functions <> functions') (refinements <> refinements') (traits <> traits')
 
 instance Monoid Supplied where
-  mempty = Supplied Map.empty Map.empty Map.empty Set.empty
+  mempty = Supplied Map.empty Map.empty Map.empty Set.empty Set.empty
 
 -- | Expand every module of a graph against what its imports supply.
 expandImportedTemplates :: Map ModuleName Supplied -> Map ModuleName FrontendResult -> Map ModuleName FrontendResult
@@ -67,6 +68,7 @@ expandImportedTemplates supplied = Map.map expandOne
         everything = imported{suppliedRefinements = Set.empty} <> foldMap underDependency (Set.toList reached)
         (expanded, found) =
           expandTemplatesWithImports
+            (suppliedTraits imported)
             (suppliedTemplates everything)
             (suppliedTypes everything)
             (suppliedFunctions everything)
@@ -122,14 +124,14 @@ expandImportedTemplates supplied = Map.map expandOne
       | otherwise = go (Set.insert name seen) (Set.toList (dependenciesOf (suppliedBy name)) <> rest)
 
 qualifiedBy :: Text -> Supplied -> Supplied
-qualifiedBy qualifier (Supplied templates types functions refinements) =
-  Supplied (under templates) (under types) (under functions) (Set.map prefixed refinements)
+qualifiedBy qualifier (Supplied templates types functions refinements traits) =
+  Supplied (under templates) (under types) (under functions) (Set.map prefixed refinements) (Set.map prefixed traits)
  where
   prefixed name = qualifier <> "." <> name
   under :: Map Text a -> Map Text a
   under = Map.mapKeys prefixed
 
 selecting :: Set Text -> Supplied -> Supplied
-selecting names (Supplied templates types functions refinements) =
+selecting names (Supplied templates types functions refinements traits) =
   Supplied (Map.restrictKeys templates names) (Map.restrictKeys types names)
-    (Map.restrictKeys functions names) (Set.intersection refinements names)
+    (Map.restrictKeys functions names) (Set.intersection refinements names) (Set.intersection traits names)

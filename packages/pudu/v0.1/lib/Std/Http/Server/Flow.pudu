@@ -1,0 +1,132 @@
+@since("0.1.6")
+module Std.Http.Server.Flow
+
+import Std.Concurrent as Concurrent
+import Std.Http as Http
+import Std.Http.Sse as Sse
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// Answers whose body is written while it is sent.
+///
+/// A handler returns one like any other answer, so the steps around it see its
+/// status and its headers. The body starts once they have all returned.
+
+/// How long a quiet list of events waits before it writes a comment, which
+/// keeps proxies from closing it and finds a client that has left.
+const HEARTBEAT_MILLIS: Int = 15000
+
+/// The longest sleep before asking whether the server is stopping.
+const WATCH_MILLIS: Int = 250
+
+/// An answer whose body a producer writes, sent in chunks.
+///
+/// With a `Content-Length` header the body has that length and is not sent in
+/// chunks. A producer that answers `Err`, or writes another length, leaves the
+/// body without its end and the connection closes.
+export fn body(code: Int, mediaType: Str, producer: Http.Producer) -> Http.Response {
+  Http.Response {
+    status: Http.status(code),
+    headers: [("Content-Type", mediaType)],
+    body: "",
+    binaryBody: None,
+    stream: Some(Http.Produced(producer))
+  }
+}
+
+/// Where the events of an answer are written.
+export type Events = { sink: Http.Sink }
+
+/// What a list of events is written with. Each answers `Err` once the client
+/// has left or the server is stopping, which is when a producer returns.
+export trait Emitting {
+  /// One event whose data is the text.
+  fn say(self: &Self, data: Str) -> Result[(), Str]
+  /// One event, with its name, identity and retry time.
+  fn emit(self: &Self, event: &Sse.Event) -> Result[(), Str]
+  /// Wait, keeping the connection awake.
+  fn pause(self: &Self, millis: Int) -> Result[(), Str]
+}
+
+impl Emitting for Events {
+  fn say(self: &Self, data: Str) -> Result[(), Str] {
+    self.emit(&Sse.Event{id: None, event: None, data: data, retry: None})
+  }
+
+  fn emit(self: &Self, event: &Sse.Event) -> Result[(), Str] {
+    let text = Result.mapErr(Sse.formatEvent(event), fn(problem: Sse.SseError) -> Str { show(problem) })?
+    put(&self.sink, text)
+  }
+
+  fn pause(self: &Self, millis: Int) -> Result[(), Str] {
+    let ends = clock() + millis
+    var beat = clock() + HEARTBEAT_MILLIS
+    while clock() < ends {
+      if (self.sink.stopping)() { return Err(explain(&Http.Stopping)) }
+      if clock() >= beat {
+        put(&self.sink, ":\n\n")?
+        beat = clock() + HEARTBEAT_MILLIS
+      }
+      let left = ends - clock()
+      if left > 0 { let _slept = Concurrent.sleep(if left < WATCH_MILLIS { left } else { WATCH_MILLIS }) }
+    }
+    Ok(())
+  }
+}
+
+fn put(sink: &Http.Sink, text: Str) -> Result[(), Str] {
+  if (sink.stopping)() { return Err(explain(&Http.Stopping)) }
+  written(sink, text.toBytes())
+}
+
+/// Write bytes to a sink, with the reason as text.
+export fn written(sink: &Http.Sink, chunk: Bytes) -> Result[(), Str] {
+  Result.mapErr((sink.write)(chunk), fn(problem: Http.WriteError) -> Str { explain(&problem) })
+}
+
+/// A list of server-sent events, open until the producer returns.
+export fn events(producer: fn(Events) -> Result[(), Str]) -> Http.Response {
+  let answer = body(200, "text/event-stream", fn(sink: Http.Sink) -> Result[(), Str] { producer(Events{sink: sink}) })
+  Http.Response{..answer, headers: answer.headers.push(("Cache-Control", "no-cache")).push(("X-Accel-Buffering", "no"))}
+}
+
+/// How the sending of a body ended.
+export type Ending
+  = Completed(Int)
+  | Interrupted(Int, Str)
+
+/// The same answer, saying how the sending of its body ended and how many bytes
+/// the connection took. An answer whose body is never sent says nothing.
+export fn reporting(answer: &Http.Response, report: fn(Ending) -> ()) -> Http.Response {
+  let Some(Http.Produced(producer)) = answer.stream else { return *answer }
+  Http.Response{..*answer, stream: Some(Http.Produced(fn(sink: Http.Sink) -> Result[(), Str] { counted(producer, &sink, report) }))}
+}
+
+fn counted(producer: Http.Producer, sink: &Http.Sink, report: fn(Ending) -> ()) -> Result[(), Str] {
+  let sent = Sync.atomicInt(0)
+  let write = sink.write
+  let outcome = producer(Http.Sink {
+      write: fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+        write(chunk)?
+        let _counted = Sync.atomicIntFetchAdd(&sent, chunk.length())
+        Ok(())
+      },
+      stopping: sink.stopping
+    })
+  let total = Result.unwrapOr(Sync.atomicIntLoad(&sent), 0)
+  let _disposed = Sync.disposeAtomicInt(&sent)
+  report(match &outcome {
+      case Ok(_) => Completed(total)
+      case Err(reason) => Interrupted(total, reason)
+    })
+  outcome
+}
+
+/// Why bytes were not taken, as a sentence.
+export fn explain(problem: &Http.WriteError) -> Str {
+  match problem {
+    case Http.Gone(reason) => "the client has left: {reason}"
+    case Http.Overrun(count) => "the body is longer than the {count} bytes it states"
+    case Http.Stopping => "the server is stopping"
+  }
+}

@@ -9,6 +9,7 @@ module Pudu.Eval.Handle
   , openWriteHandle
   , readHandleChunk
   , newHandleStore
+  , seekHandleAt
   , writeHandleChunk
   ) where
 
@@ -23,8 +24,10 @@ import System.IO
   ( BufferMode (BlockBuffering)
   , Handle
   , IOMode (AppendMode, ReadMode, WriteMode)
+  , SeekMode (AbsoluteSeek)
   , hClose
   , hFlush
+  , hSeek
   , hSetBinaryMode
   , hSetBuffering
   , openFile
@@ -107,6 +110,18 @@ writeHandleChunk store token chunk = do
     Nothing -> pure closedFailure
     Just (OpenReader _) -> pure (IoFailed "the handle was opened for reading")
     Just (OpenWriter handle) -> guarded (ByteString.hPut handle chunk)
+
+{-| Move a reader to a byte counted from the start of its file. A position past
+    the end is where the next read finds the end. -}
+seekHandleAt :: HandleStore -> Int -> Int -> IO (IoOutcome ())
+seekHandleAt store token position
+  | position < 0 = pure (IoFailed "a file has no position before its start")
+  | otherwise = do
+      found <- lookupHandle store token
+      case found of
+        Nothing -> pure closedFailure
+        Just (OpenWriter _) -> pure (IoFailed "the handle was opened for writing")
+        Just (OpenReader handle) -> guarded (hSeek handle AbsoluteSeek (toInteger position))
 
 {-| Push what is buffered out to the file. -}
 flushHandleAt :: HandleStore -> Int -> IO (IoOutcome ())

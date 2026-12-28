@@ -31,7 +31,7 @@ import Pudu.Frontend.Syntax.Tree
   , TypeParam (..)
   , Visibility (Exported)
   )
-import Pudu.Source (Span)
+import Pudu.Source (Span, spanOrigin)
 import Pudu.Type.Env
   ( Checker
   , CheckerProducts (..)
@@ -134,7 +134,7 @@ import Pudu.Type.Value
 import Pudu.Type.Interface.Graph (ImportTypes (..), consumerDefaults, consumerTraits, emptyImportTypes, graphInstalled)
 import Pudu.Foreign.Crossing (RecordLayouts, recordLayouts)
 import Pudu.Type.Check.Foreign (checkForeign, declareForeign)
-import Pudu.Type.Check.Import (collectImportedDeclared, declareImportedTypes)
+import Pudu.Type.Check.Import (collectImportedDeclared, declareImplementationsOfOwn, declareImportedTypes)
 import Pudu.Type.Ownership (checkOwnership)
 
 {-| Check one module. Signatures are collected before any body is checked, so a
@@ -234,6 +234,8 @@ checkUnit scope imported moduleValue = do
   {-| Trait members first: an implementation inherits a default by taking the
       scheme its member was declared with, wherever the two are written. -}
   mapM_ (declareSignature declared layouts traits defaults) (traitsFirst (moduleDeclarations moduleValue))
+  when (any generatedImplementation (moduleDeclarations moduleValue)) $
+    declareImplementationsOfOwn declared traits (Set.fromList (Map.elems localProviders)) imported
   when (scope == WholeModule) (checkCoherence (moduleDeclarations moduleValue))
   checkDeriveContracts declared imported moduleValue
   checkAttributes declared (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
@@ -265,6 +267,12 @@ checkUnit scope imported moduleValue = do
     FunctionDeclaration value -> Set.member (locatedSpan (functionName value)) inferred
     BindingDeclaration _ _ name _ _ _ -> Set.member (locatedSpan name) inferred
     _ -> False
+
+{-| An implementation a derive wrote. -}
+generatedImplementation :: Located Declaration -> Bool
+generatedImplementation (Located at declaration) = case declaration of
+  ImplDeclaration _ -> spanOrigin at /= Nothing
+  _ -> False
 
 traitsFirst :: [Located Declaration] -> [Located Declaration]
 traitsFirst declarations = traits <> others

@@ -27,6 +27,12 @@ Stream endpoints behind their tokens: listening, accepting, connecting, sending 
 - Resolution? Asked of the machine's resolver for a stream address; the first answer is used.
 - Closing a descriptor does not wake a `poll` another thread holds on it, so a slice bound replaces the unbounded wait (#960).
 
+## Await
+
+`host_socket_await` is the native form of `awaitOn`. It answers whether the descriptor is readable within the
+budget, releases the run gate while it waits, and leaves the endpoint open whether or not bytes arrive. A
+negative budget waits without a limit, and an endpoint that is already closed is a failure.
+
 ## Accept
 
 `pudu_host_tcp_accept` tries a non-blocking `accept` holding the gate and leaves the gate only to wait, in slices of `PUDU_HOST_ACCEPT_SLICE_MS` (100 ms). Each turn checks, holding the gate, that the token still names the same descriptor; once `closeListener` has closed it, the accept ends with a failure, which is how a server's `stop` brings a waiting accept loop out.

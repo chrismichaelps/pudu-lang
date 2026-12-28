@@ -1,0 +1,234 @@
+@since("0.1.6")
+module Std.Auth.Oidc
+
+import Std.App.Jwt as Jwt
+import Std.Auth.ClientProof as ClientProof
+import Std.Auth.Keys as Keys
+import Std.Auth.OAuth as OAuth
+import Std.Concurrent.Renewed as Renewed
+import Std.Crypto as Crypto
+import Std.Http.Client as Client
+import Std.Http.Client.Pool as Pool
+import Std.Http as Http
+import Std.Json as Json
+import Std.Option as Option
+import Std.Result as Result
+import Std.Time as Time
+import Std.Url as Url
+
+/// An application as it is registered with a provider. `redirect` is the
+/// address of this application the provider sends people back to.
+export type Registration = {
+  issuer: Str,
+  clientId: Str,
+  proof: ClientProof.ClientProof,
+  redirect: Str,
+  scopes: Array[Str]
+}
+
+/// What a provider says about itself.
+export type Metadata = {
+  issuer: Str,
+  authorize: Str,
+  token: Str,
+  keys: Str,
+  profile: Option[Str],
+  leave: Option[Str]
+}
+
+/// A provider this application signs people in with. Nothing is asked of it
+/// until somebody signs in, so an application starts while its provider is down.
+export type Provider = {
+  registration: Registration,
+  sender: Keys.Sender,
+  metadata: Renewed.Renewed[Metadata],
+  keys: Keys.KeySet,
+  leeway: Int
+}
+
+/// Who signed in, as the provider signed it, and what it granted.
+export type Identity = { subject: Str, claims: Jwt.JwtClaims, tokens: OAuth.Tokens }
+
+/// Why a sign-in came to nothing: the provider was not reached, its
+/// description is wrong, it refused the exchange, its token does not hold, or
+/// the answer does not belong to this sign-in.
+export type OidcError
+  = NotReached(Str)
+  | Misdescribed(Str)
+  | Exchange(OAuth.OAuthError)
+  | Token(Keys.TokenError)
+  | Unfit(Str)
+
+const DESCRIPTION: Str = "/.well-known/openid-configuration"
+
+const MINUTE: Int = 60000
+
+/// Seconds two clocks may be apart.
+const LEEWAY: Int = 60
+
+/// The largest description, key set or token answer read.
+const ANSWER_BYTES: Int = 1048576
+
+const ANSWER_MILLIS: Int = 10000
+
+/// A provider reached over connections kept between requests.
+export fn provider(registration: &Registration) -> Provider { reachedBy(registration, overPool(registration.issuer)) }
+
+/// A provider reached through `sender`.
+export fn reachedBy(registration: &Registration, sender: Keys.Sender) -> Provider {
+  let known = *registration
+  let terms = Renewed.Terms{fresh: 1440 * MINUTE, kept: 10080 * MINUTE, rest: MINUTE / 6}
+  let metadata = Renewed.renewed(&terms, fn() -> Result[Metadata, Str] { described(known.issuer, sender) })
+  Provider {
+    registration: known,
+    sender: sender,
+    metadata: metadata,
+    keys: Keys.from(&Keys.terms(), fn() -> Result[Array[Jwt.PublicKey], Str] {
+        Keys.fetch(Renewed.current(&metadata)?.keys, sender)
+      }),
+    leeway: LEEWAY
+  }
+}
+
+/// What an application asks of a provider.
+export trait Signing {
+  /// The address that begins `attempt`; the provider puts `nonce` in the
+  /// identity it signs.
+  fn address(self: &Self, attempt: &OAuth.Attempt, nonce: Str) -> Result[Str, OidcError]
+  /// Who signed in, for the code the provider sent back.
+  fn arrive(self: &Self, attempt: &OAuth.Attempt, nonce: Str, code: Str) -> Result[Identity, OidcError]
+  /// Newer tokens for a refresh token.
+  fn refresh(self: &Self, token: Str) -> Result[OAuth.Tokens, OidcError]
+  /// What the provider says about somebody beyond the signed identity.
+  fn profile(self: &Self, identity: &Identity) -> Result[Json.Json, OidcError]
+  /// The claims of an identity token meant for this application.
+  fn verify(self: &Self, token: Str, nonce: Str) -> Result[Jwt.JwtClaims, OidcError]
+  /// Where a browser leaves the provider's own session, and comes back to
+  /// `after`; nothing when the provider has no such address.
+  fn leaving(self: &Self, after: Str) -> Result[Option[Str], OidcError]
+}
+
+impl Signing for Provider {
+  fn address(self: &Self, attempt: &OAuth.Attempt, nonce: Str) -> Result[Str, OidcError] {
+    let metadata = metadataOf(self)?
+    Ok(OAuth.authorizeUrl(&oauth(self, &metadata), attempt) + "&" + Url.renderQuery(&[("nonce", nonce)]))
+  }
+
+  fn arrive(self: &Self, attempt: &OAuth.Attempt, nonce: Str, code: Str) -> Result[Identity, OidcError] {
+    let metadata = metadataOf(self)?
+    let tokens = granted(self, OAuth.exchangeRequest(&oauth(self, &metadata), attempt, code), None)?
+    let Some(signed) = tokens.idToken else { return Err(Unfit("the provider sent no identity token; ask for the openid scope")) }
+    let claims = self.verify(signed, nonce)?
+    Ok(Identity{subject: Option.unwrapOr(claims.subject, ""), claims: claims, tokens: tokens})
+  }
+
+  fn refresh(self: &Self, token: Str) -> Result[OAuth.Tokens, OidcError] {
+    let metadata = metadataOf(self)?
+    granted(self, OAuth.refreshRequest(&oauth(self, &metadata), token), Some(token))
+  }
+
+  fn profile(self: &Self, identity: &Identity) -> Result[Json.Json, OidcError] {
+    let Some(address) = metadataOf(self)?.profile else { return Err(Unfit("the provider has no profile address")) }
+    let answer = sent(self.sender, &OAuth.bearer(&Http.request(Http.Get, address), identity.tokens.access))?
+    if answer.status.code != 200 { return Err(NotReached("the profile answered " + show(answer.status.code))) }
+    let Ok(profile) = Json.decode(answer.body) else { return Err(Unfit("the profile is not JSON")) }
+    if textOf(&profile, "sub") != Some(identity.subject) { return Err(Unfit("the profile is of somebody else")) }
+    Ok(profile)
+  }
+
+  fn verify(self: &Self, token: Str, nonce: Str) -> Result[Jwt.JwtClaims, OidcError] {
+    let known = &self.registration
+    let rule = Jwt.validation().requireIssuer(known.issuer).requireAudience(known.clientId).withLeeway(self.leeway)
+    let claims = Result.mapErr(Keys.verifyNow(&self.keys, token, &rule), Token)?
+    match unfit(&claims, known.clientId, nonce) {
+      case Some(why) => Err(Unfit(why))
+      case None => Ok(claims)
+    }
+  }
+
+  fn leaving(self: &Self, after: Str) -> Result[Option[Str], OidcError] {
+    let Some(address) = metadataOf(self)?.leave else { return Ok(None) }
+    let joiner = if address.contains("?") { "&" } else { "?" }
+    Ok(Some(address + joiner + Url.renderQuery(&[("client_id", self.registration.clientId), ("post_logout_redirect_uri", after)])))
+  }
+}
+
+/// What a problem says, for a log.
+export fn explain(problem: &OidcError) -> Str {
+  match problem {
+    case NotReached(why) => "the provider was not reached: " + why
+    case Misdescribed(why) => "the provider's description cannot be used: " + why
+    case Exchange(why) => OAuth.explain(&why)
+    case Token(why) => Keys.explain(&why)
+    case Unfit(why) => why
+  }
+}
+
+/// Requests to a provider go over kept connections, take ten seconds at most,
+/// and follow no redirect, since they carry secrets.
+fn overPool(issuer: Str) -> Keys.Sender {
+  let pool = Pool.pool(&Pool.keeping())
+  let host = Result.unwrapOr(Result.map(Url.parse(issuer), fn(place: Url.Url) -> Str { place.host }), "")
+  let limits = Client.limits().within(ANSWER_MILLIS).reading(ANSWER_BYTES).following(0).reaching(&[host])
+  fn(request: Http.Request) -> Result[Http.Response, Client.ClientError] { Client.sendOver(&pool, &request, &limits) }
+}
+
+fn sent(sender: Keys.Sender, request: &Http.Request) -> Result[Http.Response, OidcError] {
+  Result.mapErr(sender(*request), fn(problem: Client.ClientError) -> OidcError { NotReached(Client.explain(&problem)) })
+}
+
+fn metadataOf(from: &Provider) -> Result[Metadata, OidcError] {
+  Result.mapErr(Renewed.current(&from.metadata), Misdescribed)
+}
+
+fn granted(from: &Provider, request: Http.Request, kept: Option[Str]) -> Result[OAuth.Tokens, OidcError] {
+  let known = &from.registration
+  let answer = sent(from.sender, &(known.proof.proving)(request, known.clientId))?
+  Result.mapErr(OAuth.tokens(&answer, Time.toMillis(&Time.currentInstant()), kept), Exchange)
+}
+
+fn oauth(from: &Provider, metadata: &Metadata) -> OAuth.Provider {
+  let known = &from.registration
+  let scopes = if known.scopes.contains("openid") { known.scopes } else { ["openid"].concat(known.scopes) }
+  OAuth.Provider{authorize: metadata.authorize, token: metadata.token, revoke: None, clientId: known.clientId, scopes: scopes}
+}
+
+/// A provider's description. The issuer it names must be the one asked, letter
+/// by letter, so one provider cannot speak for another.
+fn described(issuer: Str, sender: Keys.Sender) -> Result[Metadata, Str] {
+  let base = if issuer.endsWith("/") { issuer.slice(0, issuer.length() - 1) } else { issuer }
+  if !OAuth.secureEndpoint(base + "/") { return Err("the issuer must use HTTPS") }
+  let asked = Http.withHeader(&Http.request(Http.Get, base + DESCRIPTION), "Accept", "application/json")
+  let answer = Result.mapErr(sender(asked), fn(problem: Client.ClientError) -> Str { Client.explain(&problem) })?
+  if answer.status.code != 200 { return Err("it answered " + show(answer.status.code)) }
+  let Ok(document) = Json.decode(answer.body) else { return Err("it is not JSON") }
+  if textOf(&document, "issuer") != Some(issuer) { return Err("it names another issuer") }
+  Ok(Metadata {
+      issuer: issuer,
+      authorize: endpoint(&document, "authorization_endpoint")?,
+      token: endpoint(&document, "token_endpoint")?,
+      keys: endpoint(&document, "jwks_uri")?,
+      profile: Result.ok(endpoint(&document, "userinfo_endpoint")),
+      leave: Result.ok(endpoint(&document, "end_session_endpoint"))
+    })
+}
+
+fn endpoint(document: &Json.Json, name: Str) -> Result[Str, Str] {
+  let Some(address) = textOf(document, name) else { return Err("it has no " + name) }
+  if OAuth.secureEndpoint(address) { Ok(address) } else { Err(name + " must use HTTPS") }
+}
+
+/// Why verified claims are still not an identity for this sign-in.
+fn unfit(claims: &Jwt.JwtClaims, clientId: Str, nonce: Str) -> Option[Str] {
+  if Option.unwrapOr(claims.subject, "").isEmpty() { return Some("the identity token names nobody") }
+  if Option.isNone(&claims.expiresAt) || Option.isNone(&claims.issuedAt) { return Some("the identity token has no dates") }
+  let party = Jwt.getClaim(claims, "azp")
+  if claims.audiences.length() > 1 && Option.isNone(&party) { return Some("the identity token does not say which application it is for") }
+  if Option.unwrapOr(party, clientId) != clientId { return Some("the identity token is for another application") }
+  if !Crypto.secretsMatch(Option.unwrapOr(Jwt.getClaim(claims, "nonce"), ""), nonce) {
+    return Some("the identity token belongs to another sign-in")
+  }
+  None
+}
+
+fn textOf(document: &Json.Json, name: Str) -> Option[Str] { Json.asText(&Json.field(document, name)?) }

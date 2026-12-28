@@ -7,6 +7,7 @@ module Pudu.Source
   , SourceName (..)
   , Span
   , mergeSpans
+  , spanCovers
   , advanceOffset
   , authoredSpan
   , emptySpan
@@ -244,6 +245,11 @@ enclosingSpan spanValue@Span{spanStart = Offset start, spanEnd = Offset end, spa
   | start < 1 = Nothing
   | Just _ <- origin = Nothing
   | otherwise = Just spanValue{spanStart = Offset (start - 1), spanEnd = Offset (end + 1)}
+
+{-| Whether one span lies within another of the same text. -}
+spanCovers :: Span -> Span -> Bool
+spanCovers outer inner =
+  spanIdentity outer == spanIdentity inner && spanStart outer <= spanStart inner && spanEnd inner <= spanEnd outer
 
 mergeSpans :: Span -> Span -> Maybe Span
 mergeSpans left right

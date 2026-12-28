@@ -20,7 +20,9 @@ RFC 7519 JSON Web Token (JWT) encoding, decoding, and cryptographic validation u
   Structured token payload claims containing:
   - `subject: Option[Str]` (`sub` claim)
   - `issuer: Option[Str]` (`iss` claim)
-  - `audience: Option[Str]` (`aud` claim)
+  - `audience: Option[Str]` (`aud` claim; the first name when the token lists several)
+  - `audiences: Array[Str]` (every name in the `aud` claim, a single string or a list)
+  - `content: Json.Json` (the whole payload as it was read)
   - `expiresAt: Option[Int]` (`exp` claim in epoch seconds)
   - `notBefore: Option[Int]` (`nbf` claim in epoch seconds)
   - `issuedAt: Option[Int]` (`iat` claim in epoch seconds)
@@ -82,7 +84,7 @@ RFC 7519 JSON Web Token (JWT) encoding, decoding, and cryptographic validation u
 - **Q:** How are custom claims handled in `JwtClaims`?
   **A:** Custom claims are stored as an associative array of key-value text pairs. They are serialized directly into the payload JSON object alongside registered RFC 7519 claims (`sub`, `iss`, etc.), and extracted during decoding.
 - **Q:** What prevents replay attacks or expired token usage?
-  **A:** Tokens specify `exp` and optional `jti`. Applications can inspect `claims.expiresAt` and track `claims.tokenId` in memory or Redis/database to implement revocation lists.
+  **A:** Tokens specify `exp` and optional `jti`. Applications can inspect `claims.expiresAt` and track `claims.tokenId` in memory or in a database to implement revocation lists.
 
 ## Referenced by
 
@@ -97,6 +99,7 @@ Resolved Grill Log: reject unsupported transport/representation behavior rather 
 
 Decode rejects negative leeway, tokens above 65536 characters, noncanonical base64url segments,
 duplicate JOSE header fields and unsupported critical/b64 header extensions. Reserved claims
-cannot be injected through custom entries during encoding. This API supports HS256 and a
-single string audience only; it is not a complete JOSE implementation. Readiness remains
+cannot be injected through custom entries during encoding. This API supports HS256 only; it is
+not a complete JOSE implementation. An `aud` claim may be one string or a list of strings; a
+validation that expects an audience passes when the expected name is in the list. Readiness remains
 unproven under the user's renewed code-only instruction.

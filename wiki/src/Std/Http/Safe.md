@@ -54,6 +54,10 @@ fetch is a way to reach what only the server can reach.
 **A length too large to hold is refused, not an overflow.** Digits spelling more than an `Int` holds
 in a content length are not a whole number, checked before each multiplication, so a request cannot
 stop the server by naming one.
+**A redirect target a browser could read as another host is refused.** A target holding a tab, a line feed or a carriage
+return is not a local path, because a browser removes those characters from an address, and one separator could become
+two. `redirectTarget` answers the refusal.
+
 ## Grill Log
 - **Q:** Resolve a conflicting body length by preferring one field? **A:** No. _Rationale:_ a rule
   only helps when everything in the chain shares it, and the attack exists precisely because they do

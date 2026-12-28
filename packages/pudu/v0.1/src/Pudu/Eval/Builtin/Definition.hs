@@ -63,6 +63,7 @@ data Builtin
   | OpenWriterBuiltin
   | OpenAppenderBuiltin
   | ReadChunkBuiltin
+  | SeekReaderBuiltin
   | WriteChunkBuiltin
   | FlushWriterBuiltin
   | CloseHandleBuiltin
@@ -74,6 +75,7 @@ data Builtin
   | SocketSendWithinBuiltin
   | SocketReceiveBuiltin
   | SocketReceiveWithinBuiltin
+  | SocketAwaitBuiltin
   | SocketCloseBuiltin
   | SocketPeerBuiltin
   | SocketPortBuiltin
@@ -95,6 +97,7 @@ data Builtin
   | TlsSendWithinBuiltin
   | TlsReceiveBuiltin
   | TlsReceiveWithinBuiltin
+  | TlsAwaitBuiltin
   | TlsCloseBuiltin
   | TlsCloseWithinBuiltin
   | TlsPeerBuiltin
@@ -344,6 +347,7 @@ builtinName value = case value of
   OpenWriterBuiltin -> "openWriter"
   OpenAppenderBuiltin -> "openAppender"
   ReadChunkBuiltin -> "readChunk"
+  SeekReaderBuiltin -> "seekReader"
   WriteChunkBuiltin -> "writeChunk"
   FlushWriterBuiltin -> "flushWriter"
   CloseHandleBuiltin -> "closeHandle"
@@ -355,6 +359,7 @@ builtinName value = case value of
   SocketSendWithinBuiltin -> "socketSendWithin"
   SocketReceiveBuiltin -> "socketReceive"
   SocketReceiveWithinBuiltin -> "socketReceiveWithin"
+  SocketAwaitBuiltin -> "socketAwait"
   SocketCloseBuiltin -> "socketClose"
   SocketPeerBuiltin -> "socketPeer"
   SocketPortBuiltin -> "socketPort"
@@ -376,6 +381,7 @@ builtinName value = case value of
   TlsSendWithinBuiltin -> "tlsSendWithin"
   TlsReceiveBuiltin -> "tlsReceive"
   TlsReceiveWithinBuiltin -> "tlsReceiveWithin"
+  TlsAwaitBuiltin -> "tlsAwait"
   TlsCloseBuiltin -> "tlsClose"
   TlsCloseWithinBuiltin -> "tlsCloseWithin"
   TlsPeerBuiltin -> "tlsPeer"

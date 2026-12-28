@@ -32,7 +32,8 @@ Script media types come from [[Std Mime]] rather than a second extension registr
 Append an external script to successful GET text HTML responses. Require an uncompressed response,
 no binary override and no range framing. Discard invalidated validators, cache/framing headers and
 recompute exact UTF-8 length. Preserve other headers, including the existing security policy.
-Non-HTML, unsuccessful, binary, compressed, ranged and HEAD responses remain untouched.
+Non-HTML, unsuccessful, binary, compressed, ranged and HEAD responses remain untouched. A body written while
+it is sent ([[Std Http Server Flow]]) is not given the script either.
 Policies that deliberately prohibit same-origin scripts also prohibit refresh.
 
 ## Resolved Grill Log

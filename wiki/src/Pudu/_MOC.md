@@ -14,6 +14,7 @@ tags: [moc, module]
 - [[Derive Record Residualizer]] · [[Derive Residual State]] · [[Derive Reflection Facts]] · [[Compile Time Limits]] — bounded shape residualization.
 
 - [[Derive Field Callbacks]] · [[Derive Residual Context]] · [[Derive Expansion Output]] — build/collect unrolling, shared residual state and `pudu expand`.
+- [[Derive Member Names]] · [[Derive Written Value]] — member names unique among siblings, and the value a `Field` attribute writes.
 
 - [[Derive Catalogue]] · [[Validated Derive Definitions]] · [[Derive Target Application]] — canonical requests, generic admission and actual target arguments.
 
@@ -97,6 +98,7 @@ tags: [moc, module]
 - [[Package Install]] — makes `pudu.lock` and `deps/` match the manifest.
 - [[Package Solve]] — chooses one version per package.
 - [[Package Workspace]] — the packages of one repository.
+- [[Package Project File]] — reads `pudu.toml` and `pudu.lock` as UTF-8, and says so by name when a file is not.
 - [[Pudu CLI Workspace Tests]] — which of them `pudu test` runs.
 - [[Pudu CLI Test Run]] — runs suites side by side, or answers them from an earlier run.
 - [[Package Git]] — the shared git cache, checkouts and locks.

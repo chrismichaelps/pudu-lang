@@ -14,7 +14,7 @@ ends can read.
 ## Interface
 What a request may cost: how long the whole exchange may take, how many redirects it may follow, how
 large an answer it will read, and which addresses it may reach. Sending a request to a URL and
-receiving the response. Fetching a URL without building a request first. The refusals, and what each
+receiving the response. Fetching a URL without building a request first. Sending over a connection the pool keeps for the origin. The refusals, and what each
 says.
 ## Governance and algorithm
 **A secured scheme uses [[Std Tls]] and a plain one uses [[Std Net]]**, chosen from the URL rather
@@ -38,10 +38,17 @@ place, and treating it as a continuation is how the checks get skipped.
 unbounded client is a way to exhaust the memory of the program that made the request rather than of
 the one that answered it. A chain that would exceed the count, and a body that would exceed the
 size, are refused rather than truncated: a truncated body is a body that parses to something the
-sender did not send. The transport stops reading once the body allowance plus a fixed framing
-allowance has arrived; checking only after an unbounded `receiveAll` would report the refusal after
-the peer had already selected the caller's memory use. The body bound is checked again after HTTP
-framing is removed.
+sender did not send. The answer reader refuses a declared length above the body allowance before it reads any body byte, and reads a
+body without a declared end only up to the allowance, refusing it beyond. Checking only after an unbounded read
+would report the refusal after the peer had already selected the caller's memory use. The body bound is checked
+again after HTTP framing is removed.
+
+**A plain request closes its connection; a pooled one may not.** `send` states `Connection: close` and closes the wire
+once the answer is read. `sendOver(pool, request, limits)` takes a connection the pool keeps for the origin when there
+is one, and returns it to the pool after a reusable answer. A kept connection that the far end let go of answers
+nothing, and a request that may be repeated (see `Http.isRepeatable`) is then sent again over a new connection. The
+transport, the answer reader and the pool are [[Std Http Client Wire]], [[Std Http Client Answer]] and
+[[Std Http Client Pool]].
 
 **A request goes out as bytes.** The request is rendered with `Message.renderRequestBytes` and sent
 with the byte form of the transport, and an absent `Content-Length` is filled from the byte length of
@@ -55,8 +62,7 @@ the server did not send as JSON, and a size check measures protocol overhead ins
 
 **A complete framed response ends before the connection does.** Once the response head and its
 declared `Content-Length` bytes, complete chunk stream, or bodyless status have arrived, receiving
-stops and the client closes its side. Waiting for EOF would time out against HTTP/1.1 peers that keep
-their connection reusable, including the Lambda Runtime API. A response without decisive framing
+stops and the client closes its side. Waiting for EOF would time out against HTTP/1.1 peers that keep their connection reusable. A response without decisive framing
 continues to use closure as its boundary.
 
 **One deadline bounds the whole request, including redirects.** The default is thirty seconds and a
@@ -107,9 +113,9 @@ the controlled fixture can, and remains the release-blocking behavioral evidence
   the same reasoning as [[Std Tls]]: a caller who could would eventually, to make something work,
   and the result looks secure. A machine that has been told about an internal authority is believed.
   _Rejected:_ an insecure mode.
-- **Q:** Reuse connections between requests? **A:** Not yet. _Rationale:_ it is a real cost and a
-  real design — which requests may share a connection is a question about identity and about what
-  the far end may infer. Not worth guessing at. _Rejected:_ an implicit pool.
+- **Q:** Reuse connections between requests? **A:** Only through `sendOver`, which keeps connections per origin.
+  _Rationale:_ a connection is shared only by requests to the origin it was opened for, and a plain `send` never
+  shares one, so no request inherits another origin's connection. _Rejected:_ an implicit pool shared by every call.
 - **Q:** Wait for EOF after a complete length-framed or chunked response? **A:** No. _Rationale:_ EOF
   is a transport event, while HTTP framing already states where the message ends. _Rejected:_ timing
   out against a peer that keeps the connection open.
@@ -120,7 +126,7 @@ the controlled fixture can, and remains the release-blocking behavioral evidence
   sequential timeouts multiply the duration the caller thought they bounded. _Rejected:_ one fresh
   timeout per operation; an unbounded default.
 ## Referenced by
-[[src/Std/_MOC]] · [[Std Http]] · [[Std Http Message]] · [[Std Http Server Lambda]] · [[Std Tls]] · [[Std Net]] · [[Std Http Safe]] · [[ADR-0017 What the Web Layer Refuses]]
+[[src/Std/_MOC]] · [[Std Http]] · [[Std Http Message]] · [[Std Http Server Lambda]] · [[Std Tls]] · [[Std Net]] · [[Std Http Safe]] · [[Std Http Client Answer]] · [[Std Http Client Pool]] · [[Std Http Client Wire]] · [[Std Http Service]] · [[ADR-0017 What the Web Layer Refuses]]
 
 
 ## Binary response reading

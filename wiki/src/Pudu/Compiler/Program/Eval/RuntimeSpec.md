@@ -49,7 +49,7 @@ allowlist regression.
 
 [[Uses To Text]] (12) registers the universal `toText()` method across every kind of value.
 
-[[Uses Site All]] (40) registers [[Std Site]] in a temporary directory.
+[[Uses Site All]] (43) registers [[Std Site]] in a temporary directory.
 
 [[Uses Decimal Dispatch]] (5) proves Decimal receiver, generic, and qualified dispatch.
 

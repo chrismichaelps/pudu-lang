@@ -30,7 +30,22 @@ Repeating 100000 requests reached 138149888 bytes; the repository probe with exa
 assertions reached 138264576. These are local retention measurements, without
 transport or concurrent production traffic; they establish neither capacity nor a global memory bound.
 
-## Failed handler log line (#1336)
+## Delivery moved to Deliver
+
+Writing an answer, including its framing and a body written while it is sent, is
+[[Std Http Server Deliver]]. This module hands it the answer, the request's terms and the connection.
+Answers written while sent are made by [[Std Http Server Flow]], and WebSocket conversations by
+[[Std Http Server Talk]].
+
+## Request arrival moved to Arrival and Intake
+
+Reading a request's head and framing is [[Std Http Server Arrival]], and reading its body while it arrives is
+[[Std Http Server Intake]]. `answering` gives the handler the server's chain, with a step that failed answered like a
+handler that did. The server asks [[Std Http Server Route]] for `receivers`, the limits of routes that read their own
+bodies, so a `receiving` route is handed its request before the body arrives. A connection whose body was not read to
+its end carries no further request, and it lingers briefly so that an answer already sent is not discarded.
+
+## Failed handler log line
 
 A handler that fails is still answered 500. The line written to the error stream beside its request
 starts with the failure's message. When the run knows where the failure happened, the next lines carry
@@ -59,9 +74,9 @@ A head that is not UTF-8 is answered 400 and the connection closed. A body that 
 the request's text body; any other body arrives as its exact bytes in `binaryBody` with the text body
 empty, so a binary upload reaches the handler intact rather than as empty text it could not tell apart
 from a request that sent nothing. Framing comes from [[Std Http Safe]]: a request stating its length two
-ways, or a transfer encoding that does not end in `chunked`, is refused before any body is read, and
-a chunked body is refused because this server does not read one, so no unread body bytes are left on
-a kept-alive connection to be parsed as the next request.
+ways, or a transfer coding other than `chunked` is answered 501, and a declared length above the limit is refused before
+any body byte is read. A chunked body is read by [[Std Http Server Intake]], so its bytes are consumed before the
+next request is read and none is left on a kept-alive connection to be parsed as the next request.
 ## Grill Log
 - **Q:** Rebuild the chain of steps per request? **A:** No. _Rationale:_ it is the same for every
   request, and rebuilding would put the server's whole configuration in its hot path. _Rejected:_
@@ -72,23 +87,23 @@ a kept-alive connection to be parsed as the next request.
 - 2026-12-25 **Q:** Start every worker up front, or grow the thread count with demand? **A:** Start
   `workers` threads and grow toward `connections` as connections arrive. _Rationale:_ each kept
   connection holds a thread while it waits, so a fixed pool of 16 let 16 quiet clients hold the next
-  client for the whole read deadline (29,987 ms measured, 2 ms after; #1366). _Rejected:_ a larger
+  client for the whole read deadline (29,987 ms measured, 2 ms after). _Rejected:_ a larger
   fixed pool, which spends threads whether or not clients are present.
 - 2026-12-25 **Q:** Give a quiet connection the full read deadline while the server is full? **A:** No.
   The idle wait shrinks as open connections approach the bound, to a floor of one second. _Rationale:_
   a full server frees its threads from clients asking nothing, and the floor keeps a connection from
-  being dropped before a slow client's next request can arrive (#1366).
+  being dropped before a slow client's next request can arrive.
 - 2026-12-25 **Q:** Discard bytes that arrive after a request? **A:** No. They begin the next request.
   _Rationale:_ a client may pipeline requests, and dropping those bytes loses a request or
-  desynchronizes the stream (#1367). _Rejected:_ reading one request per write.
+  desynchronizes the stream. _Rejected:_ reading one request per write.
 - 2026-12-25 **Q:** End the accept loop at the first refused accept? **A:** No. A refusal lowers the
   open bound to the current count, waits 50 ms and retries; 200 refusals in a row end the loop.
   _Rationale:_ a process short of descriptors recovers as connections close, and one transient refusal
-  should not end the server (#1366).
+  should not end the server.
 - 2026-12-25 **Q:** Tell a client of a version that closes by default when its connection is kept? **A:**
   Yes, with `Connection: keep-alive`. Nothing is stated when the version's default already keeps the
   connection. _Rationale:_ such a client waits for the server to close unless the answer says the
-  connection continues, so the answer states it (#1374). _Rejected:_ stating `keep-alive` on every
+  connection continues, so the answer states it. _Rejected:_ stating `keep-alive` on every
   answer, which repeats what the default of the version already says.
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http Server Lambda]] · [[Std Http Server Route]] · [[Std Http Server Reply]] · [[Std Http]] · [[Std Net]] · [[architecture/STDLIB]]
@@ -97,8 +112,9 @@ a kept-alive connection to be parsed as the next request.
 
 Server.readMillis defaults to 30000 and is set through Server.withReadDeadline. Application
 configuration server.readMillis must be in 1..86400000 and is validated before startup. The wait for the first byte of a request is the idle share described under bounded connection
-workers. From that byte, header and body share one absolute clock deadline of readMillis, through
-Std.Net.Read `untilAfter`, so a slow sender is still bounded. A request whose bytes arrived with the
+workers. From that byte, head shares one absolute clock deadline of readMillis, through
+Std.Net.Read `untilAfter`, so a slow sender is still bounded. The body has its own budget, readMillis plus one second for each 1024 bytes received, kept by Intake.
+A request whose bytes arrived with the
 previous request takes readMillis from the start of its read. Header limits count delimiter bytes. This does not interrupt handler work,
 bound response writes or impose a complete shutdown deadline.
 Resolved Grill Log: retain an absolute deadline across partial reads; timeout per packet lets
@@ -197,3 +213,8 @@ Resolved Grill Log: protocol bytes must remain bytes; verified transport cannot 
 `readRequest` uses `Message.parseHead` directly on the delimited head string, avoiding re-concatenating and re-scanning `\r\n\r\n`. In persistent keep-alive connections (`serveWith`), `Net.peerOf(connection)` is cached per connection rather than invoking the `getpeername()` system call on every request.
 
 Resolved Grill Log: the server read loop must not reconstruct delimiters that the byte transport already split; peer identity is static for the lifetime of a connection and must not incur repeated OS context switches.
+
+## Connection header in an answer
+
+The connection stays open only when both the request and the answer want it, so a `Connection:
+close` in the answer closes it. The header is written once.

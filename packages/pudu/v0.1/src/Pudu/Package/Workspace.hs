@@ -26,7 +26,6 @@ import Data.Maybe (isJust)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Manifest.Parse
   ( Dependency (..)
   , Manifest (..)
@@ -36,6 +35,7 @@ import Pudu.Compiler.Manifest.Parse
   , parseManifest
   )
 import Pudu.Package.Identity (PackageId (..), parsePackageId, renderPackageId)
+import Pudu.Package.ProjectFile (readProjectFile)
 import System.Directory
   ( canonicalizePath
   , doesDirectoryExist
@@ -61,6 +61,10 @@ data WorkspacePackage = WorkspacePackage
 workspaceReach :: Int
 workspaceReach = 6
 
+{-| The manifest of a directory, empty when it cannot be read. -}
+manifestAt :: FilePath -> IO Manifest
+manifestAt directory = either (const emptyManifest) parseManifest <$> readProjectFile (manifestIn directory)
+
 manifestIn :: FilePath -> FilePath
 manifestIn directory = directory </> "pudu.toml"
 
@@ -78,7 +82,7 @@ enclosingWorkspace root manifest
     | remaining == 0 = pure Nothing
     | otherwise = do
         present <- doesFileExist (manifestIn directory)
-        above <- if present then parseManifest <$> TextIO.readFile (manifestIn directory) else pure emptyManifest
+        above <- if present then manifestAt directory else pure emptyManifest
         let parent = takeDirectory directory
         if holdsDirectory above (makeRelative directory start)
           then do
@@ -135,7 +139,7 @@ packageNamed workspace package = case package of
   firstNamed (place : rest) = do
     let directory = workspaceRoot workspace </> place
     present <- doesFileExist (manifestIn directory)
-    own <- if present then parseManifest <$> TextIO.readFile (manifestIn directory) else pure emptyManifest
+    own <- if present then manifestAt directory else pure emptyManifest
     if manifestName own == Just (renderPackageId package)
       then pure (Just (WorkspacePackage package directory own))
       else firstNamed rest
@@ -176,7 +180,7 @@ workspacePackagesOf workspace = do
   member place = do
     let directory = workspaceRoot workspace </> place
         shown = Text.pack (manifestIn place)
-    own' <- parseManifest <$> TextIO.readFile (manifestIn directory)
+    own' <- manifestAt directory
     pure $ case parsePackageId <$> manifestName own' of
       _ | isJust (manifestWorkspace own') -> Left (shown <> " has a [workspace] of its own; a workspace may not hold another")
       Nothing -> Left (shown <> " gives no name; a package of a workspace needs one")

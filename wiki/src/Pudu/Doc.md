@@ -35,6 +35,7 @@ data DocEntry = DocEntry { docName, docModule :: !Text, docKind :: !DocKind
                          , docSpan :: !(Int, Int), docLifecycle :: !Lifecycle }
 newtype DocIndex = DocIndex { indexEntries :: [DocEntry] }
 buildIndex :: [Token] -> ModuleTypes -> Module -> DocIndex
+withoutRepeats :: DocIndex -> DocIndex
 entriesFor :: Text -> DocIndex -> [DocEntry]
 renderEntry :: DocEntry -> Text
 renderEntryLines :: DocEntry -> [Text]
@@ -92,6 +93,9 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
 - `entriesFor` matches declarations by unqualified name (`docName entry == name`) or fully-qualified
   module path (`docModule entry <> "." <> docName entry == name`), enabling `:doc Std.Math.factorial`
   as well as `:doc factorial`.
+- `withoutRepeats` keeps each declaration once, where it is first met. A declaration is the same when its
+  module, place, name and comment are all equal. Files that import one module each index it, so an index
+  of several files is passed through it and lists the module once.
 
 ### Linkage
 
@@ -158,6 +162,7 @@ The doc generator lists exported attribute declarations with their parameter kin
   one source? **A:** No, only the template declarations. _Rationale:_ the checked tree is authoritative
   for everything else, and retaining both would hold every module twice. _Rejected:_ keeping the full
   authored tree beside the checked tree.
+- **Q:** Leave repeats for each reader to remove? **A:** No; the index removes them. _Rationale:_ the index of the whole library was over 128 MB for a few megabytes of declarations, and a search listed one function several times. _Rejected:_ a larger limit in each reader.
 
 Resolved Grill Log: trait documentation is inherited only through the implementation's explicit
 trait identity, while direct implementation documentation remains authoritative.

@@ -20,7 +20,8 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.IntMap.Strict as IntMap
-import Pudu.Eval.Capture (callsItself)
+import Pudu.Eval.Capture (callsItself, reachableNames)
+import Pudu.Eval.ConstantOrder (initializationOrder)
 import Pudu.Eval.ImplementationHead (HeadSelection (..), ImplementationHead (..))
 import Pudu.FloatKernel (floatKernelName, floatKernels)
 import Pudu.LaneKernel (laneKernelName, laneKernels)
@@ -46,6 +47,7 @@ import Pudu.Eval.Env
   , markModuleScope
   )
 import Pudu.Eval.Operator (declaredOwner)
+import Pudu.Eval.TypeWitness (withTarget)
 import Pudu.Eval.Value
   ( Builtin (..)
   , builtinName
@@ -101,7 +103,7 @@ loadModuleDeclarations evaluateWith = loadModuleDeclarationsWith evaluateWith Ma
 
 {-| Load a module's declarations, binding each constant folding already
     computed rather than evaluating its initializer again. A constant without a
-    folded value is evaluated, in declaration order, as it always was. -}
+    folded value is evaluated after those it depends on. -}
 loadModuleDeclarationsWith :: Evaluate -> Map Text Value -> [Located Declaration] -> Evaluator ()
 loadModuleDeclarationsWith = loadNamedModuleDeclarationsWith ""
 
@@ -126,7 +128,11 @@ loadNamedModuleDeclarationsWith namespace evaluateWith folded declarations = do
     , locatedValue (parameterName first) == "self"
     ]
   markModuleScope
-  mapM_ (initializeDeclaration evaluateWith folded) declarations
+  Map.foldrWithKey (\name known rest -> bind name known >> rest) (pure ()) (Map.restrictKeys folded constants)
+  mapM_ initialize (initializationOrder (Map.keysSet folded) declarations)
+ where
+  constants = Set.fromList [locatedValue name | Located _ (BindingDeclaration _ _ name _ _ _) <- declarations]
+  initialize (name, value) = evaluateWith value >>= bind name
 
 {-| A trait's default, kept where an implementation in a module that imports the
     trait can inherit it. Bound while its own module loads, so it is scoped to
@@ -535,14 +541,20 @@ installMethods traits declared value = case ownerKey <$> traitNameOf (implTarget
   Nothing -> pure ()
   Just owner -> do
     mapM_ (installMethod owner . declaredClosure) (implFunctions value)
-    inheritedDefaults traits value >>= mapM_ (installMethod owner)
+    inheritedDefaults traits value >>= mapM_ (installMethod owner . naming)
  where
   ownerKey name
     | Set.member name declared = declaredOwner name
     | otherwise = name
-  metadata = Just (ImplementationHead
+  target = ImplementationHead
     (map (locatedValue . typeParamName . locatedValue) (implTypeParams value))
-    (implTarget value) PendingHead)
+    (implTarget value) PendingHead
+  metadata = Just target
+  -- A default is written before its `Self` is known. One that names it is told
+  -- here, since a call by the type's name brings no receiver to read it from.
+  naming closure
+    | Set.member "Self" (reachableNames (closureFunction closure)) = withTarget Map.empty target closure
+    | otherwise = closure
   -- The implementation's own parameters lead the method's, the order a
   -- static selection lists the types it chose for them.
   installMethod owner closure = do
@@ -644,15 +656,6 @@ carriedVariant (Located _ variant) = (locatedValue (variantName variant),) <$> c
   partKind (Located _ syntax) = case syntax of
     NamedType (ModuleName (name :| [])) [] | Just kind <- scalarKindNamed name -> kind
     _ -> KindPending
-
-initializeDeclaration :: Evaluate -> Map Text Value -> Located Declaration -> Evaluator ()
-initializeDeclaration evaluateWith folded (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ name _ value _ -> case Map.lookup (locatedValue name) folded of
-    Just known -> bind (locatedValue name) known
-    Nothing -> do
-      evaluated <- evaluateWith value
-      bind (locatedValue name) evaluated
-  _ -> pure ()
 
 lastSegmentOf :: NonEmpty Text -> Text
 lastSegmentOf (first :| rest) = last (first : rest)

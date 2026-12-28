@@ -46,6 +46,7 @@ declareBuiltinConstructors = do
     (polytype [("T", 0), ("E", 0)] [] (FunctionTypeValue False [RigidType "T"] resultOf))
   bindConstructorName "Result" "Err"
     (polytype [("T", 0), ("E", 0)] [] (FunctionTypeValue False [RigidType "E"] resultOf))
+  bindName "panic" (monotype (FunctionTypeValue False [stringType] NeverType))
   {-| The one conversion that cannot be written in the language: a scalar value
       is an integer, and a character is not a one-element string, so nothing in
       the language relates them. It answers with `Option` because not every
@@ -484,6 +485,7 @@ effectSignatures =
   , ("openAppender", monotype (FunctionTypeValue False [stringType] (resultOf integerType)))
   , ("readChunk", monotype (FunctionTypeValue False [integerType, integerType] (resultOf (NominalType "Option" [bytesType]))))
   , ("writeChunk", monotype (FunctionTypeValue False [integerType, bytesType] (resultOf unitTypeValue)))
+  , ("seekReader", monotype (FunctionTypeValue False [integerType, integerType] (resultOf unitTypeValue)))
   , ("flushWriter", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("closeHandle", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("tcpListen", monotype (FunctionTypeValue False [stringType, integerType, integerType] (resultOf integerType)))
@@ -494,6 +496,7 @@ effectSignatures =
   , ("socketSendWithin", monotype (FunctionTypeValue False [integerType, bytesType, integerType] (resultOf unitTypeValue)))
   , ("socketReceive", monotype (FunctionTypeValue False [integerType, integerType] (resultOf (NominalType "Option" [bytesType]))))
   , ("socketReceiveWithin", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf (NominalType "Option" [bytesType]))))
+  , ("socketAwait", monotype (FunctionTypeValue False [integerType, integerType] (resultOf boolType)))
   , ("socketClose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("socketFinish", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("socketPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))
@@ -517,6 +520,7 @@ effectSignatures =
   , ("tlsSendWithin", monotype (FunctionTypeValue False [integerType, bytesType, integerType] (resultOf unitTypeValue)))
   , ("tlsReceive", monotype (FunctionTypeValue False [integerType, integerType] (resultOf (NominalType "Option" [bytesType]))))
   , ("tlsReceiveWithin", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf (NominalType "Option" [bytesType]))))
+  , ("tlsAwait", monotype (FunctionTypeValue False [integerType, integerType] (resultOf boolType)))
   , ("tlsClose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("tlsCloseWithin", monotype (FunctionTypeValue False [integerType, integerType] (resultOf unitTypeValue)))
   , ("tlsPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))

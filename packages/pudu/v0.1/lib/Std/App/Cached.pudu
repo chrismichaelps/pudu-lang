@@ -1,0 +1,114 @@
+@since("0.1.6")
+module Std.App.Cached
+
+import Std.App.Shared as Shared
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Flight as Flight
+import Std.Crypto as Crypto
+import Std.Json as Json
+
+/// Answers kept in a store under a group's name: shared by every instance of a
+/// service when they share the store. `V` is written as JSON.
+export type Cached[V, E] = {
+  store: Shared.Store,
+  group: Str,
+  fresh: Int,
+  stale: Int,
+  written: fn(V) -> Str,
+  reading: fn(Str) -> Option[V],
+  making: Flight.Flight[Str, Result[V, E]]
+}
+
+/// The longest one instance keeps the others from renewing an answer.
+const RENEWAL_MILLIS: Int = 30000
+
+/// A cache whose answers stay `millis`.
+export fn cached[V: Json.Encode + Json.Decode, E](store: &Shared.Store, group: Str, millis: Int) -> Cached[V, E] {
+  Cached {
+    store: *store,
+    group: group,
+    fresh: millis,
+    stale: 0,
+    written: fn(value: V) -> Str { Json.encode(&value.encode()) },
+    reading: fn(text: Str) -> Option[V] { readAs(text) },
+    making: Flight.flight()
+  }
+}
+
+/// What a cache does with a key.
+export trait Caching[V, E] {
+  /// Keep answers `millis` past their time: the first request after it gets
+  /// the old one while a new one is made.
+  fn serveStale(self: &Self, millis: Int) -> Self
+  /// The answer under `key`, made and kept when there is none. Requests for
+  /// one key at the same time share one making. A failure is not kept, and a
+  /// store that does not answer leaves the making to every request.
+  fn fetch(self: &Self, key: Str, make: fn() -> Result[V, E]) -> Result[V, E]
+  /// Put an answer under `key`.
+  fn keep(self: &Self, key: Str, value: V) -> Result[(), Shared.StoreError]
+  /// Take the answer under `key` out; whether there was one.
+  fn forget(self: &Self, key: Str) -> Result[Bool, Shared.StoreError]
+}
+
+impl [V, E] Caching[V, E] for Cached[V, E] {
+  fn serveStale(self: &Self, millis: Int) -> Self { Cached{..*self, stale: if millis > 0 { millis } else { 0 }} }
+
+  fn fetch(self: &Self, key: Str, make: fn() -> Result[V, E]) -> Result[V, E] {
+    let name = nameOf(self, key)
+    let Some((value, remaining)) = found(self, name) else { return made(self, name, make) }
+    if self.stale > 0 && remaining <= self.stale { renew(self, name, make) }
+    Ok(value)
+  }
+
+  fn keep(self: &Self, key: Str, value: V) -> Result[(), Shared.StoreError] { put(self, nameOf(self, key), value) }
+
+  fn forget(self: &Self, key: Str) -> Result[Bool, Shared.StoreError] { self.store.remove(nameOf(self, key)) }
+}
+
+/// A kept text that no longer reads as the type counts as absent, so a change
+/// of the type replaces what an earlier version wrote.
+fn found[V, E](source: &Cached[V, E], name: Str) -> Option[(V, Int)] {
+  let Ok(Some(kept)) = source.store.read(name) else { return None }
+  let value = (source.reading)(kept.value)?
+  Some((value, kept.remaining))
+}
+
+fn made[V, E](source: &Cached[V, E], name: Str, make: fn() -> Result[V, E]) -> Result[V, E] {
+  let work = fn() -> Result[V, E] { makeAndPut(source, name, make) }
+  let Ok(answer) = Flight.share(&source.making, name, work) else { return make() }
+  answer
+}
+
+fn makeAndPut[V, E](source: &Cached[V, E], name: Str, make: fn() -> Result[V, E]) -> Result[V, E] {
+  let value = make()?
+  let _kept = put(source, name, value)
+  Ok(value)
+}
+
+/// Make a new answer beside the request, in the one instance that gets the
+/// renewal; the others go on with the old answer.
+fn renew[V, E](source: &Cached[V, E], name: Str, make: fn() -> Result[V, E]) -> () {
+  let turn = "renewing:" + Crypto.sha256Hex(name)
+  let Ok(true) = source.store.add(turn, "", RENEWAL_MILLIS) else { return () }
+  let started = Concurrent.start(fn() -> () {
+      let _answer = made(source, name, make)
+      let _done = source.store.remove(turn)
+    })
+  if let Ok(worker) = started { let _left = Concurrent.forget(&worker) }
+}
+
+fn put[V, E](source: &Cached[V, E], name: Str, value: V) -> Result[(), Shared.StoreError] {
+  source.store.write(name, (source.written)(value), source.fresh + source.stale)
+}
+
+/// The key as it is when it fits a name, and as a digest when it does not.
+fn nameOf[V, E](source: &Cached[V, E], key: Str) -> Str {
+  let whole = "cache:" + source.group + ":" + key
+  if whole.length() <= Shared.NAME_LIMIT { whole } else { "cache:" + source.group + "#" + Crypto.sha256Hex(key) }
+}
+
+fn readAs[V: Json.Decode](text: Str) -> Option[V] {
+  let Ok(json) = Json.decode(text) else { return None }
+  let Ok(value) = V.decode(&json) else { return None }
+  Some(value)
+}

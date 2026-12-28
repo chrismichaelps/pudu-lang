@@ -312,6 +312,8 @@ The effective lifecycle of a member is computed in one top-down fold: module hea
 - **Impls.** An impl's effective `since` is max(impl, trait, type).
 - **Required `since`.** W3007 asks for an explicit `since` on exported top-level declarations only. Members may inherit.
 
+A type built from another type copies its members with the lifecycle marks written on them, and a mark on a copied member speaks only for the declaration it was written in.
+
 ### D.6 Availability and deprecation checking
 
 **Phase placement.** Collection runs in formation, in the same pass that builds `declaredAttributes` (`src/Pudu/Type/Formation.hs`). Checks run in the type checker at name-resolution points. A module's effective lifecycle map is stored in its interface (`src/Pudu/Type/Interface.hs`). That changes the stored-interface shape, so the interface cache must be invalidated. Verify that the cache key covers the compiler digest (`src/Pudu/Version/Digest.hs`, `src/Pudu/Cache/Persist.hs`); if it does not, bump its format tag.

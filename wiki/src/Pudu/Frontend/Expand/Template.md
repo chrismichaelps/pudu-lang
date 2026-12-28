@@ -179,3 +179,9 @@ Grill Log, #1290:
 - **Q:** Should an arm bind the record's fields rather than its name? **A:** No, the name keeps the declared type. Binding fields would make the arm's type a fresh shape that no declaration names, so it could not be passed where the record is expected.
 
 [[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]] · [[Expand Template Rest]] · [[Template Pattern Spec]]
+
+## Mistakes in a template as written (#1257, #1268, #1270)
+
+A template is checked where it is written, whether or not anything uses it. A name declared twice is
+`E2001`. A name with no meaning is `E2011`. A trait named in `extends` is `E1081`. The per-name
+judgement is in [[Expand Template Written]].

@@ -175,6 +175,7 @@ export fn middleware(cfg: &GzipConfig) -> Route.Middleware {
 }
 
 fn eligible(request: &Route.Request, response: &Http.Response) -> Bool {
+  if Option.isSome(&response.stream) { return false }
   let code = response.status.code
   if code < 200 || code == 204 || code == 205 || code == 206 || code == 304 { return false }
   if request.message.method == Http.Connect { return false }

@@ -1,0 +1,302 @@
+@since("0.1.6")
+module Std.Http.Server.Deliver
+
+import Std.Bytes as ByteSeq
+import Std.Concurrent as Concurrent
+import Std.Html.Buffer as Buffer
+import Std.Http as Http
+import Std.Http.Safe as Safe
+import Std.Http.Server.Reply {text}
+import Std.Io as Io
+import Std.Net as Net
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// How an answer reaches a connection: its head, the framing of its body, and
+/// the writing of a body that is produced while it is sent.
+
+/// What the request and the server say about sending an answer to it.
+export type Terms = {
+  /// The request asked for the head alone.
+  headOnly: Bool,
+  /// The client reads a body in chunks, which began with HTTP/1.1.
+  chunks: Bool,
+  /// The connection may carry another request.
+  keeping: Bool,
+  writeMillis: Int,
+  stopping: fn() -> Bool
+}
+
+/// How the end of a body is known.
+type FramingKind
+  = Absent
+  | Counted
+  | Chunked
+  | UntilClose
+
+/// One way of framing a body: what the head says of it, what is written around
+/// each part and after the last, the length it may not pass, and whether the
+/// connection outlives it.
+type Framing = {
+  headers: Array[Str],
+  around: fn(Bytes) -> Bytes,
+  ending: Bytes,
+  length: Option[Int],
+  carriesBody: Bool,
+  reusable: Bool
+}
+
+/// Makes the framing of a kind for a body of the stated length.
+const FRAMINGS: Map[FramingKind, fn(Int) -> Framing] = mapOf(
+  [
+    (Absent, absent),
+    (Counted, counted),
+    (Chunked, chunked),
+    (UntilClose, untilClose)
+  ]
+)
+
+/// What every framing shares: parts go out as they are, with nothing after.
+fn bare() -> Framing {
+  Framing{headers: [], around: fn(part: Bytes) -> Bytes { part }, ending: ByteSeq.empty(), length: None, carriesBody: true, reusable: true}
+}
+
+fn absent(_length: Int) -> Framing { Framing{..bare(), carriesBody: false} }
+
+fn counted(length: Int) -> Framing {
+  Framing{..bare(), headers: ["Content-Length: " + show(length)], length: Some(length)}
+}
+
+fn chunked(_length: Int) -> Framing {
+  Framing{..bare(), headers: ["Transfer-Encoding: chunked"], around: fn(part: Bytes) -> Bytes { Buffer.frameChunk(&part) }, ending: LAST_CHUNK}
+}
+
+fn untilClose(_length: Int) -> Framing { Framing{..bare(), reusable: false} }
+
+fn framed(kind: FramingKind, length: Int) -> Framing {
+  match FRAMINGS.get(kind) {
+    case Some(make) => make(length)
+    case None => absent(length)
+  }
+}
+
+/// The status of an answer that changes the protocol of its connection.
+const SWITCHING_PROTOCOLS: Int = 101
+
+/// The chunk that ends a body.
+const LAST_CHUNK: Bytes = bytesOf([48u8, 13u8, 10u8, 13u8, 10u8])
+
+/// The most bytes read from a carried connection at once.
+const READ_BYTES: Int = 65536
+
+/// Send an answer, and say whether the connection may carry another request.
+///
+/// `after` is what arrived behind the request: the first bytes a carrier reads.
+export fn deliver(connection: &Net.Connection, answer: &Http.Response, after: &Bytes, terms: &Terms) -> Bool {
+  sending(connection, &writable(answer), after, terms)
+}
+
+/// The answer itself, or a 500 in the place of one that cannot be written.
+export fn writable(answer: &Http.Response) -> Http.Response {
+  match sendable(answer) {
+    case Ok(_) => *answer
+    case Err(reason) => text(500, reason)
+  }
+}
+
+fn sending(connection: &Net.Connection, answer: &Http.Response, after: &Bytes, terms: &Terms) -> Bool {
+  let framing = framingOf(answer, terms)
+  let keeping = terms.keeping && framing.reusable && answer.status.code != SWITCHING_PROTOCOLS
+  let head = headOf(answer, &framing, statedOf(keeping, terms.chunks))
+  let silent = terms.headOnly || !framing.carriesBody
+  let first = if silent || Option.isSome(&answer.stream) { head } else { head.concat(payloadOf(answer)) }
+  if let Err(_) = Net.sendWithin(connection, &first, terms.writeMillis) { return false }
+  match answer.stream {
+    case None => keeping
+    case Some(Http.Carried(carrier)) => {
+      carry(connection, carrier, after, terms)
+      false
+    }
+    case Some(Http.Produced(producer)) => {
+      if silent { return keeping }
+      produce(connection, producer, &framing, terms) && keeping
+    }
+  }
+}
+
+/// Why an answer cannot be written, or nothing.
+///
+/// A line break in a header value would end the header and begin whatever
+/// followed it, which is a response this program did not write. A response
+/// carrying one is replaced rather than escaped: escaping guesses at an intent
+/// no legitimate value has. A connection is handed over only by the answer that
+/// changes its protocol.
+fn sendable(answer: &Http.Response) -> Result[(), Str] {
+  if let Err(_) = Safe.headersWritable(&answer.headers) { return Err("the response could not be written") }
+  if let Some(Http.Carried(_)) = answer.stream {
+    if answer.status.code != SWITCHING_PROTOCOLS { return Err("the response could not be written") }
+  }
+  if Option.isNone(&answer.stream) { return Ok(()) }
+  let Some(stated) = Http.header(&answer.headers, "content-length") else { return Ok(()) }
+  if Option.isNone(&lengthOf(stated)) { return Err("the response could not be written") }
+  Ok(())
+}
+
+fn lengthOf(stated: Str) -> Option[Int] {
+  let count = stated.trim().toInt()?
+  if count >= 0 { Some(count) } else { None }
+}
+
+/// The length is stated here rather than left to a handler, because a response
+/// without it leaves the client reading until the connection closes: the body
+/// arrives, but only after a wait that looks like the server being slow. A body
+/// produced while it is sent has the length its handler stated, or chunks.
+fn framingOf(answer: &Http.Response, terms: &Terms) -> Framing {
+  let code = answer.status.code
+  if code < 200 || code == 204 || code == 304 { return framed(Absent, 0) }
+  if Option.isNone(&answer.stream) { return framed(Counted, payloadOf(answer).length()) }
+  match Option.andThen(Http.header(&answer.headers, "content-length"), lengthOf) {
+    case Some(count) => framed(Counted, count)
+    case None => framed(if terms.chunks { Chunked } else { UntilClose }, 0)
+  }
+}
+
+/// The body a finished answer sends. A 205 tells the client to clear its form
+/// and may not carry one.
+export fn payloadOf(answer: &Http.Response) -> Bytes {
+  if answer.status.code == 205 { ByteSeq.empty() } else { Http.responseBytes(answer) }
+}
+
+/// The head of an answer, with its framing and what becomes of the connection
+/// stated once, whatever the handler wrote. An answer that switches protocols
+/// keeps its own words for the connection.
+fn headOf(answer: &Http.Response, framing: &Framing, connection: Option[Str]) -> Bytes {
+  let switching = answer.status.code == SWITCHING_PROTOCOLS
+  var lines = [Http.renderStatusLine(&answer.status)]
+  for entry in answer.headers {
+    let name = entry[0].toLower()
+    let settled = name == "connection" && !switching
+    if name != "content-length" && name != "transfer-encoding" && !settled { lines = lines.push(entry[0] + ": " + entry[1]) }
+  }
+  lines = lines.concat(framing.headers)
+  if !switching {
+    if let Some(option) = connection { lines = lines.push("Connection: " + option) }
+  }
+  (lines.join("\r\n") + "\r\n\r\n").toBytes()
+}
+
+/// What the answer says of the connection: nothing when it does what the
+/// request's version does by default, since a client assumes that.
+fn statedOf(keeping: Bool, byDefault: Bool) -> Option[Str] {
+  if !keeping {
+    Some("close")
+  } else if byDefault {
+    None
+  } else {
+    Some("keep-alive")
+  }
+}
+
+/// Run a producer, and say whether the whole body was sent.
+///
+/// The head is already sent, so a producer that fails cannot be answered for.
+/// The body is left without its end and the connection closes, which is how a
+/// client tells a cut body from a whole one.
+fn produce(connection: &Net.Connection, producer: Http.Producer, framing: &Framing, terms: &Terms) -> Bool {
+  let shape = *framing
+  let millis = terms.writeMillis
+  let socket = *connection
+  let turn = Sync.mutex()
+  let sent = Sync.atomicInt(0)
+  let ended = Sync.atomicBool(false)
+  let broken = Sync.atomicBool(false)
+  let put = fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+    if holds(&ended) { return Err(Http.Gone("the body has ended")) }
+    if holds(&broken) { return Err(Http.Gone("the connection is closed")) }
+    if chunk.isEmpty() { return Ok(()) }
+    let before = Result.unwrapOr(Sync.atomicIntLoad(&sent), 0)
+    if let Some(count) = shape.length {
+      if before + chunk.length() > count { return Err(Http.Overrun(count)) }
+    }
+    match Net.sendWithin(&socket, &(shape.around)(chunk), millis) {
+      case Ok(_) => {
+        let _counted = Sync.atomicIntStore(&sent, before + chunk.length())
+        Ok(())
+      }
+      case Err(problem) => {
+        let _marked = Sync.atomicBoolStore(&broken, true)
+        Err(Http.Gone(show(problem)))
+      }
+    }
+  }
+  let sink = Http.Sink {
+    write: fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+      Result.unwrapOr(Sync.withLock(&turn, fn() -> Result[(), Http.WriteError] { put(chunk) }), Err(Http.Gone("the body has ended")))
+    },
+    stopping: terms.stopping
+  }
+  let outcome = contained(fn() -> Result[(), Str] { producer(sink) })
+  let _over = Sync.withLock(&turn, fn() -> () { let _ended = Sync.atomicBoolStore(&ended, true) })
+  let gone = holds(&broken)
+  let total = Result.unwrapOr(Sync.atomicIntLoad(&sent), 0)
+  let _flags = (Sync.disposeAtomicBool(&ended), Sync.disposeAtomicBool(&broken), Sync.disposeAtomicInt(&sent), Sync.disposeMutex(&turn))
+  if gone { return false }
+  if let Err(reason) = outcome {
+    if !(terms.stopping)() { let _told = Io.writeErrorLine("http: a body was cut short: " + reason) }
+    return false
+  }
+  if let Some(count) = shape.length {
+    if total != count {
+      let _told = Io.writeErrorLine("http: a body was shorter than its stated length")
+      return false
+    }
+  }
+  shape.ending.isEmpty() || Result.isOk(&Net.sendWithin(&socket, &shape.ending, millis))
+}
+
+fn holds(flag: &Sync.AtomicBool) -> Bool { Result.unwrapOr(Sync.atomicBoolLoad(flag), true) }
+
+/// What an action answered, or why it stopped.
+export fn contained(action: fn() -> Result[(), Str]) -> Result[(), Str] {
+  let held: Sync.Cell[Result[(), Str]] = Sync.cell(Ok(()))
+  let ran = Concurrent.attemptTraced(fn() -> () { let _kept = Sync.set(&held, action()) })
+  let answered = Result.unwrapOr(Sync.get(&held), Ok(()))
+  let _disposed = Sync.disposeCell(&held)
+  match ran {
+    case Ok(_) => answered
+    case Err(problem) => Err(show(problem.reason) + (if problem.place.isEmpty() { "" } else { "\n" + problem.place }))
+  }
+}
+
+/// What a connection has to say within the milliseconds. Waiting comes apart
+/// from reading, since a read whose time is spent closes the connection.
+fn heard(connection: &Net.Connection, wait: Int) -> Http.Heard {
+  let Ok(ready) = Net.awaitWithin(connection, wait) else { return Http.Ended }
+  if !ready { return Http.Quiet }
+  let Ok(Some(found)) = Net.receive(connection, READ_BYTES) else { return Http.Ended }
+  Http.Came(found)
+}
+
+/// Hand a connection to a carrier until it returns.
+fn carry(connection: &Net.Connection, carrier: Http.Carrier, after: &Bytes, terms: &Terms) -> () {
+  let socket = *connection
+  let millis = terms.writeMillis
+  let waiting = Sync.cell(*after)
+  let wire = Http.Wire {
+    read: fn(wait: Int) -> Http.Heard {
+      let early = Result.unwrapOr(Sync.swap(&waiting, ByteSeq.empty()), ByteSeq.empty())
+      if early.isEmpty() { heard(&socket, wait) } else { Http.Came(early) }
+    },
+    write: fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+      Result.mapErr(Net.sendWithin(&socket, &chunk, millis), fn(problem: Net.NetError) -> Http.WriteError { Http.Gone(show(problem)) })
+    },
+    stopping: terms.stopping
+  }
+  let outcome = contained(fn() -> Result[(), Str] {
+      carrier(wire)
+      Ok(())
+    })
+  let _disposed = Sync.disposeCell(&waiting)
+  if let Err(reason) = outcome { let _told = Io.writeErrorLine("http: a carried connection failed: " + reason) }
+}

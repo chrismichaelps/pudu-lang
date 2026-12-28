@@ -17,6 +17,8 @@ with what one tab shows (`overview`, `releases`, `source` plus the file, `docs`,
 the snapshot directory or from GitHub ([[website Service LivePackages]]). Only handles beginning with
 `@` name projects. `missing` answers every refusal, so each host keeps its own 404 page and caching.
 
+`/@owner/repo/tree` answers the whole file tree as a fragment for the source tab.
+
 See [[website Web Routes]] · [[website Web Dynamic]] · [[src/website/_MOC]].
 
 ## Grill Log

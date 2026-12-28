@@ -72,7 +72,7 @@ testPrelude :: IO Property
 testPrelude = do
   implicit <- resolve
     [ "module M"
-    , "fn stop[T: Send](value: T) -> Never { panic(value) }"
+    , "fn stop[T: Send](value: T) -> Never { panic(\"stopped\") }"
     ]
   shadowed <- resolve
     [ "module M"

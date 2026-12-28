@@ -46,7 +46,7 @@ import Pudu.Lifecycle.Constants
   )
 import Pudu.Lifecycle.Value
 import Pudu.Package.Version (Version, parseVersion, renderVersion)
-import Pudu.Source (Span)
+import Pudu.Source (Span, spanCovers, spanOrigin)
 
 {-| Exported top-level names per module name. -}
 type Exports = Map Text (Set Text)
@@ -106,13 +106,13 @@ exportedNames home declarations = Set.fromList
 
 -- Shape of a declaration; none for kinds without lifecycle.
 shapeOf :: ModuleName -> Located Declaration -> [Shape]
-shapeOf home (Located _ declaration) = case declaration of
+shapeOf home (Located declared declaration) = case declaration of
   BindingDeclaration visibility _ (Located _ name) _ _ attributes -> [top visibility name attributes [] False]
   FunctionDeclaration value ->
     [top (functionVisibility value) (locatedValue (functionName value)) (functionAttributes value) [] False]
   TypeDeclaration value ->
     let name = locatedValue (typeName value)
-     in [top (typeVisibility value) name (lifecycleOf (typeAttributes value)) (members (typeDefinition value)) False]
+     in [top (typeVisibility value) name (lifecycleOf (typeAttributes value)) (map ownMarks (members (typeDefinition value))) False]
   TraitDeclaration value ->
     [top (traitVisibility value) (locatedValue (traitName value)) (traitAttributes value) (functions (traitMembers value)) False]
   MacroDeclaration value -> [top (macroVisibility value) (locatedValue (macroName value)) (macroAttributes value) [] False]
@@ -131,6 +131,10 @@ shapeOf home (Located _ declaration) = case declaration of
             (functions (implFunctions value)) True ]
   _ -> []
  where
+  -- A type made from another one copies its members with what is written on
+  -- them. A lifecycle mark speaks for the declaration it was written in.
+  ownMarks (name, attributes) = (name, filter (writtenHere . locatedSpan) attributes)
+  writtenHere at = spanCovers declared at || (isJust (spanOrigin at) && spanOrigin at == spanOrigin declared)
   top visibility name attributes memberList sinceOnly =
     Shape visibility (TopKey name) name attributes memberList sinceOnly
   functions found = [(locatedValue (functionName value), functionAttributes value) | Located _ value <- found]

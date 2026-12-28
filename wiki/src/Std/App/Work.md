@@ -46,6 +46,11 @@ said are kept, so a job that always fails is visible without being fatal.
 **Nothing is retried faster than its interval.** A job that fails is not immediately re-run: that
 turns one failing dependency into a tight loop against it, which is how a struggling service is
 finished off by its own clients.
+**A schedule that runs on several instances needs a shared record of its jobs.** A schedule in one process
+runs each job in that process. When every instance of a service carries the same jobs, the jobs that repeat
+are kept in the database through [[Std App Jobs]], where one row holds each repeating job and one instance
+runs each firing. This module does not decide that for a program; it runs the schedule it is given.
+
 ## Grill Log
 - **Q:** Stop scheduling a job after it fails? **A:** No; record and continue. _Rationale:_ a job
   that stops after one bad night is dead until somebody notices the absence of its output, and
@@ -64,4 +69,4 @@ finished off by its own clients.
 - **Q:** Read the clock here? **A:** No. _Rationale:_ then a schedule can only be tested by waiting,
   and an hourly job cannot be tested at all. _Rejected:_ an internal clock.
 ## Referenced by
-[[src/Std/_MOC]] · [[Std App]] · [[Std Concurrent]] · [[Std App Metrics]]
+[[src/Std/_MOC]] · [[Std App]] · [[Std App Jobs]] · [[Std Concurrent]] · [[Std App Metrics]]

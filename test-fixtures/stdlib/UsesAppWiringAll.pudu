@@ -174,7 +174,7 @@ fn openApi() -> Int {
       path: "/openapi.json",
       params: mapOf([]),
       query: mapOf([]),
-      peer: "test"
+      peer: "test", arriving: None
     })
   if answer.body == Json.encode(&json) && served.pattern == "/openapi.json" { held = held + 1 }
   held

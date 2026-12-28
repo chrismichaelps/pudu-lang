@@ -41,6 +41,7 @@ tags: [moc, module]
 - [[Eval Checksum]] — CRC-32, CRC-32C, CRC-64, and FNV-1a over bytes, chained a chunk at a time.
 - [[Eval Frozen]] — constant values that are plain data, bound at link instead of evaluated again.
 - [[Eval Install]] — a module's declarations into the environment, functions before constants.
+- [[Eval Constant Order]] — the order a module's constants are worked out in, after the constants each one reads.
 - [[Eval Effect]] — the operations that reach outside the program, and the refusal that keeps them out of constant folding.
 - [[Eval Builtin]] — the effects, built-in methods, and conversions the prelude wires in.
 - [[Eval Builtin Definition]] — the closed wired-in function vocabulary and canonical source names.

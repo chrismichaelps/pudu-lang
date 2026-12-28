@@ -65,20 +65,36 @@ impl Encode for Expand.Line {
 impl Decode for Expand.Line {
   fn decode(json: &Json) -> Result[Expand.Line, DecodeError] {
     let entries = objectEntries(json)?
+    var matched = 0
+    if true {
+      if ((matched < entries.length()) && (entries[matched][0] == "sku")) {
+        matched = (matched + 1)
+      }
+    }
+    if true {
+      if ((matched < entries.length()) && (entries[matched][0] == "qty")) {
+        matched = (matched + 1)
+      }
+    }
+    let ordered = matched == entries.length()
     @__derive_build_2 loop {
       let __derive_field_0 = match ({
           let key = "sku"
-          let fallback = {
-            Null
-          }
-          match (match consumed(&entries, key) {
+          let found = if ((ordered && (0 < entries.length())) && (entries[0][0] == key)) {
+            Some(entries[0][1])
+          } else {
+            match consumed(&entries, key) {
               case Ok(__derive_ok) => __derive_ok
               case Err(__derive_err) => {
                 break @__derive_build_2 Err(__derive_err)
               }
-            }) {
-            case Some(found) => within(Key(key), Str.decode(&found))
-            case None => absent(key, Str.decode(&fallback))
+            }
+          }
+          match found {
+            case Some(held) => within(Key(key), Str.decode(&held))
+            case None => unwritten(key, None, {
+                None
+              })
           }
         }) {
         case Ok(__derive_ok) => __derive_ok
@@ -88,17 +104,21 @@ impl Decode for Expand.Line {
       }
       let __derive_field_1 = match ({
           let key = "qty"
-          let fallback = {
-            Null
-          }
-          match (match consumed(&entries, key) {
+          let found = if ((ordered && (1 < entries.length())) && (entries[1][0] == key)) {
+            Some(entries[1][1])
+          } else {
+            match consumed(&entries, key) {
               case Ok(__derive_ok) => __derive_ok
               case Err(__derive_err) => {
                 break @__derive_build_2 Err(__derive_err)
               }
-            }) {
-            case Some(found) => within(Key(key), Int.decode(&found))
-            case None => absent(key, Int.decode(&fallback))
+            }
+          }
+          match found {
+            case Some(held) => within(Key(key), Int.decode(&held))
+            case None => unwritten(key, None, {
+                None
+              })
           }
         }) {
         case Ok(__derive_ok) => __derive_ok
@@ -106,24 +126,16 @@ impl Decode for Expand.Line {
           break @__derive_build_2 Err(__derive_err)
         }
       }
-      let __derive_field_2 = match (@__derive_value_2 loop {
-          break @__derive_value_2 {
-            let key = "note"
-            let fallback = {
-              Null
-            }
-            if true {
-              break @__derive_value_2 within(Key(key), Option.decode[Str](&fallback))
-            }
-            match (match consumed(&entries, key) {
-                case Ok(__derive_ok) => __derive_ok
-                case Err(__derive_err) => {
-                  break @__derive_build_2 Err(__derive_err)
-                }
-              }) {
-              case Some(found) => within(Key(key), Option.decode[Str](&found))
-              case None => absent(key, Option.decode[Str](&fallback))
-            }
+      let __derive_field_2 = match ({
+          let key = "note"
+          let found = {
+            None
+          }
+          match found {
+            case Some(held) => within(Key(key), Option.decode[Str](&held))
+            case None => unwritten(key, None, {
+                None
+              })
           }
         }) {
         case Ok(__derive_ok) => __derive_ok

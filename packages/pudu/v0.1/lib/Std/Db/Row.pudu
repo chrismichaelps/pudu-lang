@@ -3,6 +3,8 @@ module Std.Db.Row
 
 import Std.Db.Driver as Driver
 import Std.Meta
+import Std.Option as Option
+import Std.Text as Text
 
 /// Why a value could not be read out of a result set.
 export type RowError
@@ -18,6 +20,25 @@ export type RowError
 
 /// Turns one row into a value, or says why it could not.
 export type Mapper[T] = fn(Driver.Rows, Int) -> Result[T, RowError]
+
+/// The kind a column has when its server writes every cell as text.
+type Spelling = Whole | Exact | Floating | Truth
+
+/// The kind each numbered type of such a server spells. The number is what
+/// the server states about the column, never a guess from the text.
+const SPELLINGS: Map[Str, Spelling] = mapOf([
+    ("16", Truth),
+    ("20", Whole),
+    ("21", Whole),
+    ("23", Whole),
+    ("26", Whole),
+    ("700", Floating),
+    ("701", Floating),
+    ("1700", Exact)
+  ])
+
+/// How such a server spells the truth values.
+const TRUTHS: Map[Str, Bool] = mapOf([("t", true), ("f", false)])
 
 /// Named access refuses duplicate labels, which require aliases or indexed access.
 export fn indexOf(result: &Driver.Rows, name: Str) -> Result[Int, RowError] {
@@ -64,6 +85,22 @@ fn required(result: &Driver.Rows, row: Int, name: Str) -> Result[Driver.Value, R
   }
 }
 
+/// The text of a cell in a column its server spells as this kind.
+fn spelled(result: &Driver.Rows, name: Str, cell: &Driver.Value, kind: Spelling) -> Option[Str] {
+  let Driver.TextValue(written) = *cell else { return None }
+  let Ok(position) = indexOf(result, name) else { return None }
+  let native = result.columns[position].nativeType?
+  if SPELLINGS.get(native) == Some(kind) { Some(written) } else { None }
+}
+
+/// What `read` makes of a cell's spelling, or that the column is of another kind.
+fn respelled[T](result: &Driver.Rows, name: Str, cell: &Driver.Value, kind: Spelling, wanted: Str, read: fn(Str) -> Option[T]) -> Result[T, RowError] {
+  let Some(held) = Option.andThen(spelled(result, name, cell, kind), read) else { return Err(WrongKind(name, wanted)) }
+  Ok(held)
+}
+
+fn wholeOf(written: Str) -> Option[Int64] { Option.andThen(Text.wholeOf(written), fn(held: Int) -> Option[Int64] { convertInteger[Int64](held) }) }
+
 /// A named column read as text. A null is an error, not an empty string.
 export fn text(result: &Driver.Rows, row: Int, name: Str) -> Result[Str, RowError] {
   match required(result, row, name)? {
@@ -76,7 +113,7 @@ export fn text(result: &Driver.Rows, row: Int, name: Str) -> Result[Str, RowErro
 export fn integer(result: &Driver.Rows, row: Int, name: Str) -> Result[Int64, RowError] {
   match required(result, row, name)? {
     case Driver.IntegerValue(held) => Ok(held)
-    case _ => Err(WrongKind(name, "Int64"))
+    case cell => respelled(result, name, &cell, Whole, "Int64", wholeOf)
   }
 }
 
@@ -84,7 +121,7 @@ export fn integer(result: &Driver.Rows, row: Int, name: Str) -> Result[Int64, Ro
 export fn decimal(result: &Driver.Rows, row: Int, name: Str) -> Result[Decimal, RowError] {
   match required(result, row, name)? {
     case Driver.DecimalValue(held) => Ok(held)
-    case _ => Err(WrongKind(name, "Decimal"))
+    case cell => respelled(result, name, &cell, Exact, "Decimal", fn(written: Str) -> Option[Decimal] { decimalOf(written) })
   }
 }
 
@@ -92,7 +129,7 @@ export fn decimal(result: &Driver.Rows, row: Int, name: Str) -> Result[Decimal, 
 export fn real(result: &Driver.Rows, row: Int, name: Str) -> Result[Float64, RowError] {
   match required(result, row, name)? {
     case Driver.RealValue(held) => Ok(held)
-    case _ => Err(WrongKind(name, "Float64"))
+    case cell => respelled(result, name, &cell, Floating, "Float64", fn(written: Str) -> Option[Float64] { written.toFloat() })
   }
 }
 
@@ -100,7 +137,7 @@ export fn real(result: &Driver.Rows, row: Int, name: Str) -> Result[Float64, Row
 export fn truth(result: &Driver.Rows, row: Int, name: Str) -> Result[Bool, RowError] {
   match required(result, row, name)? {
     case Driver.BooleanValue(held) => Ok(held)
-    case _ => Err(WrongKind(name, "Bool"))
+    case cell => respelled(result, name, &cell, Truth, "Bool", fn(written: Str) -> Option[Bool] { TRUTHS.get(written) })
   }
 }
 

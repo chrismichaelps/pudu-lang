@@ -83,6 +83,10 @@ Resolved Grill Log (#828): value calls lower the target first, including
 function-valued members. The frame retains that target before reading any
 argument. A Never target emits no argument effects.
 
+## Expansion mark on lifted sites
+
+`siteOf` appends `expansionMark` to the span text that keys a lifted closure. A closure written in generated code therefore has a site that differs from the site of each other copy of the same written position.
+
 ## Grill Log
 
 - **Q:** Why does a closure's own parameter stop a capture of the same name?
@@ -91,6 +95,7 @@ argument. A Never target emits no argument effects.
   **A:** Its task. A synchronous lambda drops owned parameters when its body ends, but an async body ends as soon as its task is made, so the task owns them until it finishes.
 - **Q:** Why do named function values keep the target's own parameter ABI?
   **A:** A value that names a module function is that function, so its ABI and call depth are the target's; no forwarding frame is added.
+- **Q:** Why does a lifted closure's site carry the expansion mark? **A:** A derive or macro repeats one written position once per field or use, and each copy holds its own constants and types, so the copies must not share one site.
 
 ## Referenced by
 

@@ -1,0 +1,152 @@
+@since("0.1.6")
+module Std.App.Shared.Table
+
+import Std.App.Database as Database
+import Std.App.Shared.Pace as Pace
+import Std.App.Shared as Shared
+import Std.Db.Driver as Driver
+import Std.Db.Driver {TextValue}
+import Std.Db.Migrate as Migrate
+import Std.Db.Query as Query
+import Std.Db.Row as Row
+import Std.Option as Option
+import Std.Result as Result
+import Std.Time as Time
+
+/// The table the names are in.
+export const TABLE: Str = "shared_entries"
+
+/// Where a statement reads the clock.
+const NOW: Str = "@now"
+
+/// Where a select locks what it answers.
+const LOCKED: Str = "@locked"
+
+/// `until` is a microsecond of the database's clock.
+const SCHEMA: Array[Str] = [
+  "create table shared_entries (name varchar(200) primary key, held text not null, until bigint not null)",
+  "create index shared_entries_until on shared_entries (until)"
+]
+
+const READ: Str = "select held, until - @now as remaining from shared_entries where name = $1 and until > @now"
+
+const WRITE: Str = "insert into shared_entries (name, held, until) values ($1, $2, @now + $3) on conflict (name) do update set held = excluded.held, until = excluded.until"
+
+const ADD: Str = "insert into shared_entries (name, held, until) values ($1, $2, @now + $3) on conflict (name) do update set held = excluded.held, until = excluded.until where shared_entries.until <= @now returning name"
+
+const SWAP: Str = "update shared_entries set held = $1, until = @now + $2 where name = $3 and held = $4 and until > @now returning name"
+
+const EXTEND: Str = "update shared_entries set until = @now + $1 where name = $2 and until > @now returning name"
+
+const REMOVE: Str = "delete from shared_entries where name = $1 returning until - @now as remaining"
+
+/// Spends one when it fits: the row is left as it was when it does not, and
+/// `held` says which of the two happened.
+const TAKE: Str = "insert into shared_entries (name, held, until) values ($1, 'yes', @now + $2) on conflict (name) do update set held = case when shared_entries.until - @now + $3 <= $4 then 'yes' else 'no' end, until = case when shared_entries.until <= @now then excluded.until when shared_entries.until - @now + $5 <= $6 then shared_entries.until + $7 else shared_entries.until end returning held, until - @now as away"
+
+const SWEEP: Str = "delete from shared_entries where name in (select name from shared_entries where until <= @now order by until limit $1@locked) returning name"
+
+/// The statements as one engine writes them.
+type Statements = {
+  read: Str,
+  write: Str,
+  add: Str,
+  swap: Str,
+  extend: Str,
+  remove: Str,
+  take: Str,
+  sweep: Str
+}
+
+/// The migration that makes the table, under the number the program gives it.
+export fn migration(version: Int) -> Migrate.Migration { Migrate.migration(version, "shared entries", &SCHEMA) }
+
+/// A store in the database, shared by every instance that opens it. The
+/// program applies `migration` before the store is used.
+export fn store(database: &Database.Database) -> Shared.Store {
+  let base = *database
+  let written = statementsFor(&base.driver)
+  Shared.Store {
+    reading: fn(name: Str) -> Result[Option[Shared.Kept], Shared.StoreError] {
+      let rows = asked(&base, written.read, &[TextValue(name)])?
+      if rows.rows.isEmpty() { return Ok(None) }
+      let value = Result.mapErr(Row.text(&rows, 0, "held"), unreadable)?
+      Ok(Some(Shared.Kept{value: value, remaining: Pace.inMillis(number(&rows, "remaining")?)}))
+    },
+    writing: fn(name: Str, value: Str, millis: Int) -> Result[(), Shared.StoreError] {
+      Result.map(asked(&base, written.write, &[TextValue(name), TextValue(value), lasting(millis)]), fn(_rows: Driver.Rows) -> () { () })
+    },
+    adding: fn(name: Str, value: Str, millis: Int) -> Result[Bool, Shared.StoreError] {
+      answered(asked(&base, written.add, &[TextValue(name), TextValue(value), lasting(millis)]))
+    },
+    swapping: fn(name: Str, expected: Str, value: Str, millis: Int) -> Result[Bool, Shared.StoreError] {
+      answered(asked(&base, written.swap, &[TextValue(value), lasting(millis), TextValue(name), TextValue(expected)]))
+    },
+    extending: fn(name: Str, millis: Int) -> Result[Bool, Shared.StoreError] {
+      answered(asked(&base, written.extend, &[lasting(millis), TextValue(name)]))
+    },
+    removing: fn(name: Str) -> Result[Bool, Shared.StoreError] {
+      let rows = asked(&base, written.remove, &[TextValue(name)])?
+      if rows.rows.isEmpty() { return Ok(false) }
+      Ok(number(&rows, "remaining")? > 0)
+    },
+    taking: fn(name: Str, rate: Shared.Rate) -> Result[Shared.Taken, Shared.StoreError] {
+      let pace = Pace.paceOf(&rate)
+      let step = Query.whole(pace.step)
+      let span = Query.whole(pace.span)
+      let rows = asked(&base, written.take, &[TextValue(name), step, step, span, step, span, step])?
+      let held = Result.mapErr(Row.text(&rows, 0, "held"), unreadable)?
+      Ok(Pace.takenAt(&pace, held == "yes", number(&rows, "away")?))
+    },
+    sweeping: fn(most: Int) -> Result[Int, Shared.StoreError] {
+      Result.map(asked(&base, written.sweep, &[Query.whole(most)]), fn(rows: Driver.Rows) -> Int { rows.rows.length() })
+    }
+  }
+}
+
+fn statementsFor(driver: &Driver.Driver) -> Statements {
+  let spelled = fn(source: Str) -> Str { writtenFor(driver, source) }
+  Statements {
+    read: spelled(READ),
+    write: spelled(WRITE),
+    add: spelled(ADD),
+    swap: spelled(SWAP),
+    extend: spelled(EXTEND),
+    remove: spelled(REMOVE),
+    take: spelled(TAKE),
+    sweep: spelled(SWEEP)
+  }
+}
+
+/// A statement with this engine's placeholders and locking, and its clock when
+/// it has one.
+fn writtenFor(driver: &Driver.Driver, source: Str) -> Str {
+  let locked = source.replace(LOCKED, Option.unwrapOr(driver.capabilities.skipLocked, ""))
+  let timed = locked.replace(NOW, Option.unwrapOr(driver.capabilities.clock, NOW))
+  Query.textIn(&Query.raw(timed, &[]), &driver.placeholders)
+}
+
+/// Ask the database, giving this machine's clock to an engine without one.
+fn asked(base: &Database.Database, sql: Str, values: &Array[Driver.Value]) -> Result[Driver.Rows, Shared.StoreError] {
+  let timed = if Option.isSome(&base.driver.capabilities.clock) { sql } else { sql.replace(NOW, show(machineMicros())) }
+  Result.mapErr(Database.query(base, timed, values), unavailable)
+}
+
+fn machineMicros() -> Int { Time.toMillis(&Time.currentInstant()) * Pace.MICROS }
+
+fn lasting(millis: Int) -> Driver.Value { Query.whole(millis * Pace.MICROS) }
+
+fn answered(outcome: Result[Driver.Rows, Shared.StoreError]) -> Result[Bool, Shared.StoreError] {
+  Result.map(outcome, fn(rows: Driver.Rows) -> Bool { !rows.rows.isEmpty() })
+}
+
+fn number(rows: &Driver.Rows, column: Str) -> Result[Int, Shared.StoreError] {
+  let held = Result.mapErr(Row.integer(rows, 0, column), unreadable)?
+  Ok(Option.unwrapOr(convertInteger[Int](held), 0))
+}
+
+fn unavailable(problem: Driver.Error) -> Shared.StoreError {
+  Shared.Unavailable(problem.driver + ": " + problem.category + ": " + problem.message)
+}
+
+fn unreadable(problem: Row.RowError) -> Shared.StoreError { Shared.Unavailable(show(problem)) }

@@ -1,4 +1,5 @@
 import { HIDDEN_CLASS } from "../constants.js";
+import { wholeTree } from "./tree.js";
 
 function applyFilter(tree, query) {
   const wanted = query.trim().toLowerCase();
@@ -18,5 +19,9 @@ export function bindSourceFilter(root) {
   const input = root.querySelector(".code-filter");
   const tree = root.querySelector(".code-sidebar nav");
   if (!input || !tree) return;
-  input.addEventListener("input", () => applyFilter(tree, input.value));
+  input.addEventListener("focus", () => wholeTree(tree).catch(() => {}));
+  input.addEventListener("input", async () => {
+    await wholeTree(tree).catch(() => {});
+    applyFilter(tree, input.value);
+  });
 }

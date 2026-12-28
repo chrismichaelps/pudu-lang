@@ -1,0 +1,37 @@
+@since("0.1.6")
+module Std.Auth.ClientProof
+
+import Std.Bytes as ByteSeq
+import Std.Http as Http
+import Std.Url as Url
+
+/// How an application proves to a provider which one it is, over a request to
+/// the provider's token endpoint. A provider says which ways it takes when the
+/// application is registered.
+export type ClientProof = { proving: fn(Http.Request, Str) -> Http.Request }
+
+/// An application that cannot keep a secret, such as one people install. What
+/// it proves is the sign-in it began.
+export fn none() -> ClientProof {
+  ClientProof{proving: fn(request: Http.Request, _clientId: Str) -> Http.Request { request }}
+}
+
+/// The secret in the `Authorization` header, which every provider takes.
+export fn secretInHeader(secret: Str) -> ClientProof {
+  ClientProof {
+    proving: fn(request: Http.Request, clientId: Str) -> Http.Request {
+      let pair = Url.encodeComponent(clientId) + ":" + Url.encodeComponent(secret)
+      Http.withHeader(&request, "Authorization", "Basic " + ByteSeq.encodeBase64(&pair.toBytes()))
+    }
+  }
+}
+
+/// The secret in the form that is sent.
+export fn secretInBody(secret: Str) -> ClientProof {
+  ClientProof {
+    proving: fn(request: Http.Request, _clientId: Str) -> Http.Request {
+      let headers = request.headers.filter(fn(entry: (Str, Str)) -> Bool { entry[0].toLower() != "content-length" })
+      Http.withBody(&Http.Request{..request, headers: headers}, request.body + "&" + Url.renderQuery(&[("client_secret", secret)]))
+    }
+  }
+}

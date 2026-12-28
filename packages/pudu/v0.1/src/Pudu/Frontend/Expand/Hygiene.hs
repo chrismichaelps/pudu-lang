@@ -19,6 +19,7 @@ module Pudu.Frontend.Expand.Hygiene
   , hygienicTemplate
   , hygienicTypeDecl
   , readableName
+  , templateBinders
   , templateDependencies
   , typeDeclDependencies
   ) where
@@ -154,8 +155,8 @@ hygienicTemplate scope tmpl =
 hygienicTypeDecl :: DeclarationScope -> TypeDeclarationValue -> TypeDeclarationValue
 hygienicTypeDecl scope = runIdentity . traverseDeclarationNames (Identity . resolvedPath scope)
 
--- Names a template binds itself: `infer` variables, comprehension keys,
--- variadic parameter names, and match-arm captures.
+{-| Names a template binds itself: `infer` variables, comprehension keys,
+    variadic parameter names, and match-arm captures. -}
 templateBinders :: Template -> Set Text
 templateBinders tmpl = Set.fromList (bodyNames (locatedValue (templateBody tmpl)) <> concatMap paramNames (templateParams tmpl))
  where

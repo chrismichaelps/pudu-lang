@@ -17,6 +17,11 @@ export type Config = {
   packagesPath: Str,
   docsPath: Str,
   blogPath: Str,
+  lessonsPath: Str,
+  recordingsPath: Str,
+  /// Where the lessons' recordings are served from, without a trailing slash.
+  /// Empty on a site that has none to serve.
+  mediaUrl: Str,
   releasesPath: Str,
   documentsPath: Str,
   releaseNotesPath: Str,
@@ -159,11 +164,13 @@ export fn switchedOff() -> Playground {
 fn loadWith(playground: &Playground) -> Result[Config, SiteError.SiteError] {
   let written = read(&SITE_NUMBERS, &[
       ("PUDU_SITE_URL", "http://127.0.0.1:8080"),
+      ("PUDU_MEDIA_URL", ""),
       ("PUDU_SITE_LOG_LEVEL", DEFAULT_LOG_LEVEL),
       ("PUDU_SITE_LOG_FORMAT", "text")
     ])
   var rules = numberRules(&SITE_NUMBERS)
   rules = rules.push(Rule.build(Rule.withMessage(Rule.must(Rule.ruleFor("PUDU_SITE_URL", |held: Written| textOf(&held, "PUDU_SITE_URL").trim()), isWebOrigin), "must start with https:// or http://")))
+  rules = rules.push(Rule.build(Rule.withMessage(Rule.must(Rule.ruleFor("PUDU_MEDIA_URL", |held: Written| textOf(&held, "PUDU_MEDIA_URL").trim()), |url: Str| url.isEmpty() || isWebOrigin(url)), "must start with https:// or http://, or be left empty")))
   rules = rules.push(oneOf("PUDU_SITE_LOG_LEVEL", &LOG_LEVELS))
   rules = rules.push(oneOf("PUDU_SITE_LOG_FORMAT", &LOG_FORMATS))
   checked(&written, rules)?
@@ -175,6 +182,9 @@ fn loadWith(playground: &Playground) -> Result[Config, SiteError.SiteError] {
       packagesPath: Env.variableOr("PUDU_PACKAGES_PATH", "website/data/packages"),
       docsPath: Env.variableOr("PUDU_DOCS_PATH", "website/docs"),
       blogPath: Env.variableOr("PUDU_BLOG_PATH", "website/blog"),
+      lessonsPath: Env.variableOr("PUDU_LESSONS_PATH", "website/lessons"),
+      recordingsPath: Env.variableOr("PUDU_RECORDINGS_PATH", "website/data/lessons.json"),
+      mediaUrl: baseUrl(textOf(&written, "PUDU_MEDIA_URL")),
       releasesPath: Env.variableOr("PUDU_RELEASES_PATH", "website/data/releases.json"),
       documentsPath: Env.variableOr("PUDU_DOCUMENTS_PATH", "."),
       releaseNotesPath: Env.variableOr("PUDU_RELEASE_NOTES_PATH", "packages/pudu/v0.1/release-notes"),

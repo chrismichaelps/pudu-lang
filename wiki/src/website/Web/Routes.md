@@ -27,6 +27,8 @@ forwarded address.
 `routes` and `render` take the loaded documentation beside the catalogue. `requestFor` builds a synthetic `GET` for platform rendering
 and route tests. `answer` writes the access event and serves the versioned assets through [[website Web Assets]].
 
+Added in the video lessons work: routes for `/lessons` and `/lessons/:lesson` answer the course listing and each lesson, and the sitemap includes the lesson addresses.
+
 ## Package pages shared (#367)
 
 The `/@owner` routes are served by [[website Web PackagePages]], which this router serves with the fully loaded snapshot and an identity

@@ -571,6 +571,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[UsesHttpClient]]
 - [[Uses Http Message Reply All]]
 - [[Uses Http Retry]]
+- [[Uses Http Service]]
 - [[UsesHttpServer]]
 - [[UsesHttpServerOpen]]
 - [[Uses Human All]]
@@ -583,6 +584,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[Uses Iter]]
 - [[Uses Iter Chain]]
 - [[UsesIterViews]]
+- [[Uses Jobs]]
 - [[Uses Json Decimal All]]
 - [[Uses Json Patch All]]
 - [[Uses Json Pointer All]]
@@ -663,6 +665,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[Uses Numeric]]
 - [[Uses Numeric Widths]]
 - [[Uses O Auth]]
+- [[Uses Oidc]]
 - [[Uses Option Result All]]
 - [[Uses Option Unwrap Qualified]]
 - [[Uses Order All]]
@@ -691,17 +694,21 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[Uses Resource Disposal]]
 - [[Uses Ring Buffer]]
 - [[Uses Route All]]
+- [[Uses Route Steps]]
 - [[Uses Router]]
 - [[Uses Schema]]
 - [[Uses Semver Glob]]
 - [[Uses Slot Map All]]
 - [[Uses Session]]
 - [[Uses Set All]]
+- [[Uses Shared Store]]
 - [[Uses Signal]]
 - [[Uses Sip Hash]]
 - [[Uses Site All]]
 - [[UsesSmtp]]
 - [[Uses Socket]]
+- [[Uses Server Files]]
+- [[Uses Server Flow]]
 - [[Uses Sorted Map All]]
 - [[Uses Span]]
 - [[Uses Sqlite Full]]
@@ -717,6 +724,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[Uses Sum Traits]]
 - [[Uses Term All]]
 - [[Uses Test]]
+- [[Uses Test Client]]
 - [[Uses Test Out Random All]]
 - [[Uses Text All]]
 - [[Uses Text Builder Source All]]
@@ -733,6 +741,7 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 - [[Uses Trace]]
 - [[Uses Tree]]
 - [[Uses Tuple Ordering]]
+- [[Uses Typed]]
 - [[Uses Ui]]
 - [[Uses Ui Accessible]]
 - [[Uses Ui App Shell All]]
@@ -794,6 +803,10 @@ Fixture modules and stdlib, language, and tool fixtures that the test suite comp
 ### typemember
 
 - [[Type Member Main]]
+- [[Hand Written Fixture]] — a record strategy read from fields whose implementations are written by hand in another module.
+- [[Hand Written Held Fixture]] — a sealed record whose strategy read fails, and a generic wrapper whose strategy holds.
+- [[Hand Written Strategy Fixture]] — the exported `Reads` trait with an inherited default and a record derive built on it.
+- [[Copied Lifecycle Fixture]] — two types built with `Omit` from one record, with lifecycle marks on the copied members.
 
 ## Referenced by
 

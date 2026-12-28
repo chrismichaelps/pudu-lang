@@ -78,6 +78,10 @@ Collect each interface's exported shapes and private nominal shells under its ow
 
 DEPTH 0.64 (MEDIUM). The module isolates canonical interface installation and keeps the main checking walk below its source-size boundary.
 
+## Implementations of own traits
+
+`declareImplementationsOfOwn` installs, for each implementer of this module's own traits that is not already among the imported traits, that implementation in this module's check, with the imported graph's defaults. It is exported.
+
 ## Grill Log
 
 - **Q:** Put this logic in the program loader? **A:** No. _Rationale:_ the loader owns files and graphs; installing checker schemes is a type-phase concern. _Rejected:_ checker mutation from [[Compiler Program]].
@@ -87,6 +91,7 @@ DEPTH 0.64 (MEDIUM). The module isolates canonical interface installation and ke
   graph's, formed once. _Rationale:_ M consumers repeated work as large as the graph and reported a
   dependency's formation mistake once per importer. _Rejected:_ per-consumer folds.
 - **Q:** Why consume `interfaceIdentities` from `TypeInterface`? **A:** `TypeInterface` now computes and stores canonical nominal identities during skeleton construction, so `Type.Check.Import` does not re-extract identities from AST declaration lists.
+- **Q:** Which implementations does the install cover? **A:** Those of the module's own traits that are not already among the imported traits, from whichever module implements them.
 
 ## Referenced by
 

@@ -1,0 +1,29 @@
+module MisreadKind
+
+import Std.Meta as Meta
+
+attribute low(Int)
+attribute tag(Str)
+attribute flag
+attribute span(Int, Int)
+
+trait Describe {
+  fn describe(self: &Self) -> Str
+}
+
+/// No type asks for this derive, and each read is refused all the same.
+derive Describe for T: Record {
+  fn describe(self: &T) -> Str {
+    var text = ""
+    comptime for field: Meta.Field[T, F] in Meta.fields[T]() {
+      if field.attributeOr("low", false) { text = text + "a" }
+      text = text + show(field.attributeOr("tag", 0))
+      text = text + field.attributeOr("flag", "none")
+      text = text + show(field.attributeOr("span", 0))
+      text = text + show(field.attributeOr("low", 0)) + field.attributeOr("low", "none")
+    }
+    text
+  }
+}
+
+export fn main() -> Int { 0 }

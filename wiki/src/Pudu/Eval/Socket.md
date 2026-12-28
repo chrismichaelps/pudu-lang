@@ -32,7 +32,20 @@ program. The store records each token obtained that way under its host and port.
 evaluation is still listening on is not asked for again: it is opened directly and refused as it would be
 without a watcher. Port zero is numbered by how many earlier requests this evaluation made for that host, so
 each request is a separate socket. When the variable is unset, or the watcher cannot be reached, the socket
-is opened here as before. A refusal from the watcher is reported as the failure of the listen. ## Grill Log
+is opened here as before. A refusal from the watcher is reported as the failure of the listen.
+
+## Wait without taking
+
+`awaitOn` answers whether a read would answer now, within the stated milliseconds, and takes nothing. It
+polls the descriptor for readability inside the budget. A wait that finds nothing leaves the endpoint as it
+was, so a later read still sees every byte. A wait whose budget runs out answers `false`; a failed poll answers
+a failure. It is the operation behind `Std.Net.awaitWithin`. A stream read or send whose time runs out closes the endpoint; this wait does not.
+
+## Readability wait
+
+`readableWithin` waits for a socket to have something to read within a budget and is exported. `awaitOn` uses it. A budget of zero is treated as one millisecond, so the wait looks once.
+
+## Grill Log
 - **Q:** Parse numeric addresses in Pudu? **A:** No. _Rationale:_ host resolution owns names, address
 families, and machine configuration. _Rejected:_ one-write send; stale token reuse. - **Q:** Use one
 process-global socket table? **A:** No. _Rationale:_ one program ending must not close another program's
@@ -42,8 +55,11 @@ _Rejected:_ ambient timeout state. - **Q:** Catch every exception around a socke
 _Rationale:_ Ctrl-C delivered to a program blocked in accept came back as `Err(Other("user interrupt"))`,
 and a serving loop would retry it. _Accepted:_ `trySynchronous` from [[Eval Io]] at every resolver, listen,
 accept, connect, query, and close, so an interrupt stops the program; ten runs interrupted inside accept
-each exited 130 within 80 ms. _Rejected:_ a local exception filter per module. ## Referenced by
-[[src/Pudu/Eval/_MOC]] · [[Std Net]] · [[Eval Effect]] · [[Eval Listener]]
+each exited 130 within 80 ms. _Rejected:_ a local exception filter per module.
+- **Q:** What does a zero budget do? **A:** It looks once. No budget at all is still long enough to look once.
+
+## Referenced by
+[[src/Pudu/Eval/_MOC]] · [[Std Net]] · [[Eval Effect]] · [[Eval Listener]] · [[Native Host Sockets]]
 
 
 ## TLS and binary compression implementation contract

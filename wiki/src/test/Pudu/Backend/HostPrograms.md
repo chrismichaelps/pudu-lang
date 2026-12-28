@@ -54,11 +54,16 @@ succeeds with a path that exists. The expected output gains the refusal line and
 The mutex program checks immediate retirement, self-close, repeated close and
 rejection of new owners while a closer waits for another thread to release.
 
+## Seek program
+
+The counted host program opens a reader and runs `seekReader` between `readChunk` calls. It covers a position past the end, a negative position and a seek on a closed handle. A second program seeks an appender, which is refused. The expected text is updated to the output of the new lines.
+
 ## Grill Log
 
 - **Q:** Why separate counted and library host programs? **A:** Counted programs check allocation, and library programs check the host interface, so each has its own list.
 - **Q:** Why do the failing async-entry programs have their own list? **A:** A failing entry exits with status 1 and writes its error to standard error, which the success and counted lists do not express, so the failure corpus carries the stderr expectation beside stdout (#1245).
 - **Q:** Why are host refusals checked as refusals? **A:** A host call that fails must refuse with its own diagnostic, not succeed with a default value.
+- **Q:** Does the seek program cover refusals as well as successes? **A:** Yes. A negative position, a closed handle and an appender are each in a program.
 
 ## Referenced by
 

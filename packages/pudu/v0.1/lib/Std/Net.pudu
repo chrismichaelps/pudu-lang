@@ -184,6 +184,19 @@ export fn receiveWithin(
     })
 }
 
+/// Whether a read would answer now, waiting no longer than the stated
+/// milliseconds for it and taking nothing.
+///
+/// A read whose time is spent closes the connection, since what was asked for
+/// may arrive later and be taken for the answer to something else. This leaves
+/// it open, which is how a program listens to a connection that may be quiet.
+@since("0.1.6")
+export fn awaitWithin(connection: &Connection, millis: Int) -> Result[Bool, NetError] {
+  Result.mapErr(socketAwait(connection.token, millis), fn(message: Str) -> NetError {
+      causeOf(message, 0)
+    })
+}
+
 /// Say that nothing more will be sent, while still reading what comes back.
 /// This is how a sender marks the end of a message in a protocol that has no
 /// length ahead of the body. Closing outright would discard the reply.

@@ -31,7 +31,7 @@ No source evaluator invocation, alternate output adapter or borrowed capture.
 ## Grill Log
 
 - **Q:** What type does a `panic` value get when it is bound to a function-typed local?
-  **A:** Checking binds no type for `panic`, so its reference reads as an error type unless the binding names one. The lowering uses `fn(Str) -> Never`, the one signature every call through it accepts.
+  **A:** Checking types `panic` as `fn(Str) -> Never`, an ordinary typed value, so a binding of it takes that type. The lowering uses the same signature.
 - **Q:** Does a callable builtin accept any solved signature?
   **A:** No. Nothing is built when the solved signature is not one this builtin supports, so an unsupported shape is refused rather than lowered incorrectly.
 
@@ -64,14 +64,10 @@ represented one-argument signature; panic needs a Str parameter.
 Resolved Grill Log: refusals point at the value call through CoreFailCaller;
 identity stays per tag. See [[Native Stopping Builtins]].
 
-## Any arity and annotated panic (#633)
+## Any arity (#633)
 
 register takes every parameter type, numbering locals from zero and keeping
-the single-parameter name `value`. annotatedPanic lets `let stop: fn(Str) ->
-Never = panic` bind, reading the written annotation because checking gives
-panic no type (#634); other annotations still refuse.
-Resolved Grill Log: trusting any annotation would let calls with unchecked
-argument types through, so only panic's own signature is taken.
+the single-parameter name `value`.
 
 Closure info passes closureMethod = Nothing. (#644)
 

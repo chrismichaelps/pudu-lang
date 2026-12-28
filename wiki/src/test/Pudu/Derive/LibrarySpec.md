@@ -40,10 +40,15 @@ printed expansion of same-module derives, written in place of the derive
 definitions and `derives` entries, checks and answers what the derived program
 answers in both evaluators.
 
+## Strategies written by hand
+
+`HandWritten` checks that a record derive from an imported strategy reaches field implementations written by hand in another module, and inherited defaults. Both evaluators must give the exact joined fault text.
+
 ## Grill Log
 
 - **Q:** Compare against hand-maintained strings or regenerate? **A:** Fixed
   expected text, each delta inspected before it is changed.
+- **Q:** What does the hand-written strategy check pin? **A:** The fault text for a record holding a sealed field and a wrapped generic field, and the direct Int and sealed answers.
 
 ## References
 

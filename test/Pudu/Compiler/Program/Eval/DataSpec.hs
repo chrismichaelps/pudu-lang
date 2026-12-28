@@ -146,7 +146,7 @@ testDataEvaluation = do
           wrong. -}
       counterexample
         "reading columns, rows, nulls and mistyped values out of a result set"
-        (dbRows === Just "25")
+        (dbRows === Just "32")
     , counterexample
         "a sequence that cannot be empty, a queue with two ends, a heap, and a graph"
         (structures === Just "87")

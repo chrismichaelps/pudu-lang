@@ -48,7 +48,7 @@ fn testRequest(headers: Array[(Str, Str)], peer: Str) -> Route.Request {
     path: "/",
     params: mapOf([]),
     query: mapOf([]),
-    peer: peer
+    peer: peer, arriving: None
   }
 }
 

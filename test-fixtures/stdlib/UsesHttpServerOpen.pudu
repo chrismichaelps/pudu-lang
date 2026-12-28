@@ -28,6 +28,7 @@ export fn main() -> Int {
       Route.get("/one", fn(_request: Route.Request) -> Http.Response { Reply.text(200, "first") }),
       Route.get("/none", fn(_request: Route.Request) -> Http.Response { Reply.text(204, "ignored") }),
       Route.get("/broken", fn(_request: Route.Request) -> Http.Response { Reply.withEtag(&Reply.text(200, "x"), "a\r\nX-Bad: b") }),
+      Route.get("/last", fn(_request: Route.Request) -> Http.Response { closing(Reply.text(200, "last")) }),
       Route.post("/echo", fn(request: Route.Request) -> Http.Response { Reply.text(200, request.message.body) })
     ])
   let target = Server.server(&routes)
@@ -69,6 +70,10 @@ export fn main() -> Int {
   }
   if !together.contains("Connection: keep-alive") { held = held + 1 }
 
+  // An answer that says it is the last closes its connection, and says so once.
+  let last = exchange(port, ["GET /last HTTP/1.1\r\nHost: x\r\n\r\n" + ASK_ONE])
+  if count(last, "HTTP/1.1 200 OK") == 1 && count(last, "Connection: close") == 1 { held = held + 1 }
+
   // A header that would begin another is replaced by a failure.
   let broken = exchange(port, ["GET /broken HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"])
   if broken.contains("HTTP/1.1 500") && !broken.contains("X-Bad") { held = held + 1 }
@@ -98,6 +103,11 @@ export fn main() -> Int {
   let _stopped = Server.stop(&running)
   if let Ok(started) = worker { let _joined = Concurrent.join(&started) }
   held
+}
+
+/// An answer that asks for its connection to be closed.
+fn closing(answer: Http.Response) -> Http.Response {
+  Http.Response{..answer, headers: answer.headers.push(("Connection", "close"))}
 }
 
 /// How many times a piece of text appears.

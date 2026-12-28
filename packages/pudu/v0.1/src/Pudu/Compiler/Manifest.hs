@@ -53,12 +53,12 @@ import Pudu.Version (acceptsLanguage, versionText)
 import Pudu.Compiler.Manifest.Parse
 import Pudu.Package.Identity (PackageId, installDirectory, parsePackageId, renderPackageId)
 import Pudu.Package.Lock (Lock (..), LockEntry (..), emptyLock, lockFileName, parseLock)
+import Pudu.Package.ProjectFile (readProjectFile)
 import Pudu.Package.Workspace (Workspace (..), WorkspacePackage (..), enclosingWorkspace, packageNamed)
 import Pudu.Diagnostic (Diagnostic, Severity (Error), diagnostic, mkDiagnosticCode)
 import Pudu.Source (SourceName (..), emptySpan, newSource)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import qualified Data.Text.IO as TextIO
 import System.Directory (canonicalizePath, doesDirectoryExist, doesFileExist, makeAbsolute)
 import System.FilePath (dropTrailingPathSeparator, isAbsolute, normalise, splitDirectories, takeDirectory, (</>))
 
@@ -96,7 +96,7 @@ readManifest root = do
   if not present
     then pure emptyManifest
     else do
-      loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
+      loaded <- readProjectFile path
       pure $ case loaded of
         Left _ -> emptyManifest
         Right contents -> parseManifest contents
@@ -135,7 +135,7 @@ readManifestSnapshot sourceRoot = do
         (ManifestMetrics ancestorChecks 0 0) [])
     Just root -> do
       let path = root </> "pudu.toml"
-      loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
+      loaded <- readProjectFile path
       case loaded of
         Left problem -> do
           diagnostics <- manifestReadFailure path problem
@@ -184,9 +184,9 @@ readLock root = do
   if not present
     then pure (emptyLock, Text.empty, [])
     else do
-      loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
+      loaded <- readProjectFile path
       case loaded of
-        Left problem -> (,,) emptyLock Text.empty <$> reportCoded "E7201" path Text.empty ("cannot read pudu.lock: " <> Text.pack (show problem))
+        Left problem -> (,,) emptyLock Text.empty <$> reportCoded "E7201" path Text.empty ("cannot read pudu.lock: " <> problem)
         Right contents -> case parseLock contents of
           Left problem -> (,,) emptyLock contents <$> reportCoded "E7201" path contents problem
           Right lock -> pure (lock, contents, [])
@@ -341,9 +341,9 @@ manifestVersionDiagnostics :: FilePath -> IO [Diagnostic]
 manifestVersionDiagnostics sourceRoot =
   manifestSnapshotDiagnostics <$> readManifestSnapshot sourceRoot
 
-manifestReadFailure :: FilePath -> IOException -> IO [Diagnostic]
+manifestReadFailure :: FilePath -> Text -> IO [Diagnostic]
 manifestReadFailure path problem =
-  reportManifest path Text.empty ("cannot read project manifest: " <> Text.pack (show problem))
+  reportManifest path Text.empty ("cannot read project manifest: " <> problem)
 
 versionDiagnostics :: FilePath -> Text -> Manifest -> IO [Diagnostic]
 versionDiagnostics path contents manifest = case manifestLanguage manifest of

@@ -27,6 +27,7 @@ templateScopeProperties =
   , ("template default parameters can reference earlier parameters and generic records support algebra", testTelescopicDefaultsAndGenericRecords)
   , ("the Std.Types fixture checks with no diagnostics", testStdTypesFixture)
   , ("modules whose names differ only in `.` and `__` keep their own template names", testQualifierCollision)
+  , ("a template declared twice, naming nothing, or comparing with a trait is refused", testWrittenMistakes)
   , ("dependency qualifiers are distinct and read back as their modules", testQualifierReadable)
   ]
 
@@ -258,6 +259,28 @@ testTypeOfConst = do
     , "}"
     ]
   pure (counterexample "typeof resolves uppercase const and lowercase fn" (constCodes === []))
+
+testWrittenMistakes :: IO Property
+testWrittenMistakes = do
+  twice <- programCodes ["module Root", "template Same[T] { Option[T] }", "template Same[T] { Array[T] }"]
+  unused <- programCodes ["module Root", "template Broken[T] { Missing[T] }"]
+  ownTrait <- programCodes
+    ["module Root", "trait Shape { fn area(self: &Self) -> Int }", "template HasArea[T] { T extends Shape ? Int : Str }"]
+  sound <- programCodes
+    [ "module Root"
+    , "type Pair = { left: Int, right: Int }"
+    , "template Kept[T] { T extends Pair ? Int : Str }"
+    , "template Later[T] { Earlier[T] }"
+    , "template Earlier[T] { Option[T] }"
+    , "template Inner[T] { T extends Array[infer E] ? E : T }"
+    , "template Flags[T] { { for K in keyof T => K: Bool } }"
+    ]
+  pure $ conjoin
+    [ counterexample "a second template of one name" (twice === ["E2001"])
+    , counterexample "an unused template is still checked" (unused === ["E2011"])
+    , counterexample "a trait is no type to compare with" (ownTrait === ["E1081"])
+    , counterexample "parameters, bindings, and templates in any order are names" (sound === [])
+    ]
 
 testTelescopicDefaultsAndGenericRecords :: IO Property
 testTelescopicDefaultsAndGenericRecords = do

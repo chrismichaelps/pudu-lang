@@ -10,7 +10,7 @@ aliases: [Std Json]
 # Std Json
 ## Purpose
 Decode, encode, inspect, and immutably transform JSON values with positioned parse errors.
-`Encode`/`Decode` traits, `DecodeError{path, expected, found}` with `DecodeStep` and `explainDecode`. Impls for Int, Str, Bool, Float64, Decimal, `Array[A]` and `Option[A]`. `derive Encode` writes records as objects and sums as one-key objects (list, object or empty list payloads), honouring `@json` and `@skip`. `derive Decode` ignores unknown keys, refuses a consumed key written twice, applies `@default(json)` to a missing field and otherwise reads null, and locates every failure by path.
+`Encode`/`Decode` traits, `DecodeError{path, expected, found}` with `DecodeStep` and `explainDecode`. Impls for Int, Str, Bool, Float64, Decimal, `Array[A]` and `Option[A]`. `derive Encode` writes records as objects and sums as one-key objects (list, object or empty list payloads), honouring `@json` and `@skip`. `derive Decode` ignores unknown keys, refuses a consumed key written twice, applies its `@default(value)`, a literal of the field's type, to a missing field and otherwise reads null, and locates every failure by path. Both derives name a member through [[Derive Member Names]]: two siblings under one name are refused at the later one (`E3093`), and a `@skip` member holds none. A named sum payload decodes its fields by the record's rules.
 
 ## Interface
 Exports `Json`, `JsonError`, compact/pretty encoding, field/index/path lookup, typed projections, constructors, key updates, and error explanation.
@@ -70,8 +70,13 @@ A number follows RFC 8259 exactly: an optional `-`, then `0` or digits not start
 optionally `.` with at least one digit, then optionally `e`/`E`, an optional sign, and at least one
 digit. Anything else is `Unexpected` at the first position that breaks the grammar.
 
+## Where a problem is
+
+`placeOf` gives where a problem is, as `lines[2].price`, and `mismatchOf` gives what was wanted and what was there without the place. `explainDecode` is the two together. Every problem of a value at once, and what a type reads from text, belong to [[Std Json Rules]].
+
 ## Evidence
 
+- A positional variant payload decodes in 1.2 µs in a native build, where it took 2.0 µs.
 - A focused executable fixture covers plain text; quote, slash, reverse-solidus, named and unnamed control, BMP,
   and surrogate-pair escapes; compact encode/decode round trips; invalid escapes; malformed hex;
   isolated surrogates; unterminated strings; 512-level nesting accepted; list and object nesting past
@@ -89,7 +94,7 @@ digit. Anything else is `Unexpected` at the first position that breaks the gramm
 
 ## Declared attributes
 
-Declares `export attribute json(Str)` and `export attribute default(Str)`.
+Declares `export attribute json(Str)` and `export attribute default(Field)`. A `Field` argument is read against the type of the field it annotates, through [[Type Field Literal]].
 
 ## Grill Log
 - **Q:** Why keep objects as ordered pairs? **A:** Encoding remains deterministic and preserves source order while lookup still has an explicit rule. _Rejected:_ host-map ordering.
@@ -123,7 +128,9 @@ Declares `export attribute json(Str)` and `export attribute default(Str)`.
   lenient number runs.
 - **Q:** Implement Encode and Decode for `Json` itself? **A:** Yes. A JSON value encodes as itself and any JSON, `null` included, decodes as itself, so a derived record may hold a `Json` field, an `Option[Json]`, or an `Array[Json]`. `Json.encode` and `Json.decode` stay the module's functions: a module qualifier that exports a name selects that export before a same-spelled type's method ([[Type Check Call]]). _Rejected:_ leaving `Json` without impls, which refused every derive over a JSON-valued field.
 - **Q:** Name derive callback parameters `field`? **A:** No; the module exports `field`, and a parameter of that name shadows it (`W2001`). They are `member`.
-- **Q:** How is a default written? **A:** As JSON text; text that is not JSON is the string itself, so `@default("guest")` and `@default(0)` both work.
+- **Q:** How is a default written? **A:** As a literal of the field's type: `@default(3)` for an `Int`, `@default(true)` for a `Bool`, `@default(null)` for an `Option`, and `@default("Ana")` for a `Str`. A text is read as its field's type says, so `@default("3")` is the integer 3, and a `Str` keeps `"true"` as a text. A literal the field cannot hold, such as `@default(300)` on a `UInt8`, is refused where it is written with `E3105`. The value is a constant in the generated decoder, so a default costs no JSON parse when decoding. A text for an array or a map is read by the field's own reader when decoding. _Rejected:_ parsing the default's text on every decode.
+
+- **Q:** Search the object for every field of a record? **A:** Only when its keys do not follow the fields. One pass counts the leading entries that match the field names in order; when it reaches the last entry, the keys are some of the names, each once, because the names are distinct. A field found at its own position is then the only one of its name. Six fields decode in 26 µs in the interpreter where the searches took 145 µs. _Rejected:_ dropping the check for a repeated key; building a map for each object.
 
 ## Referenced by
-[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Json]] · [[Std Json Pointer]] · [[Std Json Patch]]
+[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Json]] · [[Std Json Pointer]] · [[Std Json Patch]] · [[Std Json Rules]]

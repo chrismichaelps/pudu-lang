@@ -37,6 +37,10 @@ arguments. Keep original Function/capture identity. This partition repairs
 witnessed static selection and prepares bounded receiver evidence; #735 remains
 open until the latter is integrated and all original cases pass.
 
+## Self for defaults reached through a type
+
+`withSelf` replaces the `Self` witness of a closure rather than adding a second one. `withTarget` binds `Self` from an implementation target, with the implementation's parameters bound as given, through `closedWitness`. `selectTypes` applies `withTarget` to a closure whose implementation is still pending and that already carries a `Self` witness. `withTarget` is exported.
+
 ## Grill Log
 
 - **Q:** Does the matcher read type arguments from program data?
@@ -45,6 +49,7 @@ open until the latter is integrated and all original cases pass.
   **A:** No. The private tags are chosen so a checked nominal declaration cannot share their spelling.
 - **Q:** Which candidate wins when a qualified read and a retained read match?
   **A:** The declared one. Both are candidates in one witnessed selection, and the declared candidate is tried first.
+- **Q:** Can a closure hold two `Self` witnesses? **A:** No. A new `Self` witness replaces the old one.
 
 ## Referenced by
 

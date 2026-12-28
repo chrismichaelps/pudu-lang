@@ -1,0 +1,90 @@
+@since("0.1.6")
+module Std.Http.Precondition
+
+import Std.Http as Http
+import Std.Result as Result
+import Std.Time.Format as Format
+
+/// What identifies the version of a resource: its entity tag, as the header
+/// writes it, and when it last changed in milliseconds.
+export type Version = { tag: Str, changed: Int }
+
+/// What a request's conditions decide.
+export type Verdict
+  = Proceed
+  | NotModified
+  | Failed
+
+/// One condition: the header it reads, and what it decides. Nothing means the
+/// condition holds and the next one is asked.
+type Condition = { header: Str, decide: fn(Str, Version, Bool) -> Option[Verdict] }
+
+/// The conditions in the order they are asked. A tag is asked before a time,
+/// and the time is ignored when the tag was given.
+const CONDITIONS: Array[Array[Condition]] = [
+  [Condition{header: "if-match", decide: ifMatch}, Condition{header: "if-unmodified-since", decide: ifUnmodified}],
+  [Condition{header: "if-none-match", decide: ifNoneMatch}, Condition{header: "if-modified-since", decide: ifModified}]
+]
+
+/// What the conditions of a request decide for this version.
+export fn verdictOf(request: &Http.Request, version: &Version) -> Verdict {
+  let reads = request.method == Http.Get || request.method == Http.Head
+  for group in CONDITIONS {
+    if let Some(verdict) = firstOf(&group, request, version, reads) { return verdict }
+  }
+  Proceed
+}
+
+/// Whether a range may be answered: the client's copy, when it names one, is of
+/// this version.
+export fn rangeStands(request: &Http.Request, version: &Version) -> Bool {
+  let Some(stated) = Http.header(&request.headers, "if-range") else { return true }
+  let named = stated.trim()
+  if named.startsWith("\"") { return named == version.tag }
+  if let Ok(moment) = Format.fromHttpDate(named) { moment == secondOf(version.changed) } else { false }
+}
+
+/// The headers that tell a client which version it received.
+export fn describing(version: &Version) -> Array[(Str, Str)] {
+  [("ETag", version.tag), ("Last-Modified", Format.toHttpDate(version.changed))]
+}
+
+fn firstOf(group: &Array[Condition], request: &Http.Request, version: &Version, reads: Bool) -> Option[Verdict] {
+  for condition in *group {
+    if let Some(stated) = Http.header(&request.headers, condition.header) { return (condition.decide)(stated, *version, reads) }
+  }
+  None
+}
+
+fn ifMatch(stated: Str, version: Version, _reads: Bool) -> Option[Verdict] {
+  if version.tag.startsWith("W/") || !names(stated, version.tag) { Some(Failed) } else { None }
+}
+
+fn ifUnmodified(stated: Str, version: Version, _reads: Bool) -> Option[Verdict] {
+  let moment = Result.toOption(Format.fromHttpDate(stated))?
+  if secondOf(version.changed) > moment { Some(Failed) } else { None }
+}
+
+fn ifNoneMatch(stated: Str, version: Version, reads: Bool) -> Option[Verdict] {
+  if !names(stated, version.tag) { return None }
+  Some(if reads { NotModified } else { Failed })
+}
+
+fn ifModified(stated: Str, version: Version, reads: Bool) -> Option[Verdict] {
+  if !reads { return None }
+  let moment = Result.toOption(Format.fromHttpDate(stated))?
+  if secondOf(version.changed) <= moment { Some(NotModified) } else { None }
+}
+
+/// Whether a list of tags names this one, or any.
+fn names(stated: Str, tag: Str) -> Bool {
+  if stated.trim() == "*" { return true }
+  let wanted = opaque(tag)
+  for piece in stated.split(",") { if opaque(piece.trim()) == wanted { return true } }
+  false
+}
+
+fn opaque(tag: Str) -> Str { if tag.startsWith("W/") { tag.drop(2) } else { tag } }
+
+/// A moment as the header can say it, which has no milliseconds.
+fn secondOf(millis: Int) -> Int { millis / 1000 * 1000 }

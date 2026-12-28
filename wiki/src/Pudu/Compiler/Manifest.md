@@ -149,3 +149,5 @@ the reader to run `pudu install`. See [[architecture/PACKAGES]].
 The `appConfigScheme` field of `AppConfig` is removed. No build step read it. The URL schemes of an application come only from `scheme` and `schemes`, which [[Pudu Backend Identity]] reads.
 
 Resolved Grill Log: a field no reader consumes would stay as a second place to set the scheme. Removing it leaves one source for the scheme, the `[app]` table entries that the identity check settles.
+
+Reads the manifest and lock through [[Package Project File]].

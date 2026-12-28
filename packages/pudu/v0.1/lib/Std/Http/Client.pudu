@@ -1,15 +1,15 @@
 @since("0.1.0")
 module Std.Http.Client
 
-import Std.Bytes as ByteSeq
+import Std.Http.Client.Answer as Answer
+import Std.Http.Client.Pool as Pool
+import Std.Http.Client.Wire as Wire
 import Std.Http as Http
 import Std.Http.Message as Message
 import Std.Http.Safe as Safe
-import Std.Net as Net
 import Std.Option as Option
 import Std.Result as Result
 import Std.Set as Set
-import Std.Tls as Tls
 import Std.Url as Url
 
 /// What a request may cost, and where it may go.
@@ -34,11 +34,6 @@ export type ClientError
   | TooLarge(Int)
   | Malformed(Str)
 
-/// Bytes received before HTTP framing is interpreted.
-type Received
-  = Complete(Bytes)
-  | BeyondLimit
-
 /// How many redirects a chain may have before it is refused.
 const DEFAULT_REDIRECTS: Int = 5
 
@@ -47,13 +42,6 @@ const DEFAULT_DEADLINE_MILLIS: Int = 30000
 
 /// How large an answer will be read.
 const DEFAULT_BODY_BYTES: Int = 8388608
-
-/// Space permitted for the status line, headers, and chunk delimiters.
-///
-/// This is deliberately separate from the caller's body allowance. The
-/// transport must stop a peer before parsing, but protocol framing is not part
-/// of the response body the caller bounded.
-const RESPONSE_FRAMING_BYTES: Int = 131072
 
 /// The header that must not survive a change of origin.
 ///
@@ -74,6 +62,9 @@ const METHOD_KEEPING: Set[Int] = setOf([307, 308])
 
 /// The scheme that means the connection is secured.
 const SECURE_SCHEME: Str = "https"
+
+/// How a connection is kept between requests, and how it is not.
+type Holding = Once | Kept(Pool.Pool)
 
 /// The bounds a request has when the caller does not say.
 export fn limits() -> Limits {
@@ -142,61 +133,116 @@ export fn fetch(target: Str, held: &Limits) -> Result[Http.Response, ClientError
 /// because a redirect is a new request to a new place and treating it as a
 /// continuation is how the checks get skipped.
 export fn send(request: &Http.Request, held: &Limits) -> Result[Http.Response, ClientError] {
-  let bounded = held.within(held.deadlineMillis)
-  var carrying = *request
-  var hops = 0
-  let expires = clock() + bounded.deadlineMillis
-  var answer: Option[Http.Response] = None
-  var failure: Option[ClientError] = None
-
-  while Option.isNone(&answer) && Option.isNone(&failure) {
-    let reached = once(&carrying, &bounded, expires)
-    if let Err(problem) = reached {
-      failure = Some(problem)
-    } else {
-      let received = Result.unwrapOr(reached, emptyResponse())
-      if !bounded.followRedirects || !isRedirect(received.status.code) {
-        answer = Some(received)
-      } else {
-        hops = hops + 1
-        if hops > bounded.redirects {
-          failure = Some(TooManyRedirects(bounded.redirects))
-        } else {
-          let next = redirected(&carrying, &received)
-          if let Err(problem) = next { failure = Some(problem) } else {
-            carrying = Result.unwrapOr(next, carrying)
-          }
-        }
-      }
-    }
-  }
-
-  if let Some(problem) = failure { Err(problem) } else { Ok(Option.unwrapOr(answer, emptyResponse())) }
+  chained(&Once, request, held)
 }
 
-fn once(request: &Http.Request, held: &Limits, expires: Int) -> Result[Http.Response, ClientError] {
-  let parsed = Url.parse(request.target)
-  if let Err(_) = parsed { return Err(BadUrl(request.target)) }
-  let place = Result.unwrapOr(parsed, emptyUrl())
+/// Send a request over a connection the pool kept from an earlier one, and
+/// leave the connection there for the next. Opens one when there is none.
+@since("0.1.6")
+export fn sendOver(pool: &Pool.Pool, request: &Http.Request, held: &Limits) -> Result[Http.Response, ClientError] {
+  chained(&Kept(*pool), request, held)
+}
+
+fn chained(holding: &Holding, request: &Http.Request, held: &Limits) -> Result[Http.Response, ClientError] {
+  let bounded = held.within(held.deadlineMillis)
+  let expires = clock() + bounded.deadlineMillis
+  var carrying = *request
+  var hops = 0
+  loop {
+    let received = once(holding, &carrying, &bounded, expires)?
+    if !bounded.followRedirects || !isRedirect(received.status.code) { return Ok(received) }
+    hops = hops + 1
+    if hops > bounded.redirects { return Err(TooManyRedirects(bounded.redirects)) }
+    carrying = redirected(&carrying, &received)?
+  }
+}
+
+fn once(holding: &Holding, request: &Http.Request, held: &Limits, expires: Int) -> Result[Http.Response, ClientError] {
+  let Ok(place) = Url.parse(request.target) else { return Err(BadUrl(request.target)) }
   // Checked here rather than once at the start, so a redirect to an internal
   // address is refused exactly as a first request to one would be.
   if let Err(problem) = Safe.outboundHost(place.host, &held.permittedHosts) {
     return Err(NotPermitted(Safe.explain(&problem)))
   }
-  let port = Option.unwrapOr(Url.effectivePort(&place), if secured(&place) { 443 } else { 80 })
-  let written = Message.renderRequestBytes(&addressed(request, &place))
-  if secured(&place) {
-    overSecured(&place, port, written, held, expires, &request.method)
-  } else {
-    overPlain(&place, port, written, held, expires, &request.method)
+  let asked = Asked {
+    place: place,
+    written: Message.renderRequestBytes(&addressed(request, &place, *holding == Once)),
+    method: request.method,
+    repeatable: Http.isRepeatable(request),
+    held: *held,
+    expires: expires
+  }
+  match holding {
+    case Once => overNew(&asked, fn(wire: Wire.Wire, _reusable: Bool) -> () { (wire.close)() })
+    case Kept(pool) => overKept(&pool, &asked)
   }
 }
 
-fn addressed(request: &Http.Request, place: &Url.Url) -> Http.Request {
+/// One request on its way to one place.
+type Asked = { place: Url.Url, written: Bytes, method: Http.Method, repeatable: Bool, held: Limits, expires: Int }
+
+/// Over a connection the pool kept. One the far end let go of in the meantime
+/// answers nothing at all, and the request goes again over a new one when
+/// asking twice means the same as asking once.
+fn overKept(pool: &Pool.Pool, asked: &Asked) -> Result[Http.Response, ClientError] {
+  let origin = Safe.originOf(&asked.place)
+  let settle = fn(wire: Wire.Wire, reusable: Bool) -> () {
+    if reusable { Pool.give(pool, origin, &wire) } else { (wire.close)() }
+  }
+  let Some(wire) = Pool.take(pool, origin) else { return overNew(asked, settle) }
+  let outcome = exchanged(&wire, asked, settle)
+  if outcome == Err(Answer.Silent) && asked.repeatable { return overNew(asked, settle) }
+  Result.mapErr(outcome, fn(problem: Answer.AnswerError) -> ClientError { failed(&problem, &asked.held) })
+}
+
+fn overNew(asked: &Asked, settle: fn(Wire.Wire, Bool) -> ()) -> Result[Http.Response, ClientError] {
+  let place = &asked.place
+  let port = Option.unwrapOr(Url.effectivePort(place), if secured(place) { 443 } else { 80 })
+  let failing = fn(problem: Answer.AnswerError) -> ClientError { failed(&problem, &asked.held) }
+  let wire = Result.mapErr(Result.mapErr(Wire.open(place.scheme, place.host, port, remaining(asked.expires)), unopened), failing)?
+  Result.mapErr(exchanged(&wire, asked, settle), failing)
+}
+
+/// Write the request and read its answer, then settle what becomes of the wire.
+fn exchanged(wire: &Wire.Wire, asked: &Asked, settle: fn(Wire.Wire, Bool) -> ()) -> Result[Http.Response, Answer.AnswerError] {
+  let sent = Result.mapErr((wire.send)(asked.written, remaining(asked.expires)), unsent)
+  let outcome = Result.andThen(sent, fn(_sent: ()) -> Result[Answer.Answer, Answer.AnswerError] {
+      Answer.read(wire, &asked.method, asked.held.bodyBytes, asked.expires)
+    })
+  settle(*wire, match outcome { case Ok(answer) => answer.reusable case Err(_) => false })
+  Result.map(outcome, fn(answer: Answer.Answer) -> Http.Response { answer.response })
+}
+
+fn unopened(problem: Wire.WireError) -> Answer.AnswerError {
+  match problem {
+    case Wire.Late => Answer.Late
+    case Wire.Broken(why) => Answer.Broken(why)
+  }
+}
+
+/// A request that could not be written was not read by anybody.
+fn unsent(problem: Wire.WireError) -> Answer.AnswerError {
+  match problem {
+    case Wire.Late => Answer.Late
+    case Wire.Broken(_) => Answer.Silent
+  }
+}
+
+fn failed(problem: &Answer.AnswerError, held: &Limits) -> ClientError {
+  match problem {
+    case Answer.Silent => Unreachable("the connection closed before an answer")
+    case Answer.Late => TimedOut(held.deadlineMillis)
+    case Answer.Broken(why) => Unreachable(why)
+    case Answer.Oversized => TooLarge(held.bodyBytes)
+    case Answer.Unreadable(why) => Malformed(why)
+  }
+}
+
+fn addressed(request: &Http.Request, place: &Url.Url, closing: Bool) -> Http.Request {
   Http.Request {
     ..*request,
     target: pathAndQuery(place),
-    headers: withLength(&withHost(&request.headers, place), &Http.requestBytes(request))
+    headers: withLength(&withHost(&request.headers, place, closing), &Http.requestBytes(request))
   }
 }
 
@@ -231,214 +277,17 @@ fn pathAndQuery(place: &Url.Url) -> Str {
   if place.query.length() == 0 { path } else { path + "?" + Url.renderQuery(&place.query) }
 }
 
-fn withHost(headers: &Array[(Str, Str)], place: &Url.Url) -> Array[(Str, Str)] {
-  var found = false
-  for entry in headers { if entry[0].toLower() == "host" { found = true } }
-  var built = if found { *headers } else { headers.push(("Host", place.host)) }
-  var hasClose = false
-  for entry in built { if entry[0].toLower() == "connection" { hasClose = true } }
-  if hasClose { built } else { built.push(("Connection", "close")) }
+fn withHost(headers: &Array[(Str, Str)], place: &Url.Url, closing: Bool) -> Array[(Str, Str)] {
+  let hosted = stating(headers, "Host", place.host + portSuffix(place))
+  if closing { stating(&hosted, "Connection", "close") } else { hosted }
+}
+
+/// The headers with this one, unless the caller stated it.
+fn stating(headers: &Array[(Str, Str)], name: Str, value: Str) -> Array[(Str, Str)] {
+  if Option.isSome(&Http.header(headers, name)) { *headers } else { headers.push((name, value)) }
 }
 
 fn secured(place: &Url.Url) -> Bool { place.scheme.toLower() == SECURE_SCHEME }
-
-fn overSecured(
-  place: &Url.Url,
-  port: Int,
-  written: Bytes,
-  held: &Limits,
-  expires: Int,
-  method: &Http.Method
-) -> Result[Http.Response, ClientError] {
-  let opened = Tls.connectWithin(place.host, port, remaining(expires))
-  if let Err(problem) = opened { return securedFailure(problem, held.deadlineMillis) }
-  let connection = Result.unwrapOr(opened, Tls.Secured{token: 0})
-  let outcome = Result.andThen(Tls.sendWithin(&connection, &written, remaining(expires)),
-    fn(_sent: ()) -> Result[Received, Tls.TlsError] {
-      receiveSecured(&connection, held.bodyBytes + RESPONSE_FRAMING_BYTES, expires, method)
-    }
-  )
-  let closed = Tls.closeWithin(&connection, remaining(expires))
-  if let Err(problem) = outcome {
-    securedFailure(problem, held.deadlineMillis)
-  } else if let Err(problem) = closed {
-    securedFailure(problem, held.deadlineMillis)
-  } else {
-    match Result.unwrapOr(outcome, BeyondLimit) {
-      case Complete(received) => readAnswer(&received, held)
-      case BeyondLimit => Err(TooLarge(held.bodyBytes))
-    }
-  }
-}
-
-fn overPlain(
-  place: &Url.Url,
-  port: Int,
-  written: Bytes,
-  held: &Limits,
-  expires: Int,
-  method: &Http.Method
-) -> Result[Http.Response, ClientError] {
-  let opened = Net.connectWithin(place.host, port, remaining(expires))
-  if let Err(problem) = opened { return plainFailure(problem, held.deadlineMillis) }
-  let connection = Result.unwrapOr(opened, Net.Connection{token: 0})
-  let outcome = Result.andThen(Net.sendWithin(&connection, &written, remaining(expires)),
-    fn(_sent: ()) -> Result[Received, Net.NetError] {
-      receivePlain(&connection, held.bodyBytes + RESPONSE_FRAMING_BYTES, expires, method)
-    }
-  )
-  let closed = Net.close(&connection)
-  if let Err(problem) = outcome {
-    plainFailure(problem, held.deadlineMillis)
-  } else if let Err(problem) = closed {
-    plainFailure(problem, held.deadlineMillis)
-  } else {
-    match Result.unwrapOr(outcome, BeyondLimit) {
-      case Complete(received) => readAnswer(&received, held)
-      case BeyondLimit => Err(TooLarge(held.bodyBytes))
-    }
-  }
-}
-
-/// What is known so far about the response being read: where its head ends
-/// (-1 before the blank line has arrived) and how its body is framed.
-type Reading = { headEnd: Int, framing: Option[Message.Framing] }
-
-/// Whether the response is complete after another piece arrived. The head is
-/// parsed once, when its blank line arrives; after that each piece costs a
-/// size comparison, or for a chunked body a look at the last bytes and one
-/// full decode when they end in a terminating chunk.
-fn gather(reading: &Reading, pieces: &Array[Bytes], size: Int, method: &Http.Method) -> (Reading, Bool) {
-  var known = *reading
-  if known.headEnd < 0 {
-    let joined = ByteSeq.join(pieces)
-    let split = joined.indexOf("\r\n\r\n".toBytes())
-    if split < 0 { return (known, false) }
-    known = Reading{headEnd: split + 4, framing: Message.framingOf(&joined.take(split + 4), method)}
-  }
-  let complete = match known.framing {
-    case None => false
-    case Some(Message.HeadOnly) => true
-    case Some(Message.Length(length)) => size - known.headEnd >= length
-    case Some(Message.UntilClose) => false
-    case Some(Message.Chunked) => {
-      let last = pieces[pieces.length() - 1]
-      let tail = if last.length() >= 5 || pieces.length() < 2 { last } else { pieces[pieces.length() - 2].concat(last) }
-      if !tail.endsWith("0\r\n\r\n".toBytes()) { false } else {
-        let body = ByteSeq.join(pieces).drop(known.headEnd)
-        match Message.decodeChunkedBytes(&body, body.length()) {
-          case Ok(_) => true
-          case Err(_) => false
-        }
-      }
-    }
-  }
-  (known, complete)
-}
-
-fn receiveSecured(
-  connection: &Tls.Secured,
-  limit: Int,
-  expires: Int,
-  method: &Http.Method
-) -> Result[Received, Tls.TlsError] {
-  var pieces: Array[Bytes] = []
-  var size = 0
-  var reading = Reading{headEnd: -1, framing: None}
-  var failure: Option[Tls.TlsError] = None
-  var exceeded = false
-  var going = true
-  while going {
-    let next = Tls.receiveWithin(connection, 65536, remaining(expires))
-    if let Err(problem) = next {
-      failure = Some(problem)
-      going = false
-    } else {
-      let piece = Result.unwrapOr(next, None)
-      if let Some(bytes) = piece {
-        size = size + bytes.length()
-        if size > limit {
-          exceeded = true
-          going = false
-        } else {
-          pieces = pieces.push(bytes)
-          let (updated, complete) = gather(&reading, &pieces, size, method)
-          reading = updated
-          if complete { going = false }
-        }
-      } else {
-        going = false
-      }
-    }
-  }
-  if let Some(problem) = failure {
-    Err(problem)
-  } else {
-    Ok(if exceeded { BeyondLimit } else { Complete(ByteSeq.join(&pieces)) })
-  }
-}
-
-fn receivePlain(
-  connection: &Net.Connection,
-  limit: Int,
-  expires: Int,
-  method: &Http.Method
-) -> Result[Received, Net.NetError] {
-  var pieces: Array[Bytes] = []
-  var size = 0
-  var reading = Reading{headEnd: -1, framing: None}
-  var failure: Option[Net.NetError] = None
-  var exceeded = false
-  var going = true
-  while going {
-    let next = Net.receiveWithin(connection, 65536, remaining(expires))
-    if let Err(problem) = next {
-      failure = Some(problem)
-      going = false
-    } else {
-      let piece = Result.unwrapOr(next, None)
-      if let Some(bytes) = piece {
-        size = size + bytes.length()
-        if size > limit {
-          exceeded = true
-          going = false
-        } else {
-          pieces = pieces.push(bytes)
-          let (updated, complete) = gather(&reading, &pieces, size, method)
-          reading = updated
-          if complete { going = false }
-        }
-      } else {
-        going = false
-      }
-    }
-  }
-  if let Some(problem) = failure {
-    Err(problem)
-  } else {
-    Ok(if exceeded { BeyondLimit } else { Complete(ByteSeq.join(&pieces)) })
-  }
-}
-
-/// What came back, refused when it is larger than the caller will read.
-///
-/// Refused rather than truncated: a truncated body parses to something the
-/// sender did not send, and the caller has no way to know that it did.
-fn readAnswer(received: &Bytes, held: &Limits) -> Result[Http.Response, ClientError] {
-  let split = received.indexOf("\r\n\r\n".toBytes())
-  if split < 0 { return Err(Malformed("response head is incomplete")) }
-  let head = Result.mapErr(ByteSeq.toText(&received.take(split + 4)),
-    fn(_problem) -> ClientError { Malformed("response head is not text") })?
-  let response = Result.mapErr(Message.parseResponse(head),
-    fn(problem: Message.MessageError) -> ClientError { Malformed(Message.explain(&problem)) })?
-  let carried = received.drop(split + 4)
-  let payload = if Http.isChunked(&response.headers) {
-    Result.mapErr(Message.decodeChunkedBytes(&carried, held.bodyBytes),
-      fn(problem: Message.MessageError) -> ClientError { Malformed(Message.explain(&problem)) })?
-  } else { carried }
-  if payload.length() > held.bodyBytes { return Err(TooLarge(held.bodyBytes)) }
-  Ok(Http.Response{..response, body: Result.unwrapOr(ByteSeq.toText(&payload), ""), binaryBody: Some(payload)})
-}
 
 /// Whether a status code asks the client to go elsewhere.
 export fn isRedirect(code: Int) -> Bool {
@@ -488,30 +337,13 @@ fn locationOf(headers: &Array[(Str, Str)]) -> Str {
   found
 }
 
-/// An address resolved against the one it was found on.
-export fn resolved(from: Str, stated: Str) -> Str {
-  if stated.startsWith("http://") || stated.startsWith("https://") {
-    stated
-  } else {
-    if let Ok(base) = Url.parse(from) {
-      let origin = base.scheme + "://" + base.host + portSuffix(&base)
-      if stated.startsWith("/") { origin + stated } else { origin + "/" + stated }
-    } else {
-      ""
-    }
-  }
-}
+/// An address resolved against the one it was found on, or nothing when that
+/// is not an address.
+export fn resolved(from: Str, stated: Str) -> Str { Option.unwrapOr(Url.resolve(from, stated), "") }
 
 fn portSuffix(place: &Url.Url) -> Str {
-  if let Some(port) = Url.effectivePort(place) {
-    if Option.unwrapOr(Url.defaultPort(place.scheme.toLower()), 0) == port {
-      ""
-    } else {
-      ":" + show(port)
-    }
-  } else {
-    ""
-  }
+  let Some(port) = Url.effectivePort(place) else { return "" }
+  if Url.defaultPort(place.scheme.toLower()) == Some(port) { "" } else { ":" + show(port) }
 }
 
 /// Whether two URLs share a scheme, host and port.
@@ -543,26 +375,4 @@ export fn explain(problem: &ClientError) -> Str {
 fn remaining(expires: Int) -> Int {
   let left = expires - clock()
   if left < 0 { 0 } else { left }
-}
-
-fn securedFailure(problem: Tls.TlsError, millis: Int) -> Result[Http.Response, ClientError] {
-  match problem {
-    case Tls.TlsOperationTimedOut => Err(TimedOut(millis))
-    case _ => Err(Unreachable(show(problem)))
-  }
-}
-
-fn plainFailure(problem: Net.NetError, millis: Int) -> Result[Http.Response, ClientError] {
-  match problem {
-    case Net.NetOperationTimedOut => Err(TimedOut(millis))
-    case _ => Err(Unreachable(show(problem)))
-  }
-}
-
-fn emptyResponse() -> Http.Response {
-  Http.Response{binaryBody: None, status: Http.Status{code: 0, reason: ""}, headers: [], body: ""}
-}
-
-fn emptyUrl() -> Url.Url {
-  Url.Url{scheme: "", host: "", port: None, path: "", query: [], fragment: None}
 }

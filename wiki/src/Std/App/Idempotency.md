@@ -29,6 +29,8 @@ Exports:
 - Safe methods and keyless requests pass through.
 - A key reused with a different fingerprint is 422; a key whose first request is still running is
   409; a store full of live keys is 503. Each refusal is an [[Std App Problem]] body.
+- A body written while it is sent ([[Std Http Server Flow]]) is not stored for replay: its key is released,
+  so a retry runs again.
 - A 5xx answer releases the key, so a retry after a failure runs again; any other answer is stored
   for `lifetime` milliseconds.
 - Decide-and-begin runs under one lock, so two concurrent first requests with one key cannot both run.

@@ -16,7 +16,25 @@ neverProperties =
   , ("a nested Never refuses inhabited values", testNestedNever)
   , ("a Never value fits any declared type", testNeverFits)
   , ("a refused Never names both types at the value", testNeverDiagnostic)
+  , ("panic is a function from text that never answers", testPanicType)
   ]
+
+testPanicType :: IO Property
+testPanicType = do
+  asInt <- codes (inside "let x: Int = panic")
+  asValue <- codes (inside "let stop: fn(Str) -> Never = panic")
+  called <- codes ["module M", "fn run(ok: Bool) -> Int { if ok { 1 } else { panic(\"no\") } }"]
+  notText <- codes (inside "panic(5)")
+  missing <- codes (inside "panic()")
+  pure $ conjoin
+    [ counterexample "panic is no integer" (asInt === ["E3001"])
+    , counterexample "panic is a function value" (asValue === [])
+    , counterexample "a call fits any result" (called === [])
+    , counterexample "the message is text" (notText === ["E3001"])
+    , counterexample "a message is required" (length missing === 1)
+    ]
+ where
+  inside line = ["module M", "fn run() -> Int {", "  " <> line, "  0", "}"]
 
 testDeclaredNever :: IO Property
 testDeclaredNever = do

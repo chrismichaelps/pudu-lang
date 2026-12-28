@@ -15,7 +15,8 @@ A part: the field it was sent under, what the sender called it, what the sender 
 it carried. Reading the parts of a body, given what the request said about them. The boundary a
 content type names. Finding a part by field, and the fields a form carried. What the sender called a
 file, and — separately, and only by asking — a name safe to write to disk. The bounds a read is held
-to. What a refusal says.
+to. What a refusal says. `Heading` is what the head of one part says, its field, filename and declared type, and
+`headingOf` reads it. [[Std Http Multipart Reader]] reads a form as its bytes arrive, one piece at a time.
 ## Governance and algorithm
 **The name a sender gave a file is data, and this module never turns it into a path.** A file
 uploaded as `../../etc/passwd` is a file whose name says that; a program that joins it to a
@@ -42,7 +43,7 @@ part and not read as empty: those are guesses, and a guess about a malformed bod
 sees a form where another sees something else.
 ## Grill Log
 
-- **Q:** Decide whether a chunk is the closing marker by decoding it as text? **A:** Only chunks of six bytes or fewer. _Rationale:_ a binary part does not decode as UTF-8 and was dropped as empty. _Rejected:_ decoding every chunk.
+- **Q:** Decide whether a chunk is the empty space around a boundary by decoding it as text? **A:** Only chunks of six bytes or fewer. _Rationale:_ a binary part does not decode as UTF-8 and was dropped as empty. _Rejected:_ decoding every chunk.
 - **Q:** Answer the sender's filename in a form usable as a path? **A:** No — that is the whole
   vulnerability, and it is why the two are separate calls. _Rationale:_ a program that reaches for a
   path should have to say so, and one that does not should have nothing path-shaped in hand.
@@ -53,6 +54,8 @@ sees a form where another sees something else.
 - **Q:** Trust the part's declared content type? **A:** Carried, never trusted. _Rationale:_ it is a
   claim by the sender, and a program that branches on it alone has let the sender choose the branch.
   _Rejected:_ deciding anything from it here.
+- **Q:** Split a header's parameters at every semicolon? **A:** No. A semicolon between quotes is part of the value,
+  as in a file name. _Rejected:_ splitting on every semicolon.
 - **Q:** Read a body with no boundary as one part? **A:** No. _Rationale:_ a guess about a malformed
   body is how two readers come to disagree about what a request contained. _Rejected:_ lenient
   reading.
@@ -60,6 +63,6 @@ sees a form where another sees something else.
   _Rationale:_ a per-part bound alone lets enough parts add up to anything, and a whole-body bound
   alone lets one part be the whole of it. _Rejected:_ one bound; checking after reading.
 - **Q:** Keep distinct field names by searching the kept array? **A:** No. _Rationale:_ a client's
-  form with many parts made the server search every kept name per part (#414). A set decides.
+  form with many parts made the server search every kept name per part. A set decides.
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http]] · [[Std Http Server]] · [[Std Http Safe]] · [[ADR-0017 What the Web Layer Refuses]]

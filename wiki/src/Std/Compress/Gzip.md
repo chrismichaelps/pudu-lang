@@ -42,7 +42,8 @@ no-transform, Authorization, Cookie, Set-Cookie and private/no-store responses. 
 applications must also keep reflected secrets out of compressed public content. No general side-channel
 immunity is claimed. The middleware does not implement a universal 406 negotiation policy for identity.
 
-Encoded bytes live in Response.binaryBody. Stale length, transfer framing, ETag, digest and range
+A body written while it is sent is not compressed: the middleware leaves an answer with a `stream`
+as it is. Encoded bytes live in Response.binaryBody. Stale length, transfer framing, ETag, digest and range
 metadata are removed, then gzip encoding and the actual compressed length are added. Header-only guards
 preserve the binary override. Codec failure returns the original response with Vary rather than mislabeled bytes.
 

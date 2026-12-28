@@ -12,7 +12,8 @@ module Std.App.Work
 /// A service on more than one instance runs its schedule on one of them, or
 /// takes a lock the instances share before running a job. Deciding that is not
 /// this module's to make, but running the schedule without deciding it is the
-/// mistake this note exists to name.
+/// mistake this note exists to name. `Std.App.Jobs` keeps repeating jobs in the
+/// database, where every instance may carry them and one runs each.
 
 import Std.Cron as Cron
 import Std.Option as Option

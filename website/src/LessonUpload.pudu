@@ -1,0 +1,66 @@
+module LessonUpload
+
+import Std.App.Secret as Secret
+import Std.Dotenv as Dotenv
+import Std.Env as Env
+import Std.Io as Io
+import Std.Option as Option
+import Std.Result as Result
+import Api.Storage as Storage
+import Api.Supabase.Carriage as Carriage
+import Constants.Supabase as Supabase
+import Error as SiteError
+import Service.Lessons as Lessons
+import Service.Lessons.Storing as Storing
+
+const RECORDINGS_PATH: Str = "website/data/lessons.json"
+
+/// Stores the prepared recordings where the site serves them from.
+///
+/// `lesson-upload <output>`: `<output>` is what `LessonPrepare` wrote. Only the
+/// lessons the site shows are stored. A recording's address holds its version,
+/// so one already stored is left as it is and a stopped run can be started
+/// again.
+fn main() -> Int {
+  let output = Option.unwrapOr(Env.at(0), "")
+  if output.isEmpty() { return refused("usage: lesson-upload <output>") }
+  match uploadAll(output) {
+    case Ok(_) => 0
+    case Err(reason) => refused("lesson-upload: " + reason)
+  }
+}
+
+fn uploadAll(output: Str) -> Result[(), Str] {
+  let written = Dotenv.toMap(&Result.unwrapOr(Dotenv.load(Supabase.SETTINGS_PATH), []))
+  let address = setting(&written, Supabase.URL_SETTING)?
+  let key = Secret.secret(setting(&written, Supabase.SECRET_SETTING)?)
+  let bucket = Result.unwrapOr(setting(&written, Supabase.BUCKET_SETTING), Supabase.DEFAULT_BUCKET)
+  let recordings = Result.mapErr(Lessons.recordings(RECORDINGS_PATH), |problem: SiteError.SiteError| SiteError.explain(&problem))?
+  let gateway = Carriage.over(address, key)
+  match Storing.open(&gateway, bucket)? {
+    case Storage.Created => said("made the bucket " + bucket)
+    case Storage.Present => said("found the bucket " + bucket)
+  }
+  for recording in recordings {
+    let sent = Storing.store(&gateway, bucket, output, &recording)?
+    said(recording.slug + ": " + (if sent == 0 { "already stored" } else { show(sent) + " files" }))
+  }
+  said("PUDU_MEDIA_URL=" + address + Supabase.PUBLIC_PATH + bucket)
+  Ok(())
+}
+
+/// A setting from the environment, or from the settings file.
+fn setting(written: &Map[Str, Str], name: Str) -> Result[Str, Str] {
+  let found = Env.variableOr(name, Option.unwrapOr(written.get(name), "")).trim()
+  if found.isEmpty() { Err(name + " is not set, in the environment or in " + Supabase.SETTINGS_PATH) } else { Ok(found) }
+}
+
+fn said(line: Str) -> () {
+  let _written = Io.writeLine(line)
+  ()
+}
+
+fn refused(reason: Str) -> Int {
+  let _said = Io.writeErrorLine(reason)
+  1
+}

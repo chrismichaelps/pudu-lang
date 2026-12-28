@@ -81,7 +81,7 @@ testNames = do
     , exactly session "let other = meas" ["measured"]
     , exactly session ":type meas" ["measured"]
     , exactly session "Text.padR" ["padRight"]
-    , exactly session ":browse Std.Js" ["Std.Json", "Std.Json.Patch", "Std.Json.Pointer"]
+    , exactly session ":browse Std.Js" ["Std.Json", "Std.Json.Patch", "Std.Json.Pointer", "Std.Json.Rules"]
     , offers session "import Std.Ar" "Std.Ar" ["Std.Args"]
     , exactly session ":unse" [":unset"]
     ]

@@ -1,0 +1,50 @@
+module StdJsonDefaults
+import Std.Json
+import Std.Json {Encode, Decode}
+import Std.Show {Show}
+
+type Settings = {
+  @default(3) retries: Int,
+  @default("4") workers: Int,
+  @default("-2") offset: Int,
+  @default(true) active: Bool,
+  @default("Ana") name: Str,
+  @default("true") word: Str,
+  @default("null") none: Str,
+  @default("\"q\"") quoted: Str,
+  @default(1) ratio: Float64,
+  @default(2) limit: Option[Int],
+  @default(null) label: Option[Str],
+  @default("[1, 2]") steps: Array[Int],
+  @skip @default(9) cached: Int
+} derives Encode, Decode, Show
+
+type Event = Quit | Resize {
+  @json("w") width: Int,
+  @default(5) height: Int,
+  @skip note: Option[Str],
+  @skip @default(8) depth: Int
+} | Move(Int, Int) derives Encode, Decode, Show
+
+type Player = { @default("\{\"Quit\": []\}") last: Event } derives Decode, Show
+type Broken = { @default("[true]") steps: Array[Int] } derives Decode, Show
+
+fn read[T: Decode + Show](text: Str) -> Str {
+  match Json.decode(text) {
+    case Ok(value) => match T.decode(&value) {
+      case Ok(held) => held.show()
+      case Err(problem) => Json.explainDecode(&problem)
+    }
+    case Err(problem) => Json.explain(&problem)
+  }
+}
+
+export fn main() -> Str {
+  read[Settings]("\{\}") + "\n"
+    + read[Settings]("\{\"retries\": 1, \"cached\": 0, \"name\": \"Leo\"\}") + "\n"
+    + read[Event]("\{\"Resize\": \{\"w\": 1, \"note\": \"x\", \"depth\": 0\}\}") + "\n"
+    + read[Event]("\{\"Resize\": \{\"height\": 1\}\}") + "\n"
+    + read[Event]("\{\"Move\": [1, 2]\}") + read[Event]("\{\"Move\": [1]\}") + "\n"
+    + read[Event]("\{\"Move\": \{\"0\": 3, \"1\": 4\}\}") + read[Event]("\{\"Resize\": [1]\}") + read[Event]("\{\"Move\": 1\}") + "\n"
+    + read[Player]("\{\}") + " " + read[Broken]("\{\}")
+}

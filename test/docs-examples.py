@@ -2,7 +2,7 @@
 """Check every Pudu example in the documentation and the playground.
 
 The documentation promises that each example is a complete program that runs as
-written, so each fenced `pudu` block in `website/docs/` is written to a file
+written, so each fenced `pudu` block in `website/docs/` and `website/lessons/` is written to a file
 named for its module and put through the compiler, then run. Each program in
 `website/playground/examples/` is a whole example of its own and is held to the
 same promise, run confined as the playground runs it: it is what a reader
@@ -10,7 +10,8 @@ runs first. An `output` block that directly follows an example is the output the
 reader is promised, and the run must print exactly it. Every example is expected to finish on its own: the one that can
 listen for requests asks for a flag before it does, so nothing here is excused
 from running and an example that begins to hang is a failure rather than an
-exception someone has to maintain.
+exception someone has to maintain. A module without a `main` is run by the
+example of its chapter that imports it; one nobody imports is a failure.
 
 Usage: docs-examples.py [--pudu <executable>] [--run] [--jobs N]
 """
@@ -25,10 +26,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "website" / "docs"
+LESSONS = ROOT / "website" / "lessons"
 PLAYGROUND = ROOT / "website" / "playground" / "examples"
 BLOCK = re.compile(r"^```pudu\n(.*?)^```\n(?:[ \t]*\n)*(?:^```output\n(.*?)^```)?", re.S | re.M)
 MODULE = re.compile(r"^module\s+([A-Za-z_][A-Za-z0-9_.]*)", re.M)
-TEST_IMPORT = re.compile(r"^import\s+Std\.Test\b", re.M)
+MAIN = re.compile(r"^(?:async\s+)?fn\s+main\b", re.M)
+RUNNER_REPORT = re.compile(r"\bTest\.report\(")
 
 
 def examples():
@@ -40,6 +43,9 @@ def examples():
   for chapter in sorted(DOCS.glob("*.md")):
     for index, match in enumerate(BLOCK.finditer(chapter.read_text()), start=1):
       found.append((chapter.name, index, module_of(match.group(1)), match.group(1), match.group(2)))
+  for lesson in sorted(LESSONS.glob("*.md")):
+    for index, match in enumerate(BLOCK.finditer(lesson.read_text()), start=1):
+      found.append(("lessons/" + lesson.name, index, module_of(match.group(1)), match.group(1), match.group(2)))
   for program in sorted(PLAYGROUND.glob("*.pudu")):
     source = program.read_text()
     found.append(("playground/" + program.name, 1, module_of(source), source, None))
@@ -57,6 +63,14 @@ def place(directory, module, source):
   program.parent.mkdir(parents=True, exist_ok=True)
   program.write_text(source)
   return program
+
+
+def runs_through(module, source, chaptermates):
+  """Whether a module without a `main` is run by a chaptermate that imports it."""
+  imported = re.compile(rf"^import\s+{re.escape(module)}(?![A-Za-z0-9_.])", re.M)
+  return not MAIN.search(source) and any(
+    MAIN.search(othersource) and imported.search(othersource) for _, othersource in chaptermates
+  )
 
 
 def verify(pudu, chapter, index, module, source, expected, run, chaptermates):
@@ -80,17 +94,18 @@ def verify(pudu, chapter, index, module, source, expected, run, chaptermates):
     )
     if checked.returncode != 0:
       return where, False, "check failed\n" + (checked.stderr or checked.stdout).strip()
-    if not run:
+    if not run or runs_through(module, source, chaptermates):
       return where, True, "checked"
     # A playground example runs exactly as the playground runs it: confined,
     # with its exit status shown to the reader, so one that reaches for a file
     # or the network fails here rather than in front of a reader. A suite in
-    # the documentation reports through Std.Test and answers the runner, not a
-    # reader, so it is driven by the command that reads that report.
+    # the documentation that ends in Test.report answers the runner, not a
+    # reader, so it is driven by the command that reads that report. One that
+    # prints its report and ends in Test.status is an ordinary program.
     if chapter.startswith("playground/"):
       command, flags = "run", ["--confined"]
     else:
-      command, flags = ("test" if TEST_IMPORT.search(source) else "run"), []
+      command, flags = ("test" if RUNNER_REPORT.search(source) else "run"), []
     try:
       ran = subprocess.run(
         [pudu, command, *flags, str(program)],

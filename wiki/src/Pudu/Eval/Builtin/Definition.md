@@ -58,6 +58,10 @@ builtinName :: Builtin -> Text
   this definition seam removes.
 - No dispatch or host effects. Those belong to [[Eval Builtin]] and [[Eval Effect]].
 
+## Seek and await builtins
+
+The `Builtin` type gains `SeekReaderBuiltin`, named `seekReader`, and `TlsAwaitBuiltin`, named `tlsAwait`. Both appear in the constructor list, the `builtinName` table and the effect list in Eval Effect.
+
 ## Grill Log
 
 - **Q:** Why are `IndexOperatorBuiltin` and `SetIndexOperatorBuiltin` builtins? **A:** They are the targets of the `[]` rewrite and need the call's context to call a program's method, so dispatch handles them directly rather than through the generic route (#534).
@@ -73,6 +77,7 @@ builtinName :: Builtin -> Text
 
 Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) appends the name `urlEncodeComponent` at the end, preserving existing packed tag identities.
 - **Q:** Where are the two builtins named? **A:** Their constructors are in the builtin data type, and their source names are in the name table. (2026-12-25, refs #1365).
+- **Q:** Where are the new builtins registered? **A:** In the constructor list, the `builtinName` table and the effect list in Eval Effect.
 
 ## Cryptographic builtin vocabulary
 

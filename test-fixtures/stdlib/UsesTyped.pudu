@@ -1,0 +1,201 @@
+module UsesTyped
+
+import Std.App.Config as Config
+import Std.App.Secret as Secret
+import Std.App.Settings as Settings
+import Std.App.Typed as Typed
+import Std.Http as Http
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Json as Json
+import Std.Json.Rules as Rules
+
+type Kind = Paid | Free derives Json.Decode, Rules.Checked
+type Place = { @atLeast(1) id: Int } derives Json.Decode, Rules.Checked
+type Paging = {
+  @default(1) @atLeast(1) page: Int,
+  tag: Option[Array[Str]],
+  kind: Option[Kind],
+  @default(false) all: Bool
+} derives Json.Decode, Rules.Checked
+type Trace = { @json("x-trace") trace: Option[Str] } derives Json.Decode, Rules.Checked
+type Address = { @filled city: Str, zip: Option[Str] } derives Json.Decode, Rules.Checked
+type Draft = {
+  @filled @atMost(10) title: Str,
+  price: Decimal,
+  address: Option[Address]
+} derives Json.Decode, Rules.Checked
+type Edit = { path: Place, query: Paging, headers: Trace, body: Draft } derives Json.Decode, Rules.Checked
+type Loose = { query: Paging, body: Option[Draft] } derives Json.Decode, Rules.Checked
+
+type Mailer = { @filled host: Str, @default(587) @atMost(65535) port: Int, password: Secret.Secret }
+derives Json.Decode, Rules.Checked
+type Shop = {
+  mailer: Mailer,
+  @atLeast(1) workers: Int,
+  origins: Array[Str],
+  debug: Option[Bool],
+  backup: Option[Mailer]
+} derives Json.Decode, Rules.Checked
+
+const JSON_TYPE: Str = "application/json"
+const FORM_TYPE: Str = "application/x-www-form-urlencoded"
+
+fn incoming(target: Str, kind: Str, body: Str) -> Route.Request {
+  Route.Request {
+    message: Http.Request {
+      method: Http.Put,
+      target: target,
+      headers: [("Content-Type", kind), ("X-Trace", "t1")],
+      body: body,
+      binaryBody: None
+    },
+    path: Route.pathOf(target),
+    params: mapOf([("id", "7")]),
+    query: Route.queryOf(target),
+    peer: "127.0.0.1:1",
+    arriving: None
+  }
+}
+
+fn told(facts: &Array[(Str, Bool)]) -> Int {
+  var held = 0
+  for (name, fact) in *facts {
+    if fact { held = held + 1 } else { print("false: " + name) }
+  }
+  held
+}
+
+fn problems[T](outcome: &Result[T, Typed.Refusal]) -> Str {
+  match outcome {
+    case Err(Typed.Mistaken(mistakes)) => mistakes.map(fn(one: Json.DecodeError) -> Str { Json.explainDecode(&one) }).join("; ")
+    case Err(Typed.Unsupported(kind)) => "unsupported " + kind
+    case Err(Typed.Unreadable(_)) => "unreadable"
+    case Ok(_) => "read"
+  }
+}
+
+fn edited(target: Str, kind: Str, body: Str) -> Result[Edit, Typed.Refusal] {
+  Typed.request(&incoming(target, kind, body))
+}
+
+fn whole() -> Array[(Str, Bool)] {
+  let read = edited("/o/7?page=2&tag=a&tag=b&kind=Paid&all=yes", JSON_TYPE + "; charset=utf-8", "\{\"title\":\"Tea\",\"price\":2.5\}")
+  let Ok(edit) = read else { return [("reads: " + problems(&read), false)] }
+  [
+    ("path", edit.path.id == 7),
+    ("query", edit.query.page == 2 && edit.query.all),
+    ("repeated", edit.query.tag == Some(["a", "b"])),
+    ("choice", edit.query.kind == Some(Paid)),
+    ("header", edit.headers.trace == Some("t1")),
+    ("body", edit.body.title == "Tea" && show(edit.body.price) == "2.5"),
+    ("absent", edit.body.address == None)
+  ]
+}
+
+fn everyMistake() -> Array[(Str, Bool)] {
+  let found = problems(&edited("/o/7?page=x&kind=Other&all=maybe", JSON_TYPE, "\{\"title\":\"  \",\"price\":\"dear\",\"address\":\{\"zip\":1\}\}"))
+  let expected = [
+    "at query.page: expected an integer, found text",
+    "at query.kind: expected a variant name, found \"Other\"",
+    "at query.all: expected a boolean, found text",
+    "at body.title: expected something, found nothing",
+    "at body.price: expected a number, found text",
+    "at body.address.city: expected text, found nothing",
+    "at body.address.zip: expected text, found a number"
+  ]
+  [
+    ("together: " + found, found == expected.join("; ")),
+    ("rules", problems(&edited("/o/7?page=0", JSON_TYPE, "\{\"title\":\"a very long title\",\"price\":1\}"))
+        == "at query.page: expected at least 1, found 0; at body.title: expected at most 10 characters, found 17 characters"),
+    ("missing body", problems(&edited("/o/7", "", "")) == "at body: expected an object, found nothing"),
+    ("type", problems(&edited("/o/7", "text/plain", "x")) == "unsupported text/plain"),
+    ("not JSON", problems(&edited("/o/7", JSON_TYPE, "\{")) == "unreadable")
+  ]
+}
+
+fn forms() -> Array[(Str, Bool)] {
+  let sent = incoming("/o", FORM_TYPE, "title=Tea+pot&price=3&address.city=Lima&address.zip=")
+  let read: Result[Draft, Typed.Refusal] = Typed.body(&sent)
+  let Ok(draft) = read else { return [("form: " + problems(&read), false)] }
+  let bad: Result[Paging, Typed.Refusal] = Typed.query(&incoming("/o?page=-3", "", ""))
+  let loose: Result[Loose, Typed.Refusal] = Typed.request(&incoming("/o", "", ""))
+  let vendor: Result[Draft, Typed.Refusal] = Typed.body(&incoming("/o", "application/vnd.shop+json", "\{\"title\":\"T\",\"price\":1\}"))
+  [
+    ("form text", draft.title == "Tea pot"),
+    ("form nested", draft.address == Some(Address{city: "Lima", zip: None})),
+    ("one part", problems(&bad) == "at query.page: expected at least 1, found -3"),
+    ("no body", problems(&loose) == "read"),
+    ("vendor type", problems(&vendor) == "read")
+  ]
+}
+
+fn answers() -> Array[(Str, Bool)] {
+  let handler = Typed.handling(fn(edit: Edit, _request: Route.Request) -> Http.Response {
+      Reply.text(200, edit.body.title)
+    })
+  let good = handler(incoming("/o/7", JSON_TYPE, "\{\"title\":\"Tea\",\"price\":1\}"))
+  let wrong = handler(incoming("/o/7?page=x", JSON_TYPE, "\{\"title\":\"\",\"price\":1\}"))
+  let own = Typed.refused(&Typed.mistaken(&["body", "until"], "a day after from", "an earlier one"))
+  [
+    ("handled", good.status.code == 200 && good.body == "Tea"),
+    ("refused", wrong.status.code == 422),
+    ("listed: " + wrong.body, wrong.body.contains("\"query.page\":[\"expected an integer, found text\"]")
+        && wrong.body.contains("\"body.title\":[\"expected something, found nothing\"]")),
+    ("counted", wrong.body.contains("2 field(s) failed validation")),
+    ("own rule", own.status.code == 422 && own.body.contains("\"body.until\"")),
+    ("malformed", handler(incoming("/o/7", JSON_TYPE, "\{")).status.code == 400),
+    ("unsupported", handler(incoming("/o/7", "text/plain", "x")).status.code == 415)
+  ]
+}
+
+fn settings() -> Array[(Str, Bool)] {
+  let filed = Config.declaring(&[
+      ("mailer.host", "mail.test"),
+      ("mailer.password", "hunter2"),
+      ("workers", "4"),
+      ("origins", "a.test, b.test"),
+      ("debug", "on")
+    ])
+  let read: Result[Shop, Settings.SettingsError] = Settings.read(&filed)
+  let Ok(shop) = read else { return [("settings", false)] }
+  let wrong: Result[Shop, Settings.SettingsError] = Settings.read(&Config.declaring(&[
+        ("mailer.host", ""),
+        ("mailer.port", "70000"),
+        ("workers", "secret-in-the-wrong-place"),
+        ("origins", "a.test"),
+        ("backup.host", "b")
+      ]))
+  let Err(problem) = wrong else { return [("refuses", false)] }
+  let said = Settings.explain(&problem)
+  let expected = [
+    "mailer.host: expected something, found nothing in the declared",
+    "mailer.port: expected at most 65535, found 70000 in the declared",
+    "mailer.password: expected text, found nothing; set mailer.password or MAILER_PASSWORD",
+    "workers: expected an integer, found text in the declared",
+    "backup.password: expected text, found nothing; set backup.password or BACKUP_PASSWORD"
+  ]
+  let none: Result[Shop, Settings.SettingsError] = Settings.load("no-such-settings.toml")
+  [
+    ("nested", shop.mailer.host == "mail.test" && shop.mailer.port == 587),
+    ("secret", Secret.reveal(&shop.mailer.password) == "hunter2"),
+    ("list", shop.origins == ["a.test", "b.test"]),
+    ("truth", shop.debug == Some(true) && shop.workers == 4),
+    ("optional", shop.backup == None),
+    ("every mistake: " + said, said == expected.join("\n")),
+    ("values stay out", !said.contains("wrong-place")),
+    ("nothing found", none != read)
+  ]
+}
+
+fn deepProblems() -> Array[(Str, Bool)] {
+  var members: Array[Json.Json] = []
+  for index in 0..5000 { members = members.push(Json.Text("x")) }
+  let numbers: Result[Array[Int], Array[Json.DecodeError]] = Rules.read(&Json.List(members))
+  let Err(found) = numbers else { return [("many", false)] }
+  [("bounded", found.length() == 100)]
+}
+
+export fn main() -> Int {
+  told(&whole()) + told(&everyMistake()) + told(&forms()) + told(&answers()) + told(&settings()) + told(&deepProblems())
+}

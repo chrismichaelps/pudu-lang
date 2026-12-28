@@ -40,3 +40,8 @@ those of several modules combine, so an import, a dependency and the whole scope
 
 Requires [[Expand Template]] and [[Template Hygiene]]. Consumed by [[Compiler Program]].
 [[src/Pudu/Compiler/_MOC]] · [[Compiler Program]]
+
+## Imported trait names
+
+The imported trait names of a module are supplied to template expansion, so a template that names an
+imported trait is judged against that trait.

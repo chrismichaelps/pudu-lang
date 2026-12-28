@@ -5,6 +5,7 @@ import Std.Http as Http
 import Std.Http.Multipart as Multipart
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Reply {text}
+import Std.List as List
 import Std.Map as Map
 import Std.Option as Option
 import Std.Url as Url
@@ -22,13 +23,16 @@ import Std.Url as Url
 /// handler that needs a header the router did not look at still has one. What
 /// is added is the part routing produced: the path with its query removed, the
 /// values a pattern captured, and the query read once rather than by every
-/// handler that wants a parameter.
+/// handler that wants a parameter. `arriving` is the body of a request whose
+/// route reads it while it arrives, and then the message holds none.
 export type Request = {
   message: Http.Request,
   path: Str,
   params: Map[Str, Str],
   query: Map[Str, Str],
-  peer: Str
+  peer: Str,
+  @since("0.1.6")
+  arriving: Option[Http.Arriving]
 }
 
 /// What a handler is: a request in, a response out, and nothing else.
@@ -46,11 +50,14 @@ export type Handler = fn(Request) -> Http.Response
 /// hook that ran before could only edit the request, never stop it.
 export type Middleware = fn(Request, Handler) -> Http.Response
 
-/// One route: a method, a pattern, and what answers it.
+/// One route: a method, a pattern, and what answers it. `arriving` is the most
+/// bytes of a body the handler reads while it arrives.
 export type Route = {
   method: Http.Method,
   pattern: Str,
-  handler: Handler
+  handler: Handler,
+  @since("0.1.6")
+  arriving: Option[Int]
 }
 
 /// Where requests are sent, and what answers the ones nothing matched.
@@ -66,7 +73,7 @@ export type Router = {
 /// wrapping it in itself once per route puts the last route written outermost,
 /// which reads backwards and nests one level deeper for every route added.
 export fn on(method: Http.Method, pattern: Str, handler: Handler) -> Route {
-  Route{method: method, pattern: pattern, handler: handler}
+  Route{method: method, pattern: pattern, handler: handler, arriving: None}
 }
 
 /// A route answering GET on a path.
@@ -124,13 +131,7 @@ export fn joining(first: &Router, second: &Router) -> Router {
 export fn under(prefix: Str, routes: &Array[Route]) -> Array[Route] {
   var moved: Array[Route] = []
   for entry in routes {
-    moved = moved.push(
-      Route {
-        method: entry.method,
-        pattern: joinPattern(prefix, entry.pattern),
-        handler: entry.handler
-      }
-    )
+    moved = moved.push(Route{..entry, pattern: joinPattern(prefix, entry.pattern)})
   }
   moved
 }
@@ -144,6 +145,71 @@ fn joinPattern(prefix: Str, pattern: Str) -> Str {
 /// A router answering unmatched requests with something of its own.
 export fn withFallback(base: &Router, handler: Handler) -> Router {
   Router{routes: base.routes, fallback: handler}
+}
+
+/// A handler with steps around it, the first of the list outermost.
+@since("0.1.6")
+export fn stepped(steps: &Array[Middleware], handler: Handler) -> Handler {
+  var next = handler
+  var index = steps.length() - 1
+  while index >= 0 {
+    let outer = steps[index]
+    let inner = next
+    next = fn(request: Request) -> Http.Response { outer(request, inner) }
+    index = index - 1
+  }
+  next
+}
+
+/// Steps around one route, or around every route of a router.
+///
+/// The first of the list is the outermost. A second call wraps what the first
+/// one made, so the steps of an outer group run before those of a group inside
+/// it. A step runs once a route is chosen: it reads what the pattern captured,
+/// and a request no route of the group answers does not reach it.
+@since("0.1.6")
+export trait Stepping {
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self
+}
+
+impl Stepping for Route {
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self {
+    Route{..*self, handler: stepped(steps, self.handler)}
+  }
+}
+
+impl Stepping for Router {
+  /// What answers an unmatched request is left as it is.
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self {
+    Router{..*self, routes: self.routes.map(fn(entry: Route) -> Route => entry.through(steps))}
+  }
+}
+
+/// A route whose handler reads the body while it arrives.
+@since("0.1.6")
+export trait Receiving {
+  /// The handler is asked once the head of the request is read, and
+  /// `Std.Http.Server.Upload` reads the rest, no more than `most` bytes. The
+  /// limit takes the place of the server's own.
+  fn receiving(self: &Self, most: Int) -> Self
+}
+
+impl Receiving for Route {
+  fn receiving(self: &Self, most: Int) -> Self { Route{..*self, arriving: Some(if most < 0 { 0 } else { most })} }
+}
+
+/// Says how many bytes of a body the route of a request reads while they
+/// arrive, or nothing when the body is read before the route is asked. A router
+/// with no such route answers nothing at all.
+@since("0.1.6")
+export fn receivers(target: &Router) -> Option[fn(Http.Method, Str) -> Option[Int]] {
+  if !List.any(&target.routes, fn(entry: Route) -> Bool { Option.isSome(&entry.arriving) }) { return None }
+  let held = arranged(target)
+  Some(fn(method: Http.Method, path: Str) -> Option[Int] {
+      let found = matching(&held.places, &piecesOf(path))
+      let first = firstFor(&held, &found, &method)?
+      held.routes[first].arriving
+    })
 }
 
 /// The pieces of a path, with empty ones dropped.
@@ -366,14 +432,24 @@ fn firstFor(held: &Arranged, found: &Array[Int], method: &Http.Method) -> Option
   if first < held.routes.length() { Some(first) } else { None }
 }
 
-fn withParams(request: &Request, params: Map[Str, Str]) -> Request {
-  Request {
-    message: request.message,
-    path: request.path,
-    params: params,
-    query: request.query,
-    peer: request.peer
+fn withParams(request: &Request, params: Map[Str, Str]) -> Request { Request{..*request, params: params} }
+
+/// The address of whoever sent a request, without the port of its connection.
+///
+/// A client opens each connection from another port, so what counts or remembers
+/// clients asks for this and not for `peer`.
+@since("0.1.6")
+export fn addressOf(request: &Request) -> Str { withoutPort(request.peer) }
+
+/// An address without its port, `192.0.2.1:4711` or `[2001:db8::1]:4711`.
+@since("0.1.6")
+export fn withoutPort(written: Str) -> Str {
+  if written.startsWith("[") {
+    let closing = written.indexOf("]")
+    return if closing < 0 { written } else { written.slice(1, closing) }
   }
+  let mark = written.indexOf(":")
+  if mark < 0 || written.drop(mark + 1).contains(":") { written } else { written.take(mark) }
 }
 
 /// The response a request nothing matched receives.

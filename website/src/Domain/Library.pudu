@@ -37,7 +37,7 @@ export const SECTIONS: Array[Section] = [
       "Std.Net", "Std.Tls", "Std.Url", "Std.Http", "Std.Html", "Std.Site", "Std.Ip", "Std.Mail", "Std.Web.Script", "Std.Web.Style"
     ] },
   Section{id: "applications", title: "Applications and databases", lead: "The pieces a service is assembled from: configuration, health, sessions, jobs, and SQL databases.", modules: [
-      "Std.App", "Std.Db", "Std.Crypto", "Std.RateLimiter", "Std.Auth.Jwt", "Std.Auth.OAuth"
+      "Std.App", "Std.Db", "Std.Crypto", "Std.RateLimiter", "Std.Auth.Jwt", "Std.Auth.OAuth", "Std.Auth.Oidc", "Std.Auth.SignIn", "Std.Auth.Keys", "Std.Auth.Bearer", "Std.Auth.ClientProof"
     ] },
   Section{id: "concurrency", title: "Concurrency", lead: "Parallel workers, the channels between them, and the state they share.", modules: [
       "Std.Concurrent", "Std.Channel", "Std.Sync"
@@ -184,9 +184,14 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Web.Style", "CSS built as values: rules, selectors, and properties."),
     ("Std.Auth.Jwt", "Signing and verifying JSON Web Tokens."),
     ("Std.Auth.OAuth", "Authorization-code sign-in with PKCE and token refresh."),
+    ("Std.Auth.Oidc", "What an OpenID provider publishes, and checking the identity it states."),
+    ("Std.Auth.SignIn", "Signing people in with a provider, from the redirect to the session."),
+    ("Std.Auth.Keys", "A provider's signing keys, fetched again when they change."),
+    ("Std.Auth.Bearer", "Accepting a provider's access tokens on a route."),
+    ("Std.Auth.ClientProof", "How an application proves itself to a provider."),
     ("Std.Android", "Calling Java through JNI from an Android application."),
     ("Std.Mail", "Email addresses, messages, and SMTP delivery."),
-    ("Std.App", "An application as a value: settings, stages, health, sessions, and jobs."),
+    ("Std.App", "An application as a value: settings, stages, health, sessions, jobs, and a client to test it with."),
     ("Std.Db", "SQL for SQLite and PostgreSQL: queries, migrations, and stores."),
     ("Std.Crypto", "Hashes, message authentication, key derivation, and encryption."),
     ("Std.RateLimiter", "Token-bucket rate limiting."),

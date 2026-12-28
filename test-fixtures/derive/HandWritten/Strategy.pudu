@@ -1,0 +1,32 @@
+module HandWritten.Strategy
+
+import Std.Meta as Meta
+
+export trait Reads {
+  fn read(from: Int) -> Result[Self, Str]
+  fn faults(from: Int) -> Array[Str] {
+    match Self.read(from) {
+      case Ok(_) => []
+      case Err(fault) => [fault]
+    }
+  }
+}
+impl Reads for Int {
+  fn read(from: Int) -> Result[Self, Str] { if from > 5 { Err("too big") } else { Ok(from) } }
+}
+export derive Reads for T: Record {
+  fn read(from: Int) -> Result[T, Str] {
+    Meta.build[T](fn(member: Meta.Field[T, F]) -> Result[F, Str] where F: Reads { F.read(from) })
+  }
+  fn faults(from: Int) -> Array[Str] {
+    joined(&Meta.collect[T](fn(member: Meta.Field[T, F]) -> Option[Array[Str]] where F: Reads {
+          Some(F.faults(from).map(fn(fault: Str) -> Str { member.name + " " + fault }))
+        }))
+  }
+}
+
+fn joined(groups: &Array[Array[Str]]) -> Array[Str] {
+  var found: Array[Str] = []
+  for group in *groups { found = found.concat(group) }
+  found
+}

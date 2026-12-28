@@ -54,45 +54,27 @@ fn main() -> Int {
     case Err(problem) => { return failed(&problem) }
   }
   // The pages, and the files that are not pages, which the sitemap leaves out:
-  // the two a crawler asks for first, and the blog's feed.
+  // the two a crawler asks for first, the blog's feed, and the page an
+  // unknown address gets.
   // Package pages stay in the sitemap but are not written: the function
   // answers every one of them from the snapshot with GitHub laid over it, so
   // a file here would only be a stale copy nobody is sent to.
-  var routes = Seo.paths(&site.catalog, &site.docs, &site.blog, &site.playground.examples, &site.packages).filter(|path: Str| !answeredLive(path))
+  var routes = Seo.paths(&site.catalog, &site.docs, &site.blog, &site.lessons, &site.playground.examples, &site.packages).filter(|path: Str| !answeredLive(path))
   routes = routes.push("/robots.txt")
   routes = routes.push("/sitemap.xml")
   routes = routes.push(Feed.PATH)
+  routes = routes.push("/404")
 
   // Rendered on every core through the one build step any Pudu site uses.
   // Files whose bytes are already there are left alone, so a rebuild writes,
   // and a deployment uploads, only what changed.
-  // The routes a request takes before a page is looked for. Everything else
-  // — the pages, the directories they live in, and the function that answers
-  // what no page does — is derived by the build from what it wrote.
   let layout = Build.Options {
     output: into,
     publicDirectory: "",
     workers: 8,
     target: Build.Vercel,
     fallback: Some("dynamic"),
-    routes: [
-      Build.Redirect{pattern: "/guide", location: "/docs", permanent: true},
-      Build.Header{pattern: "/assets/" + settings.assetVersion + "/*", name: "cache-control", value: WebAssets.FOREVER},
-      Build.Header{pattern: "/packages/avatars/*", name: "cache-control", value: WebAssets.DAILY},
-      Build.ToFunction{pattern: "/playground", methods: ["POST"]},
-      Build.ToFunction{pattern: "/api/playground/run", methods: []},
-      Build.ToFunction{pattern: "/api/playground/assist", methods: []},
-      // The listing and every page under `/@owner` are answered by the
-      // function, which lays GitHub over the snapshot and states how long the
-      // edge may keep each answer.
-      Build.ToFunction{pattern: "/packages", methods: []},
-      Build.ToFunction{pattern: "/packages/page/*", methods: []},
-      Build.ToFunction{pattern: "/@*", methods: []},
-      Build.ToFunction{pattern: "/packages/search", methods: []},
-      Build.ToFunction{pattern: "/packages/suggest", methods: []},
-      Build.ToFunction{pattern: "/playground/shared", methods: []},
-      Build.ToFunction{pattern: "/search", methods: []}
-    ]
+    routes: rules(settings.assetVersion)
   }
   let report = match Build.build(&layout, &routes, |route: Str| Web.render(&app, route)) {
     case Ok(done) => done
@@ -110,6 +92,36 @@ fn main() -> Int {
   }
   let _reported = Io.writeLine("prerendered into " + into + ": " + Build.summary(&report))
   if Build.succeeded(&report) { 0 } else { 1 }
+}
+
+/// The rules the host applies around the pages. Every address the function
+/// answers is named here: one that is not gets the page for an unknown address.
+/// The pages themselves are derived by the build from what it wrote.
+export fn rules(assetVersion: Str) -> Array[Build.Route] {
+  [
+    Build.Redirect{pattern: "/guide", location: "/docs", permanent: true},
+    Build.Header{pattern: "/assets/" + assetVersion + "/*", name: "cache-control", value: WebAssets.FOREVER},
+    Build.Header{pattern: "/packages/avatars/*", name: "cache-control", value: WebAssets.DAILY},
+    Build.ToFunction{pattern: "/playground", methods: ["POST"]},
+    Build.ToFunction{pattern: "/api/playground/run", methods: []},
+    Build.ToFunction{pattern: "/api/playground/assist", methods: []},
+    // The listing and every page under `/@owner` are answered by the
+    // function, which lays GitHub over the snapshot and states how long the
+    // edge may keep each answer.
+    Build.ToFunction{pattern: "/packages", methods: []},
+    Build.ToFunction{pattern: "/packages/page/*", methods: []},
+    Build.ToFunction{pattern: "/@*", methods: []},
+    Build.ToFunction{pattern: "/packages/search", methods: []},
+    Build.ToFunction{pattern: "/packages/suggest", methods: []},
+    Build.ToFunction{pattern: "/playground/shared", methods: []},
+    Build.ToFunction{pattern: "/playground/open", methods: []},
+    Build.ToFunction{pattern: "/search", methods: []},
+    // The two a reader types, with the slash some add.
+    Build.ToFunction{pattern: "/packages/", methods: []},
+    Build.ToFunction{pattern: "/search/", methods: []},
+    // Everything the function answers is named above, so no other address starts it.
+    Build.NotFound{pattern: "/*"}
+  ]
 }
 
 /// The package paths the function answers instead of a written file.

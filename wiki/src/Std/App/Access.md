@@ -38,6 +38,12 @@ authorisation model, and doing that one route at a time is how the model is mapp
 **A requirement is a value and the decision is a pure function.** So a program's whole authorisation
 model can be listed, compared, and checked without a request — including the check that matters
 most, which is asking what every route requires and reading the answer.
+## Checked routes
+
+`checked` wraps a route's handler in its decision and returns the route with every other field kept,
+as `Route.Route{..held.route, handler: decided}`. The earlier form rebuilt the route from its method
+and pattern alone, so any other field the route carried was dropped without a report.
+
 ## Grill Log
 - **Q:** Make the requirement an optional step, as a middleware? **A:** No. _Rationale:_ optional is
   the whole defect. A route that skipped the step and a route that needed nothing are

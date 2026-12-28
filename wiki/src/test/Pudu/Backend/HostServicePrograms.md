@@ -49,10 +49,15 @@ The attempt cases read the traced builtin's answer as a pair. A failure answers 
 empty place, which is the answer of a run given no sources and of a native program; a finished action
 answers `Ok`.
 
+## Await program
+
+The secured-connection program calls `tlsAwait` on a connection that is not open, with a zero budget, after `tlsPeer`. The expected text is updated to match.
+
 ## Grill Log
 
 - **Q:** Why are stream endpoints and standard input read with stop requests? **A:** A stop request must end the read cleanly, so the programs check that a stopped read returns rather than hangs.
 - **Q:** Why are gzip and bare streams both covered? **A:** A compressed stream and a plain stream take different read paths, so each is run.
+- **Q:** What does the await program pin? **A:** The refusal of an await on a closed secured connection.
 
 ## Referenced by
 

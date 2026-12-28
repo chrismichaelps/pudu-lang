@@ -1,0 +1,93 @@
+module Domain.Captions
+
+import Std.Json as Json
+import Std.List as List
+import Std.Option as Option
+import Domain.Lesson as Lesson
+
+/// One caption and when it is shown, in milliseconds.
+export type Cue = { start: Int, end: Int, text: Str }
+
+const ARROW: Str = " --> "
+const CHAPTERS_TITLE: Str = "CHAPTERS"
+
+/// A pause longer than this begins a new paragraph of the transcript.
+const PARAGRAPH_GAP_MILLIS: Int = 1200
+
+/// A paragraph this long is closed at the next caption.
+const PARAGRAPH_LENGTH: Int = 260
+
+/// The captions of a SubRip file, or nothing when one of them has no time.
+export fn cues(source: Str) -> Option[Array[Cue]] {
+  var found: Array[Cue] = []
+  for block in source.replace("\r", "").trim().split("\n\n") {
+    let lines = block.trim().split("\n")
+    let at = List.findIndex(&lines, |line: Str| line.contains(ARROW))?
+    let times = lines[at].split(ARROW)
+    found = found.push(Cue{start: millis(times[0])?, end: millis(times[1])?, text: lines.slice(at + 1, lines.length()).join(" ").trim()})
+  }
+  Some(found)
+}
+
+/// A SubRip file as the captions format browsers read.
+export fn webVtt(source: Str) -> Str {
+  let lines = source.replace("\r", "").trim().split("\n").map(|line: Str| if line.contains(ARROW) { line.replace(",", ".") } else { line })
+  "WEBVTT\n\n" + lines.join("\n") + "\n"
+}
+
+/// The chapters listed in a recording's description, one to a line as
+/// `1:07 Give things a name`, or nothing when it lists none.
+export fn chapters(description: Str) -> Option[Array[Lesson.Mark]] {
+  let lines = description.replace("\r", "").split("\n")
+  let title = List.findIndex(&lines, |line: Str| line.trim() == CHAPTERS_TITLE)?
+  var found: Array[Lesson.Mark] = []
+  for line in lines.slice(title + 1, lines.length()) {
+    let words = line.trim().split(" ")
+    match clockSeconds(words[0]) {
+      case Some(start) => { found = found.push(Lesson.Mark{start: start, text: words.slice(1, words.length()).join(" ")}) }
+      case None => { break }
+    }
+  }
+  if found.isEmpty() { None } else { Some(found) }
+}
+
+/// What is said, joined into paragraphs. A paragraph never crosses into the
+/// next chapter.
+export fn transcript(spoken: &Array[Cue], listed: &Array[Lesson.Mark]) -> Array[Lesson.Mark] {
+  var found: Array[Lesson.Mark] = []
+  var text = ""
+  var start = 0
+  var last = 0
+  for cue in *spoken {
+    let opens = List.any(listed, |mark: Lesson.Mark| mark.start * 1000 > start && mark.start * 1000 <= cue.start)
+    if !text.isEmpty() && (opens || cue.start - last >= PARAGRAPH_GAP_MILLIS || text.length() >= PARAGRAPH_LENGTH) {
+      found = found.push(Lesson.Mark{start: start / 1000, text: text})
+      text = ""
+    }
+    if text.isEmpty() { start = cue.start }
+    text = if text.isEmpty() { cue.text } else { text + " " + cue.text }
+    last = cue.end
+  }
+  if text.isEmpty() { found } else { found.push(Lesson.Mark{start: start / 1000, text: text}) }
+}
+
+/// Marks as the recordings' document holds them.
+export fn encoded(marks: &Array[Lesson.Mark]) -> Json.Json {
+  Json.list(&marks.map(|mark: Lesson.Mark| Json.object(&[("start", Json.Number(mark.start)), ("text", Json.Text(mark.text))])))
+}
+
+/// A SubRip time, `00:01:07,250`, in milliseconds.
+fn millis(written: Str) -> Option[Int] {
+  let parts = written.trim().split(",")
+  if parts.length() != 2 { return None }
+  Some(clockSeconds(parts[0])? * 1000 + parts[1].toInt()?)
+}
+
+/// `1:07` or `1:02:07` in seconds.
+fn clockSeconds(written: Str) -> Option[Int] {
+  let parts = written.split(":")
+  if parts.length() < 2 { return None }
+  var total = 0
+  for part in parts { total = total * 60 + part.toInt()? }
+  Some(total)
+}

@@ -9,6 +9,7 @@ module Pudu.Doc
   , renderEntry
   , renderEntryLines
   , renderEntryLinesWith
+  , withoutRepeats
   ) where
 
 import Control.Applicative ((<|>))
@@ -16,6 +17,7 @@ import qualified Data.List as List
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Doc.Kind (DeriveDoc (..), DocKind (..), HeaderDoc (..), kindHeader, kindLabel)
@@ -74,6 +76,18 @@ instance Semigroup DocIndex where
 
 instance Monoid DocIndex where
   mempty = DocIndex []
+
+{-| The index with each declaration once, where it is first met. Files that
+    import one module each index it. -}
+withoutRepeats :: DocIndex -> DocIndex
+withoutRepeats = DocIndex . go Set.empty . indexEntries
+ where
+  go _ [] = []
+  go met (entry : rest)
+    | Set.member key met = go met rest
+    | otherwise = entry : go (Set.insert key met) rest
+   where
+    key = (docModule entry, docSpan entry, docName entry, docComment entry)
 
 {-| Build the index for one checked module.
 

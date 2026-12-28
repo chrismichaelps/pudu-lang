@@ -1,0 +1,14 @@
+module Copied
+
+import Std.Types {Omit}
+
+export type Base = { id: Int, @since("0.1.5") extra: Int, @since("0.1.6") late: Int }
+type Hidden = Omit[Base, #{id}]
+@since("0.1.6")
+export type Shown = Omit[Base, #{id}]
+
+export fn main() -> Int {
+  let h = Hidden{extra: 1, late: 2}
+  let s = Shown{extra: 1, late: 2}
+  h.extra + s.late
+}

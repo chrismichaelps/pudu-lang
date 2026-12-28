@@ -38,7 +38,7 @@ names and `[index]` steps, and `Corrupt(message)` for anything the native reader
 
 ## Declared attributes
 
-Declares `export attribute binary(Str)`.
+Declares `export attribute binary(Str)`. A field or variant takes its name through `uniqueName("binary")` in [[Derive Member Names]]: two siblings under one name are refused at the later one (`E3093`), and a `@skip` member holds none.
 
 ## Grill Log
 

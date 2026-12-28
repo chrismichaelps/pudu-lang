@@ -7,9 +7,11 @@ module Pudu.Type.Interface.Graph
   , consumerNames
   , consumerTraits
   , contributesTo
+  , implementersOf
   , emptyImportTypes
   , emptyInterfaceGraph
   , graphDeclared
+  , graphDefaults
   , graphInstalled
   , graphInterfaces
   , graphOrder
@@ -201,6 +203,13 @@ contributesTo imported value =
  where
   owner = interfaceModule value
   graph = importedGraph imported
+
+{-| The interfaces that implement any of these traits, whoever imports whom. -}
+implementersOf :: Set NominalId -> ImportTypes -> [TypeInterface]
+implementersOf traits imported = filter implements (importedInterfaces imported)
+ where
+  implements value = not (Set.disjoint traits
+    (Map.findWithDefault Set.empty (interfaceModule value) (graphImplemented (importedGraph imported))))
 
 dependencyOrder :: Map ModuleName TypeInterface -> [ModuleName]
 dependencyOrder interfaces = reverse (snd (foldl visit (Set.empty, []) (Map.elems interfaces)))

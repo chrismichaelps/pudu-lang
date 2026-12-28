@@ -19,6 +19,8 @@ lists nothing, a blog category that is not a category has no page, and suggestio
 Resolved Grill Log: bounds are enforced where messages enter the application, once for both routers. _Rejected:_ truncating
 silently (a reader would see results for a query they did not send); a bound inside each service (two places to keep in step).
 
+Added in the video lessons work: the `lesson` request kind is validated by the same slug rule as the blog's post kind, so a malformed slug is refused before any lesson is looked up.
+
 ## Grill Log
 
 - **Q:** Does a bound silently truncate an oversized query? **A:** No; an oversized value is answered Invalid before any handler runs, so a reader never sees results for a query they did not send.

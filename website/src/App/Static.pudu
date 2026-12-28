@@ -23,6 +23,7 @@ import View.Donation as Donation
 import View.Download as Download
 import View.Dynamic as DynamicView
 import View.Home as Home
+import View.Lessons as LessonsView
 import View.Multiplatform as Multiplatform
 import View.Packages.Catalog as PackageCatalog
 import View.Packages.Suggest as PackageSuggest
@@ -71,6 +72,7 @@ fn pages(kinds: &Messages.Kinds, site: &Site.Site) -> Array[Registration.Registr
             case Messages.About => About.page(siteUrl)
             case Messages.Community => Community.page(siteUrl)
             case Messages.Donate => Donation.page(siteUrl)
+            case Messages.Lessons => LessonsView.index(siteUrl, &held.lessons)
           })
       }),
     Registration.handler(&kinds.search, |asked: Messages.SearchQuery, _context: Context.Context| Ok(DynamicView.results(siteUrl, &held.search, asked.query))),
@@ -83,6 +85,7 @@ fn pages(kinds: &Messages.Kinds, site: &Site.Site) -> Array[Registration.Registr
     Registration.handler(&kinds.document, |asked: Messages.SlugQuery, _context: Context.Context| found(Document.page(siteUrl, &held.documents, asked.slug))),
     Registration.handler(&kinds.category, |asked: Messages.CategoryQuery, _context: Context.Context| found(BlogView.index(siteUrl, &held.blog, asked.slug))),
     Registration.handler(&kinds.post, |asked: Messages.SlugQuery, _context: Context.Context| found(BlogView.page(siteUrl, &held.blog, asked.slug))),
+    Registration.handler(&kinds.lesson, |asked: Messages.SlugQuery, _context: Context.Context| found(LessonsView.page(siteUrl, &held.lessons, asked.slug))),
     Registration.handler(&kinds.listing, fn(asked: Messages.ListingQuery, _context: Context.Context) -> Messaging.Outcome[Messages.Shown, Messages.Problem] {
         let beyond = asked.page > 1 && asked.page > PackageCatalog.pages(held.packages.projects.length())
         if asked.page < 1 || beyond || asked.page > PackageCatalog.resultPages(&held.packages, "") { return Messaging.raise(Messages.NotFound) }

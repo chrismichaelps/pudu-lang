@@ -26,6 +26,12 @@ testDeclaredAttributes = do
   onConstant <- codes "test-fixtures/attributes/AttributeOnConstant.pudu"
   typeOnConstant <- codes "test-fixtures/attributes/TypeAttributeOnConstant.pudu"
   afterExport <- codes "test-fixtures/attributes/AttributeAfterExport.pudu"
+  repeatedField <- codes "test-fixtures/attributes/RepeatedFieldName.pudu"
+  repeatedVariant <- codes "test-fixtures/attributes/RepeatedVariantName.pudu"
+  repeatedPayload <- codes "test-fixtures/attributes/RepeatedPayloadName.pudu"
+  skippedName <- codes "test-fixtures/attributes/SkippedName.pudu"
+  misfit <- codes "test-fixtures/attributes/DefaultMisfit.pudu"
+  misread <- codes "test-fixtures/attributes/MisreadKind.pudu"
   pure $ conjoin
     [ counterexample "declared attributes with arguments of their kinds are accepted" (accepted === [])
     , counterexample "an attribute nothing declares is refused" (unknown === ["E3104"])
@@ -39,4 +45,10 @@ testDeclaredAttributes = do
     , counterexample "a constant takes lifecycle attributes" (onConstant === [])
     , counterexample "a type's attribute on a constant is refused" (typeOnConstant === ["E1064"])
     , counterexample "attributes written after export are refused" (afterExport === ["E1064"])
+    , counterexample "two fields under one name are refused" (repeatedField === ["E3093"])
+    , counterexample "two variants under one name are refused by each derive" (repeatedVariant === ["E3093", "E3093"])
+    , counterexample "two payload fields under one name are refused" (repeatedPayload === ["E3093"])
+    , counterexample "a skipped field holds no name" (skippedName === [])
+    , counterexample "a default its field cannot hold is refused" (misfit === replicate 5 "E3105")
+    , counterexample "a derive reading an attribute as another kind is refused unused" (misread === replicate 4 "E3105")
     ]

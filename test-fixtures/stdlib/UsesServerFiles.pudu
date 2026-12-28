@@ -1,0 +1,319 @@
+module UsesServerFiles
+
+import Std.Bytes as ByteSeq
+import Std.Concurrent as Concurrent
+import Std.Env as Env
+import Std.Fs as Fs
+import Std.Http as Http
+import Std.Http.Multipart as Multipart
+import Std.Http.Multipart.Reader as Reader
+import Std.Http.Range as Range
+import Std.Http.Server.Files as Files
+import Std.Http.Server.Flow as Flow
+import Std.Http.Server.Proxy as Proxy
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Http.Server.Upload as Upload
+import Std.Io as Io
+import Std.Net as Net
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// The size of the file sent and received: many reads of it.
+const FILE_BYTES: Int = 1000000
+
+/// The most an upload may hold.
+const MOST: Int = 2000000
+
+const FORM: Str = "--xy\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nhello\r\n--xy\r\nContent-Disposition: form-data; name=\"doc\"; filename=\"a;b.txt\"\r\nContent-Type: text/plain\r\n\r\nline\r\n--x\r\n--xy--\r\nafter"
+
+fn asked(headers: &Array[(Str, Str)], peer: Str) -> Route.Request {
+  let message = Http.Request{method: Http.Get, target: "/", headers: *headers, body: "", binaryBody: None}
+  Route.Request{message: message, path: "/", params: mapOf([]), query: mapOf([]), peer: peer, arriving: None}
+}
+
+fn span(from: Int, until: Int) -> Range.Span { Range.Span{from: from, until: until} }
+
+/// How many statements about the header of a range hold.
+fn ranges() -> Int {
+  let cases = [
+    ("bytes=0-3", Range.Parts([span(0, 4)])),
+    ("bytes=6-", Range.Parts([span(6, 10)])),
+    ("bytes=-4", Range.Parts([span(6, 10)])),
+    ("bytes=-40", Range.Parts([span(0, 10)])),
+    ("bytes=8-99", Range.Parts([span(8, 10)])),
+    ("bytes=0-0, -1", Range.Parts([span(0, 1), span(9, 10)])),
+    ("bytes=20-30, 1-1", Range.Parts([span(1, 2)])),
+    ("bytes=10-", Range.Outside),
+    ("bytes=-0", Range.Outside),
+    ("bytes=3-1", Range.Whole),
+    ("bytes=x", Range.Whole),
+    ("lines=0-1", Range.Whole),
+    ("bytes=0-9, 0-9", Range.Whole)
+  ]
+  var held = 0
+  for (header, wanted) in cases { if Range.wantedOf(header, 10) == wanted { held = held + 1 } }
+  held
+}
+
+/// What a form reads as when it arrives in pieces of one size.
+fn readIn(size: Int) -> Str {
+  let whole = FORM.toBytes()
+  let Ok(begun) = Reader.reading("multipart/form-data; boundary=xy", &Multipart.limits()) else { return "no reader" }
+  var reader = begun
+  var at = 0
+  var out = ""
+  loop {
+    match Reader.look(&reader) {
+      case Ok(Reader.Found(Reader.Began(heading), after)) => {
+        out = out + "[" + heading.field + "|" + Option.unwrapOr(heading.filename, "") + "|"
+        reader = after
+      }
+      case Ok(Reader.Found(Reader.Carried(chunk), after)) => {
+        out = out + Option.unwrapOr(chunk.toText(), "?")
+        reader = after
+      }
+      case Ok(Reader.Found(Reader.Finished, after)) => {
+        out = out + "]"
+        reader = after
+      }
+      case Ok(Reader.Hungry(after)) => {
+        if at >= whole.length() { return out + " cut" }
+        reader = Result.unwrapOr(Reader.fed(&after, &whole.slice(at, at + size)), after)
+        at = at + size
+      }
+      case Ok(Reader.Complete) => { return out }
+      case Err(problem) => { return Multipart.explain(&problem) }
+    }
+  }
+}
+
+fn forms() -> Int {
+  var held = 0
+  var same = true
+  for size in 1..80 { if readIn(size) != "[note||hello][doc|a;b.txt|line\r\n--x]" { same = false } }
+  if same { held = held + 1 }
+  if let Ok(parts) = Multipart.read(&FORM.toBytes(), "multipart/form-data; boundary=xy", &Multipart.limits()) {
+    if Option.andThen(Multipart.field(&parts, "doc"), fn(part: Multipart.Part) -> Option[Str] { part.filename }) == Some("a;b.txt") { held = held + 1 }
+  }
+  held
+}
+
+/// The address, scheme and host a request has behind the step.
+fn behind(named: Array[Str], kind: Proxy.HeaderKind, headers: Array[(Str, Str)], peer: Str) -> Str {
+  let Ok(step) = Proxy.trusting(&named, kind) else { return "refused" }
+  step(asked(&headers, peer), fn(request: Route.Request) -> Http.Response {
+      Reply.text(200, Route.addressOf(&request) + " " + Proxy.schemeOf(&request) + " " + Proxy.hostOf(&request))
+    }).body
+}
+
+fn proxies() -> Int {
+  let inside = ["10.0.0.0/8", "::1"]
+  let chain = [("Host", "in"), ("X-Forwarded-For", "6.6.6.6, 198.51.100.7, 10.0.0.9"), ("X-Forwarded-Proto", "https")]
+  let combined = [("Forwarded", "for=6.6.6.6;proto=http, for=\"[2001:db8::7]:4711\";proto=https;host=site.example")]
+  let statements = [
+    behind(inside, Proxy.Separate, chain, "10.0.0.1:5000") == "198.51.100.7 https in",
+    behind(inside, Proxy.Separate, chain, "203.0.113.5:5000") == "203.0.113.5 http in",
+    behind(inside, Proxy.Separate, chain, "[::1]:80") == "198.51.100.7 https in",
+    behind(inside, Proxy.Separate, chain, "[::ffff:10.0.0.1]:80") == "198.51.100.7 https in",
+    behind(inside, Proxy.Combined, combined, "10.0.0.1:5000") == "2001:db8::7 https site.example",
+    behind(inside, Proxy.Combined, chain, "10.0.0.1:5000") == "10.0.0.1 http in",
+    behind(inside, Proxy.Separate, [("X-Forwarded-For", "7.7.7.7, nonsense, 10.0.0.9")], "10.0.0.1:1") == "10.0.0.9 http ",
+    behind(["nonsense"], Proxy.Separate, [], "10.0.0.1:1") == "refused"
+  ]
+  var held = 0
+  for statement in statements { if statement { held = held + 1 } }
+  held
+}
+
+type Stand = { port: Int, folder: Str, endings: Sync.Cell[Array[Flow.Ending]] }
+
+fn routesOf(folder: Str, endings: Sync.Cell[Array[Flow.Ending]]) -> Route.Router {
+  let refusing = fn(request: Route.Request, next: Route.Handler) -> Http.Response {
+    if Option.isSome(&Route.header(&request, "x-key")) { next(request) } else { Reply.text(401, "no key") }
+  }
+  Route.routing(
+      &[
+      Route.get("/data", fn(request: Route.Request) -> Http.Response {
+          Flow.reporting(&Files.send(&request, folder + "/data.bin"), fn(ending: Flow.Ending) -> () {
+              let _kept = Sync.set(&endings, Result.unwrapOr(Sync.get(&endings), []).push(ending))
+            })
+        }),
+      Route.get("/save", fn(request: Route.Request) -> Http.Response { Files.download(&request, folder + "/data.bin", "añ\"o.bin") }),
+      Route.get("/in/*path", Files.within(folder, "path")),
+      Route.post("/keep", fn(request: Route.Request) -> Http.Response {
+          match Upload.save(&request, folder + "/kept.bin") {
+            case Ok(size) => Reply.text(200, "kept {size}")
+            case Err(problem) => Upload.refusal(&problem)
+          }
+        }).receiving(MOST).through(&[refusing]),
+      Route.post("/form", fn(request: Route.Request) -> Http.Response {
+          let Ok(form) = Upload.form(&request, folder, &Multipart.limits()) else { return Reply.text(400, "no form") }
+          let content = Option.andThen(Upload.fileOf(&form, "doc"), fn(file: Upload.Kept) -> Option[Str] { Result.toOption(Io.read(file.path)) })
+          Upload.discard(&form)
+          Reply.text(200, Option.unwrapOr(Upload.fieldOf(&form, "note"), "") + "+" + Option.unwrapOr(content, ""))
+        }).receiving(MOST),
+      Route.post("/small", fn(request: Route.Request) -> Http.Response { Reply.text(200, "read " + Route.body(&request)) })
+    ]
+  )
+}
+
+fn opened(stand: &Stand) -> Net.Connection {
+  match Net.connectWithin("127.0.0.1", stand.port, 5000) {
+    case Ok(connection) => connection
+    case Err(problem) => panic("no connection: " + show(problem))
+  }
+}
+
+fn hearing(connection: &Net.Connection, enough: fn(Bytes) -> Bool) -> Bytes {
+  var held = ByteSeq.empty()
+  while !enough(held) {
+    match Net.receiveWithin(connection, 65536, 5000) {
+      case Ok(Some(found)) => { held = held.concat(found) }
+      case _ => { return held }
+    }
+  }
+  held
+}
+
+fn textOf(found: &Bytes) -> Str { Option.unwrapOr(found.toText(), "") }
+
+fn headOf(found: &Bytes) -> Str { textOf(&found.take(ByteSeq.indexOf(found, &"\r\n\r\n".toBytes()))) }
+
+fn bodyOf(found: &Bytes) -> Bytes { found.drop(ByteSeq.indexOf(found, &"\r\n\r\n".toBytes()) + 4) }
+
+fn exchange(stand: &Stand, head: Str, body: &Bytes) -> Bytes {
+  let connection = opened(stand)
+  let _head = Net.sendTextWithin(&connection, head + "Host: a\r\nConnection: close\r\n\r\n", 5000)
+  if !body.isEmpty() { let _body = Net.sendWithin(&connection, body, 5000) }
+  let found = hearing(&connection, fn(_held: Bytes) -> Bool { false })
+  let _closed = Net.close(&connection)
+  found
+}
+
+fn fetched(stand: &Stand, path: Str, extra: Str) -> Bytes { exchange(stand, "GET {path} HTTP/1.1\r\n{extra}", &ByteSeq.empty()) }
+
+fn tagOf(head: Str) -> Str {
+  let start = head.indexOf("ETag: ") + 6
+  let rest = head.drop(start)
+  rest.take(rest.indexOf("\r\n"))
+}
+
+fn downloads(stand: &Stand, data: &Bytes) -> Int {
+  var held = 0
+  let whole = fetched(stand, "/data", "")
+  let head = headOf(&whole)
+  if bodyOf(&whole) == *data && head.contains("Accept-Ranges: bytes") && head.contains("Last-Modified: ") { held = held + 1 }
+
+  // A download that was cut continues where it stopped.
+  let tag = tagOf(head)
+  let rest = fetched(stand, "/data", "Range: bytes=700001-\r\nIf-Range: {tag}\r\n")
+  if headOf(&rest).startsWith("HTTP/1.1 206 ") && bodyOf(&rest) == data.drop(700001) { held = held + 1 }
+  if headOf(&rest).contains("Content-Range: bytes 700001-999999/1000000") { held = held + 1 }
+  let changed = fetched(stand, "/data", "Range: bytes=700001-\r\nIf-Range: \"other\"\r\n")
+  if headOf(&changed).startsWith("HTTP/1.1 200 ") && bodyOf(&changed) == *data { held = held + 1 }
+
+  let parts = bodyOf(&fetched(stand, "/data", "Range: bytes=0-1, -2\r\n"))
+  if ByteSeq.indexOf(&parts, &data.take(2)) > 0 && textOf(&parts.take(200)).contains("Content-Range: bytes 0-1/1000000") { held = held + 1 }
+  if headOf(&fetched(stand, "/data", "Range: bytes=1000000-\r\n")).contains("Content-Range: bytes */1000000") { held = held + 1 }
+  if headOf(&fetched(stand, "/data", "If-None-Match: \"x\", W/{tag}\r\n")).startsWith("HTTP/1.1 304 ") { held = held + 1 }
+  if headOf(&fetched(stand, "/data", "If-Match: \"x\"\r\n")).startsWith("HTTP/1.1 412 ") { held = held + 1 }
+  if headOf(&fetched(stand, "/data", "If-Modified-Since: Fri, 01 Jan 2100 00:00:00 GMT\r\n")).startsWith("HTTP/1.1 304 ") { held = held + 1 }
+
+  if headOf(&fetched(stand, "/save", "")).contains("filename=\"a__o.bin\"; filename*=UTF-8''a%C3%B1%22o.bin") { held = held + 1 }
+  if bodyOf(&fetched(stand, "/in/data.bin", "")) == *data { held = held + 1 }
+  if headOf(&fetched(stand, "/in/..%2F..%2Fetc%2Fhosts", "")).startsWith("HTTP/1.1 404 ") { held = held + 1 }
+
+  // A client that leaves is said to have left.
+  let leaving = opened(stand)
+  let _asked = Net.sendTextWithin(&leaving, "GET /data HTTP/1.1\r\nHost: a\r\n\r\n", 5000)
+  let _some = Net.receiveWithin(&leaving, 10, 5000)
+  let _left = Net.close(&leaving)
+  let _settled = Concurrent.sleep(300)
+  let endings = Result.unwrapOr(Sync.get(&stand.endings), [])
+  if !endings.isEmpty() && endings[0] == Flow.Completed(FILE_BYTES) { held = held + 1 }
+  held
+}
+
+fn chunkedOf(data: &Bytes, size: Int) -> Bytes {
+  var pieces: Array[Bytes] = []
+  var at = 0
+  while at < data.length() {
+    let piece = data.slice(at, at + size)
+    pieces = pieces.push(Http.renderChunked("").toBytes().take(0)).push((hexOf(piece.length()) + ";x=1\r\n").toBytes()).push(piece).push("\r\n".toBytes())
+    at = at + size
+  }
+  ByteSeq.join(&pieces.push("0\r\nTrailer: a\r\n\r\n".toBytes()))
+}
+
+fn hexOf(value: Int) -> Str { if value < 16 { "0123456789abcdef".slice(value, value + 1) } else { hexOf(value / 16) + hexOf(value % 16) } }
+
+fn uploads(stand: &Stand, data: &Bytes) -> Int {
+  var held = 0
+  let kept = stand.folder + "/kept.bin"
+  let sent = exchange(stand, "POST /keep HTTP/1.1\r\nX-Key: k\r\nContent-Length: {FILE_BYTES}\r\n", data)
+  if bodyOf(&sent) == "kept 1000000".toBytes() && Result.unwrapOr(Io.readAllBytes(kept), ByteSeq.empty()) == *data { held = held + 1 }
+
+  let half = data.take(500000)
+  let chunked = exchange(stand, "POST /keep HTTP/1.1\r\nX-Key: k\r\nTransfer-Encoding: chunked\r\n", &chunkedOf(&half, 7001))
+  if bodyOf(&chunked) == "kept 500000".toBytes() && Result.unwrapOr(Io.readAllBytes(kept), ByteSeq.empty()) == half { held = held + 1 }
+
+  // A step refuses before the body is asked for.
+  let waiting = opened(stand)
+  let _head = Net.sendTextWithin(&waiting, "POST /keep HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 1000\r\n\r\n", 5000)
+  let refused = textOf(&hearing(&waiting, fn(found: Bytes) -> Bool { textOf(&found).endsWith("no key") }))
+  if refused.startsWith("HTTP/1.1 401 ") && refused.contains("Connection: close") { held = held + 1 }
+  let _waiting = Net.close(&waiting)
+
+  // A client that waits is told to go on, and its connection carries another.
+  let going = opened(stand)
+  let _going = Net.sendTextWithin(&going, "POST /keep HTTP/1.1\r\nHost: a\r\nX-Key: k\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n", 5000)
+  if textOf(&hearing(&going, fn(found: Bytes) -> Bool { textOf(&found).endsWith("\r\n\r\n") })) == "HTTP/1.1 100 Continue\r\n\r\n" { held = held + 1 }
+  let _five = Net.sendTextWithin(&going, "12345POST /small HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n", 5000)
+  let both = textOf(&hearing(&going, fn(found: Bytes) -> Bool { textOf(&found).endsWith("read abc") }))
+  if both.contains("kept 5") && both.endsWith("read abc") { held = held + 1 }
+  let _gone = Net.close(&going)
+
+  // More than the route takes, said and unsaid. What was there stays.
+  if headOf(&exchange(stand, "POST /keep HTTP/1.1\r\nX-Key: k\r\nContent-Length: 2000001\r\n", &data.take(100))).startsWith("HTTP/1.1 413 ") { held = held + 1 }
+  let over = ByteSeq.repeat(data, 3)
+  if headOf(&exchange(stand, "POST /keep HTTP/1.1\r\nX-Key: k\r\nTransfer-Encoding: chunked\r\n", &chunkedOf(&over, 60000))).startsWith("HTTP/1.1 413 ") { held = held + 1 }
+  if Result.unwrapOr(Io.readAllBytes(kept), ByteSeq.empty()) == "12345".toBytes() { held = held + 1 }
+
+  for framing in ["zz\r\n", "3\r\nabcd\r\n", "-1\r\n", "3 \nabc"] {
+    if headOf(&exchange(stand, "POST /small HTTP/1.1\r\nTransfer-Encoding: chunked\r\n", &framing.toBytes().concat(ByteSeq.repeat(&"x".toBytes(), 1100)))).startsWith("HTTP/1.1 400 ") { held = held + 1 }
+  }
+  let endless = "0\r\n".toBytes().concat(ByteSeq.repeat(&"a: b\r\n".toBytes(), 1500))
+  if headOf(&exchange(stand, "POST /small HTTP/1.1\r\nTransfer-Encoding: chunked\r\n", &endless)).startsWith("HTTP/1.1 400 ") { held = held + 1 }
+  if headOf(&exchange(stand, "POST /small HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n", &ByteSeq.empty())).startsWith("HTTP/1.1 501 ") { held = held + 1 }
+
+  let form = exchange(stand, "POST /form HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=xy\r\nContent-Length: {FORM.length()}\r\n", &FORM.toBytes())
+  if textOf(&bodyOf(&form)) == "hello+line\r\n--x" { held = held + 1 }
+  let cut = FORM.take(120)
+  if headOf(&exchange(stand, "POST /form HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=xy\r\nContent-Length: 120\r\n", &cut.toBytes())).startsWith("HTTP/1.1 400 ") { held = held + 1 }
+
+  // Nothing partial stays in the folder.
+  if Result.unwrapOr(Io.list(stand.folder), []).length() == 2 { held = held + 1 }
+  held
+}
+
+/// How many statements about files sent and received hold.
+export fn main() -> Int {
+  let Ok(folder) = Fs.temporaryDirectoryIn(Env.temporaryDirectory(), "pudu-fixture-files-") else { return 0 }
+  let data = ByteSeq.repeat(&bytesOf([0u8, 1u8, 2u8, 13u8, 10u8, 45u8, 45u8, 255u8, 9u8, 7u8]), FILE_BYTES / 10)
+  let _file = Io.writeAllBytes(folder + "/data.bin", &data)
+  let endings: Sync.Cell[Array[Flow.Ending]] = Sync.cell([])
+  let Ok(running) = Server.start("127.0.0.1", 0) else { return 0 }
+  let server = Server.server(&routesOf(folder, endings)).withDrainDeadline(5000)
+  let serving = Concurrent.start(fn() -> () { let _served = Server.run(&server, &running, 0) })
+  let stand = Stand{port: Server.portOf(&running), folder: folder, endings: endings}
+  let parts = [ranges(), forms(), proxies(), downloads(&stand, &data), uploads(&stand, &data)]
+  let _stopped = Server.stop(&running)
+  if let Ok(worker) = serving { let _joined = Concurrent.join(&worker) }
+  let _removed = Fs.removeTree(folder)
+  var held = 0
+  for part in parts { held = held + part }
+  held
+}

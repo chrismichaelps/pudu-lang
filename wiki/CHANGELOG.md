@@ -5,10 +5,72 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — What a service needs to run on several machines
+
+- `Std.Http.Server.Files` sends a file of any size in constant memory, answers `Range`, `If-Range`, `If-None-Match` and `If-Modified-Since`, and serves a folder. `Std.Http.Server.Upload` writes a body or a form's files to disk as they arrive, on a route marked with `receiving(limit)`. Sending and receiving 1 GiB keeps the process at 4 MB. See [[Std Http Server Files]] and [[Std Http Server Upload]]. refs #549 refs #1480
+- `server.proxies` names the proxies a service trusts, and `Route.addressOf` answers the address of whoever is behind them. Nobody else's forwarding header is believed. See [[Std Http Server Proxy]]. refs #1481
+- `Std.App.Shared` is one store for sessions, caches and rate limits, in memory or in a database table, so every instance of a service agrees. See [[Std App Shared]], [[Std App Sessions]], [[Std App Cached]] and [[Std App Limit]]. refs #1482
+- `Std.Auth.SignIn` signs people in with an OpenID provider, `Std.Auth.Bearer` takes its access tokens, and `Std.Auth.Keys` fetches its signing keys again when they change. See [[Std Auth SignIn]], [[Std Auth Bearer]] and [[Std Auth Keys]]. refs #1483
+- `Std.App.Typed` and `Std.App.Settings` read requests and configuration into a type of the program, with rules from `Std.Json.Rules` and every problem named at once. See [[Std App Typed]] and [[Std App Settings]]. refs #1484
+- `Std.App.Jobs` keeps jobs in a database: they survive a restart, are tried again later, are sent inside a transaction, and run on a calendar. With 200,000 jobs queued, taking the next ones takes 0.2 ms. See [[Std App Jobs]]. refs #1485
+- `Std.App.TestClient` calls an application with every step it is served with and no port. It keeps cookies, follows redirects, reads bodies while they are written, uploads files and holds WebSocket conversations. See [[Std App TestClient]]. refs #1486
+- `Std.Http.Service` calls one service over connections it keeps, with retries and a circuit breaker. `Std.Http.Server.Guard` has the breaker as a step. See [[Std Http Service]] and [[Std Concurrent Breaker]]. refs #1487
+- `Std.Db.Row` reads PostgreSQL's native column types. See [[Std Db Row]]. refs #1488
+- `Url.resolve` reads an address on the page it was found on. The client's redirects use it: a relative one lost the page's folder. See [[Std Url]]. refs #1493
+
+## Unreleased — Derives and lifecycle marks across modules
+
+- The index of several files lists each declaration once. A module was listed again for every file that imports it, in `pudu doc` and in its search. See [[Doc Index]]. refs #1494
+- `Self` is known in an inherited default called through a type's name. The interpreters stopped there. See [[Eval Type Witness]]. refs #1489
+- Each type that derives a strategy has its own closures in a native program. The second type ran the first one's. See [[Compiler Lower Lambda]]. refs #1490
+- A strategy from another module reaches implementations written by hand. It was `E3034`. See [[Type Check Import]]. refs #1491
+- A lifecycle mark on a copied field speaks only for the declaration it was written in. A private type made from a marked one was `E3110`. See [[Lifecycle Collect]]. refs #1492
+
+## Unreleased — Answers written while they are sent (#1479)
+
+- A route can answer with a body written while it is sent: `Flow.body`, a list of server-sent events with `Flow.events`, or a file with `Files.send`. Framing is stated once by the server, and a producer that fails or is short leaves the body without its end and closes the connection. See [[Std Http Server Deliver]] and [[Std Http Server Flow]]. refs #1479
+- A route can answer an upgrade with a WebSocket conversation through `Talk.over`, which checks the origin and runs the conversation once the handshake is sent. Messages are at most 1 MiB and 128 fragments; a ping is sent after 30 s of silence. See [[Std Http Server Talk]]. refs #1479
+- `Response` has a `stream: Option[Stream]` field. A program that writes every field of a `Response` adds `stream: None`, or uses record update from `Reply`. See [[Std Http]]. refs #1479
+- `Std.Net.awaitWithin` waits for something to read without taking it, and leaves the connection open when time runs out. The host operation is `socketAwait`. See [[Std Net]] and [[Eval Socket]]. refs #1479
+- A body written while it is sent is not compressed, not given the reload script, and not stored for replay; its idempotency key is released. See [[Std Compress Gzip]], [[Std App Reload]] and [[Std App Idempotency]]. refs #1479
+
+## Unreleased — Steps around one route or a group of routes (#1477)
+
+- `route.through(steps)` and `router.through(steps)` put steps around one route or around every route of a router. The first of the list is the outermost, and the steps of an outer group run before those of a group inside it. A step sees what the pattern captured, and does not run for a request the group does not answer. See [[Std Http Server Route]]. refs #1477
+- `Route.stepped(steps, handler)` builds a chain once, and the server builds its own with it. refs #1477
+
+## Unreleased — Repairs before 0.1.6
+
+- `panic` is `fn(Str) -> Never` to the checker. `let x: Int = panic` was accepted, and is `E3001`. See [[Type Check Prelude]]. refs #634
+- A closure keeps a type argument written only on a call inside it. The interpreter stopped with `E7001`. See [[Eval Capture]]. refs #834
+- A module constant may read one declared after it, directly or through a function. See [[Eval Constant Order]]. refs #1387
+- A template is checked where it is written, used or not: a name declared twice is `E2001`, a name with no meaning is `E2011`, and `extends` against a trait is `E1081`. See [[Expand Template]]. refs #1257 refs #1268 refs #1270
+- `Guard.identified` gives the handler the identity its answer carries. See [[Std Http Server Guard]]. refs #547
+- `Connection: close` in an answer closes the connection, and the header is written once. See [[Std Http Server]]. refs #1375
+- A `pudu.toml` or `pudu.lock` that is not UTF-8 is refused by name. It stopped the tool. See [[Package Project File]]. refs #1331
+- A native program may open, read and write a named pipe while its other threads run. It waited forever. See [[Native Host Handles]]. refs #1318
+- `App.sharing` keeps the steps a program added; it replaced them with the standard ones, so a rate limit or a measurement written before it stopped running. The protections and the added steps are separate fields of `App`, and `stepsOf` answers both, the outermost first. The comment on `App.wrapping` states the order that runs. See [[Std App]]. refs #1476
+- `attributeOr` takes a fallback of type `Never`, such as `panic("...")`. See [[Type Check Attribute]]. refs #634
+
+## Unreleased — Attributes are checked where they are written
+
+- Two fields or variants written under one name, by `@json`, `@binary` or a derive's own name, are refused at the later one. A `@skip` member holds no name. See [[Derive Member Names]]. refs #1468
+- `@skip` and `@default` are honoured in named variant payloads, as they are on record fields. refs #1469
+- `@default` takes a literal of the field's type. Texts such as `"true"` or `"1"` stay texts for a `Str` field, a misfit is refused when compiling, and a default no longer parses text on every decode. See [[Type Field Literal]] and [[Derive Written Value]]. refs #1470
+- `attributeOr` is checked in the derive definition, where it is written, against the declared arguments and the fallback's kind. refs #1471
+- Reading a derived JSON record whose keys follow its fields looks for no key: six fields take 26 µs in the interpreter where they took 145 µs, and 2.5 µs natively where they took 3.2 µs. A positional variant payload takes 1.2 µs natively where it took 2.0 µs. See [[Std Json]]. refs #1470
+
 ## Unreleased — Tests that cannot have changed are not run again (#1464)
 
 - `pudu test` remembers a suite that passed without reading a file, a clock or anything else outside its program, and shows it as `unchanged` until its text, a module it reaches, a manifest, the lock or the compiler changes. Any other suite always runs. `--rerun` runs everything, and naming a file runs that file. See [[Pudu CLI Test Run]] and [[Eval Outside]].
 - The packages of a workspace are tested side by side, each in a process of its own, with its output whole and in order. `--jobs <count>` says how many at once. refs #1464
+
+## Unreleased — Unknown addresses start no function (#1466)
+
+- `Site.NotFound{pattern}` gives addresses no page answers the site's `404.html` with status 404, on a site that also has a function. A site without the rule is laid out as before. See [[Std Site]].
+- `Site.build` writes a `/404` page that answers with status 404, which it refused.
+- The website asks crawlers to leave searches and package files alone, and names no package file in its sitemap. The edge keeps a release's files for a day, and searches and unknown addresses until the next deployment.
+- A package's source page lists the files beside the one it shows, and reads the whole tree when a reader opens a directory or filters. The page of a package with 421 files went from 184 kilobytes to 32. See [[website View Packages Source]]. refs #1466
 
 ## Unreleased — A repository can hold several packages (#1462)
 
@@ -115,6 +177,14 @@ tags: [changelog]
 ## Unreleased — A value lent with `&mut` is dropped once (#1438)
 
 - Fixed: the interpreter ran `drop` on a value each time a call that borrowed it with `&mut` returned, and again when its owner ended. A returned loan now drops nothing, as in native code. See [[Eval Place]]. refs #1438
+
+## Unreleased — The website has video lessons
+
+- The website has a course of video lessons at `/lessons`, each with its own page, transcript and chapters. The pages are rendered on the server, and the text of each lesson is in the first response. See [[website View Lessons]] and [[website Service Lessons]].
+- The recordings are prepared by [[website LessonPrepare]] into two whole MP4 files, `video-av1.mp4` at the recorded 1440 lines where a browser can decode it and `video.mp4` (H.264) at 1080 for every device, each with one mono sound track at 56k and a key frame every 8 seconds, and stored by [[website LessonUpload]]. Nothing of a recording is fetched before play, and each address holds a version so its files are kept a year. See [[website Service Lessons Preparing]] and [[website Service Lessons Storing]].
+- The lesson player is a script written in Pudu through `Std.Web.Script`, with a volume range beside the mute button, keys for play, mute, captions, full screen and seeking, and `#t=` addresses that open a moment. See [[website Script Player]].
+- The storage key is read only by [[website LessonUpload]], from the environment or the git-ignored `website/.env`. Without `PUDU_MEDIA_URL` the lesson pages show the text without a video. [[website LessonServe]] serves the prepared files on a developer's machine.
+- The regression suite and the documentation checks cover the lessons. See [[website lessons suite]].
 
 ## Unreleased — A match on a literal needs every value covered (#1433)
 

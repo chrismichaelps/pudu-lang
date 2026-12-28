@@ -62,7 +62,16 @@ export type Capabilities = {
   /// The statement that takes a lock held until the transaction ends, by the
   /// key it guards, for an engine that has one. Migrations take it so two
   /// processes do not apply the same migration at once.
-  advisoryLock: Option[fn(Int) -> Str]
+  advisoryLock: Option[fn(Int) -> Str],
+  /// The expression that reads the database's clock as whole microseconds
+  /// since the epoch, for an engine that has one. Programs on several machines
+  /// that share a table compare times with it rather than with their own.
+  @since("0.1.6")
+  clock: Option[Str],
+  /// What a select ends with to lock the rows it answers and pass over the
+  /// ones another transaction holds, for an engine that locks rows.
+  @since("0.1.6")
+  skipLocked: Option[Str]
 }
 
 /// A connector is an ordinary value; applications choose which drivers they admit.
@@ -77,7 +86,7 @@ export type Driver = {
 
 /// An engine that states no capability beyond the driver contract.
 @since("0.1.4")
-export fn plainCapabilities() -> Capabilities { Capabilities{advisoryLock: None} }
+export fn plainCapabilities() -> Capabilities { Capabilities{advisoryLock: None, clock: None, skipLocked: None} }
 
 /// An error naming the driver, the kind of failure, and what happened.
 export fn error(driver: Str, category: Str, message: Str) -> Error {

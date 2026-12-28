@@ -1,0 +1,95 @@
+@since("0.1.6")
+module Std.Http.Client.Pool
+
+import Std.Http.Client.Wire as Wire
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// How many finished connections are kept for the next request, and for how
+/// long. A kept connection the far end lets go of is replaced, so `idleMillis`
+/// only bounds how long one waits unused.
+export type Keep = { perOrigin: Int, whole: Int, idleMillis: Int }
+
+/// Connections between requests, by origin. One pool serves every task of a
+/// program.
+export type Pool = { keep: Keep, idle: Sync.Cell[Map[Str, Array[Idle]]], lock: Sync.Mutex, open: Sync.AtomicBool }
+
+type Idle = { wire: Wire.Wire, since: Int }
+
+/// Eight connections to one origin, sixty-four in all, for half a minute.
+export fn keeping() -> Keep { Keep{perOrigin: 8, whole: 64, idleMillis: 30000} }
+
+/// A pool holding nothing yet.
+export fn pool(keep: &Keep) -> Pool {
+  let none: Map[Str, Array[Idle]] = mapOf([])
+  Pool{keep: *keep, idle: Sync.cell(none), lock: Sync.mutex(), open: Sync.atomicBool(true)}
+}
+
+/// A connection to `origin` that still stands, the one used last first. What
+/// is found to be old or finished is closed on the way.
+export fn take(source: &Pool, origin: Str) -> Option[Wire.Wire] {
+  loop {
+    let last = lastIdle(source, origin)?
+    if clock() - last.since < source.keep.idleMillis && (last.wire.quiet)() { return Some(last.wire) }
+    (last.wire.close)()
+  }
+}
+
+/// Keep a connection for the next request, or close it when there is no room.
+export fn give(target: &Pool, origin: Str, wire: &Wire.Wire) -> () {
+  let spare = changing(target, fn(idle: Map[Str, Array[Idle]]) -> (Map[Str, Array[Idle]], Array[Idle]) {
+      let one = Idle{wire: *wire, since: clock()}
+      let there = held(&idle, origin)
+      let room = there.length() < target.keep.perOrigin && counted(&idle) < target.keep.whole
+      if !room || Sync.atomicBoolLoad(&target.open) != Ok(true) { return (idle, [one]) }
+      (idle.insert(origin, there.push(one)), [])
+    })
+  for one in spare { (one.wire.close)() }
+}
+
+/// Close what is kept. Requests under way finish, and their connections close
+/// after them.
+export fn close(target: &Pool) -> () {
+  let _shut = Sync.atomicBoolStore(&target.open, false)
+  let left = changing(target, fn(idle: Map[Str, Array[Idle]]) -> (Map[Str, Array[Idle]], Array[Idle]) {
+      var every: Array[Idle] = []
+      for (_origin, there) in idle { every = every.concat(there) }
+      (mapOf([]), every)
+    })
+  for one in left { (one.wire.close)() }
+}
+
+/// How many connections wait for a request.
+export fn waiting(source: &Pool) -> Int {
+  Result.unwrapOr(Result.map(Sync.get(&source.idle), fn(idle: Map[Str, Array[Idle]]) -> Int { counted(&idle) }), 0)
+}
+
+fn lastIdle(source: &Pool, origin: Str) -> Option[Idle] {
+  let found = changing(source, fn(idle: Map[Str, Array[Idle]]) -> (Map[Str, Array[Idle]], Array[Idle]) {
+      let there = held(&idle, origin)
+      if there.isEmpty() { return (idle, []) }
+      let left = there.slice(0, there.length() - 1)
+      (if left.isEmpty() { idle.remove(origin) } else { idle.insert(origin, left) }, [there[there.length() - 1]])
+    })
+  if found.isEmpty() { None } else { Some(found[0]) }
+}
+
+/// Change what is kept in one step, answering the connections that came out.
+fn changing(target: &Pool, change: fn(Map[Str, Array[Idle]]) -> (Map[Str, Array[Idle]], Array[Idle])) -> Array[Idle] {
+  let changed = Sync.withLock(&target.lock, fn() -> Array[Idle] {
+      let Ok(idle) = Sync.get(&target.idle) else { return [] }
+      let (after, out) = change(idle)
+      let _kept = Sync.set(&target.idle, after)
+      out
+    })
+  Result.unwrapOr(changed, [])
+}
+
+fn held(idle: &Map[Str, Array[Idle]], origin: Str) -> Array[Idle] { Option.unwrapOr(idle.get(origin), []) }
+
+fn counted(idle: &Map[Str, Array[Idle]]) -> Int {
+  var count = 0
+  for (_origin, there) in *idle { count = count + there.length() }
+  count
+}

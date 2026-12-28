@@ -1,0 +1,401 @@
+@since("0.1.6")
+module Std.App.Jobs.Crew
+
+import Std.App.Jobs as Jobs
+import Std.App.Stage as Lifecycle
+import Std.Channel as Channel
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Pool as Pool
+import Std.Concurrent.Retry as Retry
+import Std.Concurrent.Timer as Timer
+import Std.Option as Option
+import Std.Random as Random
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// What happened to a job, or to the queue it is in.
+export type Happening
+  = Began
+  | Completed
+  | Delayed
+  | SetAside
+  | Lost
+  | Unreachable
+
+/// One thing a crew has to tell. `millis` is how long the attempt took, or
+/// how long until the next one for `Delayed` and `Unreachable`.
+export type Event = {
+  what: Happening,
+  kind: Str,
+  id: Str,
+  attempt: Int,
+  millis: Int,
+  reason: Str
+}
+
+/// How a crew works. Times are in milliseconds.
+///
+/// `lease` is how long a job stays with a worker that says nothing, so it is
+/// also how long a job waits when the instance that held it is gone. `poll`
+/// is how often an idle crew asks for jobs other instances sent, and `grace`
+/// how long a stop waits for the jobs that are running.
+export type Settings = {
+  workers: Int,
+  poll: Int,
+  lease: Int,
+  grace: Int,
+  told: fn(Event) -> ()
+}
+
+/// An attempt in progress. `taken` is when its lease was last known to hold.
+type Running = { attempt: Int, taken: Int, stop: Cancel.Token }
+
+/// What the threads of a crew share.
+type Crew = {
+  queue: Jobs.Queue,
+  handlers: Map[Str, Jobs.Handler],
+  settings: Settings,
+  holder: Str,
+  gate: Sync.Mutex,
+  running: Sync.Cell[Map[Str, Running]],
+  closing: Cancel.Token,
+  ended: Cancel.Token
+}
+
+/// A crew that is working, and the threads it works on.
+type Working = { crew: Crew, pool: Pool.Pool, taking: Concurrent.Task, renewing: Concurrent.Task }
+
+/// The renewals a lease leaves room for, so that one that fails costs nothing.
+const RENEWALS: Int = 3
+
+const MOST_WORKERS: Int = 1024
+
+const SHORTEST_LEASE: Int = 100
+
+/// The longest wait between two tries at a queue that does not answer.
+const LONGEST_SILENCE: Int = 30000
+
+/// How often a stop looks whether the running jobs are done.
+const LOOK_MILLIS: Int = 10
+
+const STOPPING: Str = "the service is stopping"
+
+const TAKEN: Str = "another worker has the job"
+
+/// Four workers, asking every second, with a lease of thirty seconds and ten
+/// seconds to finish at a stop.
+export fn standard() -> Settings {
+  Settings{workers: 4, poll: 1000, lease: 30000, grace: 10000, told: fn(_event: Event) -> () { () }}
+}
+
+/// A stage that runs the jobs of a queue while the service does. It takes only
+/// the kinds it has a handler for, so instances of two versions share a queue.
+/// It starts after the database's stage and so stops before it.
+export fn stage(queue: &Jobs.Queue, handlers: &Array[Jobs.Handler], settings: Settings) -> Lifecycle.Stage {
+  let held = *queue
+  let known = *handlers
+  let working: Sync.Cell[Option[Working]] = Sync.cell(None)
+  Lifecycle.create("jobs",
+    fn() -> Result[(), Str] {
+      let started = open(&held, &known, settings)?
+      Result.mapErr(Sync.set(&working, Some(started)), said)
+    },
+    fn() -> Result[(), Str] {
+      let Some(started) = Result.mapErr(Sync.swap(&working, None), said)? else { return Ok(()) }
+      close(&started)
+    })
+}
+
+fn open(queue: &Jobs.Queue, handlers: &Array[Jobs.Handler], settings: Settings) -> Result[Working, Str] {
+  checked(&settings)?
+  let crew = Crew {
+    queue: *queue,
+    handlers: byName(handlers)?,
+    settings: settings,
+    holder: Result.mapErr(Jobs.identifier(), refusal)?,
+    gate: Sync.mutex(),
+    running: Sync.cell(emptyMap()),
+    closing: Cancel.token(),
+    ended: Cancel.token()
+  }
+  for held in handlers { keepRepeating(&crew, &held)? }
+  let pool = Result.mapErr(Pool.pool(settings.workers, settings.workers), said)?
+  let taking = Result.mapErr(Concurrent.start(fn() -> () { take(&crew, &pool) }), said)?
+  let renewing = Result.mapErr(Concurrent.start(fn() -> () { renew(&crew) }), said)?
+  Ok(Working{crew: crew, pool: pool, taking: taking, renewing: renewing})
+}
+
+fn emptyMap() -> Map[Str, Running] { mapOf([]) }
+
+fn checked(settings: &Settings) -> Result[(), Str] {
+  if settings.workers < 1 || settings.workers > MOST_WORKERS { return Err("a crew has from 1 to " + show(MOST_WORKERS) + " workers") }
+  if settings.poll < 1 { return Err("a crew asks for jobs every millisecond at most") }
+  if settings.lease < SHORTEST_LEASE { return Err("a lease lasts at least " + show(SHORTEST_LEASE) + " milliseconds") }
+  if settings.grace < 0 { return Err("the grace of a stop is not negative") }
+  Ok(())
+}
+
+fn byName(handlers: &Array[Jobs.Handler]) -> Result[Map[Str, Jobs.Handler], Str] {
+  if handlers.isEmpty() { return Err("a crew needs a kind of job to run") }
+  var found: Map[Str, Jobs.Handler] = mapOf([])
+  for held in handlers {
+    if Option.isSome(&found.get(held.name)) { return Err("two handlers for the kind " + held.name) }
+    if let Err(problem) = Retry.validate(&held.policy) { return Err(held.name + ": " + problem) }
+    if held.limit < 1 { return Err(held.name + ": an attempt has at least a millisecond") }
+    found = found.insert(held.name, held)
+  }
+  Ok(found)
+}
+
+/// Keep the row of a repeating job. Its key is the kind itself, so however
+/// many instances start there is one.
+fn keepRepeating(crew: &Crew, held: &Jobs.Handler) -> Result[(), Str] {
+  let Some(calendar) = held.calendar else { return Ok(()) }
+  let now = Result.mapErr((crew.queue.clock)(), refusal)?
+  let Some(first) = (calendar.next)(now) else { return Err(held.name + ": its schedule never comes") }
+  let id = Result.mapErr(Jobs.identifier(), refusal)?
+  Result.mapErr((crew.queue.repeating)(Jobs.Entry {
+        id: id,
+        kind: held.name,
+        payload: calendar.rule,
+        once: Some(held.name),
+        wait: atLeastZero(first - now)
+      }), refusal)
+}
+
+/// Hand jobs to the pool as its workers come free, until the crew closes.
+fn take(crew: &Crew, pool: &Pool.Pool) -> () {
+  let kinds = crew.handlers.keys()
+  let silence = Retry.Policy{attempts: 1, initialMillis: crew.settings.poll, maxMillis: LONGEST_SILENCE, multiplier: 2, jitter: Retry.EqualJitter}
+  var generator = Random.fromClock()
+  var failures = 0
+  while !Cancel.stopped(&crew.closing) {
+    let free = crew.settings.workers - busy(crew)
+    match claimed(crew, kinds, free) {
+      case Ok(jobs) => {
+        failures = 0
+        for job in jobs { hand(crew, pool, job) }
+        if free == 0 || jobs.length() < free { hear(crew, crew.settings.poll) }
+      }
+      case Err(problem) => {
+        failures = failures + 1
+        let (after, wait) = Retry.delay(&silence, failures, &generator)
+        generator = after
+        tell(crew, Event{what: Unreachable, kind: "", id: "", attempt: failures, millis: wait, reason: Jobs.explain(&problem)})
+        let _rested = Timer.sleepCancelable(wait, &crew.closing)
+      }
+    }
+  }
+}
+
+fn claimed(crew: &Crew, kinds: Array[Str], free: Int) -> Result[Array[Jobs.Claimed], Jobs.QueueError] {
+  if free < 1 { return Ok([]) }
+  (crew.queue.claiming)(crew.holder, kinds, crew.settings.lease, free)
+}
+
+/// Wait for a job sent in this process, a worker that came free, or `millis`.
+fn hear(crew: &Crew, millis: Int) -> () { let _heard = Channel.receiveWithin(&crew.queue.signal.bell, millis) }
+
+fn hand(crew: &Crew, pool: &Pool.Pool, job: Jobs.Claimed) -> () {
+  let Some(handler) = crew.handlers.get(job.kind) else { return () }
+  let shared = *crew
+  let began = clock()
+  let stop = Cancel.expiring(handler.limit)
+  let entry = Running{attempt: job.attempt, taken: began, stop: stop}
+  changing(crew, fn(held: Map[Str, Running]) -> Map[Str, Running] { held.insert(job.id, entry) })
+  let submitted = Pool.submit(pool, fn() -> () {
+      perform(&shared, &handler, &job, &stop)
+      changing(&shared, fn(held: Map[Str, Running]) -> Map[Str, Running] { without(held, &job) })
+      Jobs.ring(&shared.queue.signal)
+    })
+  if Result.isErr(&submitted) { changing(crew, fn(held: Map[Str, Running]) -> Map[Str, Running] { without(held, &job) }) }
+}
+
+/// The attempts without this one. A later attempt at the same job stays.
+fn without(held: Map[Str, Running], job: &Jobs.Claimed) -> Map[Str, Running] {
+  let Some(entry) = held.get(job.id) else { return held }
+  if entry.attempt == job.attempt { held.remove(job.id) } else { held }
+}
+
+/// Run one attempt and tell the queue what became of it. An attempt cut short
+/// because the crew is closing is not counted against the job.
+fn perform(crew: &Crew, handler: &Jobs.Handler, job: &Jobs.Claimed, stop: &Cancel.Token) -> () {
+  let began = clock()
+  tell(crew, eventOf(Began, job, 0, ""))
+  let outcome = attempted(handler, job, stop)
+  let took = clock() - began
+  let interrupted = Result.isErr(&outcome) && Cancel.stopped(&crew.closing) && Cancel.stopped(stop)
+  let ending = if interrupted { Jobs.Postponed(0, job.attempt - 1, "") } else { endingOf(handler, job, &outcome, job.clock + took) }
+  let kept = settled(crew, job, ending)
+  tell(crew, reported(job, &outcome, &ending, kept, took))
+}
+
+/// What the work answered. A job that already used its attempts was lost by
+/// the workers that held it, and is set aside instead of taking another down.
+fn attempted(handler: &Jobs.Handler, job: &Jobs.Claimed, stop: &Cancel.Token) -> Result[(), Jobs.Fault] {
+  let most = handler.policy.attempts
+  if job.attempt > most { return Err(Jobs.Never("no worker that took the job finished it")) }
+  let answer: Sync.Cell[Result[(), Jobs.Fault]] = Sync.cell(Err(Jobs.Again("the job did not answer")))
+  let turn = Jobs.Turn{id: job.id, attempt: job.attempt, last: job.attempt == most, stop: *stop}
+  let work = handler.work
+  let payload = job.payload
+  let ran = Concurrent.attempt(fn() -> () { let _kept = Sync.set(&answer, work(payload, turn)) })
+  if let Err(crash) = ran { return Err(Jobs.Again(show(crash))) }
+  match Sync.get(&answer) {
+    case Ok(outcome) => outcome
+    case Err(problem) => Err(Jobs.Again(show(problem)))
+  }
+}
+
+/// What becomes of a job after an attempt that ended at `now`.
+///
+/// A repeating job is never set aside: when its attempts are spent it waits
+/// for its next time, with the reason beside it.
+fn endingOf(handler: &Jobs.Handler, job: &Jobs.Claimed, outcome: &Result[(), Jobs.Fault], now: Int) -> Jobs.Ending {
+  match outcome {
+    case Ok(_) => Option.unwrapOr(repeated(handler, now, ""), Jobs.Finished)
+    case Err(Jobs.Never(reason)) => Option.unwrapOr(repeated(handler, now, reason), Jobs.Buried(reason))
+    case Err(Jobs.Again(reason)) => {
+      if job.attempt >= handler.policy.attempts { return Option.unwrapOr(repeated(handler, now, reason), Jobs.Buried(reason)) }
+      let (_, wait) = Retry.delay(&handler.policy, job.attempt, &Random.fromClock())
+      Jobs.Postponed(wait, job.attempt, reason)
+    }
+  }
+}
+
+fn repeated(handler: &Jobs.Handler, now: Int, reason: Str) -> Option[Jobs.Ending] {
+  let calendar = handler.calendar?
+  let next = (calendar.next)(now)?
+  Some(Jobs.Postponed(atLeastZero(next - now), 0, reason))
+}
+
+/// Whether the queue took the ending. A queue that does not answer is asked
+/// again for as long as the lease lasts, after which the job is another's.
+fn settled(crew: &Crew, job: &Jobs.Claimed, ending: Jobs.Ending) -> Result[Bool, Jobs.QueueError] {
+  let until = clock() + crew.settings.lease
+  let policy = Retry.standard()
+  var generator = Random.fromClock()
+  var tries = 1
+  loop {
+    let answer = (crew.queue.ending)(crew.holder, *job, ending)
+    if Result.isOk(&answer) { return answer }
+    let (after, wait) = Retry.delay(&policy, tries, &generator)
+    if clock() + wait >= until { return answer }
+    generator = after
+    tries = tries + 1
+    let _rested = Concurrent.sleep(wait)
+  }
+}
+
+fn reported(job: &Jobs.Claimed, outcome: &Result[(), Jobs.Fault], ending: &Jobs.Ending, kept: Result[Bool, Jobs.QueueError], took: Int) -> Event {
+  match kept {
+    case Err(problem) => eventOf(Lost, job, took, Jobs.explain(&problem))
+    case Ok(false) => eventOf(Lost, job, took, TAKEN)
+    case Ok(true) => ended(job, outcome, ending, took)
+  }
+}
+
+fn ended(job: &Jobs.Claimed, outcome: &Result[(), Jobs.Fault], ending: &Jobs.Ending, took: Int) -> Event {
+  let Err(fault) = *outcome else { return eventOf(Completed, job, took, "") }
+  match ending {
+    case Jobs.Postponed(wait, _, _) => eventOf(Delayed, job, wait, reasonOf(&fault))
+    case _ => eventOf(SetAside, job, took, reasonOf(&fault))
+  }
+}
+
+fn reasonOf(fault: &Jobs.Fault) -> Str {
+  match fault {
+    case Jobs.Again(why) => why
+    case Jobs.Never(why) => why
+  }
+}
+
+fn eventOf(what: Happening, job: &Jobs.Claimed, millis: Int, reason: Str) -> Event {
+  Event{what: what, kind: job.kind, id: job.id, attempt: job.attempt, millis: millis, reason: reason}
+}
+
+/// Keep the leases of the running jobs until the crew has ended, and stop the
+/// attempts whose lease is gone.
+fn renew(crew: &Crew) -> () {
+  let every = crew.settings.lease / RENEWALS
+  while Timer.sleepCancelable(every, &crew.ended) { renewOnce(crew) }
+}
+
+fn renewOnce(crew: &Crew) -> () {
+  let held = attempts(crew)
+  if held.isEmpty() { return () }
+  let asked = clock()
+  let Ok(answer) = (crew.queue.renewing)(crew.holder, held.keys(), crew.settings.lease) else { return giveUp(&held, asked - crew.settings.lease) }
+  let kept = mapOf(answer)
+  for (id, entry) in held.entries() {
+    if kept.get(id) == Some(entry.attempt) {
+      changing(crew, fn(now: Map[Str, Running]) -> Map[Str, Running] { renewed(now, id, entry, asked) })
+    } else {
+      let _told = Cancel.cancel(&entry.stop, TAKEN)
+    }
+  }
+}
+
+fn renewed(held: Map[Str, Running], id: Str, entry: Running, at: Int) -> Map[Str, Running] {
+  let Some(now) = held.get(id) else { return held }
+  if now.attempt == entry.attempt { held.insert(id, Running{..now, taken: at}) } else { held }
+}
+
+/// Stop the attempts whose lease was last known to hold before `before`.
+fn giveUp(held: &Map[Str, Running], before: Int) -> () {
+  for entry in held.values() {
+    if entry.taken <= before { let _told = Cancel.cancel(&entry.stop, TAKEN) }
+  }
+}
+
+/// Take no more jobs, give the running ones their grace, then ask them to
+/// stop and give them the same again. What has not ended by then keeps its
+/// lease until it runs out, and another worker takes it.
+fn close(working: &Working) -> Result[(), Str] {
+  let crew = working.crew
+  Result.mapErr(Cancel.cancel(&crew.closing, STOPPING), said)?
+  Jobs.ring(&crew.queue.signal)
+  Result.mapErr(Concurrent.join(&working.taking), said)?
+  if !drained(&crew) {
+    for entry in attempts(&crew).values() { let _told = Cancel.cancel(&entry.stop, STOPPING) }
+    let _waited = drained(&crew)
+  }
+  let left = busy(&crew)
+  Result.mapErr(Cancel.cancel(&crew.ended, STOPPING), said)?
+  Result.mapErr(Concurrent.join(&working.renewing), said)?
+  if left > 0 { return Err(show(left) + " jobs did not stop in time") }
+  Result.mapErr(Pool.shutdown(&working.pool), said)
+}
+
+fn drained(crew: &Crew) -> Bool {
+  let until = clock() + crew.settings.grace
+  while busy(crew) > 0 {
+    if clock() >= until { return false }
+    let _rested = Concurrent.sleep(LOOK_MILLIS)
+  }
+  true
+}
+
+fn attempts(crew: &Crew) -> Map[Str, Running] { Result.unwrapOr(Sync.get(&crew.running), emptyMap()) }
+
+fn busy(crew: &Crew) -> Int { attempts(crew).keys().length() }
+
+fn changing(crew: &Crew, alter: fn(Map[Str, Running]) -> Map[Str, Running]) -> () {
+  let running = crew.running
+  let _changed = Sync.withLock(&crew.gate, fn() -> () {
+      if let Ok(held) = Sync.get(&running) { let _set = Sync.set(&running, alter(held)) }
+    })
+}
+
+/// Tell the program, whose failure to listen is not the crew's.
+fn tell(crew: &Crew, event: Event) -> () {
+  let told = crew.settings.told
+  let _told = Concurrent.attempt(fn() -> () { told(event) })
+}
+
+fn refusal(problem: Jobs.QueueError) -> Str { Jobs.explain(&problem) }
+
+fn said[E](problem: E) -> Str { show(problem) }
+
+fn atLeastZero(value: Int) -> Int { if value < 0 { 0 } else { value } }

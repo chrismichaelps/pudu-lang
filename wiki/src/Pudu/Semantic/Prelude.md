@@ -77,6 +77,10 @@ None; constant lists plus one module-name comparison.
 
 DEPTH 0.30 (SHALLOW by intent). It is a single normative list; deepening it before typing exists would invent structure the compiler cannot yet use.
 
+## Effect names
+
+`seekReader` and `tlsAwait` are added to the effect value names, beside `readChunk` and `tlsReceive`.
+
 ## Grill Log
 
 - **Q:** Should the prelude include `List`, `Map`, or `print`? **A:** No. _Rationale:_ [[grammar/pudu]] enumerates the builtins and [[architecture/SEMANTICS]] names the rest; inventing convenience bindings here would create a standard library nobody specified. _Rejected:_ a convenience prelude; ambient value bindings.
@@ -85,6 +89,7 @@ DEPTH 0.30 (SHALLOW by intent). It is a single normative list; deepening it befo
 
 Resolved Grill Log: `urlEncodeComponent` (issue #1007) is a discoverable primitive name, and its signature and execution stay in the checker and evaluator.
 - **Q:** Why are `bytesXor` and `bytesJoin` listed as prelude values? **A:** So name resolution treats them as builtins that need no import. (2026-12-25, refs #1365).
+- **Q:** Where are the new names listed? **A:** In the effect value name list, beside the handle and TLS operations they belong to.
 
 ## Cryptographic primitive names
 
@@ -281,3 +286,8 @@ Resolved Grill Log: `htmlRender` is a prelude name.
 `httpHeaderPairs` is in the prelude name list beside `urlEncodeComponent`, so a program names it without an import.
 
 Resolved Grill Log: the name appears in every layer that lists prelude names, so resolution and checking cannot disagree.
+
+## Trait names exported
+
+The module exports `preludeTraitNames`: `Copy`, `Drop`, `Send`, `Sync`, `Iterator`, `IntoIterator`
+and `From`.

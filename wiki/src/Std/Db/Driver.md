@@ -42,7 +42,12 @@ bound, not a requirement to open that many resources for an embedded database.
 
 Placeholder metadata describes syntax; it does not convert dialects. Result cells may remain text
 when the driver cannot establish a lossless native mapping. SQL NULL is always `NullValue`.
-`nativeType` is optional driver metadata, not a PostgreSQL OID required of every implementation.
+`nativeType` is optional driver metadata, not a PostgreSQL OID required of every implementation. A text cell is read
+as a typed value only when the server's stated native type of its column says so, which [[Std Db Row]] checks.
+`Capabilities` states three things a driver may offer: `advisoryLock` (a lock that ends with the transaction), `clock`
+(the expression that reads the database's clock as whole microseconds since the epoch, so programs on several machines
+that share a table compare times with the database's clock), and `skipLocked` (the suffix of a select that locks the
+rows it answers and passes over rows another transaction holds). A driver that offers none of them states none.
 The core does not parse vendor connection options, select a hidden driver, or promise portable SQL.
 
 [[Std Db Row]] supplies named/indexed access, exact typed readers and cardinality-aware mapping over these backend-neutral results.
@@ -61,6 +66,6 @@ Resolved Grill Log: revoke after both outcomes; command admission and revocation
 do not claim cleanup after runtime abort or forced cancellation. See [[Application Maturity]] and
 [[Uses Database Transaction Scope]].
 
-## Joined scope retirement (#480)
+## Joined scope retirement
 
 After normal or typed-failed action return, revocation joins admitted commands and sets live false. Close the private gate, join any expired-handle entrant, then dispose the private cell. Missing acquisition of this never-reused private gate means expired; other synchronization errors remain typed. Retained Tx values require no registry tombstones. Preserve successful/failed outcomes and attach cleanup failures to a primary failure. Resolved Grill Log: retire only after revocation; never time out settlement or dispose state while an admitted owner may access it. Runtime abort cleanup remains separate.

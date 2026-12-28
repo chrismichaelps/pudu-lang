@@ -104,3 +104,8 @@ Closure capture does nothing with an attribute declaration; an attribute carries
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Env]] · [[Evaluator]]
+
+## Type arguments written on a call (#834)
+
+A type argument written on a call is captured by a closure that the call creates, so the closure
+still has that type when it runs later. Before this, the interpreter stopped with E7001.

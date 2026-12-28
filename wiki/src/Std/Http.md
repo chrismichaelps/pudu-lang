@@ -48,6 +48,10 @@ cookie/authentication helpers, content negotiation, range parsing, request-body 
 protocol renderers declared in `lib/Std/Http.pudu`. Private helpers own base64, percent encoding,
 numeric parsing, and preference ordering.
 
+`Arriving` is a request body read as it arrives: `next` answers the bytes that came, or nothing once the body is whole,
+and `ArrivalError` names why a body stopped (`Broken`, `TooLarge`, `TooSlow`, `Misframed`). `isRepeatable(request)` says
+whether a request may be sent twice: its method is idempotent, or it carries an idempotency key header.
+
 ### Governance
 
 - Protocol values remain pure data. Network transport belongs to a later host boundary.
@@ -74,6 +78,17 @@ Transform protocol values with deterministic array and string passes. Form encod
 - No silent replacement character for a malformed percent escape.
 - No second percent codec: escaping a character from its scalar value rather than its UTF-8 bytes
   wrote `€` as `%20%AC`.
+
+## Response stream
+
+`Response` has a `stream: Option[Stream]` field. `Stream` is `Produced(Producer)` or `Carried(Carrier)`.
+`Producer` is `fn(Sink) -> Result[(), Str]`, `Carrier` is `fn(Wire) -> ()`, `Sink` holds `write` and
+`stopping`, `Wire` holds `read`, `write` and `stopping`, `Heard` is `Came(Bytes)`, `Quiet` or `Ended`, and
+`WriteError` is `Gone(Str)`, `Overrun(Int)` or `Stopping`. Delivery of these is [[Std Http Server Deliver]];
+the producers are made by [[Std Http Server Flow]] and [[Std Http Server Talk]].
+
+A program that writes every field of a `Response` record now adds `stream: None`. A program that
+starts from `Reply` may use record update from it and need not state the field.
 
 ## Grill Log
 

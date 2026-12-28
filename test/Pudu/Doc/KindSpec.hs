@@ -10,7 +10,7 @@ import qualified Data.Text as Text
 import Pudu.Cli.Api (apiIndex)
 import Pudu.Compiler.Program (ProgramResult (..), compileProgramSourceOver, programDocs)
 import Pudu.Diagnostic (hasErrors)
-import Pudu.Doc (DocEntry (..), entrySignature, indexEntries)
+import Pudu.Doc (DocEntry (..), entrySignature, indexEntries, withoutRepeats)
 import Pudu.Doc.Json (encodeEntry)
 import Pudu.Doc.Kind (DocKind (..), KindFacts (..), KindForm (..), HeaderDoc (..), formFacts)
 import Pudu.Frontend.Expand.Template.Builtin (BuiltinTemplate (..), builtinTemplates)
@@ -28,7 +28,21 @@ kindProperties =
   , ("declarations bounded by a shape are documented as written, and their copies never", testShapedEntries)
   , ("a module that does not compile documents no templates", testBrokenModule)
   , ("a built-in template is catalogued under the name its header gives", testBuiltinHeaders)
+  , ("an index of several files lists each declaration once, where it is first met", testRepeats)
   ]
+
+testRepeats :: IO Property
+testRepeats = do
+  shapes <- indexed templateModule
+  other <- indexed "module Other\n/// Another first.\nexport fn first() -> Int { 1 }\n"
+  pure $ conjoin
+    [ withoutRepeats (shapes <> other <> shapes) === shapes <> other
+    , withoutRepeats (other <> shapes) === other <> shapes
+    ]
+ where
+  indexed text = do
+    source <- newSource (SourceName "index.pudu") text
+    programDocs <$> compileProgramSourceOver Map.empty "." source
 
 testKindFacts :: IO Property
 testKindFacts = pure $ conjoin

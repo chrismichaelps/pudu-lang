@@ -155,6 +155,14 @@ export fn receiveWithin(
   Result.mapErr(tlsReceiveWithin(connection.token, count, millis), causeOf)
 }
 
+/// Whether something arrives within the stated milliseconds, taking nothing
+/// and leaving the connection open. What arrives may be the protocol's own,
+/// such as the far end's goodbye, so a quiet connection still stands.
+@since("0.1.6")
+export fn awaitWithin(connection: &Secured, millis: Int) -> Result[Bool, TlsError] {
+  Result.mapErr(tlsAwait(connection.token, millis), causeOf)
+}
+
 /// Close a connection, telling the far end it ended.
 export fn close(connection: &Secured) -> Result[(), TlsError] {
   Result.mapErr(tlsClose(connection.token), causeOf)

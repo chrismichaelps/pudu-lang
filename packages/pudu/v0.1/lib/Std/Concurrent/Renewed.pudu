@@ -1,0 +1,99 @@
+@since("0.1.6")
+module Std.Concurrent.Renewed
+
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Flight as Flight
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// How long a value serves, in milliseconds. Past `fresh` a newer one is made
+/// while the old one still serves, and past `kept` the old one no longer does.
+/// `rest` is the least time between two makings, so asking often for a value
+/// that cannot be made does not ask its maker as often.
+export type Terms = { fresh: Int, kept: Int, rest: Int }
+
+/// A value somebody else publishes and changes now and then. Everyone who
+/// needs one waits for the same making, and a failed making leaves the last
+/// good value in service.
+export type Renewed[T] = {
+  terms: Terms,
+  make: fn() -> Result[T, Str],
+  held: Sync.Cell[Held[T]],
+  flight: Flight.Flight[Int, Result[T, Str]]
+}
+
+/// The last good value with when it was made, and the last try.
+type Held[T] = { value: Option[(T, Int)], tried: Int, problem: Str }
+
+/// What to do for somebody who asks: hand over what is there, hand it over
+/// while a newer one is made, make one first, or say what went wrong.
+type Course[T] = Serve(T) | ServeAndRenew(T) | Make | Refuse(Str)
+
+/// The one key of the flight.
+const ONLY: Int = 0
+
+const NEVER: Int = -1
+
+/// A value `make` makes when it is first needed.
+export fn renewed[T](terms: &Terms, make: fn() -> Result[T, Str]) -> Renewed[T] {
+  let none: Held[T] = Held{value: None, tried: NEVER, problem: ""}
+  Renewed{terms: *terms, make: make, held: Sync.cell(none), flight: Flight.flight()}
+}
+
+/// The value as it stands.
+export fn current[T](source: &Renewed[T]) -> Result[T, Str] {
+  match course(source) {
+    case Serve(value) => Ok(value)
+    case ServeAndRenew(value) => {
+      let _task = Concurrent.start(fn() -> () { let _made = making(source) })
+      Ok(value)
+    }
+    case Make => making(source)
+    case Refuse(problem) => Err(problem)
+  }
+}
+
+/// A value made just now, for somebody the one in service did not serve; the
+/// one in service when the last making was too recent for another.
+export fn newer[T](source: &Renewed[T]) -> Result[T, Str] {
+  let held = heldBy(source)?
+  if resting(source, &held) { current(source) } else { making(source) }
+}
+
+fn course[T](source: &Renewed[T]) -> Course[T] {
+  let held = match heldBy(source) {
+    case Ok(held) => held
+    case Err(problem) => { return Refuse(problem) }
+  }
+  let rests = resting(source, &held)
+  if let Some((value, made)) = held.value {
+    let age = clock() - made
+    if age < source.terms.fresh || (age < source.terms.kept && rests) { return Serve(value) }
+    if age < source.terms.kept { return ServeAndRenew(value) }
+  }
+  if rests { Refuse(held.problem) } else { Make }
+}
+
+fn resting[T](source: &Renewed[T], held: &Held[T]) -> Bool {
+  held.tried != NEVER && clock() - held.tried < source.terms.rest
+}
+
+fn making[T](source: &Renewed[T]) -> Result[T, Str] {
+  let shared = Flight.share(&source.flight, ONLY, fn() -> Result[T, Str] { settled(source, (source.make)()) })
+  Result.andThen(Result.mapErr(shared, fn(problem: Concurrent.ConcurrentError) -> Str { show(problem) }), fn(made: Result[T, Str]) -> Result[T, Str] { made })
+}
+
+fn settled[T](source: &Renewed[T], outcome: Result[T, Str]) -> Result[T, Str] {
+  let now = clock()
+  let before = heldBy(source)?
+  let after = match &outcome {
+    case Ok(value) => Held{value: Some((value, now)), tried: now, problem: ""}
+    case Err(problem) => Held{..before, tried: now, problem: problem}
+  }
+  let _kept = Sync.set(&source.held, after)
+  outcome
+}
+
+fn heldBy[T](source: &Renewed[T]) -> Result[Held[T], Str] {
+  Result.mapErr(Sync.get(&source.held), fn(problem: Sync.SyncError) -> Str { show(problem) })
+}

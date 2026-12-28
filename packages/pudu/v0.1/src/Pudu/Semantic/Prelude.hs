@@ -1,6 +1,7 @@
 {-| @Semantic.Prelude.Module — names wired-in types and the implicit prelude -}
 module Pudu.Semantic.Prelude
   ( isPreludeModule
+  , preludeTraitNames
   , preludeTypeNames
   , preludeValueNames
   , wiredInTypeNames
@@ -35,6 +36,10 @@ preludeTypeNames =
   [ "Drop", "Send", "Sync", "Iterator", "IntoIterator", "From"
   , "Overflow", "DivisionByZero"
   ]
+
+{-| The traits among the names above and the wired-in ones. -}
+preludeTraitNames :: [Text]
+preludeTraitNames = ["Copy", "Drop", "Send", "Sync", "Iterator", "IntoIterator", "From"]
 
 {-| Value-namespace names the implicit prelude module supplies, including the
     constructors of the wired-in `Option` and `Result` sums: their types exist
@@ -81,13 +86,13 @@ effectValueNames =
   , "permissionsOf", "setPermissionsOf", "pathIsSymbolicLink", "createSymbolicLink"
   , "canonicalPath", "fileSize", "modifiedTime", "executablePath", "directoryExists"
   , "openReader", "openWriter", "openAppender"
-  , "readChunk", "writeChunk", "flushWriter", "closeHandle"
+  , "readChunk", "seekReader", "writeChunk", "flushWriter", "closeHandle"
   , "tcpListen", "tcpAccept", "tcpConnect", "tcpConnectWithin"
-  , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin"
+  , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin", "socketAwait"
   , "socketClose", "socketPeer", "socketPort", "socketFinish"
   , "udpBind", "udpSendTo", "udpRecvFromWithin", "unixListen", "unixConnect", "netResolve", "socketSetNoDelay", "socketSetKeepAlive"
   , "gzipCompress", "gzipDecompress", "deflateRaw", "inflateRaw", "tlsUpgradeWithin", "tlsConnect", "tlsConnectWithin", "tlsSend", "tlsSendWithin"
-  , "tlsReceive", "tlsReceiveWithin", "tlsClose", "tlsCloseWithin", "tlsPeer"
+  , "tlsReceive", "tlsReceiveWithin", "tlsAwait", "tlsClose", "tlsCloseWithin", "tlsPeer"
   , "spawnThread", "attemptAction", "attemptTracedAction", "joinThread", "sleepMillis"
   , "channelOpen", "channelPush", "channelPull", "channelWaiting", "channelFinish"
   , "channelPullWithin"
