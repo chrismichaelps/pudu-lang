@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Release 0.1.6 pre-release
+
+- The compiler and the test package are 0.1.6.
+- `packages/pudu/v0.1/release-notes/0.1.6.md` records the release.
+- The API catalogue is regenerated for 0.1.6.
+- The README and the website version copy name 0.1.6.
+- The release article is `website/blog/10-pudu-0-1-6.md`.
+
 ## Unreleased — What a service needs to run on several machines
 
 - `Std.Http.Server.Files` sends a file of any size in constant memory, answers `Range`, `If-Range`, `If-None-Match` and `If-Modified-Since`, and serves a folder. `Std.Http.Server.Upload` writes a body or a form's files to disk as they arrive, on a route marked with `receiving(limit)`. Sending and receiving 1 GiB keeps the process at 4 MB. See [[Std Http Server Files]] and [[Std Http Server Upload]]. refs #549 refs #1480

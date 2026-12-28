@@ -44,7 +44,7 @@ export fn page(siteUrl: Str) -> Html.Html {
             ]),
           H.h2().says("Where Pudu stands"),
           H.p().holding([
-              H.span().says("Pudu is young. The current version, 0.1.5, is a pre-release, and both the language and its library may still change before 1.0. Every version is tested on macOS, Linux x86-64, and Windows x86-64. If you start a project today, expect to adjust some code when a new version arrives, and look at the "),
+              H.span().says("Pudu is young. The current version, 0.1.6, is a pre-release, and both the language and its library may still change before 1.0. Every version is tested on macOS, Linux x86-64, and Windows x86-64. If you start a project today, expect to adjust some code when a new version arrives, and look at the "),
               H.a().href("/releases").says("release notes"),
               H.span().says(" to see what moved.")
             ]),

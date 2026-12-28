@@ -11,7 +11,7 @@ The about page. It opens with the shared dark `Stage` banner and reads as contin
 paragraphs say what the language is for and how it treats failure, absence, change and matching. Three
 short sections follow it: what an installation contains, where the language stands, and who makes it.
 
-It states the version as pre-release, 0.1.5, and names macOS, Linux x86-64 and Windows x86-64 as tested.
+It states the version as pre-release, 0.1.6, and names macOS, Linux x86-64 and Windows x86-64 as tested.
 The author is named once, with the profile links inside the sentence. The page ends with the repository
 and the donation page.
 
