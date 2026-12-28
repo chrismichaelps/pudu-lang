@@ -20,6 +20,7 @@ tags: [changelog]
 
 ## Unreleased — Derives and lifecycle marks across modules
 
+- The index of several files lists each declaration once. A module was listed again for every file that imports it, in `pudu doc` and in its search. See [[Doc Index]]. refs #1494
 - `Self` is known in an inherited default called through a type's name. The interpreters stopped there. See [[Eval Type Witness]]. refs #1489
 - Each type that derives a strategy has its own closures in a native program. The second type ran the first one's. See [[Compiler Lower Lambda]]. refs #1490
 - A strategy from another module reaches implementations written by hand. It was `E3034`. See [[Type Check Import]]. refs #1491

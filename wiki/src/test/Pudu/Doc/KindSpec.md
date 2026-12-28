@@ -29,6 +29,7 @@ The properties assert six groups of facts:
 | Template entries | an exported and a private template each carry the authored header, the comment, the source order, and the lifecycle | [[Doc Index]] |
 | API exports | an exported template appears in `pudu api --json` with its `shape` and lifecycle | [[Cli Api]] |
 | Shaped entries | a function and a type bounded by a shape carry their header, comment and lifecycle, each exactly once, and no entry has a generated name | [[Doc Index]] |
+| Repeated entries | an index of several files lists each declaration once, where it is first met | [[Doc Index]] |
 | Built-in catalogue | every name in `builtinTemplates` is recognised by `isBuiltinTemplate` and reported by the expander, completion, hover and semantic tokens | [[Builtin Templates]] |
 
 A form added to `KindForm` without a record fails the property, because the record table is written
