@@ -31,9 +31,9 @@ The build runs in this order:
    and the playground examples into `website/playground/examples`.
 8. Builds `website/src/Function.pudu` into `bootstrap` with `--runtime` set to the musl runtime.
 9. When the runner is `local`, also copies the runtime as `pudu`, the library `packages/pudu/v0.1/lib`, and
-   `website/playground/sandbox.sh` into the function. It then runs `pudu prepare` over the playground examples
-   with `PUDU_LIB` set to the copied library. The prepare checks every module of that library and the examples,
-   and keeps the products in the library's `.products` file ([[Pudu CLI Prepare]], [[Cache Pack]]). A reader's
+   `website/playground/sandbox.sh` into the function. It then copies each playground example to a folder of its own
+   as `Main.pudu`, the name a run gives it, and runs `pudu prepare` over them with `PUDU_LIB` set to the copied
+   library. The prepare checks every module of that library and the examples, and keeps the products in the library's `.products` file ([[Pudu CLI Prepare]], [[Cache Pack]]). A reader's
    run therefore checks only the reader's program.
 10. Runs `website/src/Prerender.pudu` over the output directory. It sets the site URL, asset version, catalogue,
    packages path, docs path, blog path, releases, documents, release notes, examples, runner, `PUDU_PLAYGROUND_ISOLATION=confined`,
@@ -74,6 +74,7 @@ the CDN; each address is immutable.
 
 - **Q:** Is the complete JSON catalogue parsed during a cold start? **A:** No; the function uses a compact search index derived at build time, and the full catalogue is used only for static generation.
 - **Q:** Is a JavaScript adapter used for the function? **A:** No; the function is the Lambda-targeted musl runtime with its loader.
+- **Q:** Why prepare copies rather than the example files? **A:** Each example is a `module Main`, and a file of another name does not compile as one, so it would be left out (#1500).
 
 ## Referenced by
 

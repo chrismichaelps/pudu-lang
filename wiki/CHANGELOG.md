@@ -9,6 +9,7 @@ tags: [changelog]
 
 - An attribute belongs to the module that declares it. Two packages may declare `@default` with different arguments, and a derive reads it as the module of its trait declares it. It was `E3106`. See [[Type Check Attribute]]. refs #1498
 - A record written by the name of an import is the type of that module. It could be a type of any loaded module, so a type added to the standard library broke programs. See [[Type Interface Graph]]. refs #1497
+- The site build prepares the playground's examples under the name a run gives them. All twenty were left out. See [[Vercel output builder]]. refs #1500
 
 ## Unreleased — What a service needs to run on several machines
 
