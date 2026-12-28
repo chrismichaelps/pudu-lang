@@ -20,33 +20,38 @@ mutFieldPatternProperties =
 
 -- `Hit` is the then-branch marker and `Bool` the else branch: assigning `true`
 -- succeeds only when the pattern fails to match.
-programCodes :: Text -> Text -> IO [Text]
-programCodes pat value = do
-  src <- newSource (SourceName "mut-field-pattern-spec.pudu") (Text.unlines (prelude pat value))
+programCodes :: [Text] -> Text -> IO [Text]
+programCodes templates value = do
+  src <- newSource (SourceName "mut-field-pattern-spec.pudu") (Text.unlines program)
   prog <- compileProgramSourceOver Map.empty "." src
   pure (map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog))
  where
-  prelude p v =
+  program =
     [ "module M"
     , "type Owner = { id: Int, name: Str }"
     , "type User = { id: Int, mut name: Str, mut score: Option[Int], mut owner: Owner, boss: Owner }"
-    , "template Probe[S] { S extends " <> p <> " ? (Array[Int], Array[Int]) : Bool }"
-    , "template Bind[S] { S extends " <> p <> " ? B : Bool }"
-    , "type R = Probe[User]"
-    , "fn main() -> Int {"
-    , "  " <> v
+    ] <> templates <>
+    [ "fn main() -> Int {"
+    , "  " <> value
     , "  0"
     , "}"
     ]
 
+probe :: Text -> [Text]
+probe pat =
+  [ "template Probe[S] { S extends " <> pat <> " ? (Array[Int], Array[Int]) : Bool }"
+  , "type R = Probe[User]"
+  ]
+
 matches :: Text -> IO [Text]
-matches pat = programCodes pat "let _x: R = ([1], [1])"
+matches pat = programCodes (probe pat) "let _x: R = ([1], [1])"
 
 misses :: Text -> IO [Text]
-misses pat = programCodes pat "let _x: R = true"
+misses pat = programCodes (probe pat) "let _x: R = true"
 
+-- The pattern must bind `B`, which the template answers.
 binds :: Text -> Text -> IO [Text]
-binds pat value = programCodes pat ("let _x: Bind[User] = " <> value)
+binds pat value = programCodes ["template Bind[S] { S extends " <> pat <> " ? B : Bool }"] ("let _x: Bind[User] = " <> value)
 
 testMutFieldPatterns :: IO Property
 testMutFieldPatterns = do
