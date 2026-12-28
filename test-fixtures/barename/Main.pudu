@@ -1,0 +1,18 @@
+module Main
+
+import Std.Http as Http
+import Pipes.Sink as Sink
+import Taps.Sink as Taps
+
+/// `Taps.Sink` and `Std.Http` declare a `Sink` too; the module imported under
+/// the name is the one a bare `Sink` stands for.
+fn made() -> Sink.Sink { Sink{emit: 2} }
+
+fn held(sink: &Sink.Sink) -> Int {
+  match sink { case Sink{emit: found} => found }
+}
+
+export fn main() -> Str {
+  let first = made()
+  "{first.named()}, {held(&first)}, {Sink{..first, emit: 4}.named()}, {Taps.Sink{emit: 3}.named()}"
+}

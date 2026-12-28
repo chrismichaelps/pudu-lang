@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Published packages keep compiling
+
+- An attribute belongs to the module that declares it. Two packages may declare `@default` with different arguments, and a derive reads it as the module of its trait declares it. It was `E3106`. See [[Type Check Attribute]]. refs #1498
+- A record written by the name of an import is the type of that module. It could be a type of any loaded module, so a type added to the standard library broke programs. See [[Type Interface Graph]]. refs #1497
+
 ## Unreleased — What a service needs to run on several machines
 
 - `Std.Http.Server.Files` sends a file of any size in constant memory, answers `Range`, `If-Range`, `If-None-Match` and `If-Modified-Since`, and serves a folder. `Std.Http.Server.Upload` writes a body or a form's files to disk as they arrive, on a route marked with `receiving(limit)`. Sending and receiving 1 GiB keeps the process at 4 MB. See [[Std Http Server Files]] and [[Std Http Server Upload]]. refs #549 refs #1480

@@ -3,6 +3,7 @@ module Pudu.Type.Formation
   ( builtinTypeNames
   , collectDeclared
   , collectDeclaredFrom
+  , collectUnit
   , declaredParameterType
   , formType
   , formTraitReference
@@ -348,27 +349,34 @@ collectDeclaredFrom initial owner declarations = do
   collected <- foldCollect owner shells (formationOrder owner declarations)
   foldM (declareAttribute owner) collected [located | located@(Located _ (AttributeDeclaration _)) <- declarations]
 
-{-| Adds one attribute declaration. A second declaration of the same name must
-    take the same argument kinds; otherwise `@name` would mean two things, and
-    the later one is refused where it is written. E3106 for a lifecycle name
-    declared outside `Std.Lifecycle`. -}
+{-| The declarations of the module being checked over those of everything it
+    loads, with the attributes that module declares itself told apart. -}
+collectUnit :: DeclaredTypes -> ModuleName -> [Located Declaration] -> Checker DeclaredTypes
+collectUnit imported owner declarations = do
+  declared <- collectDeclaredFrom imported owner declarations
+  pure declared{declaredOwnAttributes = Map.mapMaybe (Map.lookup owner) (declaredAttributes declared)}
+
+{-| Adds one attribute declaration. An attribute belongs to the module that
+    declares it, so two modules may each declare `@name` with arguments of their
+    own, while one module declares it once. E3106 for a second declaration in a
+    module and for a lifecycle name declared outside `Std.Lifecycle`. -}
 declareAttribute :: ModuleName -> DeclaredTypes -> Located Declaration -> Checker DeclaredTypes
 declareAttribute owner declared (Located _ declaration) = case declaration of
   AttributeDeclaration value -> do
     let Located at name = attributeDeclarationName value
         kinds = map locatedValue (attributeDeclarationParameters value)
-    case Map.lookup name (declaredAttributes declared) of
+    case Map.lookup owner =<< Map.lookup name (declaredAttributes declared) of
       _ | Set.member name lifecycleAttributes && owner /= lifecycleModule -> do
         report attributeRedeclared at ("attribute @" <> name <> " is declared by " <> moduleNameText lifecycleModule)
           (Just "choose another name; lifecycle attributes are declared once, in Std.Lifecycle")
         pure declared
       Just earlier | earlier /= kinds -> do
         report attributeRedeclared at ("attribute @" <> name <> " is already declared with other arguments")
-          (Just "declare each attribute once, or give the same argument kinds everywhere")
+          (Just "declare each attribute once in a module")
         pure declared
       _ -> pure declared
-        { declaredAttributes = Map.insert name kinds (declaredAttributes declared)
-        , declaredAttributeOwners = Map.insert name owner (declaredAttributeOwners declared)
+        { declaredAttributes =
+            Map.insertWith Map.union name (Map.singleton owner kinds) (declaredAttributes declared)
         }
   _ -> pure declared
 

@@ -1,0 +1,14 @@
+module Main
+
+import Counts {Counted}
+import Words {Written}
+
+/// Each type's attribute is read as the trait it derives declares it.
+type Plan = { @default("2") workers: Int } derives Written
+type Held = { @default(7) size: Int, name: Str } derives Counted
+type Shared = { @default("x") name: Str } derives Counted, Written
+
+export fn main() -> Str {
+  Plan{workers: 1}.written() + show(Held{size: 1, name: ""}.counted())
+    + show(Shared{name: ""}.counted()) + Shared{name: ""}.written()
+}

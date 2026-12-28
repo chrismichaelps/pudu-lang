@@ -1,0 +1,9 @@
+module Taps.Sink
+
+import Pipes.Sink {Named}
+
+export type Sink = { emit: Int }
+
+impl Named for Sink {
+  fn named(self: &Self) -> Str { "tap {self.emit}" }
+}
