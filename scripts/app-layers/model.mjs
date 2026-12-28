@@ -2,21 +2,27 @@ import {buildGraph} from '../../bench/layers/model.mjs';
 
 const groups = [
   ['Std.Db.Driver', 'Std.App.Stage'],
-  ['Std.Db.Row', 'Std.Db.Schema', 'Std.Db.Repository', 'Std.Db.Sqlite.Native', ...[
-    'Audit', 'Cache', 'Config', 'Events', 'Flag', 'Health', 'IsrCache', 'Jwt', 'Locale',
-    'Metrics', 'Page', 'Password', 'Secret', 'Session', 'Totp', 'Trace', 'Work'
+  ['Std.Db.Row', 'Std.Db.Schema', 'Std.Db.Repository', 'Std.Db.Sqlite.Native',
+    'Std.Http.Server.Flow', 'Std.Http.Server.Intake', 'Std.App.Typed.Texts', ...[
+    'Audit', 'Cache', 'Config', 'Events', 'Flag', 'Health', 'IsrCache', 'Jobs', 'Jwt', 'Locale',
+    'Metrics', 'Page', 'Password', 'Secret', 'Session', 'Shared', 'Totp', 'Trace', 'Work'
   ].map(name => `Std.App.${name}`)],
   ['Std.Db.Protocol', 'Std.Db.Query', 'Std.Http.Server.Reply', 'Std.Http.Server.Security',
-    'Std.Http.Server.Resilience', 'Std.App.Otlp'],
-  ['Std.Db.Challenge'],
+    'Std.Http.Server.Resilience', 'Std.App.Otlp', 'Std.App.Settings', 'Std.App.Cached', 'Std.App.Jobs.Crew',
+    'Std.App.Shared.Pace'],
+  ['Std.Db.Challenge', 'Std.Http.Server.Deliver', 'Std.App.Shared.Memory'],
   ['Std.Db.Session', 'Std.Db.Query.Shape', 'Std.Http.Server.Route'],
-  ['Std.Db.Admission', 'Std.Db.Lifetime'],
-  ['Std.Db', 'Std.App.Problem', 'Std.Http.Server.Stream'],
+  ['Std.Db.Admission', 'Std.Db.Lifetime', 'Std.Http.Server.Arrival', 'Std.Http.Server.Files',
+    'Std.Http.Server.Proxy', 'Std.Http.Server.Talk', 'Std.Http.Server.Upload', 'Std.App.Limit',
+    'Std.App.TestClient.Jar'],
+  ['Std.Db', 'Std.App.Problem', 'Std.Http.Server.Stream', 'Std.App.TestClient.Line'],
   ['Std.Db.ConnectionString', 'Std.Db.Migrate', 'Std.Db.Store', 'Std.Db.Stream', 'Std.Http.Server',
-    'Std.Http.Server.Guard', 'Std.Http.Server.Socket', 'Std.Http.Server.Lambda', 'Std.App.Idempotency'],
+    'Std.Http.Server.Guard', 'Std.Http.Server.Socket', 'Std.Http.Server.Lambda', 'Std.App.Idempotency',
+    'Std.App.Sessions', 'Std.App.Typed'],
   ['Std.Db.Postgres', 'Std.Db.Sqlite'],
   ['Std.App.Database', 'Std.App.Access', 'Std.App.Bind', 'Std.App.Tenant', 'Std.App.OpenApi', 'Std.App.Reload'],
-  ['Std.App']
+  ['Std.App', 'Std.App.Jobs.Table', 'Std.App.Shared.Table'],
+  ['Std.App.TestClient']
 ];
 const catalog = new Map(groups.flatMap((names, index) => names.map(name => [name, index + 1])));
 const specialized = name => /^Std\.(?:App|Db)(?:\.|$)|^Std\.Http\.Server(?:\.|$)/.test(name);
