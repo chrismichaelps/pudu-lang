@@ -13,12 +13,13 @@ module Pudu.Eval.Handle
   , writeHandleChunk
   ) where
 
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, catch, throwIO, try)
 import qualified Data.ByteString as ByteString
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Text as Text
+import GHC.IO.Handle.FD (openFileBlocking)
 import Pudu.Eval.Io (IoOutcome (..))
 import System.IO
   ( BufferMode (BlockBuffering)
@@ -30,8 +31,8 @@ import System.IO
   , hSeek
   , hSetBinaryMode
   , hSetBuffering
-  , openFile
   )
+import System.IO.Error (ioeSetLocation)
 
 {-| @Eval.Handle.Open — one file the program has open, and which way.
 
@@ -70,7 +71,7 @@ openAppendHandle store path = openWith store path AppendMode OpenWriter
 
 openWith :: HandleStore -> FilePath -> IOMode -> (Handle -> OpenHandle) -> IO (IoOutcome Int)
 openWith store path mode wrap = do
-  attempted <- try (openFile path mode) :: IO (Either IOException Handle)
+  attempted <- try (openWaiting path mode) :: IO (Either IOException Handle)
   case attempted of
     Left problem -> pure (IoFailed (Text.pack (show problem)))
     Right handle -> do
@@ -79,6 +80,12 @@ openWith store path mode wrap = do
       token <- atomicModifyIORef' (handleNextToken store) (\value -> (value + 1, value))
       atomicModifyIORef' (handleTable store) (\table -> (IntMap.insert token (wrap handle) table, ()))
       pure (IoDone token)
+
+{-| Open a file, waiting for the other end when it is a pipe. Only the thread
+    that opens it is held. A failure names the operation `openFile`, as the
+    native runtime does. -}
+openWaiting :: FilePath -> IOMode -> IO Handle
+openWaiting path mode = openFileBlocking path mode `catch` (throwIO . (`ioeSetLocation` "openFile"))
 
 {-| Read at most the requested count of bytes.
 
