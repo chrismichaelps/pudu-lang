@@ -16,7 +16,7 @@ import Std.Site as Site
 /// The page for a path: a heading naming it.
 fn render(path: Str) -> Http.Response {
   let body = if path == "/" { "<h1>Home</h1>" } else { "<h1>{path}</h1>" }
-  Http.Response{status: Http.status(200), headers: [("content-type", "text/html; charset=utf-8")], body: body, binaryBody: None}
+  Http.Response{status: Http.status(200), headers: [("content-type", "text/html; charset=utf-8")], body: body, binaryBody: None, stream: None}
 }
 
 /// The paths the site is built from.

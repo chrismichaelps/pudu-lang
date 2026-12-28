@@ -36,6 +36,7 @@ fn requestFor(target: Str) -> Route.Request {
     params: mapOf([]),
     query: Route.queryOf(target),
     peer: "example",
+    arriving: None,
   }
 }
 
@@ -111,6 +112,7 @@ fn postRequest(body: Str) -> Route.Request {
     params: mapOf([]),
     query: mapOf([]),
     peer: "example",
+    arriving: None,
   }
 }
 
