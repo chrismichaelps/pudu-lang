@@ -5,9 +5,10 @@ tags: [changelog]
 
 # Changelog
 
-## Unreleased — The site after 0.1.6
+## Unreleased — After 0.1.6
 
 - A folder's address in a package's source tab opens its README, its index or its first file. A README that links to a folder was a 404. See [[website Service LiveFiles]]. refs #1501
+- The Windows archive's checksum file ends in a line feed, so `shasum -c` and `sha256sum -c` accept it. See [[Package Binary]]. refs #1502
 
 ## Unreleased — Release 0.1.6 pre-release
 

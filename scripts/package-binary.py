@@ -114,7 +114,7 @@ def main():
       "standardLibrary": "lib/pudu",
       "systemLibrariesBundled": False
     }
-    (stage / "package.json").write_text(json.dumps(metadata, sort_keys=True) + "\n")
+    (stage / "package.json").write_bytes((json.dumps(metadata, sort_keys=True) + "\n").encode())
     staged_archive = Path(scratch) / archive.name
     with staged_archive.open("wb") as raw:
       with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed:
@@ -135,7 +135,7 @@ def main():
       for block in iter(lambda: content.read(1024 * 1024), b""):
         digest.update(block)
     staged_checksum = Path(scratch) / checksum.name
-    staged_checksum.write_text(f"{digest.hexdigest()}  {archive.name}\n")
+    staged_checksum.write_bytes(f"{digest.hexdigest()}  {archive.name}\n".encode())
     os.link(staged_checksum, checksum)
     try:
       os.link(staged_archive, archive)
