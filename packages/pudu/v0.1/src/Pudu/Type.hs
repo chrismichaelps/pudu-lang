@@ -36,7 +36,7 @@ import qualified Pudu.Type.Check as Check
 import Pudu.Type.Env (SubscriptKey (..))
 import Pudu.Type.Env (DeclaredTypes (..), evalChecker)
 import Pudu.Type.Check.Import (collectImportedDeclared)
-import Pudu.Type.Formation (collectDeclared, collectDeclaredFrom)
+import Pudu.Type.Formation (collectDeclared, collectUnit)
 import Pudu.Type.Interface.Graph (ImportTypes)
 import Pudu.Type.Value (ProviderSelection, OwnerSelection, NominalId, Scheme (..), Type (..), renderType)
 import Data.Text (Text)
@@ -200,7 +200,7 @@ type DeclaredShapes =
 declaredShapesWith :: ImportTypes -> Module -> DeclaredShapes
 declaredShapesWith imported moduleValue = evalChecker $ do
   dependency <- collectImportedDeclared imported
-  declared <- collectDeclaredFrom dependency (locatedValue (moduleName moduleValue)) (moduleDeclarations moduleValue)
+  declared <- collectUnit dependency (locatedValue (moduleName moduleValue)) (moduleDeclarations moduleValue)
   pure (recordsOf declared, sumsOf declared)
 
 {-| Each record the module declares, with its type parameters and its fields

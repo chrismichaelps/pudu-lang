@@ -51,7 +51,7 @@ This page designs the lifecycle metadata: declared attributes in source, the tar
 |---|---|
 | Attribute syntax `@name` / `@name(literal, …)`, placed before `export` | `wiki/grammar/pudu.md:45-47`; parser `src/Pudu/Frontend/Parser/Declaration.hs:108-142` |
 | Attributes must be declared (`export attribute name(Str, …)`); kinds Str/Int/Float/Decimal/Bool/Char | `src/Pudu/Frontend/Syntax/Tree.hs:139-157`; `wiki/grammar/pudu.md:333` |
-| Unknown attribute E3104 (nearest-name help), arity/kind E3105, conflicting declarations E3106, unsupported kind E1069 | `src/Pudu/Type/Check/Attribute.hs:85-97`; `wiki/handoffs/2026-11-18-declared-attributes.md` |
+| Unknown attribute E3104 (nearest-name help), arity/kind E3105, repeated declaration in one module E3106, unsupported kind E1069 | `src/Pudu/Type/Check/Attribute.hs:85-97`; `wiki/handoffs/2026-11-18-declared-attributes.md` |
 | Declarations are program-wide, keyed by bare name, travel in interfaces | `src/Pudu/Type/Env.hs:185-187`; `src/Pudu/Type/Interface.hs:93-96` |
 | A library-declared attribute with compiler meaning (`@static_function`, E3103) | `lib/Std/Mobile/Memo.pudu:7,15`; `src/Pudu/Type/Formation.hs:58`; `src/Pudu/Type/Check/Static.hs` |
 | Attribute declarations documented (`DocAttribute`) | `src/Pudu/Doc.hs:70-73,225` |
@@ -247,7 +247,7 @@ impl_decl      = "impl", ..., "{", (attribute*, function_decl)*, "}" ;
 
 ### D.2 Attribute schemas and admission
 
-- **Owner identity.** `declaredAttributes` becomes `Map Text DeclaredAttribute { parameters, owner :: ModuleName }`. A lifecycle attribute is one whose owner is `Std.Lifecycle`. Another module declaring `since`, even with the same parameters, gets E3106 ("since is declared by Std.Lifecycle"). This reserves the five names without making them keywords.
+- **Owner identity.** `declaredAttributes` is keyed by declaring module, `Map Text (Map ModuleName [AttributeParameter])`, with `declaredOwnAttributes` for the module being checked. A lifecycle attribute is one declared by `Std.Lifecycle`. Another module declaring `since`, even with the same parameters, gets E3106 ("since is declared by Std.Lifecycle"). This reserves the five names without making them keywords.
 - **Always loaded.** `Std.Lifecycle`'s interface is installed with the prelude, so neither Std nor third-party packages import it. It declares only attributes, so this costs nothing.
 - **Targets.** A const table keyed by attribute kind decides where an attribute may appear (no if-ladder):
 

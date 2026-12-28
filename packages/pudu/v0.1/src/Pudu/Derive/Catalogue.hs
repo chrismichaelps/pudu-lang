@@ -21,7 +21,7 @@ import Pudu.Frontend.Syntax.Tree
 import Pudu.Source (Span)
 import Pudu.Type.Check.Import (collectImportedDeclared)
 import Pudu.Type.Env (DeclaredTypes (..), evalChecker)
-import Pudu.Type.Formation (collectDeclaredFrom, formBoundType)
+import Pudu.Type.Formation (collectUnit, formBoundType)
 import Pudu.Type.Interface (interfaceSkeleton)
 import Pudu.Type.Interface.Graph (InterfaceGraph, importsFor, prepareInterfaces)
 import Pudu.Type.Value (NominalId, Type (..), canonicalNominal)
@@ -62,7 +62,7 @@ collectCatalogueWith :: InterfaceGraph -> Map ModuleName Module -> (Catalogue, [
 collectCatalogueWith graph modules =
   let scopes = Map.map (\unit -> evalChecker $ do
         imported <- collectImportedDeclared (importsFor graph unit)
-        collectDeclaredFrom imported (locatedValue (moduleName unit)) (moduleDeclarations unit)) modules
+        collectUnit imported (locatedValue (moduleName unit)) (moduleDeclarations unit)) modules
       aggregates = Map.fromList
         [ (canonicalNominal owner (locatedValue (typeName value)), (owner, value))
         | (owner, unit) <- Map.toAscList modules

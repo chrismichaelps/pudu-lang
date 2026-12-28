@@ -1,0 +1,11 @@
+module Own
+
+import Words {Written}
+
+/// This module's own attribute, whatever `Words` declares.
+attribute default(Int)
+
+type Good = { @default(1) size: Int }
+type Bad = { @default("x") size: Int }
+
+export fn main() -> Int { 0 }

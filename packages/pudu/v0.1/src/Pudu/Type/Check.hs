@@ -113,7 +113,7 @@ import Pudu.Type.Check.Method
   , traitTable
   )
 import Pudu.Type.Formation
-  ( collectDeclaredFrom
+  ( collectUnit
   , declaredParameterType
   , formOptionalType
   , formType
@@ -131,7 +131,7 @@ import Pudu.Type.Value
   , restrictedBy
   , Type (..)
   )
-import Pudu.Type.Interface.Graph (ImportTypes (..), consumerDefaults, consumerTraits, emptyImportTypes, graphInstalled)
+import Pudu.Type.Interface.Graph (ImportTypes (..), consumerDefaults, consumerTraits, emptyImportTypes, graphDerived, graphInstalled)
 import Pudu.Foreign.Crossing (RecordLayouts, recordLayouts)
 import Pudu.Type.Check.Foreign (checkForeign, declareForeign)
 import Pudu.Type.Check.Import (collectImportedDeclared, declareImplementationsOfOwn, declareImportedTypes)
@@ -213,7 +213,7 @@ checkUnit :: CheckingScope -> ImportTypes -> Module -> Checker ()
 checkUnit scope imported moduleValue = do
   setEntryFunction (importedEntry imported)
   dependencyDeclared <- collectImportedDeclared imported
-  declared <- collectDeclaredFrom dependencyDeclared
+  declared <- collectUnit dependencyDeclared
     (locatedValue (moduleName moduleValue))
     (moduleDeclarations moduleValue)
   withDeclared declared
@@ -238,7 +238,7 @@ checkUnit scope imported moduleValue = do
     declareImplementationsOfOwn declared traits (Set.fromList (Map.elems localProviders)) imported
   when (scope == WholeModule) (checkCoherence (moduleDeclarations moduleValue))
   checkDeriveContracts declared imported moduleValue
-  checkAttributes declared (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
+  checkAttributes declared (graphDerived (importedGraph imported)) (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
   let home = locatedValue (moduleName moduleValue)
   own <- collectWith report home (lifecycleExports home imported (moduleDeclarations moduleValue))
     (moduleAttributes moduleValue) (moduleDeclarations moduleValue)

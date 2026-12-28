@@ -110,7 +110,9 @@ DEPTH 0.55 (MEDIUM). It keeps one concern out of [[Type Check]], which the deliv
 
 ## Declared attributes
 
-Formation collects `declaredAttributes :: Map Text [AttributeParameter]` into `DeclaredTypes` from the module and every exported declaration of the program's interfaces. Two declarations of one name with different parameters are `E3106` at the later one; the earlier parameters stand.
+Formation collects `declaredAttributes :: Map Text (Map ModuleName [AttributeParameter])` into `DeclaredTypes`: every declaration of a name, keyed by the module that declares it, from the module being checked and every exported declaration of the program's interfaces. `declaredOwnAttributes :: Map Text [AttributeParameter]` holds the declarations of the module being checked. `collectUnit` is `collectDeclaredFrom` plus filling `declaredOwnAttributes`; Type Check, Type and the derive Catalogue all use it.
+
+Two modules may declare one name with different arguments, and each declaration stands in its own module. `E3106` is raised only when one module declares a name twice with different arguments (the later one is refused, the earlier parameters stand), or when a lifecycle name is declared outside `Std.Lifecycle`.
 
 ## Grill Log
 
@@ -139,6 +141,7 @@ Formation collects `declaredAttributes :: Map Text [AttributeParameter]` into `D
 - **Q:** Why a separate module? **A:** Because the checking walk is already deep, and formation, unification, and state are independently testable concerns. _Rationale:_ the split follows a real seam rather than a line count alone. _Rejected:_ one large checker file.
 - **Q:** Where are import aliases interpreted? **A:** [[Type Interface]] produces canonical path bindings; formation only consumes them. _Rationale:_ import policy stays out of recursive type construction. _Rejected:_ inspecting `Import` syntax inside every `formType` call.
 - **Q:** Keep the module-less fallback identity? **A:** No; it filed generated impl heads under an owner no type had, so proofs never found them.
+- **Q:** Why not refuse two modules' declarations of one name? **A:** Because packages that are each correct alone must load together. _Rejected:_ one program-wide namespace, where a second package's `@default` would be refused in every program that loads both.
 
 ## Referenced by
 

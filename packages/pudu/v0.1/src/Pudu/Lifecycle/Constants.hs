@@ -2,7 +2,6 @@
 module Pudu.Lifecycle.Constants
   ( lifecycleModule
   , lifecycleAttributes
-  , isLifecycleOwner
   , attributeNotAdmitted
   , attributeRedeclared
   , lifecycleVersion
@@ -39,10 +38,6 @@ lifecycleModule = ModuleName ("Std" :| ["Lifecycle"])
 {-| Lifecycle attribute names. -}
 lifecycleAttributes :: Set Text
 lifecycleAttributes = Map.keysSet lifecycleSchemas
-
-{-| Whether an attribute's declaring module is `Std.Lifecycle`. -}
-isLifecycleOwner :: Maybe ModuleName -> Bool
-isLifecycleOwner owner = owner == Just lifecycleModule
 
 {-| An attribute written on a declaration kind that does not admit it. -}
 attributeNotAdmitted :: Text

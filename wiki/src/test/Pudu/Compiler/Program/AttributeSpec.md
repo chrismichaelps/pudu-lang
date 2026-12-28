@@ -13,14 +13,17 @@ Export `testDeclaredAttributes`, one IO property registered in [[Program Spec]] 
 
 ## Algorithm and invariants
 
-Compile twelve fixtures with the shared complete-program runner [[Program Test Common]] and compare each fixture's exact diagnostic code list:
+Compile fifteen fixtures with the shared complete-program runner [[Program Test Common]] and compare each fixture's exact diagnostic code list:
 
 | Fixture | Expected codes | Refusal |
 |---|---|---|
 | [[src/test-fixtures/attributes/DeclaredAttribute]] | none | declared attributes with arguments of their kinds are accepted |
 | [[src/test-fixtures/attributes/UnknownAttribute]] | E3104 | an attribute nothing declares |
 | [[src/test-fixtures/attributes/WrongAttributeArgument]] | E3105 | an argument of the wrong literal kind |
-| [[src/test-fixtures/attributes/conflict/Main]] | E3106 | a second meaning for one attribute name |
+| [[src/test-fixtures/attributes/RepeatedDeclaration]] | E3106 | a second declaration of one attribute name in one module |
+| [[src/test-fixtures/attributes/apart/Main]] | none | two modules declare `default` with different arguments, each read by its own derived trait |
+| [[src/test-fixtures/attributes/apart/Misfit]] | E3105, E3105, E3105 | three values that a derived trait's module refuses |
+| [[src/test-fixtures/attributes/apart/Own]] | E3105 | a type refused by its own module's declaration, though an import would accept it |
 | [[src/test-fixtures/attributes/UndeclaredRead]] | E3104 | a derive reading an undeclared attribute |
 | [[src/test-fixtures/attributes/UnsupportedKind]] | E1069 | a parameter kind that is no literal |
 | [[src/test-fixtures/attributes/RepeatedFieldName]] | E3093 | two fields written under one name |
