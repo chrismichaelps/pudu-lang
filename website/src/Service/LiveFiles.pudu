@@ -19,6 +19,30 @@ const MOST_BYTES: Int = 1048576
 const MOST_SOURCES: Int = 400
 const SOURCE_WORKERS: Int = 16
 
+/// The files that introduce the directory they are in, the preferred one first.
+const INTRODUCTIONS: Array[Str] = ["README.md", "index.md"]
+
+/// The file a directory opens at: the one that introduces it, or else the
+/// first one under it. The empty text when it holds none.
+export fn firstUnder(files: &Array[Str], directory: Str) -> Str {
+  for name in INTRODUCTIONS {
+    if files.contains(directory + "/" + name) { return directory + "/" + name }
+  }
+  for file in *files {
+    if file.startsWith(directory + "/") { return file }
+  }
+  ""
+}
+
+/// The file an address of the source tab shows: the one it names, the one
+/// the directory it names opens at, or the default one when it names nothing.
+/// The empty text when the release has neither.
+export fn shownFile(files: &Array[Str], asked: Str) -> Str {
+  if asked.isEmpty() { return defaultFile(files) }
+  if files.contains(asked) { return asked }
+  firstUnder(files, if asked.endsWith("/") { asked.take(asked.length() - 1) } else { asked })
+}
+
 /// The Source tab opens the README, then the manifest, then the first file.
 export fn defaultFile(files: &Array[Str]) -> Str {
   for wanted in ["README.md", "pudu.toml"] {

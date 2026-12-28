@@ -26,7 +26,8 @@ with an H1 title when it has one. A binary file shows a note that there is no te
 under `src/`, a Declarations outline beside the card lists the module's declarations from the release's
 catalogue, each linking to its anchor on the Docs tab.
 
-The default file is shared with [[website Service LiveFiles]]: README, manifest, then the first sorted file.
+The file shown is chosen by [[website Service LiveFiles]] `shownFile`, shared with the live overlay: the file
+named, the directory's README, index, or first file, else README, manifest, then the first sorted file.
 Every file route derives from the checked snapshot list, and an unknown file has no page. Encoded path
 segments are decoded before lookup, and each file page names its own canonical URL. The file pane carries
 `data-code-main`, so [[Package source navigation]] replaces only that pane when a file is chosen; every

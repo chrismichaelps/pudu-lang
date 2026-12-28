@@ -61,6 +61,7 @@ export fn main() -> Int {
   let liveTree = DynamicWeb.render(&read, "/@bruno/fresh-pkg/tree")
   let foundApi = DynamicWeb.render(&read, "/search?q=map")
   let liveSource = DynamicWeb.render(&read, "/@bruno/fresh-pkg/source")
+  let liveFolder = DynamicWeb.render(&read, "/@bruno/fresh-pkg/source/src")
   let liveHidden = DynamicWeb.render(&read, "/@bruno/fresh-pkg/source/.github/ci.yml")
   // A release published without a catalogue is described from its own sources.
   let derivedDocs = DynamicWeb.render(&read, "/@bruno/fresh-pkg/docs")
@@ -93,11 +94,13 @@ export fn main() -> Int {
       Test.that("a live ticket has its own page", liveTicket.status.code == 200 && liveTicket.body.contains("Opened today.") && liveTicket.body.contains("dana")),
       Test.that("a merged pull request is a merged contribution", liveContributions.status.code == 200 && liveContributions.body.contains("Merged work") && liveContributions.body.contains("erged")),
       Test.that("a new release's file is read at its commit", liveFile.status.code == 200 && liveFile.body.contains("freshness") && liveFile.body.contains("src/FreshPkg.pudu")),
+      Test.that("a new release's directory opens its first file", liveFolder.status.code == 200 && liveFolder.body.contains("FreshPkg.pudu") && liveFolder.body.contains("id=\"L1\"")),
       Test.that("a new release's default source opens its README", liveSource.status.code == 200 && liveSource.body.contains("Fresh Package") && liveSource.body.contains("pudu.toml") && !liveSource.body.contains(".github/ci.yml") && !liveSource.body.contains("deps/x")),
       Test.equals("a dot path is not one of its files", &liveHidden.status.code, &404),
       Test.that("a new release's API reference is the catalogue attached to it", liveDocs.status.code == 200 && liveDocs.body.contains("freshness") && liveDocs.body.contains("How fresh it is.")),
       Test.that("a release without a catalogue has its reference read from its sources", derivedDocs.status.code == 200 && derivedDocs.body.contains("freshness") && derivedDocs.body.contains("() -&gt; Int") && !derivedDocs.body.contains("No API reference has been generated")),
       Test.that("a release published without a catalogue says so rather than missing", undocumented.status.code == 200 && undocumented.body.contains("No API reference has been generated")),
+      Test.equals("a directory opens at its README, then its index, then its first file", &["docs", "guide", "src", "none"].map(|asked: Str| LiveFiles.shownFile(&["docs/a.md", "docs/README.md", "docs/index.md", "guide/a.md", "guide/index.md", "src/A.pudu"], asked)), &["docs/README.md", "guide/index.md", "src/A.pudu", ""]),
       Test.that("only a package's own files are shipped", LiveFiles.shipped("src/A.pudu") && !LiveFiles.shipped(".env") && !LiveFiles.shipped("src/.cache/a") && !LiveFiles.shipped("deps/a/B.pudu") && !LiveFiles.shipped("")),
       Test.equals("a repository address reads as its owner and name", &LiveDiscussions.pathOf("https://github.com/alice/json-kit"), &"alice/json-kit"),
       Test.equals("an address outside GitHub has no path", &LiveDiscussions.pathOf("https://example.com/a/b"), &""),

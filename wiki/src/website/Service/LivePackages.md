@@ -26,8 +26,9 @@ within minutes of its publication, with no redeploy.
 - The Docs tab of a release without a catalogue in the snapshot — one the build never saw, or
   one whose catalogue the build could not produce — reads the release's attached `pudu-api.json`
   and, when there is none, the reference `LiveFiles.derived` reads from its sources at its commit.
-- The default Source route reads the README when present, then the manifest, then the first file,
-  exactly as the Source view chooses. An explicitly requested missing file remains a 404.
+- The Source route is chosen by `LiveFiles.shownFile`, the same function the Source view uses: the
+  file named, else the directory's README, index, or first file (a trailing slash is allowed), else the
+  README, manifest, then the first file. An explicitly requested missing file remains a 404.
 - At most `PROBES` (16) repositories have releases read per merge, `WORKERS` (4) at a time; tags are remembered 300 s, files at a tag an hour.
 - The merged index is memoized for 30 s. `View.live` says whether GitHub contributed.
 - Without a listing from GitHub (outage, rate limit, malformed answer) the snapshot is returned unchanged.

@@ -221,7 +221,7 @@ fn withLiveFiles(source: &Source.Source, project: &Packages.Project, file: Str) 
   let path = Discussions.pathOf(project.repository)
   let Some(files) = Files.listed(source, path, commit) else { return *project }
   if files.isEmpty() { return Packages.Project{..*project, files: files} }
-  let shown = if file.isEmpty() { Files.defaultFile(&files) } else { file }
+  let shown = Files.shownFile(&files, file)
   if !files.contains(shown) { return Packages.Project{..*project, files: files} }
   match Files.body(source, path, commit, shown) {
     case Some(held) => Packages.Project{..*project, files: files, bodies: mapOf([(shown, held)])}

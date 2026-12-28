@@ -12,8 +12,13 @@ commit (recursively), keeping blobs of at most 1 MiB that the package ships, sor
 `body` reads one file's bytes from the raw host at the same commit, each path segment encoded.
 `shipped` is the build's rule: nothing named with a leading dot or under a dot directory, and nothing
 under a top-level `deps/`.
-`defaultFile` chooses README, manifest, then the first sorted file for both the live body fetch and
-the Source view. The two must agree or the default Source route has a file list but no preview body.
+`firstUnder(files, directory)` is the file a directory opens at: its `README.md`, else its `index.md`
+(const `INTRODUCTIONS`), else the first sorted file under it, else the empty text; a trailing slash is
+allowed. `shownFile(files, asked)` is the file an address of the source tab shows: the one it names,
+else the file `firstUnder` gives for the directory it names, else the default (README, manifest, then the
+first sorted file), else the empty text when there is no file at all. The live body fetch and the Source view
+both call `shownFile`, so they agree or the default Source route has a file list but no preview body.
+Before this, a README's link to a folder was a 404.
 
 Both are addressed by a commit, so what they answer never changes: they are remembered with the
 `immutable` freshness (a week fresh, a month stale) for as long as the cache holds them. The raw host
@@ -44,7 +49,8 @@ tool, or whose upload failed, without a reference until the next site build.
 ## Grill Log
 
 - **Q:** Why are files addressed by commit rather than by tag? **A:** A tag can be moved and a commit cannot, so the answer never changes and can be remembered as immutable.
-- **Q:** Why must the default file agree between two readers? **A:** The live body fetch and the Source view both use defaultFile; if they disagreed the Source route would have a file list but no preview body.
+- **Q:** Why must the default file agree between two readers? **A:** The live body fetch and the Source view both use shownFile; if they disagreed the Source route would have a file list but no preview body.
+- **Q:** Why one function for both the snapshot and a live release? **A:** The page reads the body of the file it shows, so both must choose the same file (#1501).
 
 ## Referenced by
 

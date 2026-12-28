@@ -15,7 +15,7 @@ to the function. CI runs it with the other website suites.
 The live default Source route opens a README even when it is not the tree's first file; the full
 package search includes a public declaration from a release added by the live overlay. A release
 published without `pudu-api.json` has its Docs tab read from its sources at its commit, while one
-whose files cannot be read keeps the note that no reference exists.
+whose files cannot be read keeps the note that no reference exists. A directory opens at its README, then its index, then its first file.
 
 Resolved Grill Log: pages are rendered through the same routes the function serves, so the suite
 checks what a reader receives, headers included.

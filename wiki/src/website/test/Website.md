@@ -45,6 +45,7 @@ search listing its declaration with a kind mark, a project page's fixed search b
 searches inside one project (no project rows, declarations from that project only) in both local and
 serverless routes. Ranking itself is checked in [[website package search suite]]. The avatar checks
 cover the two-tone mark beneath a missing image.
+A directory's address opens its README, then its index, then its first file, may end in a slash, and a part of a directory's name is refused.
 
 The blog is checked through the same routes: the listing, one category, one post, and the feed answer 200 with the feed's media type, and a missing category or post answers 404. The community page links to the blog, to X and to PUDA. The home page shows the newest posts and the PUDA panel. Every page names the feed in its head. The sitemap lists the blog's pages. The motif check serves all six patterns and `art/puda.svg`.
 
