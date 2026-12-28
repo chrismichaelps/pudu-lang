@@ -23,6 +23,7 @@ const SECOND: Int = 1000
 
 const ATTRIBUTES: Map[Str, Reader] = mapOf([("path", placed), ("max-age", lasting), ("expires", ending)])
 
+/// A jar holding no cookie.
 export fn empty() -> Jar { Jar{cookies: []} }
 
 /// The jar after an answer to a request for `path` at `now`. A cookie whose

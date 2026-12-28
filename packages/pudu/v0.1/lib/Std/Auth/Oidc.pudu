@@ -49,6 +49,9 @@ export type Provider = {
 /// Who signed in, as the provider signed it, and what it granted.
 export type Identity = { subject: Str, claims: Jwt.JwtClaims, tokens: OAuth.Tokens }
 
+/// Why a sign-in came to nothing: the provider was not reached, its
+/// description is wrong, it refused the exchange, its token does not hold, or
+/// the answer does not belong to this sign-in.
 export type OidcError
   = NotReached(Str)
   | Misdescribed(Str)

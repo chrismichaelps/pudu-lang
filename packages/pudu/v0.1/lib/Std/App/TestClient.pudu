@@ -102,14 +102,19 @@ export fn running[T](target: &App.App, action: fn(Client) -> T) -> Result[T, App
   Ok(answer)
 }
 
+/// A GET request for `target`, a path with its query.
 export fn get(target: Str) -> Call { on(Http.Get, target) }
 
+/// A POST request for `target`, a path with its query.
 export fn post(target: Str) -> Call { on(Http.Post, target) }
 
+/// A PUT request for `target`, a path with its query.
 export fn put(target: Str) -> Call { on(Http.Put, target) }
 
+/// A PATCH request for `target`, a path with its query.
 export fn patch(target: Str) -> Call { on(Http.Patch, target) }
 
+/// A DELETE request for `target`, a path with its query.
 export fn delete(target: Str) -> Call { on(Http.Delete, target) }
 
 /// A request with nothing in it yet.

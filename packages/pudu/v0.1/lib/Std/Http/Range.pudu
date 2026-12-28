@@ -44,6 +44,7 @@ export fn wantedOf(header: Str, size: Int) -> Wanted {
   if total > size { Whole } else { Parts(spans) }
 }
 
+/// How many bytes a span covers.
 export fn lengthOf(span: &Span) -> Int { span.until - span.from }
 
 /// What a `Content-Range` header says of a part.
