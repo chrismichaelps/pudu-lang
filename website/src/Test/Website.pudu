@@ -520,7 +520,7 @@ export fn main() -> Int {
       Test.that("the lessons are rendered whole on the server", lessonIndex.status.code == 200 && lessonIndex.body.contains("href=\"/lessons/ownership\"") && lessonPage.status.code == 200 && lessonPage.body.contains("<source src=\"https://media.example/first-program/") && lessonPage.body.contains("class=\"lesson-transcript\"")),
       Test.that("a lesson that does not exist is 404", Web.render(&app, "/lessons/not-a-lesson").status.code == 404),
       Test.that("the lessons are in the sitemap", sitemapHasAll(&sitemap, origin, &["/lessons", "/lessons/first-program", "/lessons/ownership"])),
-      Test.that("home shows the newest posts and PUDA", home.body.contains("href=\"/blog/pudu-0-1-5\"") && home.body.contains("class=\"puda on-dark\"")),
+      Test.that("home shows the newest posts and PUDA", home.body.contains("href=\"/blog/pudu-0-1-6\"") && home.body.contains("class=\"puda on-dark\"")),
       Test.that("every page names the blog's feed", about.body.contains("type=\"application/rss+xml\"")),
       Test.that("privacy page answers", privacy.status.code == 200),
       Test.that("brand page answers", brand.status.code == 200),
