@@ -17,7 +17,7 @@ aliases: [Lifecycle Constants]
 
 ## Purpose
 
-Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, the owner test, and the argument kinds of each attribute, the diagnostic codes that guard admission and redeclaration, the codes E3107 to E3111 that collection raises, the code E3112 that `pudu api check` raises for a rewritten `since`, and the use diagnostics E3113, W3005 and W3006 that [[Lifecycle Use]] raises. Checker and formation read these values; none of them is spelled inline elsewhere.
+Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, and the argument kinds of each attribute, the diagnostic codes that guard admission and redeclaration, the codes E3107 to E3111 that collection raises, the code E3112 that `pudu api check` raises for a rewritten `since`, and the use diagnostics E3113, W3005 and W3006 that [[Lifecycle Use]] raises. Checker and formation read these values; none of them is spelled inline elsewhere.
 
 ## Interface
 
@@ -26,9 +26,8 @@ Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] fe
 | `lifecycleModule` | `ModuleName` | `Std.Lifecycle`, the only owner of lifecycle meaning |
 | `lifecycleSchemas` | `Map Text [AttributeParameter]` | argument kinds of the five attributes: `since`, `unstable`, `stabilized` take one `Str`; `deprecated` takes two; `use_instead` takes one. Every module starts with these declared, so no program imports `Std.Lifecycle` to write them |
 | `lifecycleAttributes` | `Set Text` | key set of `lifecycleSchemas`: `since`, `unstable`, `stabilized`, `deprecated`, `use_instead` |
-| `isLifecycleOwner` | `Maybe ModuleName -> Bool` | True when an attribute's declaring module is `Std.Lifecycle` |
 | `attributeNotAdmitted` | `Text` | `E1064`, an attribute on a declaration kind that does not admit it |
-| `attributeRedeclared` | `Text` | `E3106`, a conflicting redeclaration or a lifecycle name declared outside `Std.Lifecycle` |
+| `attributeRedeclared` | `Text` | `E3106`, two declarations of one name in one module with different arguments, or a lifecycle name declared outside `Std.Lifecycle` |
 | `lifecycleVersion` | `Text` | `E3107`, a version argument that is not `MAJOR.MINOR.PATCH` |
 | `lifecycleOrder` | `Text` | `E3108`, versions out of order on one declaration or under its parent |
 | `lifecycleConflict` | `Text` | `E3109`, contradicting or repeated lifecycle attributes |
@@ -57,11 +56,11 @@ Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] fe
 
 - Does not evaluate attribute arguments or version strings; those are checked by [[Type Check Attribute]].
 - Does not make the five names keywords. They stay ordinary identifiers in the grammar.
-- Does not decide admission by declaration kind. The checker does that, using the owner test here.
+- Does not decide admission by declaration kind. The checker does that, comparing each declaring module with `lifecycleModule`.
 
 ## Algorithm
 
-Constants only. `isLifecycleOwner` compares the optional declaring module with `lifecycleModule` by equality; a missing owner is not lifecycle.
+Constants only. A declaring module is lifecycle when it equals `lifecycleModule`; an unknown declaring module is not.
 
 ## Edge Cases
 
@@ -75,7 +74,7 @@ Shallow: five values and one equality test. Lookups against the set are the only
 ## Grill Log
 
 - **Q:** Why a const set rather than matching the five names inline? **A:** One place owns the reserved names. The checker and formation read the same set, so a name cannot be reserved in one pass and missed in the other. A set is also the required form for lookup tables in this codebase; an if-ladder over names would duplicate the list.
-- **Q:** Why does E1064 keep its code after moving to the checker? **A:** The meaning is unchanged: "attribute not admitted here". Only the decider moved. Before, the parser rejected the attribute by declaration kind. Now the checker admits or rejects by the attribute's declaring module, through `isLifecycleOwner`. Keeping the code means existing diagnostics, docs and tests still refer to the same error.
+- **Q:** Why does E1064 keep its code after moving to the checker? **A:** The meaning is unchanged: "attribute not admitted here". Only the decider moved. Before, the parser rejected the attribute by declaration kind. Now the checker admits or rejects by comparing the attribute's declaring module with `lifecycleModule`. Keeping the code means existing diagnostics, docs and tests still refer to the same error.
 - **Q:** Why does E3106 cover a lifecycle name declared elsewhere? **A:** It reserves the five names without making them keywords. A user module that declares `since` or `deprecated` gets E3106 at the declaration, so a program cannot shadow the lifecycle vocabulary. Ordinary identifiers with these spellings outside attributes are unaffected.
 
 ## Referenced by

@@ -131,9 +131,9 @@ DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 
 ## Declared attributes
 
-`DeclaredTypes` carries `declaredAttributes`, the name-to-parameters map that [[Type Check Attribute]] reads. The map is program-wide, so a declaration in any loaded module governs uses in every module.
+`DeclaredTypes` carries `declaredAttributes :: Map Text (Map ModuleName [AttributeParameter])`, every declaration of a name keyed by the module that declares it, and `declaredOwnAttributes :: Map Text [AttributeParameter]`, the declarations of the module being checked. [[Type Check Attribute]] reads both. This is not one program-wide namespace: two modules may declare one name with different arguments.
 
-`emptyDeclared` starts `declaredAttributes` with the lifecycle schemas owned by `Std.Lifecycle` (`lifecycleSchemas` in [[Lifecycle Constants]]), and `declaredAttributeOwners` maps each of them to that module. Every module therefore sees the five lifecycle attributes without importing `Std.Lifecycle`.
+`emptyDeclared` starts `declaredAttributes` with the lifecycle schemas declared by `Std.Lifecycle` (`lifecycleSchemas` in [[Lifecycle Constants]]). Every module therefore sees the five lifecycle attributes without importing `Std.Lifecycle`.
 
 ## Grill Log
 

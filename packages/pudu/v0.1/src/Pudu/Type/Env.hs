@@ -209,11 +209,12 @@ data DeclaredTypes = DeclaredTypes
       their constructors must name a module-level function. Kept by nominal
       identity, so the rule holds through any import alias. -}
   , declaredStaticFunctions :: !(Set NominalId)
-  {-| Every attribute this module and the modules it loads declare, with the
-      literal kind of each argument. A name absent here is no attribute at all. -}
-  , declaredAttributes :: !(Map Text [AttributeParameter])
-  {-| Declaring module per attribute name. -}
-  , declaredAttributeOwners :: !(Map Text ModuleName)
+  {-| Every attribute name in reach, with the modules that declare it and the
+      literal kind of each argument there. A name absent here is no attribute
+      at all. -}
+  , declaredAttributes :: !(Map Text (Map ModuleName [AttributeParameter]))
+  {-| The attributes the module being checked declares itself. -}
+  , declaredOwnAttributes :: !(Map Text [AttributeParameter])
   }
   deriving stock (Eq, Show)
 
@@ -240,8 +241,8 @@ emptyDeclared =
     , declaredTraitNames = Set.empty
     , declaredQualifiers = Set.empty
     , declaredStaticFunctions = Set.empty
-    , declaredAttributes = lifecycleSchemas
-    , declaredAttributeOwners = Map.map (const lifecycleModule) lifecycleSchemas
+    , declaredAttributes = Map.map (Map.singleton lifecycleModule) lifecycleSchemas
+    , declaredOwnAttributes = Map.empty
     }
 
 {-| Constructor identity follows aliases; ordinary bindings clear it on shadowing. -}

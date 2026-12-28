@@ -26,6 +26,8 @@ The Listener collision regression loads the actual HTTP server and a package-sha
 a function alias called Listener. Both dependency traversal orders check and run; a Net.Listener record
 still fails when passed where the callback alias is required.
 
+Property: a bare name is the type of the module imported under it (#1497). The fixture [[src/test-fixtures/barename/Main]] imports two modules that declare `Sink` and checks that a bare `Sink` stands for the one imported under that name.
+
 ## Grill Log
 
 - **Q:** Is successful formation alone enough? **A:** No; assert exact imported checking and

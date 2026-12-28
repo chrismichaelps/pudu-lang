@@ -125,8 +125,15 @@ if [[ "$playground_runner" == local ]]; then
   cp "$musl_runtime" "$function_dir/pudu"
   cp -R "$root/packages/pudu/v0.1/lib" "$function_dir/lib"
   # A reader's program starts in an empty directory, so what it needs of the
-  # library is checked here once instead of in every run.
-  PUDU_LIB="$function_dir/lib" "$compiler" prepare "$root/website/playground/examples/"*.pudu
+  # library is checked here once instead of in every run. A run names its
+  # program Main.pudu, so each example is prepared under that name.
+  prepared="$(mktemp -d)"
+  for example in "$root/website/playground/examples/"*.pudu; do
+    name="$(basename "$example" .pudu)"
+    mkdir "$prepared/$name"
+    cp "$example" "$prepared/$name/Main.pudu"
+  done
+  PUDU_LIB="$function_dir/lib" "$compiler" prepare "$prepared"/*/Main.pudu
   cp "$root/website/playground/sandbox.sh" "$function_dir/website/playground/sandbox.sh"
   chmod 755 "$function_dir/pudu" "$function_dir/website/playground/sandbox.sh"
   chmod -R a+rX "$function_dir/lib"

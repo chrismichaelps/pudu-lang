@@ -43,6 +43,7 @@ tags: [moc, module]
 - [[Type Formation]] — type syntax to formed type, and what declarations contribute.
 - [[Type Interface]] — exported signatures, canonical declaration identity, and import-scoped implementation visibility.
 - [[Type Interface Graph]] — interface facts prepared once per module graph, and each consumer's overlay.
+- [[Type Interface Derived]] — the modules of the traits each type derives, read from generated implementations.
 - [[Type Check Install]] — declaring one interface's shared and consumer-specific signatures.
 - [[Type Unify]] — making two types equal, or explaining why they are not.
 - [[Type Naming]] — renames the unsolved variables of types shown together, from `a` in reading order, skipping declared parameter names.

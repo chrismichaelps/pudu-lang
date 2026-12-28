@@ -1,0 +1,11 @@
+module Pipes.Sink
+
+export trait Named {
+  fn named(self: &Self) -> Str
+}
+
+export type Sink = { emit: Int }
+
+impl Named for Sink {
+  fn named(self: &Self) -> Str { "pipe {self.emit}" }
+}

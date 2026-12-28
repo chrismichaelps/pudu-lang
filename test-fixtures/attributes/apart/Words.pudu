@@ -1,0 +1,20 @@
+module Words
+
+import Std.Meta as Meta
+
+/// Text that stands in for a missing field.
+export attribute default(Str)
+
+export trait Written {
+  fn written(self: &Self) -> Str
+}
+
+export derive Written for T: Record {
+  fn written(self: &T) -> Str {
+    var text = ""
+    comptime for field: Meta.Field[T, F] in Meta.fields[T]() {
+      text = text + field.attributeOr("default", "none") + ","
+    }
+    text
+  }
+}

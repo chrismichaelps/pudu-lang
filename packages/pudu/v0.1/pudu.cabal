@@ -762,6 +762,7 @@ library
     Pudu.Type.Proof
     Pudu.Type.Proof.Match
     Pudu.Type.Interface
+    Pudu.Type.Interface.Derived
     Pudu.Type.Interface.Graph
     Pudu.Type.Readable
     Pudu.Type.Unify

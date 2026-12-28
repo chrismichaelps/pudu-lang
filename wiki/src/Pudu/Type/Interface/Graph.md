@@ -29,6 +29,7 @@ emptyInterfaceGraph :: InterfaceGraph
 graphInterfaces :: InterfaceGraph -> Map ModuleName TypeInterface
 graphOrder :: InterfaceGraph -> [ModuleName]
 graphDeclared :: InterfaceGraph -> DeclaredTypes
+graphDerived :: InterfaceGraph -> Map NominalId (Set ModuleName)
 graphInstalled :: InterfaceGraph -> InstalledNames
 
 data ImportTypes = ImportTypes
@@ -50,7 +51,7 @@ consumerIdentities, consumerTraits, consumerDefaults, consumerNames, contributes
 - **Prepared once per graph:** dependency order, exported identities, each interface's formation
   names, reverse import edges, the program's trait table and defaults, the collected declarations of
   every interface, the installed consumer-independent names, and the traits each interface
-  implements. [[Compiler Program]] prepares one graph per compile; every module checks against it.
+  implements. The derived traits of each type ([[Type Interface Derived]]) are kept lazily as `graphDerived`. [[Compiler Program]] prepares one graph per compile; every module checks against it.
 - **Collected declarations include the consumer's own interface.** The consumer collects its own
   declarations again on top, replacing each interface record under the same key, so inclusion is
   unobservable while exclusion would make the collection consumer-dependent.
@@ -69,7 +70,7 @@ consumerIdentities, consumerTraits, consumerDefaults, consumerNames, contributes
 
 ## Linkage
 
-- **Requires:** [[Type Interface]], [[Type Env]], [[Type Formation]], [[Type Check Install]],
+- **Requires:** [[Type Interface]], [[Type Interface Derived]], [[Type Env]], [[Type Formation]], [[Type Check Install]],
   [[Type Check Prelude]], [[Syntax Tree]], [[Syntax Name]], [[Type Value]].
 - **Consumed by:** [[Compiler]], [[Compiler Program]], [[Type Check]], [[Type Check Import]],
   [[Type Boundary]].
@@ -108,6 +109,12 @@ Optimized build, same host. `bench/graph.mjs` sparse graphs (best of three):
 
 Allocation now doubles with the module count (x2.0 per doubling, from x3.0–x3.8).
 
+## Bare name of an import (#1497)
+
+In `importOne`, a whole-module import binds its qualifier as a name. When the module exports a type of that very name, the bare qualifier stands for that type, unless the language has a built-in type of the name. Before, a bare record `Sink{...}` under `import A.Pipe as Sink` could take the type of any loaded module that declares a `Sink`. Now it takes the type of the module imported under that name, so a type added to another module cannot change the meaning of an import.
+
+Resolved Grill Log: the bare name follows the import that spells it, not the first loaded module that declares a type of that name. _Rationale:_ a package that imports its own `Sink` must keep it when another loaded module also declares one. _Rejected:_ resolving the bare name by the first loaded module declaring that type name. Evidence: [[src/test-fixtures/barename/Main]].
+
 ## Implementers of traits
 
 `implementersOf` returns the imported interfaces whose module implements any trait in a given set, whichever module imports which. `graphDefaults` is exported beside it.
@@ -143,7 +150,7 @@ Resolved Grill Log (#1277): imports carry the prompt's entry function name, set 
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Interface]] · [[Type Check Import]] · [[Type Check Install]] ·
-[[Compiler Program]] · [[2026-09-21-interface-graph]]
+[[Compiler Program]] · [[2026-09-21-interface-graph]] · [[Type Interface Derived]]
 
 ## Constructor binding identity (#774)
 

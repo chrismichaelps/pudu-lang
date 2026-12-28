@@ -1,0 +1,16 @@
+module Misfit
+
+import Counts {Counted}
+import Words {Written}
+
+/// Text fits what `Words` declares and not what the derived trait's module does.
+type Held = { @default("many") size: Int } derives Counted
+
+type Beside = { @default("many") size: Int }
+
+derive impl Counted for Beside
+
+/// Both traits read this one, and `Written` declares text.
+type Shared = { @default(7) size: Int } derives Counted, Written
+
+export fn main() -> Int { 0 }
