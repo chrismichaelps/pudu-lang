@@ -7,8 +7,9 @@ aliases: [website Service LiveDiscussions]
 ---
 # Website Service LiveDiscussions
 
-A package's Tickets and Contributions tabs as GitHub has them now: the hundred most recently updated
-issues (pull requests left out) or pull requests, each shaped as the build's `Discussion` record —
+A package's Tickets and Contributions tabs as GitHub holds them: the hundred most recently updated
+conversations of the talk's listing. A `mixed` talk leaves pull requests out of its listing, and a
+talk with `drafts` reads the draft flag. The function compares no kind; it reads the talk's flags, and each item is shaped as the build's `Discussion` record —
 title and body clipped as the build clips them, author, state (`merged` for a merged pull request),
 dates, comment count, up to twelve labels, and the conversation's GitHub address. Remembered with the
 `conversation` freshness (a minute fresh, a day stale). `None` when GitHub cannot answer, and

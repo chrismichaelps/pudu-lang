@@ -32,7 +32,10 @@ the body's bytes as the next request, which is one request smuggled inside anoth
 merely contains the word, such as `notchunked`, is not chunked.
 
 **A line break in a header is refused rather than escaped.** Escaping guesses what the sender meant;
-no legitimate value contains one, so refusing loses nothing and admits nothing.
+no legitimate value contains one, so refusing loses nothing and admits nothing. The breaks are one
+text, `HEADER_BREAKS`, holding carriage return, line feed and the zero character. A name or value is
+searched for any of them in one step, so a break at any position, of any of the three, is refused by
+the same test.
 
 **Provenance is read from what the browser stated and cannot be forged by a page.** The request's own
 account of whether it came from this site is checked before any token is. A token is a second line,
@@ -51,6 +54,10 @@ fetch is a way to reach what only the server can reach.
 **A length too large to hold is refused, not an overflow.** Digits spelling more than an `Int` holds
 in a content length are not a whole number, checked before each multiplication, so a request cannot
 stop the server by naming one.
+**A redirect target a browser could read as another host is refused.** A target holding a tab, a line feed or a carriage
+return is not a local path, because a browser removes those characters from an address, and one separator could become
+two. `redirectTarget` answers the refusal.
+
 ## Grill Log
 - **Q:** Resolve a conflicting body length by preferring one field? **A:** No. _Rationale:_ a rule
   only helps when everything in the chain shares it, and the attack exists precisely because they do
@@ -64,6 +71,8 @@ stop the server by naming one.
 - **Q:** Detect an escaping path by searching for the ascent sequence? **A:** No. _Rationale:_ every
   such filter has an encoding that gets past it; walking segments has none. _Rejected:_ substring
   rejection.
+- **Q:** Write the zero character raw in the source? **A:** No, as `\0`. _Rationale:_ a raw zero
+  character makes the file read as binary, and searches skip it.
 - **Q:** Refuse a private address unconditionally? **A:** No — by default, with a way to permit.
   _Rationale:_ a service that genuinely must reach an internal host exists, and a refusal it cannot
   lift would be worked around outside this module, where nothing checks anything. _Rejected:_ an

@@ -34,7 +34,7 @@ supply their own lookup, so neither module imports the other to render a type.
 ### Linkage
 
 - **Requires:** [[Type Value]].
-- **Consumed by:** [[Type Unify]] (`mismatch`, `renderResolved`) and [[Type Env]] (integer literal mismatch).
+- **Consumed by:** [[Type Unify]] (`mismatch`, `renderResolved`, `readableOwner`) and [[Type Env]] (integer literal mismatch).
 
 ## Algorithm
 

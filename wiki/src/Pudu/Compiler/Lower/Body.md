@@ -219,6 +219,10 @@ A call named `#index(target, key)` or `#setIndex(&mut target, key, item)`, which
 
 Resolved Grill Log: Why lower `#index` as a method call instead of a new primitive? The explicit method call already resolves the impl and lends the receiver for `setIndex`; the subscript is that call, so it takes the same path and cannot drift from it.
 
+## Tuple parts and array items (#1408, #1409)
+
+A call of a tuple part that holds a function is lowered as a call of that function (#1408).
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[src/Pudu/_MOC]] · [[Compiler Lower]] ·
@@ -444,10 +448,7 @@ Direct calls to panic and to convertInteger without a type argument go to
 Resolved Grill Log: dispatch order is unchanged, so source declarations named
 panic still win.
 
-A binding whose value is the prelude's bare panic asks [[Compiler Lower Intrinsic]]
-for annotatedPanic before the usual fact check.
-Resolved Grill Log: Body stays under its size budget; the rule lives beside
-the other builtin values.
+The prelude's bare panic is an ordinary value of type fn(Str) -> Never, so a binding of it takes no path of its own.
 
 Export lowerExpression for the defaulted-body prologue. (#638)
 

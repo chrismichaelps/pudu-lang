@@ -1,0 +1,149 @@
+module Service.Lessons
+
+import Std.Io as Io
+import Std.Json as Json
+import Std.List as List
+import Std.Option as Option
+import Domain.Article as Articles
+import Domain.Lesson as Lesson
+import Domain.Post as Posts
+import Error as SiteError
+import PuduLangDocgen as Docgen
+import PuduLangDocgen.Markdown.FrontMatter as FrontMatter
+import Service.Folder as Folder
+
+/// The lessons of the course in the order they are taken, and the address
+/// their recordings are served from, which is empty when there is none.
+export type Lessons = { lessons: Array[Lesson.Lesson], mediaUrl: Str }
+
+/// The address lessons are published under, without its opening slash.
+const FOLDER: Str = "lessons/"
+
+/// Where the repository keeps the lessons.
+const DIRECTORY: Str = "website/lessons/"
+
+const DATE: Str = "date"
+const COVER: Str = "cover"
+
+/// The shape of the recordings' document this site reads.
+export const SCHEMA_VERSION: Int = 1
+
+/// The lessons a directory holds, as they are written, in order.
+export fn read(directory: Str) -> Result[Array[Articles.Source], SiteError.SiteError] {
+  match Folder.read(directory, FOLDER, DIRECTORY) {
+    case Ok(sources) => Ok(sources)
+    case Err(path) => Err(SiteError.LessonsUnreadable(path))
+  }
+}
+
+/// What was measured from every recording, read from the document
+/// `LessonPrepare` writes.
+export fn recordings(path: Str) -> Result[Array[Lesson.Recording], SiteError.SiteError] {
+  let source = match Io.read(path) {
+    case Ok(written) => written
+    case Err(_) => { return Err(SiteError.LessonsUnreadable(path)) }
+  }
+  match recordingsOf(&source) {
+    case Some(found) => Ok(found)
+    case None => Err(SiteError.LessonInvalid(path + ": it is not a document of recordings"))
+  }
+}
+
+/// The course written in `sources`, each lesson with the article published
+/// from it and its recording. A lesson that is not complete stops the site
+/// from starting, naming the file.
+export fn among(sources: &Array[Articles.Source], articles: &Array[Articles.Article], recorded: &Array[Lesson.Recording], mediaUrl: Str) -> Result[Lessons, SiteError.SiteError] {
+  var lessons: Array[Lesson.Lesson] = []
+  for source in *sources {
+    match lessonOf(&source, articles, recorded, lessons.length() + 1) {
+      case Ok(lesson) => { lessons = lessons.push(lesson) }
+      case Err(reason) => { return Err(SiteError.LessonInvalid(source.file + ": " + reason)) }
+    }
+  }
+  Ok(Lessons{lessons: lessons, mediaUrl: mediaUrl})
+}
+
+/// The lesson at an address, when there is one.
+export fn find(held: &Lessons, slug: Str) -> Option[Lesson.Lesson] { List.find(&held.lessons, |lesson: Lesson.Lesson| lesson.article.address == FOLDER + slug) }
+
+/// The lesson taken after one, when there is one.
+export fn after(held: &Lessons, lesson: &Lesson.Lesson) -> Option[Lesson.Lesson] { List.find(&held.lessons, |other: Lesson.Lesson| other.number == lesson.number + 1) }
+
+/// The addresses of the lessons' pages.
+export fn paths(held: &Lessons) -> Array[Str] { held.lessons.map(|lesson: Lesson.Lesson| Lesson.path(&lesson)) }
+
+/// The address of one file of a lesson's recording, or nothing on a site with
+/// nowhere to serve recordings from. The address names the recording's
+/// version, so what it answers never changes.
+export fn address(held: &Lessons, lesson: &Lesson.Lesson, file: Str) -> Option[Str] {
+  if held.mediaUrl.isEmpty() { return None }
+  Some([held.mediaUrl, lesson.recording.slug, lesson.recording.version, file].join("/"))
+}
+
+fn lessonOf(source: &Articles.Source, articles: &Array[Articles.Article], recorded: &Array[Lesson.Recording], number: Int) -> Result[Lesson.Lesson, Str] {
+  let header = match FrontMatter.split(source.text) {
+    case Ok(found) => found
+    case Err(problem) => { return Err(problem[1]) }
+  }
+  let entries = mapOf(header.meta)
+  let date = entry(&entries, DATE)?
+  if !Posts.isDate(date) { return Err("its date is written like 2026-12-26, not " + date) }
+  let cover = entry(&entries, COVER)?
+  let slug = source.address.drop(FOLDER.length())
+  match (Articles.find(articles, source.address), List.find(recorded, |held: Lesson.Recording| held.slug == slug)) {
+    case (Some(article), Some(recording)) => Ok(Lesson.Lesson{article: article, number: number, date: date, cover: cover, recording: recording})
+    case (None, _) => Err("it was not published")
+    case (_, None) => Err("it has no recording")
+  }
+}
+
+fn entry(entries: &Map[Str, Docgen.Meta], name: Str) -> Result[Str, Str] {
+  match entries.get(name) {
+    case Some(Docgen.Text(value)) => Ok(value)
+    case _ => Err("its header has no " + name)
+  }
+}
+
+fn recordingsOf(source: &Str) -> Option[Array[Lesson.Recording]] {
+  let document = match Json.decode(*source) {
+    case Ok(value) => value
+    case Err(_) => { return None }
+  }
+  if whole(&document, "schemaVersion")? != SCHEMA_VERSION { return None }
+  each(&document, "lessons", recordingOf)
+}
+
+fn recordingOf(value: Json.Json) -> Option[Lesson.Recording] {
+  let seconds = whole(&value, "seconds")?
+  let version = text(&value, "version")?
+  if seconds < 1 || version.isEmpty() { return None }
+  Some(Lesson.Recording {
+      slug: text(&value, "slug")?,
+      version: version,
+      seconds: seconds,
+      captions: each(&value, "captions", |code: Json.Json| Json.asText(&code))?,
+      chapters: each(&value, "chapters", markOf)?,
+      transcript: each(&value, "transcript", markOf)?
+    })
+}
+
+fn markOf(value: Json.Json) -> Option[Lesson.Mark] { Some(Lesson.Mark{start: whole(&value, "start")?, text: text(&value, "text")?}) }
+
+/// Every item of a list as `item` answers it, or nothing when one is not
+/// what it should be.
+fn each[T](value: &Json.Json, name: Str, item: fn(Json.Json) -> Option[T]) -> Option[Array[T]] {
+  let held = Json.field(value, name)?
+  var found: Array[T] = []
+  for member in Json.asList(&held)? { found = found.push(item(member)?) }
+  Some(found)
+}
+
+fn text(value: &Json.Json, name: Str) -> Option[Str] {
+  let found = Json.field(value, name)?
+  Json.asText(&found)
+}
+
+fn whole(value: &Json.Json, name: Str) -> Option[Int] {
+  let found = Json.field(value, name)?
+  Json.asInt(&found)
+}

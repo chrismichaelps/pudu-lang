@@ -34,9 +34,11 @@ import Pudu.Frontend.Parser.State
   , withMatchGuard
   )
 import Pudu.Frontend.Parser.Type (parseTypeSyntax)
+import Pudu.Frontend.Syntax.Dropped (droppedResult)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
-  ( ComptimeFor (..)
+  ( Block
+  , ComptimeFor (..)
   , Expression (..)
   , FieldPattern (..)
   , MatchArm (..)
@@ -92,7 +94,11 @@ parseBooleanIf parsers blockParser keyword = do
       elseExpression <- parseElse parsers blockParser
       let final = maybe (locatedSpan thenBlock) locatedSpan elseExpression
       pure (Located (mergedOrLeft (tokenSpan keyword) final)
-        (IfExpression condition thenBlock elseExpression))
+        (IfExpression condition (onlyBranch elseExpression thenBlock) elseExpression))
+
+-- | The branch of an `if` without `else` has its value dropped.
+onlyBranch :: Maybe (Located Expression) -> Located Block -> Located Block
+onlyBranch alternative branch = maybe (droppedResult branch) (const branch) alternative
 
 parseIfLet
   :: ExpressionParsers -> BlockParser -> Token -> Parser (Located Expression)
@@ -111,7 +117,7 @@ parseIfLet parsers blockParser keyword = do
   let final = maybe (locatedSpan thenBlock) locatedSpan elseExpression
   pure
     ( Located (mergedOrLeft (tokenSpan keyword) final)
-        (IfLetExpression pattern' subject thenBlock elseExpression)
+        (IfLetExpression pattern' subject (onlyBranch elseExpression thenBlock) elseExpression)
     )
 
 patternCanFail :: Pattern -> Bool
@@ -288,7 +294,7 @@ parseBooleanWhile parsers blockParser label keyword = do
   body <- blockParser
   pure
     ( Located (mergedOrLeft (tokenSpan keyword) (locatedSpan body))
-        (WhileExpression label condition body)
+        (WhileExpression label condition (droppedResult body))
     )
 
 {-| `while let PATTERN = EXPRESSION BLOCK` repeats while a refutable pattern
@@ -310,7 +316,7 @@ parseWhileLet parsers blockParser label keyword = do
   body <- blockParser
   pure
     ( Located (mergedOrLeft (tokenSpan keyword) (locatedSpan body))
-        (WhileLetExpression label pattern' subject body)
+        (WhileLetExpression label pattern' subject (droppedResult body))
     )
 
 parseLoop :: ExpressionParsers -> BlockParser -> Maybe (Located Text) -> Parser (Located Expression)
@@ -319,7 +325,7 @@ parseLoop _ blockParser label = do
   body <- blockParser
   pure
     ( Located (mergedOrLeft (tokenSpan keyword) (locatedSpan body))
-        (LoopExpression label body)
+        (LoopExpression label (droppedResult body))
     )
 
 parseFor :: ExpressionParsers -> BlockParser -> Maybe (Located Text) -> Parser (Located Expression)
@@ -331,7 +337,7 @@ parseFor parsers blockParser label = do
   body <- blockParser
   pure
     ( Located (mergedOrLeft (tokenSpan keyword) (locatedSpan body))
-        (ForExpression label binder iterated body)
+        (ForExpression label binder iterated (droppedResult body))
     )
 
 {-| `comptime for element: Type in list where Bounds { body }`. The element is
@@ -359,7 +365,7 @@ parseComptimeFor parsers blockParser = do
               , comptimeForType = elementType
               , comptimeForSource = source
               , comptimeForConstraints = constraints
-              , comptimeForBody = body
+              , comptimeForBody = droppedResult body
               }
         )
     )

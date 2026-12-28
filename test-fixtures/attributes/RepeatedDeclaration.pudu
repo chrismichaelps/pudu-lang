@@ -1,0 +1,8 @@
+module RepeatedDeclaration
+
+attribute tag(Str)
+
+/// One module declares a name once.
+attribute tag(Int)
+
+export fn main() -> Int { 0 }

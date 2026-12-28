@@ -1,0 +1,59 @@
+module UsesNormal
+
+import Std.Text.Normal as Normal
+
+/// Texts whose forms differ in every way the tables hold: plain letters,
+/// marks out of order, syllables, width, ligatures and a text of marks alone.
+const TEXTS: Array[Str] = [
+  "", "plain", "caf\u{e9}", "cafe\u{301}", "\u{1e9b}\u{323}", "q\u{307}\u{323}", "\u{ac01}", "\u{1100}\u{1161}\u{11a8}",
+  "\u{ff21}\u{fb01}", "\u{301}\u{323}", "\u{212b}\u{2126}", "Stra\u{df}e", "\u{1f1e6}\u{1f469}\u{200d}\u{1f680}", "\u{958}",
+  "\u{fb1d}", "a\u{315}\u{300}\u{5ae}\u{300}b", "\u{130}I\u{131}i", "\u{3a3}\u{3c2}\u{3c3}"
+]
+
+type Form = { name: Str, of: fn(Str) -> Str }
+
+fn laws(text: Str) -> Int {
+  var wrong = 0
+  let forms = [
+    Form{name: "nfc", of: Normal.nfc}, Form{name: "nfd", of: Normal.nfd},
+    Form{name: "nfkc", of: Normal.nfkc}, Form{name: "nfkd", of: Normal.nfkd},
+    Form{name: "folded", of: Normal.folded}
+  ]
+  for form in forms {
+    let act = form.of
+    let once = act(text)
+    if act(once) != once { wrong += 1 }
+  }
+  if Normal.nfc(Normal.nfd(text)) != Normal.nfc(text) { wrong += 1 }
+  if Normal.nfd(Normal.nfc(text)) != Normal.nfd(text) { wrong += 1 }
+  if Normal.nfkc(Normal.nfkd(text)) != Normal.nfkc(text) { wrong += 1 }
+  if !Normal.sameFolded(text, Normal.nfd(text)) { wrong += 1 }
+  wrong
+}
+
+fn stated() -> Int {
+  let pairs = [
+    (Normal.nfc("e\u{301}"), "\u{e9}"), (Normal.nfd("\u{e9}"), "e\u{301}"),
+    (Normal.nfkc("\u{ff21}\u{fb01}"), "Afi"), (Normal.nfd("\u{ac01}"), "\u{1100}\u{1161}\u{11a8}"),
+    (Normal.nfd("\u{ac00}"), "\u{1100}\u{1161}"), (Normal.nfc("\u{1100}\u{1161}\u{11a7}"), "\u{ac00}\u{11a7}"),
+    (Normal.nfc("\u{958}"), "\u{915}\u{93c}"), (Normal.folded("Stra\u{df}e"), "strasse"),
+    (Normal.folded("ABC"), "abc"), (Normal.nfc("\u{212b}"), "\u{c5}"),
+    (Normal.folded("\u{3a3}\u{3c2}"), "\u{3c3}\u{3c3}")
+  ]
+  var wrong = 0
+  for pair in pairs {
+    if pair.first != pair.second { wrong += 1 }
+  }
+  if !Normal.sameFolded("STRASSE", "stra\u{df}e") { wrong += 1 }
+  if !Normal.sameFolded("\u{c9}", "e\u{301}") { wrong += 1 }
+  if Normal.sameFolded("resume", "r\u{e9}sum\u{e9}") { wrong += 1 }
+  if Normal.sameFolded("a", "b") { wrong += 1 }
+  wrong
+}
+
+/// How many statements about the forms fail.
+fn main() -> Int {
+  var wrong = stated()
+  for text in TEXTS { wrong += laws(text) }
+  wrong
+}

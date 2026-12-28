@@ -4,6 +4,7 @@ import Std.Concurrent as Concurrent
 import Std.List as List
 import Std.Option as Option
 import Std.Sync as Sync
+import Domain.ProjectTab as ProjectTab
 import Service.LiveDiscussions as Discussions
 import Service.LiveFiles as Files
 import Service.LiveIndex as Index
@@ -51,50 +52,68 @@ export fn current(live: &Live, snapshot: &Packages.Packages) -> View {
   view
 }
 
+/// What completes a project for one tab: it is given GitHub, the project as the
+/// snapshot fills it, and the file the reader asked for.
+type Filler = fn(&Source.Source, &Packages.Project, Str) -> Packages.Project
+
+/// The tabs that need more than the merged index holds. The overview and the
+/// releases are complete as they are.
+const FILLERS: Map[ProjectTab.TabKind, Filler] = mapOf([
+    (ProjectTab.Source, withFiles),
+    (ProjectTab.Docs, withCatalogue),
+    (ProjectTab.Tickets, withTickets),
+    (ProjectTab.Contributions, withContributions)
+  ])
+
 /// A project from the merged index, filled with what one tab shows. While the
 /// latest release is the snapshot's, its files, API, and discussions are read
-/// from the snapshot's directory; the overview and releases need nothing more.
-export fn detail(live: &Live, snapshot: &Packages.Packages, project: &Packages.Project, tab: Str, file: Str) -> Packages.Project {
-  if tab == "overview" || tab == "releases" { return *project }
+/// from the snapshot's directory.
+export fn detail(live: &Live, snapshot: &Packages.Packages, project: &Packages.Project, tab: ProjectTab.TabKind, file: Str) -> Packages.Project {
+  let Some(fill) = FILLERS.get(tab) else { return *project }
   let filled = match Packages.find(snapshot, project.handle, project.project) {
     case Some(held) => if held.latest == project.latest { Packages.detailed(snapshot, project) } else { *project }
     case None => *project
   }
-  // A release the snapshot does not hold is read at its commit: the file list,
-  // and the one file the page shows, which is the asked one or else the first.
-  if tab == "source" && filled.files.isEmpty() {
-    return withLiveFiles(&live.source, &filled, file)
+  fill(&live.source, &filled, file)
+}
+
+/// A release the snapshot does not hold is read at its commit: the file list,
+/// and the one file the page shows, which is the asked one or else the first.
+fn withFiles(source: &Source.Source, project: &Packages.Project, file: Str) -> Packages.Project {
+  if project.files.isEmpty() { withLiveFiles(source, project, file) } else { *project }
+}
+
+/// A release the build never saw is described by the catalogue `pudu release`
+/// attached to it, or else by its own sources at its commit, so its Docs tab
+/// never waits for a build or depends on how it was released.
+fn withCatalogue(source: &Source.Source, project: &Packages.Project, _file: Str) -> Packages.Project {
+  if project.catalog != None { return *project }
+  let path = Discussions.pathOf(project.repository)
+  let Some(release) = newestRelease(project) else { return *project }
+  let found = match Files.catalogue(source, path, release.tag) {
+    case Some(attached) => Some(attached)
+    case None => Files.derived(source, path, release.commit, project.root)
   }
-  // A release the build never saw is described by the catalogue `pudu release`
-  // attached to it, or else by its own sources at its commit, so its Docs tab
-  // never waits for a build or depends on how it was released.
-  if tab == "docs" && filled.catalog == None {
-    let path = Discussions.pathOf(filled.repository)
-    let Some(release) = newestRelease(&filled) else { return filled }
-    let found = match Files.catalogue(&live.source, path, release.tag) {
-      case Some(attached) => Some(attached)
-      case None => Files.derived(&live.source, path, release.commit, filled.root)
-    }
-    return match found {
-      case Some(catalog) => Packages.Project{..filled, catalog: Some(catalog)}
-      case None => filled
-    }
+  match found {
+    case Some(catalog) => Packages.Project{..*project, catalog: Some(catalog)}
+    case None => *project
   }
-  // Conversations change by the minute and belong to no release, so they are
-  // read live for every package; the snapshot's stand in when GitHub cannot say.
-  if tab == "tickets" {
-    match Discussions.read(&live.source, filled.repository, "tickets") {
-      case Some(found) => { return Packages.Project{..filled, tickets: found} }
-      case None => { return filled }
-    }
+}
+
+/// Conversations change by the minute and belong to no release, so they are
+/// read live for every package; the snapshot's stand in when GitHub cannot say.
+fn withTickets(source: &Source.Source, project: &Packages.Project, _file: Str) -> Packages.Project {
+  match Discussions.read(source, project.repository, ProjectTab.Issues) {
+    case Some(found) => Packages.Project{..*project, tickets: found}
+    case None => *project
   }
-  if tab == "contributions" {
-    match Discussions.read(&live.source, filled.repository, "contributions") {
-      case Some(found) => { return Packages.Project{..filled, contributions: found} }
-      case None => { return filled }
-    }
+}
+
+fn withContributions(source: &Source.Source, project: &Packages.Project, _file: Str) -> Packages.Project {
+  match Discussions.read(source, project.repository, ProjectTab.Pulls) {
+    case Some(found) => Packages.Project{..*project, contributions: found}
+    case None => *project
   }
-  filled
 }
 
 /// The snapshot with the topic's repositories laid over it.

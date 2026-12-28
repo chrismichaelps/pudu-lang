@@ -10,6 +10,8 @@ aliases: [Website Dev Script]
 
 # Website Dev Script
 
+Added in the video lessons work: `dev.sh` reads `PUDU_` settings from `website/.env` for any name the environment does not set, never the storage secret, and passes `--also website/lessons` to the dev command.
+
 ## Purpose and interface
 
 Runs the site on the developer's machine and keeps every open page showing what is on disk. Saving a

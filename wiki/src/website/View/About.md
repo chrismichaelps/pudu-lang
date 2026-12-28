@@ -7,25 +7,37 @@ aliases: [website View About]
 ---
 # Website About View
 
-Opens with the shared page banner before its explanatory sections.
+The about page. It opens with the shared dark `Stage` banner and reads as continuous prose. The opening
+paragraphs say what the language is for and how it treats failure, absence, change and matching. Three
+short sections follow it: what an installation contains, where the language stands, and who makes it.
 
-Says what Pudu is in one paragraph, lists the five ideas it is built around (failure and absence as
-values, visible change, checked patterns, explicit imports), what ships with the compiler, and where
-the language stands: pre-release 0.1.0 on an interpreter, tested on macOS and Linux x86-64. It
-explains Haskell's role in the compiler without presenting Pudu as Haskell syntax, identifies author
-Chris M. Pérez Santiago with profile links labelled by their site — LinkedIn and GitHub — rather than
-repeating the author's name, and ends with the repository and the donation page.
+It states the version as pre-release, 0.1.6, and names macOS, Linux x86-64 and Windows x86-64 as tested.
+The author is named once, with the profile links inside the sentence. The page ends with the repository
+and the donation page.
 
-Resolved Grill Log: describe implemented identity and provenance in direct language; make no
-comparative superiority, future-release, or unverifiable biography claims. The earlier text called
-0.1 the first stable version, which contradicted the pre-release notice in the documentation; it now
-says pre-release.
+## Interface
+
+| Item | Purpose |
+| --- | --- |
+| `page` | the about page for a site URL |
+
+## Invariants
+
+- The version is stated as pre-release; the page makes no claim of a stable release.
+- The page is written in paragraphs; it holds no list.
+- The page makes no comparison with other languages and no claim about the future.
+- The author's name appears once in the text; the links carry the profile labels.
 
 ## Grill Log
 
-- **Q:** Are comparative or future-release claims made on the about page? **A:** No; it describes implemented identity and provenance in direct language, and states the version as pre-release.
-- **Q:** How is the author credited? **A:** By name with profile links labelled by their site, rather than repeating the name in each link.
+- **Q:** Are comparative or future-release claims made on the about page? **A:** No. The page describes
+  implemented identity and provenance in direct language, and states the version as pre-release.
+- **Q:** How is the author credited? **A:** By name once, with profile links labelled by their sites.
+- **Q:** Why prose rather than a list of features? **A:** A reader who arrives here wants to know what the
+  language is like. Paragraphs can connect a rule to the moment it helps; the documentation holds the lists.
+
+Resolved Grill Log: the page is direct, states the pre-release version, and credits the author once.
 
 ## Referenced by
 
-[[website Site]]
+[[website Site]] · [[website View Donation]] · [[website Constants]]

@@ -7,6 +7,7 @@ import Std.Sync as Sync
 import App.Dynamic as DynamicApp
 import Domain.Playground as Play
 import Edge as Edge
+import Service.Assets as Assets
 import Service.Catalog as Catalog
 import Service.LiveIndex as LiveIndex
 import Service.LivePackages as LivePackages
@@ -128,6 +129,7 @@ export fn github() -> Array[(Str, Str)] {
 /// with search empty, the playground switched off, and nothing logged.
 export fn edge(packages: &Packages.Packages, overlay: &LivePackages.Live) -> DynamicApp.App {
   DynamicApp.quiet(&Edge.Edge {
+      assetVersion: Assets.LOCAL_VERSION,
       siteUrl: "https://pudu.example",
       catalog: Catalog.Catalog{languageVersion: "", entries: [], modules: [], byModule: mapOf([])},
       search: Search.index(&[]),

@@ -1,0 +1,20 @@
+module Counts
+
+import Std.Meta as Meta
+
+/// A value of the field's own type.
+export attribute default(Field)
+
+export trait Counted {
+  fn counted(self: &Self) -> Int
+}
+
+export derive Counted for T: Record {
+  fn counted(self: &T) -> Int {
+    var total = 0
+    comptime for field: Meta.Field[T, F] in Meta.fields[T]() {
+      if let Some(_) = field.literal("default") { total = total + 1 }
+    }
+    total
+  }
+}

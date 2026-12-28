@@ -20,6 +20,7 @@ module Pudu.Compiler.Manifest
   ( Manifest (..)
   , AppConfig (..)
   , defaultAppConfig
+  , WorkspaceTable (..)
   , NativePluginConfig (..)
   , emptyNativePluginConfig
   , collectNativePlugins
@@ -40,117 +41,26 @@ module Pudu.Compiler.Manifest
   , manifestSnapshotSearchRoots
   , manifestVersionDiagnostics
   , findManifestRoot
-  , manifestSearchRoots
-  , projectSearchRoots
+  , sourceDirectoryIn
   ) where
 
 import Control.Exception (IOException, try)
-import Data.Char (isSpace)
 import Data.List (isPrefixOf)
-import Data.Maybe (mapMaybe, maybeToList)
+import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe, isJust, mapMaybe, maybeToList)
 import qualified Data.Set as Set
 import Pudu.Version (acceptsLanguage, versionText)
-import Pudu.Package.Identity (installDirectory, parsePackageId, renderPackageId)
-import Pudu.Package.Lock (Lock (..), LockEntry (..), lockFileName, parseLock)
+import Pudu.Compiler.Manifest.Parse
+import Pudu.Package.Identity (PackageId, installDirectory, parsePackageId, renderPackageId)
+import Pudu.Package.Lock (Lock (..), LockEntry (..), emptyLock, lockFileName, parseLock)
+import Pudu.Package.ProjectFile (readProjectFile)
+import Pudu.Package.Workspace (Workspace (..), WorkspacePackage (..), enclosingWorkspace, packageNamed)
 import Pudu.Diagnostic (Diagnostic, Severity (Error), diagnostic, mkDiagnosticCode)
 import Pudu.Source (SourceName (..), emptySpan, newSource)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import qualified Data.Text.IO as TextIO
 import System.Directory (canonicalizePath, doesDirectoryExist, doesFileExist, makeAbsolute)
 import System.FilePath (dropTrailingPathSeparator, isAbsolute, normalise, splitDirectories, takeDirectory, (</>))
-
-{-| Where a dependency's code comes from.
-
-    A path is used where it is. A repository is checked out at a revision and
-    installed into `deps/`. A registry release is named by a requirement and
-    installed into `deps/` too. A value that is none of these is kept with the
-    reason, so `pudu install` can point at the line. -}
-data DependencySource
-  = PathSource !FilePath
-  | GitSource !Text !(Maybe Text)
-  | RegistrySource !Text
-  | UnreadableSource !Text
-  deriving stock (Eq, Show)
-
-{-| One dependency, under the name the manifest gives it, with the line it is
-    written on. -}
-data Dependency = Dependency
-  { dependencyName :: !Text
-  , dependencySource :: !DependencySource
-  , dependencyLine :: !Int
-  }
-  deriving stock (Eq, Show)
-
-data AppConfig = AppConfig
-  { appConfigDisplayName :: !(Maybe Text)
-  , appConfigIdentifier :: !(Maybe Text)
-  , appConfigVersion :: !(Maybe Text)
-  , appConfigBuild :: !(Maybe Text)
-  , appConfigOrientation :: !(Maybe Text)
-  , appConfigPermissions :: ![Text]
-  , appConfigUsageDescriptions :: ![(Text, Text)]
-  }
-  deriving stock (Eq, Show)
-
-defaultAppConfig :: AppConfig
-defaultAppConfig = AppConfig Nothing Nothing Nothing Nothing Nothing [] []
-
-{-| Native platform sources, prebuilt artifacts, manifest/plist fragments,
-    frameworks, and exported C symbols declared under `[native.ios]` and
-    `[native.android]` in a project or dependency manifest. -}
-data NativePluginConfig = NativePluginConfig
-  { nativePluginNames :: ![Text]
-  , nativeIosSources :: ![FilePath]
-  , nativeIosSwift :: ![FilePath]
-  , nativeIosFrameworks :: ![Text]
-  , nativeIosXcframeworks :: ![FilePath]
-  , nativeIosLibs :: ![FilePath]
-  , nativeIosSymbols :: ![Text]
-  , nativeIosPlistFragments :: ![FilePath]
-  , nativeIosEntitlementsFragments :: ![FilePath]
-  , nativeAndroidCSources :: ![FilePath]
-  , nativeAndroidJavaSources :: ![FilePath]
-  , nativeAndroidJars :: ![FilePath]
-  , nativeAndroidAars :: ![FilePath]
-  , nativeAndroidLibs :: ![FilePath]
-  , nativeAndroidSymbols :: ![Text]
-  , nativeAndroidPermissions :: ![Text]
-  , nativeAndroidManifestFragments :: ![FilePath]
-  }
-  deriving stock (Eq, Show)
-
-emptyNativePluginConfig :: NativePluginConfig
-emptyNativePluginConfig = NativePluginConfig [] [] [] [] [] [] [] [] [] [] [] [] [] [] [] [] []
-
-data Manifest = Manifest
-  { manifestName :: !(Maybe Text)
-  , manifestLanguage :: !(Maybe Text)
-  , manifestSource :: !(Maybe FilePath)
-  , manifestDependencies :: ![Dependency]
-  , manifestVersion :: !(Maybe Text)
-  , manifestRoot :: !(Maybe Text)
-  , manifestDescription :: !(Maybe Text)
-  , manifestLicense :: !(Maybe Text)
-  , manifestKeywords :: ![Text]
-  , manifestInstall :: ![(Text, Text)]
-  -- ^ The keys of the `[install]` table, such as `registry` and `min-release-age`.
-  , manifestApp :: !AppConfig
-  -- ^ Mobile application metadata declared under `[app]`.
-  , manifestAppLines :: ![(Text, Text, Int)]
-  -- ^ The `[app]` table: each key, its value as written, and its line.
-  , manifestPermissions :: ![(Text, Text, Int)]
-  -- ^ The `[app.permissions]` table: each permission key, the reason the
-  -- person reads, and its line, in written order.
-  , manifestNative :: !NativePluginConfig
-  -- ^ Native plugin declarations from `[native.ios]` and `[native.android]`.
-  }
-  deriving stock (Eq, Show)
-
-dependencyPath :: Dependency -> Maybe FilePath
-dependencyPath dependency = case dependencySource dependency of
-  PathSource path -> Just path
-  _ -> Nothing
 
 {-| Bounded filesystem work performed while taking one manifest snapshot. -}
 data ManifestMetrics = ManifestMetrics
@@ -173,13 +83,6 @@ data ManifestSnapshot = ManifestSnapshot
   !ManifestMetrics
   ![FilePath]
 
-emptyManifest :: Manifest
-emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig [] [] emptyNativePluginConfig
-
-{-| The `[app]` table's keys with their values unquoted, in written order. -}
-manifestAppEntries :: Manifest -> [(Text, Text)]
-manifestAppEntries manifest = [(key, unquote value) | (key, value, _line) <- manifestAppLines manifest]
-
 {-| Read `pudu.toml` from a project root, answering an empty manifest when
     there is none.
 
@@ -193,7 +96,7 @@ readManifest root = do
   if not present
     then pure emptyManifest
     else do
-      loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
+      loaded <- readProjectFile path
       pure $ case loaded of
         Left _ -> emptyManifest
         Right contents -> parseManifest contents
@@ -232,7 +135,7 @@ readManifestSnapshot sourceRoot = do
         (ManifestMetrics ancestorChecks 0 0) [])
     Just root -> do
       let path = root </> "pudu.toml"
-      loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
+      loaded <- readProjectFile path
       case loaded of
         Left problem -> do
           diagnostics <- manifestReadFailure path problem
@@ -240,15 +143,18 @@ readManifestSnapshot sourceRoot = do
             (ManifestMetrics ancestorChecks 1 0) [])
         Right contents -> do
           let manifest = parseManifest contents
-              candidates = distinct
-                (map (resolveAgainst root) (mapMaybe dependencyPath (manifestDependencies manifest)))
-              source = resolveAgainst root (maybe "src" id (manifestSource manifest))
+          source <- sourceDirectoryIn root manifest
+          workspace <- enclosingWorkspace root manifest
+          let shared = maybe root workspaceRoot workspace
+          (lock, lockText, lockProblems) <- readLock shared
+          reached <- reachedFrom workspace lock root manifest
+          let candidates = reachedSources reached
           roots <- existing =<< beyondSourceRoot sourceRoot (source : candidates)
           diagnostics <- versionDiagnostics path contents manifest
-          (packages, packageProblems) <- installedPackageRoots root
+          (packages, packageProblems) <- installedPackageRoots shared lockText (lockedFor workspace reached lock)
           pure
-            ( ManifestSnapshot (Just root) manifest contents roots (diagnostics <> packageProblems)
-                (ManifestMetrics ancestorChecks 1 (length candidates)) packages
+            ( ManifestSnapshot (Just root) manifest contents roots (diagnostics <> lockProblems <> packageProblems)
+                (ManifestMetrics ancestorChecks (1 + reachedReads reached) (length candidates)) packages
             )
 
 manifestSnapshotSearchRoots :: ManifestSnapshot -> [FilePath]
@@ -269,38 +175,42 @@ manifestSnapshotDiagnostics (ManifestSnapshot _ _ _ _ diagnostics _ _) = diagnos
 manifestSnapshotMetrics :: ManifestSnapshot -> ManifestMetrics
 manifestSnapshotMetrics (ManifestSnapshot _ _ _ _ _ metrics _) = metrics
 
-{-| Where each locked package's modules are, and what is wrong when one is not
-    where the lock says.
+{-| The lock beside a manifest, empty when there is none, with its text and why
+    it could not be read. -}
+readLock :: FilePath -> IO (Lock, Text, [Diagnostic])
+readLock root = do
+  let path = root </> lockFileName
+  present <- doesFileExist path
+  if not present
+    then pure (emptyLock, Text.empty, [])
+    else do
+      loaded <- readProjectFile path
+      case loaded of
+        Left problem -> (,,) emptyLock Text.empty <$> reportCoded "E7201" path Text.empty ("cannot read pudu.lock: " <> problem)
+        Right contents -> case parseLock contents of
+          Left problem -> (,,) emptyLock contents <$> reportCoded "E7201" path contents problem
+          Right lock -> pure (lock, contents, [])
+
+{-| Where each of these locked packages' modules are, and what is wrong when one
+    is not where the lock says.
 
     Nothing is fetched and nothing is digested here: this runs before every
     compile, and a missing directory is a sentence telling the reader which
     command installs it, not a missing module three files later. -}
-installedPackageRoots :: FilePath -> IO ([FilePath], [Diagnostic])
-installedPackageRoots root = do
-  let path = root </> lockFileName
-  present <- doesFileExist path
-  if not present
-    then pure ([], [])
-    else do
-      loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
-      case loaded of
-        Left problem -> (,) [] <$> reportCoded "E7201" path Text.empty ("cannot read pudu.lock: " <> Text.pack (show problem))
-        Right contents -> case parseLock contents of
-          Left problem -> (,) [] <$> reportCoded "E7201" path contents problem
-          Right (Lock entries) -> do
-            found <- traverse (packageRoot root) entries
-            let roots = [r | Right r <- found]
-                missing = [renderPackageId (entryName e) | Left e <- found]
-            problems <-
-              if null missing
-                then pure []
-                else
-                  reportCoded "E7202" path contents
-                    ( "pudu.lock names " <> Text.intercalate ", " missing
-                        <> " but deps/ does not hold " <> (if length missing == 1 then "it" else "them")
-                        <> "; run pudu install"
-                    )
-            pure (roots, problems)
+installedPackageRoots :: FilePath -> Text -> [LockEntry] -> IO ([FilePath], [Diagnostic])
+installedPackageRoots root contents entries = do
+  found <- traverse (packageRoot root) entries
+  let missing = [renderPackageId (entryName e) | Left e <- found]
+  problems <-
+    if null missing
+      then pure []
+      else
+        reportCoded "E7202" (root </> lockFileName) contents
+          ( "pudu.lock names " <> Text.intercalate ", " missing
+              <> " but deps/ does not hold " <> (if length missing == 1 then "it" else "them")
+              <> "; run pudu install"
+          )
+  pure ([r | Right r <- found], problems)
 
 packageRoot :: FilePath -> LockEntry -> IO (Either LockEntry FilePath)
 packageRoot root entry = do
@@ -310,33 +220,81 @@ packageRoot root entry = do
     then pure (Left entry)
     else do
       own <- readManifest directory
-      let source = maybe "src" id (manifestSource own)
-      hasSource <- doesDirectoryExist (directory </> source)
-      pure (Right (if hasSource then normalise (directory </> source) else directory))
+      Right <$> sourceDirectoryIn directory own
 
-{-| Every directory a source root's project says its code also lives in.
+{-| Where a package's modules are: the `source` its manifest gives, or `src`,
+    or the package's own directory when that is not there. -}
+sourceDirectoryIn :: FilePath -> Manifest -> IO FilePath
+sourceDirectoryIn directory manifest = do
+  let source = dropTrailingPathSeparator (resolveAgainst directory (fromMaybe "src" (manifestSource manifest)))
+  present <- doesDirectoryExist source
+  pure (if present then source else directory)
 
-    Answers nothing when there is no project, which is the ordinary case for a
-    single file compiled on its own. -}
-projectSearchRoots :: FilePath -> IO [FilePath]
-projectSearchRoots sourceRoot = manifestSnapshotSearchRoots <$> readManifestSnapshot sourceRoot
+{-| What a project's dependencies lead to on this machine. -}
+data Reached = Reached
+  { reachedDirectories :: ![FilePath]
+  , reachedSources :: ![FilePath]
+  -- ^ The source directory of each of them, in search order.
+  , reachedNames :: !(Set.Set PackageId)
+  -- ^ The packages named that are not on this machine but in the lock.
+  , reachedReads :: !Int
+  }
 
-{-| The directories a dependency contributes, in the order they are written.
+data Lead
+  = At !FilePath
+  | Named !PackageId
 
-    A dependency's own `source` is not read: that would mean reading a manifest
-    per dependency and deciding what to do when two of them disagree, and the
-    convention — a directory of modules — needs no such decision. A dependency
-    pointing at a project rather than at its sources names the sources.
+{-| Follow a project's dependencies through the directories they name.
 
-    The roots are made absolute against the project root, so a relative path in
-    a manifest means what the person writing it meant: relative to the file
-    they wrote it in. -}
-manifestSearchRoots :: FilePath -> Manifest -> IO [FilePath]
-manifestSearchRoots root manifest =
-  existing
-    ( distinct
-        (map (resolveAgainst root) (mapMaybe dependencyPath (manifestDependencies manifest)))
-    )
+    A directory with a manifest is a package and gives its source directory; the
+    packages it depends on follow, after every one named before them. A
+    directory without one holds modules itself, and so does the project's own
+    directory when the project names it. In a workspace a name may be another
+    of its packages, which is used where it is, and any other name leads to what
+    the lock says it depends on. Each package is followed once, so packages
+    that name one another end. -}
+reachedFrom :: Maybe Workspace -> Lock -> FilePath -> Manifest -> IO Reached
+reachedFrom workspace (Lock entries) root project = do
+  own <- rootKey root
+  go own Set.empty Set.empty (leads root project)
+ where
+  needs = Map.fromList [(entryName e, [p | Right p <- map parsePackageId (entryDependencies e)]) | e <- entries]
+  go _ _ names [] = pure (Reached [] [] names 0)
+  go own seen names (Named package : rest)
+    | Set.member package names = go own seen names rest
+    | otherwise = do
+        here <- maybe (pure Nothing) (`packageNamed` package) workspace
+        case here of
+          Just found -> go own seen names (At (packageDirectory found) : rest)
+          Nothing -> go own seen (Set.insert package names) (rest <> map Named (Map.findWithDefault [] package needs))
+  go own seen names (At directory : rest) = do
+    key <- rootKey directory
+    described <- doesFileExist (directory </> "pudu.toml")
+    if Set.member key seen
+      then go own seen names rest
+      else if described && key /= own
+        then do
+          manifest <- readManifest directory
+          source <- sourceDirectoryIn directory manifest
+          more <- go own (Set.insert key seen) names (rest <> leads directory manifest)
+          pure (more{reachedDirectories = directory : reachedDirectories more, reachedSources = source : reachedSources more, reachedReads = reachedReads more + 1})
+        else do
+          more <- go own (Set.insert key seen) names rest
+          pure (more{reachedSources = directory : reachedSources more})
+  leads base manifest = mapMaybe (lead base) (manifestDependencies manifest)
+  lead base dependency = case dependencyPath dependency of
+    Just path -> Just (At (resolveAgainst base path))
+    Nothing
+      | isJust workspace -> either (const Nothing) (Just . Named) (parsePackageId (dependencyName dependency))
+      | otherwise -> Nothing
+
+{-| The locked packages a project may import: all of its own lock, and in a
+    workspace those its own dependencies lead to, so that a package cannot come
+    to need what only another one declares. -}
+lockedFor :: Maybe Workspace -> Reached -> Lock -> [LockEntry]
+lockedFor workspace reached (Lock entries) = case workspace of
+  Nothing -> entries
+  Just _ -> filter ((`Set.member` reachedNames reached) . entryName) entries
 
 existing :: [FilePath] -> IO [FilePath]
 existing [] = pure []
@@ -379,148 +337,13 @@ resolveAgainst root path
   | isAbsolute path = normalise path
   | otherwise = normalise (root </> path)
 
-{-| Read the parts of the manifest the compiler and `pudu install` act on.
-
-    Deliberately not the whole of TOML: this runs before anything is compiled,
-    including `Std.Toml`, and a manifest is a handful of keys under two
-    headings. A key this does not recognise is passed over rather than
-    refused, so a manifest may carry whatever else a project needs. -}
-parseManifest :: Text -> Manifest
-parseManifest contents = go (zip [1 ..] (Text.lines contents)) "" emptyManifest
- where
-  go [] _ manifest = manifest{manifestDependencies = reverse (manifestDependencies manifest)}
-  go ((number, line) : rest) section manifest =
-    let trimmed = Text.strip (dropComment line)
-     in if Text.null trimmed
-          then go rest section manifest
-          else case Text.stripPrefix "[" trimmed >>= Text.stripSuffix "]" of
-            Just heading -> go rest (Text.strip heading) manifest
-            Nothing -> case splitAssignment trimmed of
-              Nothing -> go rest section manifest
-              Just (rawKey, value)
-                | section == "package" -> go rest section (packageField (unquote rawKey) value manifest)
-                | section == "dependencies" ->
-                    let key = unquote rawKey
-                     in go rest section
-                          manifest
-                            { manifestDependencies =
-                                Dependency key (dependencySourceOf key value) number
-                                  : manifestDependencies manifest
-                            }
-                | section == "install" -> go rest section manifest{manifestInstall = manifestInstall manifest <> [(unquote rawKey, unquote value)]}
-                | section == "app" ->
-                    go rest section manifest
-                      { manifestApp = appField (unquote rawKey) value (manifestApp manifest)
-                      , manifestAppLines = manifestAppLines manifest <> [(unquote rawKey, value, number)]
-                      }
-                | section == "app.permissions" ->
-                    go rest section manifest{manifestPermissions = manifestPermissions manifest <> [(unquote rawKey, unquote value, number)]}
-                | section == "native.ios" ->
-                    go rest section manifest{manifestNative = nativeIosField (unquote rawKey) value (manifestNative manifest)}
-                | section == "native.android" ->
-                    go rest section manifest{manifestNative = nativeAndroidField (unquote rawKey) value (manifestNative manifest)}
-                | otherwise -> go rest section manifest
-  nativeIosField key value cfg = case key of
-    "sources" -> cfg{nativeIosSources = nativeIosSources cfg <> map Text.unpack (stringList value)}
-    "swift" -> cfg{nativeIosSwift = nativeIosSwift cfg <> map Text.unpack (stringList value)}
-    "frameworks" -> cfg{nativeIosFrameworks = nativeIosFrameworks cfg <> stringList value}
-    "xcframeworks" -> cfg{nativeIosXcframeworks = nativeIosXcframeworks cfg <> map Text.unpack (stringList value)}
-    "libs" -> cfg{nativeIosLibs = nativeIosLibs cfg <> map Text.unpack (stringList value)}
-    "symbols" -> cfg{nativeIosSymbols = nativeIosSymbols cfg <> stringList value}
-    "plist" -> cfg{nativeIosPlistFragments = nativeIosPlistFragments cfg <> map Text.unpack (stringList value)}
-    "entitlements" -> cfg{nativeIosEntitlementsFragments = nativeIosEntitlementsFragments cfg <> map Text.unpack (stringList value)}
-    _ -> cfg
-  nativeAndroidField key value cfg = case key of
-    "c" -> cfg{nativeAndroidCSources = nativeAndroidCSources cfg <> map Text.unpack (stringList value)}
-    "java" -> cfg{nativeAndroidJavaSources = nativeAndroidJavaSources cfg <> map Text.unpack (stringList value)}
-    "jars" -> cfg{nativeAndroidJars = nativeAndroidJars cfg <> map Text.unpack (stringList value)}
-    "aars" -> cfg{nativeAndroidAars = nativeAndroidAars cfg <> map Text.unpack (stringList value)}
-    "libs" -> cfg{nativeAndroidLibs = nativeAndroidLibs cfg <> map Text.unpack (stringList value)}
-    "symbols" -> cfg{nativeAndroidSymbols = nativeAndroidSymbols cfg <> stringList value}
-    "permissions" -> cfg{nativeAndroidPermissions = nativeAndroidPermissions cfg <> stringList value}
-    "manifest" -> cfg{nativeAndroidManifestFragments = nativeAndroidManifestFragments cfg <> map Text.unpack (stringList value)}
-    _ -> cfg
-  appField key value cfg = case key of
-    "display-name" -> cfg{appConfigDisplayName = Just (unquote value)}
-    "identifier" -> cfg{appConfigIdentifier = Just (unquote value)}
-    "version" -> cfg{appConfigVersion = Just (unquote value)}
-    "build" -> cfg{appConfigBuild = Just (unquote value)}
-    "orientation" -> cfg{appConfigOrientation = Just (unquote value)}
-    "permissions" -> cfg{appConfigPermissions = stringList value}
-    k | Text.isSuffixOf "-usage" k -> cfg{appConfigUsageDescriptions = appConfigUsageDescriptions cfg <> [(k, unquote value)]}
-    _ -> cfg
-  packageField key value manifest = case key of
-    "name" -> manifest{manifestName = Just (unquote value)}
-    "language" -> manifest{manifestLanguage = Just (unquote value)}
-    "source" -> manifest{manifestSource = Just (Text.unpack (unquote value))}
-    "version" -> manifest{manifestVersion = Just (unquote value)}
-    "root" -> manifest{manifestRoot = Just (unquote value)}
-    "description" -> manifest{manifestDescription = Just (unquote value)}
-    "license" -> manifest{manifestLicense = Just (unquote value)}
-    "keywords" -> manifest{manifestKeywords = stringList value}
-    _ -> manifest
-
-stringList :: Text -> [Text]
-stringList value = case Text.stripPrefix "[" (Text.strip value) >>= Text.stripSuffix "]" of
-  Just inner -> filter (not . Text.null) (map (unquote . Text.strip) (Text.splitOn "," inner))
-  Nothing -> []
-
-{-| The ways a dependency is written.
-
-    A key naming a registry package, `"@alice/json" = "^1.4"`, takes a
-    requirement. Any other key takes a path, written bare as it always has
-    been, or a table: `{ path = "../other" }`, `{ git = "…", rev = "v1.2" }`
-    (or `tag`, or `branch`), or `{ version = "^1.4" }` under a registry key. -}
-dependencySourceOf :: Text -> Text -> DependencySource
-dependencySourceOf key value
-  | Text.isPrefixOf "{" trimmed =
-      let inner = Text.dropEnd 1 (Text.drop 1 trimmed)
-          fields = map (\(k, v) -> (k, unquote v)) (mapMaybe splitAssignment (map Text.strip (Text.splitOn "," inner)))
-          revision = firstOf ["rev", "tag", "branch"] fields
-       in case (lookup "path" fields, lookup "git" fields, lookup "version" fields) of
-            (Just path, _, _) -> PathSource (Text.unpack path)
-            (_, Just url, _) -> GitSource url revision
-            (_, _, Just requirement) | registered -> RegistrySource requirement
-            _ -> UnreadableSource "a dependency table needs path, git, or (for @handle/name) version"
-  | registered = RegistrySource (unquote trimmed)
-  | otherwise = PathSource (Text.unpack (unquote trimmed))
- where
-  trimmed = Text.strip value
-  registered = case parsePackageId key of
-    Right package -> "@" `Text.isPrefixOf` renderPackageId package
-    Left _ -> False
-  firstOf names fields = case mapMaybe (`lookup` fields) names of
-    found : _ -> Just found
-    [] -> Nothing
-
-splitAssignment :: Text -> Maybe (Text, Text)
-splitAssignment line = case Text.breakOn "=" line of
-  (_, rest) | Text.null rest -> Nothing
-  (key, rest) -> Just (Text.strip key, Text.strip (Text.drop 1 rest))
-
-{-| A comment is dropped, unless the `#` is inside quotes — a path may hold one. -}
-dropComment :: Text -> Text
-dropComment line = Text.pack (walk (Text.unpack line) False)
- where
-  walk [] _ = []
-  walk ('"' : rest) quoted = '"' : walk rest (not quoted)
-  walk ('#' : rest) False = if all isSpace rest then [] else []
-  walk (c : rest) quoted = c : walk rest quoted
-
-unquote :: Text -> Text
-unquote value = case Text.stripPrefix "\"" value >>= Text.stripSuffix "\"" of
-  Just inner -> inner
-  Nothing -> case Text.stripPrefix "'" value >>= Text.stripSuffix "'" of
-    Just inner -> inner
-    Nothing -> value
-
 manifestVersionDiagnostics :: FilePath -> IO [Diagnostic]
 manifestVersionDiagnostics sourceRoot =
   manifestSnapshotDiagnostics <$> readManifestSnapshot sourceRoot
 
-manifestReadFailure :: FilePath -> IOException -> IO [Diagnostic]
+manifestReadFailure :: FilePath -> Text -> IO [Diagnostic]
 manifestReadFailure path problem =
-  reportManifest path Text.empty ("cannot read project manifest: " <> Text.pack (show problem))
+  reportManifest path Text.empty ("cannot read project manifest: " <> problem)
 
 versionDiagnostics :: FilePath -> Text -> Manifest -> IO [Diagnostic]
 versionDiagnostics path contents manifest = case manifestLanguage manifest of
@@ -584,7 +407,7 @@ collectNativePluginsFor projectRoot usedSourceFiles = do
             pkgLabel = maybe (Text.pack (lastSegment key)) id (manifestName manifest)
             own = if hasNativeContent resolved then resolved{nativePluginNames = [pkgLabel]} else resolved
         pathDeps <- traverse (findDepPackageRoot dir) (mapMaybe dependencyPath (manifestDependencies manifest))
-        lockDeps <- lockedPackageDirs dir
+        lockDeps <- if isRoot then rootPackages dir manifest else pure []
         let children = mapMaybe id pathDeps <> lockDeps
         (seenFinal, childConfigs) <- foldWalk usedKeys seen' children
         pure (seenFinal, own : childConfigs)
@@ -609,18 +432,14 @@ collectNativePluginsFor projectRoot usedSourceFiles = do
         hasParent <- doesFileExist (parent </> "pudu.toml")
         pure (if hasParent && parent /= candidate then Just parent else Nothing)
 
-  lockedPackageDirs base = do
-    let path = base </> lockFileName
-    present <- doesFileExist path
-    if not present
-      then pure []
-      else do
-        loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
-        case loaded of
-          Left _ -> pure []
-          Right contents -> case parseLock contents of
-            Left _ -> pure []
-            Right (Lock entries) -> existing [installDirectory base (entryName e) | e <- entries]
+  -- What the project depends on by name: installed, or beside it in its workspace.
+  rootPackages base manifest = do
+    workspace <- enclosingWorkspace base manifest
+    let shared = maybe base workspaceRoot workspace
+    (lock, _, _) <- readLock shared
+    reached <- reachedFrom workspace lock base manifest
+    installed <- existing [installDirectory shared (entryName e) | e <- lockedFor workspace reached lock]
+    pure (reachedDirectories reached <> installed)
 
   resolveNativeConfig pkgRoot cfg = NativePluginConfig
     { nativePluginNames = []

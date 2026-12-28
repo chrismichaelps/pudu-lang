@@ -78,6 +78,10 @@ The iOS host sources also stage `pudu_ios_nodes.h` ([[pudu_ios_nodes.h]]) betwee
 
 The reader header [[iOS Host Stream]], pudu_ios_stream.h, is staged with the same private headers.
 
+## Web view source (#1306)
+
+The web view marker selects the packaged macOS web view adapter sources. The program links WebKit, LocalAuthentication and Security with it. The interpreter links the same adapter, so both engines share one implementation. See [[Native Host Webview]].
+
 ## Device sources (#983)
 
 The iOS host sources stage `pudu_ios_device.h` ([[pudu-ios-device]]) with the other private headers, and the host translation unit includes it once. The Android sources stage `PuduDevice.java` ([[PuduDevice]]) with the other platform classes.
@@ -111,3 +115,7 @@ staging directory is created only for a marker the target's platform accepts.
 directory, so a translation unit includes its headers by the same relative names the
 packaged list gives them. Each file's bytes are written unchanged. The shim objects of
 [[Backend Toolchain Shims]] are staged this way before their compile.
+
+## Refusal and deferred request sources (#1301)
+
+The Android sources add these Java classes to the platform list: `PuduRefusal.java`, which sends the unavailable event; `PuduLater.java`, which keeps events that arrive with no activity; `PuduFence.java`, the geofence receiver; `PuduJob.java`, the job service; and `PuduCapture.java`, the screenshot observation. The receiver and the job service are declared in the application manifest. See [[PuduRefusal]], [[PuduLater]], [[PuduFence]], [[PuduJob]] and [[PuduCapture]].

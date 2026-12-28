@@ -1,0 +1,22 @@
+module Domain.Article
+
+/// One article as it was written, at the address it is published under.
+///
+/// `address` is the page's address without its opening slash, `docs/basics`.
+/// `file` is where the text is kept, which is what a finding names.
+export type Source = { address: Str, file: Str, text: Str }
+
+/// A section of an article, for the list of contents beside it.
+export type Section = { id: Str, title: Str, level: Int }
+
+/// One published article: its title, the sentence that opens it, the markup
+/// under the title, and the sections a reader can jump to.
+export type Article = { address: Str, file: Str, title: Str, summary: Str, body: Str, sections: Array[Section] }
+
+/// The article at an address, when there is one.
+export fn find(articles: &Array[Article], address: Str) -> Option[Article] {
+  for article in *articles {
+    if article.address == address { return Some(article) }
+  }
+  None
+}

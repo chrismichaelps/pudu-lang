@@ -6,6 +6,8 @@ module Pudu.Type.Check.Iteration
 import Pudu.Source (Span)
 import Pudu.Type.Env
   ( Checker
+  , WaitKind (..)
+  , addWait
   , freshVariable
   , lookupOwnerVariants
   , lookupVariant
@@ -15,13 +17,13 @@ import Pudu.Type.Check.Pattern (substituteRigid)
 import Pudu.Type.Check.Rule
   ( instantiate
   )
+import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method
   ( methodScheme
   )
-import Pudu.Type.Unify (unify, zonk)
+import Pudu.Type.Unify (readableOwner, unify, zonk)
 import Pudu.Type.Value
-  ( NominalId (..)
-  , Type (..)
+  ( Type (..)
   , charType
   , renderType
   )
@@ -38,12 +40,17 @@ import Pudu.Type.Value
     method [[Evaluator]] calls to walk it, so the type a `for` binds is the type
     the loop will actually produce.
 
-    An unresolved type stays unconstrained rather than reported: inference may
-    still settle it, and refusing early would reject a program that is fine. -}
+    An unresolved type is queued rather than reported: inference may still
+    settle it, and refusing early would reject a program that is fine. -}
 iterationElement :: Span -> Type -> Checker Type
-iterationElement spanValue iteratedType = case throughReference iteratedType of
+iterationElement spanValue iteratedType = do
+  resolved <- knownType spanValue iteratedType
+  elementOf spanValue (throughReference resolved)
+
+elementOf :: Span -> Type -> Checker Type
+elementOf spanValue iterated = case iterated of
   ErrorType -> pure ErrorType
-  VariableType _ -> freshVariable
+  VariableType _ -> addWait IterationWait spanValue iterated
   NominalType "Array" [element] -> pure element
   NominalType "Str" [] -> pure charType
   NominalType "Set" [element] -> pure element
@@ -92,7 +99,8 @@ iterationElement spanValue iteratedType = case throughReference iteratedType of
                 mapM_ (unify spanValue first) rest
                 pure first
           _ -> do
-            report "E3030" spanValue ("a " <> nominalName owner <> " cannot be iterated")
+            shown <- readableOwner owner
+            report "E3030" spanValue ("a " <> shown <> " cannot be iterated")
               ( Just
                   ( "implement Std.Iter.Sequence for it, which is begin and advance, "
                       <> "or iterate an array, a string, a map, or a set"

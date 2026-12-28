@@ -11,7 +11,7 @@ The playground's commands, registered on both mediators. `RunProgram` and `AskQu
 through an admission behavior that asks the reader's gate how long they must wait; a reader over
 their allowance is answered at once with the refusal the playground always gave, and nothing runs. A
 playground that runs nothing counts nothing. The handlers call [[website Service Playground]]
-unchanged. A post-processor writes one information event per run with its action, result, and
+unchanged; a run passes the command's `arguments` line through with its source and action. A post-processor writes one information event per run with its action, result, and
 elapsed time; the reader's address is never logged.
 
 Resolved Grill Log: admission is a behavior because it decides whether the handler runs at all.

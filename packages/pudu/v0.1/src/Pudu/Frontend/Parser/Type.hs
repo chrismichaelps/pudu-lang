@@ -5,6 +5,7 @@ module Pudu.Frontend.Parser.Type
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Pudu.Frontend.Parser.Name (expectUpperIdentifier, expectValueIdentifier, parseModuleName)
 import Pudu.Frontend.Parser.State
@@ -23,7 +24,7 @@ import Pudu.Frontend.Parser.State
   , withRecursionBudget
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..))
+import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree
   ( FieldDeclaration (..)
   , TemplateFieldFilter (..)
@@ -436,11 +437,27 @@ parseParenthesized openingSpan = do
         Just _ -> do
           rest <- parseTypeList ")"
           closing <- expectSymbol ")" "to close the tuple type"
+          case drop 1 (mapMaybe inferredRest (first : rest)) of
+            repeated : _ -> emitParseError "E1077" repeated "a tuple pattern may hold one `..infer`"
+              (Just "name the other elements one by one, or match what the first rest took in a second condition")
+            [] -> pure ()
           pure
             Located
               { locatedSpan = mergedOrLeft openingSpan (tokenSpan closing)
               , locatedValue = TupleType (first : rest)
               }
+
+{-| Where a tuple element is `..infer R`. A second one would leave the boundary
+    between them undecided. -}
+inferredRest :: Located TypeSyntax -> Maybe Span
+inferredRest element = case locatedValue element of
+  TemplateType (SpreadTypeExpr (Located _ taken)) | bindsAny taken -> Just (locatedSpan element)
+  _ -> Nothing
+ where
+  bindsAny taken = case taken of
+    TemplateType (InferTypeExpr _ _) -> True
+    NamedType path [] -> moduleNameText path == "_"
+    _ -> False
 
 parseTypeOfType :: Parser (Located TypeSyntax)
 parseTypeOfType = do

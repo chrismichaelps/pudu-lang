@@ -94,7 +94,7 @@ fn request(method: Http.Method, target: Str, headers: &Array[(Str, Str)], body: 
     path: Route.pathOf(target),
     params: mapOf([]),
     query: Route.queryOf(target),
-    peer: "198.51.100.7"
+    peer: "198.51.100.7", arriving: None
   }
 }
 
@@ -113,7 +113,7 @@ fn serving(playground: &Playground.Playground, runs: &Admission.Gate) -> Playgro
     reader: Admission.peerReader,
     mediator: mediator,
     kinds: kinds,
-    missing: fn(path: Str) -> Http.Response { Http.Response{status: Http.status(404), headers: [], body: "missing " + path, binaryBody: None} }
+    missing: fn(path: Str) -> Http.Response { Http.Response{status: Http.status(404), headers: [], body: "missing " + path, stream: None, binaryBody: None} }
   }
 }
 
@@ -138,11 +138,13 @@ fn assistPost(body: Str) -> Route.Request {
   request(Http.Post, "/api/playground/assist", &[("content-type", "application/json")], body)
 }
 
-fn runRequest(source: Str) -> Str { Wire.request(source, &Play.Run) }
+fn requesting(source: Str, action: Play.Action, line: Str) -> Wire.Asked { Wire.Asked{source: source, action: action, arguments: line} }
+
+fn runRequest(source: Str) -> Str { Wire.request(&requesting(source, Play.Run, "")) }
 
 fn requestedSource(body: Str) -> Str {
   match Wire.requestOf(body) {
-    case Some(found) => found[0]
+    case Some(found) => found.source
     case None => ""
   }
 }
@@ -172,6 +174,13 @@ fn sameOutcome(left: &Play.Outcome, right: &Option[Play.Outcome]) -> Bool {
   match *right {
     case Some(decoded) => Wire.encode(left) == Wire.encode(&decoded)
     case None => false
+  }
+}
+
+fn refusalOf(outcome: &Play.Outcome) -> Str {
+  match outcome {
+    case Play.Refused(reason) => reason
+    case _other => ""
   }
 }
 
@@ -206,19 +215,25 @@ fn refusalReason(outcome: &Result[Play.Submission, Str]) -> Str {
 export fn main() -> Int {
   let examples = match Examples.load("website/playground/examples") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let limits = Play.defaultLimits()
   let small = Play.Limits{sourceBytes: 64, runMillis: 3000, outputBytes: 8}
 
   // Accepting a program.
   let accepted = Play.accept("// a comment\n/* a\n block */\nmodule Demo.Shapes\r\n\r\nfn main() -> Int \{ 0 \}\r\n", Play.Run, &limits)
-  let submission = Result.unwrapOr(accepted, Play.Submission{source: "", moduleName: "", action: Play.Run})
+  let submission = Result.unwrapOr(accepted, Play.Submission{source: "", moduleName: "", action: Play.Run, arguments: ""})
   let tooLarge = Play.accept("module Main\n" + "x".repeat(100), Play.Run, &small)
   let noModule = Play.accept("fn main() -> Int \{ 0 \}", Play.Run, &limits)
   let traversal = Play.accept("module ../../Etc", Play.Run, &limits)
   let lowercase = Play.accept("module main", Play.Run, &limits)
   let blank = Play.accept("  \n\t", Play.Run, &limits)
+
+  // Program arguments.
+  let words = Play.argumentsOf("  one \"two  three\" \"\" fo\"u\"r \"open end")
+  let argued = Play.acceptWith("module Main", Play.Run, " one two ", &limits)
+  let tooManyWords = Play.acceptWith("module Main", Play.Run, "x".repeat(Play.ARGUMENT_CHARACTERS + 1), &limits)
+  let carried = Wire.requestOf(Wire.request(&requesting("module Main", Play.Run, "one two")))
 
   // Output bounds.
   let cut = Play.textWithin(&"aé".toBytes(), 2)
@@ -283,7 +298,7 @@ export fn main() -> Int {
   let nativeOpening = answer(&nativeOpen, request(Http.Get, "/playground", &[], ""))
 
   // Formatting and questions through the API.
-  let apiFormat = answer(&open, apiPost(Wire.request("module Main", &Play.Format)))
+  let apiFormat = answer(&open, apiPost(Wire.request(&requesting("module Main", Play.Format, ""))))
   let asked = answer(&open, assistPost(questionAbout("hover", 0)))
   let askedUnknown = answer(&open, assistPost(questionAbout("rename", 0)))
   let askedNegative = answer(&open, assistPost(questionAbout("hover", -1)))
@@ -303,10 +318,10 @@ export fn main() -> Int {
   let problemsOnly = answeredWith(&Language.answerIn(published, &Play.Question{method: "diagnostics", line: 0, character: 0, trigger: ""}))
 
   // What a runner's answer means to the site.
-  let busy = Remote.read(&Http.Response{status: Http.status(503), headers: [], body: "", binaryBody: None})
-  let tooMany = Remote.read(&Http.Response{status: Http.status(429), headers: [("retry-after", "7")], body: "", binaryBody: None})
-  let garbage = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: "<html>", binaryBody: None})
-  let relayed = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: Wire.encode(&finished), binaryBody: None})
+  let busy = Remote.read(&Http.Response{status: Http.status(503), headers: [], body: "", stream: None, binaryBody: None})
+  let tooMany = Remote.read(&Http.Response{status: Http.status(429), headers: [("retry-after", "7")], body: "", stream: None, binaryBody: None})
+  let garbage = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: "<html>", stream: None, binaryBody: None})
+  let relayed = Remote.read(&Http.Response{status: Http.status(200), headers: [], body: Wire.encode(&finished), stream: None, binaryBody: None})
   let unreachable = Remote.run(&Remote.Endpoint{url: "http://127.0.0.1:9/run", token: "t"}, &submission, &small, "reader")
 
   // The runner service.
@@ -329,9 +344,12 @@ export fn main() -> Int {
     library: "packages/pudu/v0.1/lib",
     workspace: "",
     isolation: "none",
-    memoryMegabytes: 256
+    memoryMegabytes: 256,
+    nativeOffered: true
   }
   let hello = Sandbox.run(&sandbox, &Result.unwrapOr(Play.accept(HELLO, Play.Run, &limits), submission), &limits)
+  let echoed = Sandbox.run(&sandbox, &Result.unwrapOr(Play.acceptWith("module Main\n\nfn main() -> Int \{\n  for word in arguments() \{ print(\"[\" + word + \"]\") \}\n  0\n\}\n", Play.Run, "one \"two three\" --help", &limits), submission), &limits)
+  let optioned = Sandbox.run(&sandbox, &Result.unwrapOr(Play.acceptWith("module Main\n\nfn main() -> Int \{\n  for word in arguments() \{ print(\"[\" + word + \"]\") \}\n  0\n\}\n", Play.Run, "+RTS -M64g -RTS --RTS", &limits), submission), &limits)
   let flood = Sandbox.run(
       &sandbox,
       &Result.unwrapOr(Play.accept("module Main\n\nimport Std.Io as Io\n\nfn main() -> Int \{\n  while true \{\n    let _said = Io.writeLine(\"é é é é\")\n  \}\n  0\n\}\n", Play.Run, &limits), submission),
@@ -345,14 +363,14 @@ export fn main() -> Int {
   let refusing = Sandbox.run(&Sandbox.Settings{..sandbox, isolation: "bwrap-missing"}, &submission, &limits)
   let native = Result.unwrapOr(Play.accept(HELLO, Play.Native, &limits), submission)
   let refusedNative = Sandbox.run(&sandbox, &native, &limits)
+  let nativeOffHere = Sandbox.run(&Sandbox.Settings{..sandbox, isolation: "bwrap", nativeOffered: false}, &native, &limits)
+  let nativeOffService = Playground.run(&playground, HELLO, Play.Native, "", "")
+  let nativeOnService = Playground.run(&nativePlayground, HELLO, Play.Native, "", "")
   let nativeSpelling = match Play.actionFrom("native") {
     case Some(action) => Play.actionName(&action)
     case None => ""
   }
-  let nativeRefusal = match refusedNative {
-    case Play.Refused(reason) => reason
-    case _other => ""
-  }
+  let nativeRefusal = refusalOf(&refusedNative)
 
   let suite = Test.suite("playground", &[
       Test.that("a program is accepted after its comments", Result.isOk(&accepted) && submission.moduleName == "Demo.Shapes"),
@@ -363,6 +381,16 @@ export fn main() -> Int {
       Test.that("a module name cannot leave its directory", Result.isErr(&traversal)),
       Test.that("a module name starts with a capital", Result.isErr(&lowercase)),
       Test.that("an empty program is refused", refusalReason(&blank) == "Write a program to run."),
+      Test.that("arguments are split at spaces outside quotes", words == ["one", "two  three", "", "four", "open end"]),
+      Test.that("a line of spaces holds no argument", Play.argumentsOf("   ").isEmpty()),
+      Test.that("a program is accepted with its arguments", Result.unwrapOr(argued, submission).arguments == "one two"),
+      Test.that("a line of arguments over its bound is refused", refusalReason(&tooManyWords).contains("1000 characters")),
+      Test.that("a request carries its arguments", match carried {
+          case Some(found) => found.arguments == "one two"
+          case None => false
+        }),
+      Test.that("the runtime takes no option from a program's arguments", outputOf(&optioned) == "[+RTS]\n[-M64g]\n[-RTS]\n[--RTS]\n"),
+      Test.that("a program run in the sandbox reads its arguments", outputOf(&echoed) == "[one]\n[two three]\n[--help]\n"),
       Test.that("a cut inside a character moves back to its start", cut[0] == "a" && cut[1]),
       Test.that("output within the bound is kept whole", whole[0] == "aé" && !whole[1]),
       Test.that("output that is not text says so", notText[0].contains("not UTF-8")),
@@ -379,8 +407,8 @@ export fn main() -> Int {
       Test.that("a gate counts each reader apart", otherReader == 0),
       Test.that("a forgotten reader starts a fresh window", evictedAgain == 0),
       Test.that("the playground opens with the first example", opening.status.code == 200 && opening.body.contains("Hello, Pudu")),
-      Test.that("the page preloads every module the script imports", List.sortBy(&PlaygroundView.SCRIPT_MODULES, |left: Str, right: Str| left < right) == scriptModulesOnDisk("website/public/assets/playground") && opening.body.contains("<link rel=\"modulepreload\" href=\"/assets/playground/lsp/assist.js\" />")),
-      Test.that("the page lays out the splitter and the shortcut before the script arrives", opening.body.contains("<div class=\"playground-splitter\"></div>") && opening.body.contains("<span class=\"tool-key\" aria-hidden=\"true\">Ctrl ↵</span>")),
+      Test.that("the page preloads every module the script imports", List.sortBy(&PlaygroundView.SCRIPT_MODULES, |left: Str, right: Str| left < right) == scriptModulesOnDisk("website/public/assets/playground") && opening.body.contains("/playground/lsp/assist.js\" />")),
+      Test.that("the page lays out the splitter and the shortcut before the script arrives", opening.body.contains("<div class=\"playground-splitter\"></div>") && opening.body.contains("title=\"Run the program (Ctrl + Enter)\"")),
       Test.that("the native control is offered only when the playground offers it", !playground.nativeOffered && !opening.body.contains("id=\"playground-native\"") && nativeOpening.body.contains("id=\"playground-native\"") && nativeOpening.body.contains("value=\"native\"")),
       Test.that("the native control is explained where it is offered", nativeOpening.body.contains("Compile the program to machine code and run it") && !opening.body.contains("Run natively")),
       Test.that("the opening example is canonical at the playground", opening.body.contains("rel=\"canonical\" href=\"https://pudu.example/playground\"")),
@@ -419,6 +447,9 @@ export fn main() -> Int {
       Test.that("a sandbox that cannot isolate runs nothing", isUnavailable(&refusing)),
       Test.that("the native action is spelled native in a form and on the wire", nativeSpelling == "native" && Play.actionName(&Play.Native) == "native"),
       Test.that("a native run without namespaces is refused, not run", isRefused(&refusedNative) && nativeRefusal.contains("bubblewrap")),
+      Test.that("a runner that offers no native runs refuses one", refusalOf(&nativeOffHere) == Sandbox.NATIVE_OFF_REASON),
+      Test.that("a playground that offers no native runs refuses one", refusalOf(&nativeOffService) == Sandbox.NATIVE_OFF_REASON),
+      Test.that("a playground that offers native runs passes one on", Play.succeeded(&nativeOnService)),
       Test.that("the API formats a program when asked", apiFormat.status.code == 200 && apiFormat.body.contains("\"outcome\"")),
       Test.that("an editor's question is answered", asked.status.code == 200 && asked.body.contains("hover in Main")),
       Test.that("a question the playground does not pass on is refused", askedUnknown.status.code == 422 && askedUnknown.body.contains("signatureHelp")),
@@ -443,5 +474,7 @@ export fn main() -> Int {
       Test.that("a program's own status is reported as it chose", Play.headline(&failedWith(""), &limits).startsWith("Exited with status 1")),
       Test.that("a program that succeeded says it finished", Play.headline(&Play.Finished(Play.Run{status: 0, output: "", errors: "", millis: 3, truncated: false}), &limits) == "Finished in 3 ms.")
     ])
-  Test.report(&Test.run(&suite))
+  let report = Test.run(&suite)
+  for failure in report.failures { let _shown = Io.writeErrorLine(failure) }
+  Test.report(&report)
 }

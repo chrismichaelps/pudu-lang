@@ -19,7 +19,7 @@ This repository holds the compiler, the standard library, and the tooling: one `
 that checks, runs, tests, formats, lints, documents, and bundles programs, and serves editors over
 the Language Server Protocol.
 
-> **Pudu is pre-release (0.1.5).** Programs can be interpreted or built natively, dependencies are GitHub packages or
+> **Pudu is pre-release (0.1.6).** Programs can be interpreted or built natively, dependencies are GitHub packages or
 > local directories, and the language may change before 1.0. Open work is tracked in
 > [RELEASE-READINESS.md](wiki/architecture/RELEASE-READINESS.md).
 
@@ -30,8 +30,8 @@ each [release](https://github.com/chrismichaelps/pudu-lang/releases). Each archi
 and the standard library beside it:
 
 ```bash
-tar -xzf pudu-0.1.5-darwin-arm64.tar.gz
-export PATH="$PWD/pudu-0.1.5-darwin-arm64/bin:$PATH"
+tar -xzf pudu-0.1.6-darwin-arm64.tar.gz
+export PATH="$PWD/pudu-0.1.6-darwin-arm64/bin:$PATH"
 pudu version
 ```
 

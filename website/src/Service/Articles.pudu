@@ -1,0 +1,154 @@
+module Service.Articles
+
+import Std.Bytes as Bytes
+import Std.List as List
+import Std.Map as Map
+import Domain.Article {Article, Section, Source}
+import PuduLangDocgen.Build as Build
+import PuduLangDocgen.Configuration as Configuration
+import PuduLangDocgen as Docgen
+import PuduLangDocgen.Paths as Paths
+
+/// The name the generator writes in its own manifest, which is not published.
+const GENERATOR: Str = "pudu-lang-website"
+
+/// The extensions the generator reads articles by and publishes pages under.
+const SOURCE_EXTENSION: Str = ".md"
+const PAGE_EXTENSION: Str = ".html"
+
+/// The articles written in `sources`, in the order given.
+///
+/// A link that starts with a slash is one of this site's addresses. It is
+/// checked against the articles and against `known`, the paths of the other
+/// pages the site answers, and so is the section it names in an article. A link
+/// to nothing is an error naming the file and line, so a page cannot be
+/// published with one. Two articles at one address are refused too: a reader
+/// could only ever reach the first.
+export fn publish(sources: &Array[Source], known: &Array[Str]) -> Result[Array[Article], Str] {
+  let addresses = sources.map(|source: Source| source.address)
+  for source in *sources {
+    let sharing = sources.filter(|other: Source| other.address == source.address)
+    if sharing.length() > 1 { return Err("/" + source.address + " is the address of " + sharing.map(|other: Source| other.file).join(" and ")) }
+  }
+  let input = Build.Input {
+    config: Configuration.Config {
+      ..Configuration.defaults(),
+      content: [Configuration.Mapping{files: ["**/*.md", "*.md"], exclude: [], src: "", dest: "", meta: []}],
+      warningsAsErrors: true,
+      gitFeatures: false
+    },
+    paths: sources.map(|source: Source| fileOf(source.address)),
+    files: mapOf(sources.map(|source: Source| (fileOf(source.address), relativeLinks(&source, &addresses)))),
+    resources: linked(sources, &known.filter(|path: Str| !addresses.contains(path.drop(1)))).map(|address: Str| (address, Docgen.Resource{path: address + PAGE_EXTENSION, content: Bytes.fromText("")})),
+    units: [],
+    external: [],
+    template: [],
+    assets: [],
+    history: mapOf([]),
+    repository: Configuration.Contribution{repo: "", branch: "", path: ""},
+    diagrams: mapOf([]),
+    generator: GENERATOR,
+    today: ""
+  }
+  let built = match Build.site(&input, &Build.extensions()) {
+    case Ok(found) => found
+    case Err(problems) => { return Err(told(&problems, sources)) }
+  }
+  let pages = mapOf(built.pages.map(|page: Docgen.Page| (page.source, page)))
+  var articles: Array[Article] = []
+  for source in *sources {
+    match pages.get(fileOf(source.address)) {
+      case Some(page) => { articles = articles.push(articleOf(&source, &page)) }
+      case None => { return Err(source.file + " was not published") }
+    }
+  }
+  Ok(articles)
+}
+
+/// The addresses in `known` that some article links to, without their opening
+/// slash.
+fn linked(sources: &Array[Source], known: &Array[Str]) -> Array[Str] {
+  var written: Array[Str] = []
+  for source in *sources {
+    let pieces = source.text.split("](/")
+    for piece in pieces.slice(1, pieces.length()) { written = written.push(Paths.pathOf(piece.split(")")[0])) }
+  }
+  let asked = setOf(written)
+  known.map(|path: Str| path.drop(1)).filter(|address: Str| !address.isEmpty() && asked.contains(address))
+}
+
+/// The file an address is built from.
+fn fileOf(address: Str) -> Str { address + SOURCE_EXTENSION }
+
+/// The text with this site's addresses written relative to the article.
+fn relativeLinks(source: &Source, addresses: &Array[Str]) -> Str {
+  let root = Paths.rootOf(fileOf(source.address))
+  var text = source.text
+  for address in *addresses {
+    let target = root + fileOf(address)
+    text = text.replace("](/" + address + ")", "](" + target + ")").replace("](/" + address + "#", "](" + target + "#")
+  }
+  text.replace("](/", "](" + (if root.isEmpty() { "./" } else { root }))
+}
+
+/// The article a built page holds.
+fn articleOf(source: &Source, page: &Docgen.Page) -> Article {
+  Article {
+    address: source.address,
+    file: source.file,
+    title: page.title,
+    summary: page.summary,
+    body: inSiteMarkup(siteLinks(page)),
+    sections: page.headings.filter(|held: Docgen.Heading| held.level > 1).map(|held: Docgen.Heading| Section{id: held.id, title: held.title, level: held.level})
+  }
+}
+
+/// The generator's markup for a code block, a table, and a coloured word, each
+/// with the markup every other page of the site uses for it. The copy button is
+/// hidden until the script that answers it has loaded.
+const MARKUP: Array[(Str, Str)] = [
+  ("<div class=\"code-block\"><div class=\"code-header\">", "<div class=\"code-figure\">"),
+  ("<button type=\"button\" class=\"copy\" aria-label=\"Copy code\">Copy</button></div><pre tabindex=\"0\">", "<button type=\"button\" class=\"code-copy\" aria-label=\"Copy the code\" hidden>Copy</button><pre class=\"code-block\" tabindex=\"0\">"),
+  ("<div class=\"table-wrapper\">", "<div class=\"table-wrap\">"),
+  ("<span class=\"hl-c\">", "<span class=\"tok-comment\">"),
+  ("<span class=\"hl-s\">", "<span class=\"tok-string\">"),
+  ("<span class=\"hl-n\">", "<span class=\"tok-number\">"),
+  ("<span class=\"hl-k\">", "<span class=\"tok-keyword\">"),
+  ("<span class=\"hl-l\">", "<span class=\"tok-literal\">"),
+  ("<span class=\"hl-t\">", "<span class=\"tok-type\">")
+]
+
+/// Generated markup with the site's own names for its parts.
+fn inSiteMarkup(body: Str) -> Str { List.fold(&MARKUP, |held: Str, pair: (Str, Str)| held.replace(pair[0], pair[1]), body) }
+
+/// The markup under an article's title, with every link to this site written
+/// as the address it is served at.
+fn siteLinks(page: &Docgen.Page) -> Str {
+  var body = withoutTitle(page.body)
+  var seen: Set[Str] = setOf([])
+  for link in page.links {
+    let published = Paths.pathOf(link.target)
+    let suffix = Paths.suffixOf(link.target)
+    let written = Paths.escape(Paths.between(page.path, published) + suffix)
+    if published == page.path || seen.contains(written) { continue }
+    seen = seen.insert(written)
+    body = body.replace("href=\"" + written + "\"", "href=\"/" + Paths.escape(addressOf(published) + suffix) + "\"")
+  }
+  body
+}
+
+/// A published path without the extension the site does not show.
+fn addressOf(published: Str) -> Str { if published.endsWith(PAGE_EXTENSION) { published.take(published.length() - PAGE_EXTENSION.length()) } else { published } }
+
+/// The markup after the title, which the page's own heading shows.
+fn withoutTitle(body: Str) -> Str {
+  let end = body.indexOf("</h1>")
+  if body.startsWith("<h1") && end > 0 { body.drop(end + 5).trim() } else { body }
+}
+
+/// What the generator found, one finding to a line, naming the files the
+/// articles are kept in.
+fn told(problems: &Array[Docgen.Diagnostic], sources: &Array[Source]) -> Str {
+  let files = mapOf(sources.map(|source: Source| (fileOf(source.address), source.file)))
+  problems.filter(|held: Docgen.Diagnostic| held.severity == Docgen.Error).map(|held: Docgen.Diagnostic| Docgen.describe(&Docgen.Diagnostic{..held, path: Map.getOr(&files, held.path, held.path)})).join("\n")
+}

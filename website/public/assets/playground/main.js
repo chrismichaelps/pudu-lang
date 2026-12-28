@@ -12,7 +12,8 @@
 // they do in any field. Everything the mount adds outside the island is tied to
 // the island's signal and goes when it is removed.
 
-import { DEFAULT_RUN_MILLIS, DEFAULT_SHARE_LIMIT, ISLAND_NAME } from "./config/constants.js";
+import { ACTION, DEFAULT_RUN_MILLIS, DEFAULT_SHARE_LIMIT, ISLAND_NAME } from "./config/constants.js";
+import { MESSAGES } from "./config/messages.js";
 import { isApplePlatform } from "./dom/nodes.js";
 import { createEditing } from "./editor/editing.js";
 import { createGeometry } from "./editor/geometry.js";
@@ -21,6 +22,7 @@ import { createView } from "./editor/view.js";
 import { bindExamples } from "./features/examples.js";
 import { createOutput } from "./features/output.js";
 import { createRunner } from "./features/run.js";
+import { bindSettings } from "./features/settings.js";
 import { bindShare } from "./features/share.js";
 import { bindSplitter } from "./features/splitter.js";
 import { createStatus } from "./features/status.js";
@@ -38,13 +40,14 @@ function mount(island, props, signal) {
     highlight: island.querySelector("#playground-highlight"),
     gutter: island.querySelector("#playground-gutter"),
     output: island.querySelector("#playground-output"),
+    argumentsField: island.querySelector("#playground-arguments"),
   };
   if (!Object.values(parts).every(Boolean)) return undefined;
   start(parts, props, signal);
   return () => document.documentElement.classList.remove("has-playground-script");
 }
 
-function start({ form, source, highlight, gutter, output }, props, signal) {
+function start({ form, source, highlight, gutter, output, argumentsField }, props, signal) {
   const apple = isApplePlatform();
   document.documentElement.classList.add("has-playground-script");
 
@@ -72,10 +75,12 @@ function start({ form, source, highlight, gutter, output }, props, signal) {
 
   const outputPane = createOutput(output, {
     onJump: (position) => editing.moveCaret(offsetAt(source.value, position)),
+    onToggle: remeasure,
   });
   const runner = createRunner({
     form,
     endpoint: props.run,
+    argumentsField,
     runMillis: Number(props.runMillis) || DEFAULT_RUN_MILLIS,
     editor,
     editing,
@@ -85,6 +90,7 @@ function start({ form, source, highlight, gutter, output }, props, signal) {
     endpoint: props.share,
     limit: Number(props.shareLimit) || DEFAULT_SHARE_LIMIT,
     editor,
+    argumentsField,
     copyKeys: apple ? "⌘ + C" : "Ctrl + C",
   });
   let previous = source.value;
@@ -98,7 +104,7 @@ function start({ form, source, highlight, gutter, output }, props, signal) {
       editing.replaceAll(program);
       previous = source.value;
       assist.replaced();
-      outputPane.reset();
+      outputPane.close();
     },
   });
 
@@ -120,6 +126,11 @@ function start({ form, source, highlight, gutter, output }, props, signal) {
 
   bindKeys({ source, assist, editing, act: runner.act });
 
+  argumentsField.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    runner.act(ACTION.run);
+  });
   form.addEventListener("submit", (event) => {
     const submitter = event.submitter;
     if (submitter?.id === "playground-share") {
@@ -132,7 +143,7 @@ function start({ form, source, highlight, gutter, output }, props, signal) {
   });
 
   document.getElementById("playground-assist-status")?.addEventListener("click", assist.nextProblem);
-  showShortcut(document.getElementById("playground-run"), apple ? "⌘↵" : "Ctrl ↵");
+  if (apple) document.getElementById("playground-run").title = MESSAGES.runOnApple;
 
   function remeasure() {
     geometry.measure();
@@ -142,12 +153,12 @@ function start({ form, source, highlight, gutter, output }, props, signal) {
 
   bindSplitter({
     panes: form.querySelector(".playground-panes"),
-    before: form.querySelector(".playground-editor"),
     onResize: () => {
       assist.hideAll();
       view.schedulePaint();
     },
   });
+  bindSettings({ form, onResize: remeasure });
   window.addEventListener("resize", remeasure, { signal });
   document.fonts?.ready.then(() => {
     if (!signal.aborted) remeasure();
@@ -162,18 +173,4 @@ function typedCharacter(event, intent) {
   if (intent !== undefined) return intent;
   if (event.inputType !== "insertText" || typeof event.data !== "string") return null;
   return event.data.slice(-1) || null;
-}
-
-function showShortcut(button, keys) {
-  if (!button) return;
-  const drawn = button.querySelector(".tool-key");
-  if (drawn) {
-    drawn.textContent = keys;
-    return;
-  }
-  const hint = document.createElement("span");
-  hint.className = "tool-key";
-  hint.setAttribute("aria-hidden", "true");
-  hint.textContent = keys;
-  button.append(hint);
 }

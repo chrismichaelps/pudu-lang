@@ -18,6 +18,7 @@ import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree
   ( Attribute (..), DeriveShape, Expression (..), FieldDeclaration (..), Literal (..)
   , TypeSyntax (..), Variant (..) )
+import Pudu.IntegerLiteral (ParsedInteger (..), parseIntegerLiteral)
 import Pudu.Source (Span)
 
 data Context = Context
@@ -97,7 +98,7 @@ foldBinary left operator right = case (locatedValue left, operator, locatedValue
 writtenLiteral :: Literal -> Literal
 writtenLiteral held = case held of
   StringValue _ -> held
-  IntegerValue text -> StringValue text
+  IntegerValue text -> StringValue (maybe text (Text.pack . show . parsedIntegerValue) (parseIntegerLiteral text))
   ResolvedInteger _ number -> StringValue (Text.pack (show number))
   FloatValue text -> StringValue text
   DecimalValue text -> StringValue text

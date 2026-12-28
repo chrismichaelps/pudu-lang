@@ -18,7 +18,7 @@
 static inline uint64_t enc_insn(uint8_t op, uint16_t dst, uint16_t s1, uint16_t s2) {
   return (uint64_t)op | ((uint64_t)dst << 8) | ((uint64_t)s1 << 24) | ((uint64_t)s2 << 40);
 }
-extern int32_t pudu_vm_exec(const uint64_t *code, int64_t *regs, int64_t limit, int32_t *fault_pc);
+extern int32_t pudu_vm_exec(const uint64_t *code, int64_t *regs, int64_t limit, const int32_t *running, int32_t *fault_pc);
 extern int64_t pudu_vm_html_escape(const uint8_t *src, int64_t src_len, uint8_t *dst, int64_t dst_cap);
 extern int64_t pudu_vm_json_escape(const uint8_t *src, int64_t src_len, uint8_t *dst, int64_t dst_cap);
 extern void pudu_vm_sort_i64(int64_t *arr, int64_t len, int32_t descending);
@@ -102,7 +102,7 @@ static void test_vm_kernels(void) {
   int64_t regs[8] = {0};
   int32_t fault_pc = -1;
   assert(pudu_vm_verify(code, 6, 8, PUDU_OP_COUNT - 1U) == PUDU_VERIFY_OK);
-  assert(pudu_vm_exec(code, regs, 1000, &fault_pc) == PUDU_VM_OK);
+  assert(pudu_vm_exec(code, regs, 1000, NULL, &fault_pc) == PUDU_VM_OK);
   assert(regs[0] == 42);
 
   /* 2. Verify HTML and JSON escapers never write past destination capacity. */

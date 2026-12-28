@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# A new push replaces the run of the commit before it.
+concurrency:
+  group: website-linux-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   renderer:
     runs-on: ubuntu-22.04

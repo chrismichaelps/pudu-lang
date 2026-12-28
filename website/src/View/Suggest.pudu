@@ -1,0 +1,41 @@
+module View.Suggest
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Std.Option as Option
+import Std.Url as Url
+import Domain.Entry as Domain
+import Service.Search as Search
+import View.Tone as Tone
+
+/// How many matches the search dialog lists.
+const LISTED: Int = 8
+
+/// The colour each kind of declaration is marked with, by its keyword.
+const TONES: Map[Str, Tone.ToneKind] = mapOf([("fn", Tone.Blue), ("type", Tone.Orange), ("trait", Tone.Green), ("const", Tone.Red)])
+
+/// The matches for a query as the search dialog lists them: the closest
+/// declarations, then the way to every other. The markup is made where the
+/// reader is, so nothing they type leaves the page.
+export fn matches(search: &Search.Index, query: Str) -> Html.Html {
+  let hits = Search.ranked(search, query, LISTED)
+  if hits.isEmpty() {
+    return H.p().class("finder-none").at("role", "status").holding([H.span().says("Nothing matches "), H.strong().says(query), H.span().says(". Try a shorter name, or the shape of the function you need.")]).html()
+  }
+  var rows: Array[H.Node] = []
+  for at in 0..hits.length() { rows = rows.push(option(&hits[at].entry, at)) }
+  H.div().holding([
+      H.div().class("finder-list").id("finder-list").at("role", "listbox").label("Matches").holding(rows),
+      H.a().class("finder-all").href("/search?q=" + Url.encodeComponent(query)).says("See every match")
+    ]).html()
+}
+
+fn option(entry: &Domain.Entry, at: Int) -> H.Node {
+  let kind = Domain.category(entry)
+  H.a().class("finder-option").id("finder-option-" + show(at)).at("role", "option").at("tabindex", "-1").href(Domain.path(entry)).holding([
+      H.span().class("finder-kind " + Tone.className(Option.unwrapOr(TONES.get(kind), Tone.Blue))).says(kind),
+      H.span().class("finder-name").says(entry.name),
+      H.span().class("finder-module").says(entry.moduleName),
+      H.code().class("finder-signature").says(entry.signature)
+    ])
+}

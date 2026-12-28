@@ -37,7 +37,7 @@ import Pudu.Compiler.Lower.Decimal (decimalLiteral)
 import Pudu.Compiler.Lower.Dynamic (hasRuntimeChoice, mapRuntimeChoice, normalizeAggregateValue, projectRuntimeValue, runtimeCarriers, storageCarrier)
 import Pudu.Compiler.Lower.Generic (writtenCoreType, writtenTypeArguments)
 import Pudu.Compiler.Lower.For (lowerFor)
-import Pudu.Compiler.Lower.Intrinsic (annotatedPanic, lowerIntrinsicValue)
+import Pudu.Compiler.Lower.Intrinsic (lowerIntrinsicValue)
 import Pudu.Compiler.Lower.Foreign
   (lowerQualifiedForeignCall, lowerForeignValue, lowerCallbackRegistration, lowerCallbackUnregister
   , lowerCallbackValue, lowerCallbackUnregisterValue )
@@ -63,6 +63,7 @@ import GHC.Float (castDoubleToWord64)
 import Pudu.FloatLiteral (ParsedFloat (..), parseFloatLiteral)
 import Pudu.IntegerLiteral (integerKindFits)
 import Pudu.Source (Span)
+import Pudu.TuplePart (tuplePart)
 
 {-| The entry and named-function boundaries live in [[Compiler Lower
     Function Body]]; this module supplies the block and expression traversals
@@ -183,7 +184,7 @@ lowerBindingValue state written = case lowerExpression state written of
 lowerStatement :: LowerState -> Located Statement -> (LowerState, Maybe CoreStatement)
 lowerStatement state (Located statementSpan statement) = case statement of
   DeclarationStatement (Located declarationSpan (BindingDeclaration _ binding (Located nameSpan name) annotation value _))
-    -> adopted nameSpan name $ let panicked = annotatedPanic state annotation value in case maybe (lowerBindingValue state value) id panicked of
+    -> adopted nameSpan name $ case lowerBindingValue state value of
         (after, Just (coreValue, coreType))
           | expressionIsPrintValued coreValue -> halt declarationSpan "binding a Result[(), Str] value" after
           -- A binding annotated dynamic holds the value widened.
@@ -192,7 +193,6 @@ lowerStatement state (Located statementSpan statement) = case statement of
           , coreExpressionType widened == declared ->
               declareLocal binding ready declarationSpan name widened
           | Just _ <- annotation
-          , Nothing <- panicked
           , not (hasRuntimeChoice coreType)
           , let solved = typeForSpan (contextTypes (lowerContext state)) (locatedSpan value)
           , coreType /= CoreNeverType && (solved == Nothing || solved /= Just coreType) ->
@@ -713,4 +713,6 @@ lowerExpressionRaw state (Located spanValue expression) = case expression of
     -- With no method of that name, a call reads the field and calls what it holds.
     functionField receiver member = case typeForSpan (contextTypes (lowerContext state)) (locatedSpan receiver) of
       Just kind@(CoreRecordType _ _) | Just (CoreFunctionType _ _) <- recordFields (contextTypes (lowerContext state)) kind >>= lookup member -> True
+      Just (CoreTupleType members)
+        | Just position <- tuplePart (length members) member, CoreFunctionType{} <- members !! position -> True
       _ -> False

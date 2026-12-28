@@ -1,5 +1,5 @@
 {-| @Pudu.Compiler.Lower.Signature — memoized admission of reachable native signatures. -}
-module Pudu.Compiler.Lower.Signature (ensureSignature, functionLevelRefusal, taskResultKey, taskSignatureResult) where
+module Pudu.Compiler.Lower.Signature (ensureSignature, expansionMark, functionLevelRefusal, taskResultKey, taskSignatureResult) where
 
 import qualified Data.Map.Strict as Map
 import Data.Set (Set)
@@ -15,10 +15,18 @@ import Pudu.Type.Value (Scheme (..), Type (FunctionTypeRequiring, ReferenceTypeV
 import Pudu.Core
 import Pudu.Frontend.Syntax
   ( Function (..), FunctionBody (..), Located (..), Parameter (..), TypeParam (..) )
-import Pudu.Source (Span, spanStart, unOffset)
+import Pudu.Source (Span, spanOrigin, spanStart, unOffset)
 
 taskResultKey :: Text -> Span -> Text
-taskResultKey parent at = parent <> "#" <> Text.pack (show (unOffset (spanStart at)))
+taskResultKey parent at = parent <> "#" <> Text.pack (show (unOffset (spanStart at))) <> expansionMark at
+
+{-| Which copy of a written body this is, when expansion made several: a derive
+    or a macro repeats one position once per field or use, and each copy holds
+    its own constants and types. -}
+expansionMark :: Span -> Text
+expansionMark at = case spanOrigin at of
+  Nothing -> ""
+  Just (_, request, ordinal) -> "@" <> Text.pack (show (unOffset (spanStart request))) <> "." <> Text.pack (show ordinal)
 
 taskSignatureResult :: LowerContext -> Text -> Function -> CoreType -> CoreType
 taskSignatureResult context parent function checked = case (functionBody function, checked) of

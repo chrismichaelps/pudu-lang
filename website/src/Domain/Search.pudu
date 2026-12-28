@@ -2,6 +2,7 @@ module Domain.Search
 
 import Std.Char as Char
 import Std.Text as Text
+import Domain.Kinds as Kinds
 
 export type Query = {
   terms: Array[Str],
@@ -20,7 +21,7 @@ export fn parse(raw: Str) -> Query {
   for word in Text.words(raw) {
     if word.startsWith("module:") && word.length() > 7 {
       moduleFilter = Some(word.drop(7).toLower())
-    } else if word.startsWith("kind:") && validKind(word.drop(5)) {
+    } else if word.startsWith("kind:") && Kinds.known(word.drop(5)) {
       kindFilter = Some(word.drop(5).toLower())
     } else if word == "is:exact" {
       exact = true
@@ -99,9 +100,4 @@ fn shapeOf(value: Str) -> Option[Str] {
 
 fn normalizedToken(token: Str) -> Str {
   if token.length() == 1 && Char.isLetter(token[0]) { "_" } else { token }
-}
-
-fn validKind(value: Str) -> Bool {
-  let lowered = value.toLower()
-  lowered == "fn" || lowered == "type" || lowered == "trait" || lowered == "const"
 }

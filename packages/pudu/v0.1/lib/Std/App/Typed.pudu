@@ -1,0 +1,289 @@
+@since("0.1.6")
+module Std.App.Typed
+
+/// A request read as a type of the program's own.
+///
+/// `query`, `path`, `headers` and `body` read one part. `request` reads a type
+/// whose fields are the parts, and everything wrong in any of them is reported
+/// together. A field is read from the part it is written under and from no
+/// other, so moving a value between parts reaches nothing.
+
+import Std.App.Problem as Problem
+import Std.App.Typed.Texts as Texts
+import Std.Http as Http
+import Std.Http.Server.Route as Route
+import Std.Json as Json
+import Std.Json.Rules as Rules
+import Std.Map as Map
+import Std.Url as Url
+
+/// Why a request did not read: its body is no text of its type, its body is of
+/// a type nothing here reads, or its values are not what was wanted.
+export type Refusal
+  = Unreadable(Str)
+  | Unsupported(Str)
+  | Mistaken(Array[Json.DecodeError])
+
+/// How one part of a request becomes JSON. Absent when the request has none.
+type Reader = fn(&Route.Request, &Rules.Shape) -> Result[Option[Json.Json], Refusal]
+
+/// How a body of one media type becomes JSON.
+type BodyReader = fn(Str, &Rules.Shape) -> Result[Json.Json, Refusal]
+
+const MALFORMED_STATUS: Int = 400
+const UNSUPPORTED_STATUS: Int = 415
+const UNPROCESSABLE_STATUS: Int = 422
+
+const PATH: Str = "path"
+const QUERY: Str = "query"
+const HEADERS: Str = "headers"
+const BODY: Str = "body"
+
+const DOCUMENT_TYPE: Str = "application/json"
+
+/// The ending of a media type whose documents are JSON under a name of their
+/// own.
+const DOCUMENT_SUFFIX: Str = "+json"
+
+/// The reader of each part, by the name a type gives it.
+const READERS: Map[Str, Reader] = mapOf([
+    (PATH, readPath),
+    (QUERY, readQuery),
+    (HEADERS, readHeaders),
+    (BODY, readBody)
+  ])
+
+/// The reader of each body, by media type.
+const BODY_READERS: Map[Str, BodyReader] = mapOf([
+    (DOCUMENT_TYPE, readDocument),
+    ("application/x-www-form-urlencoded", readForm)
+  ])
+
+/// The parameters of the path.
+///
+/// ## Examples
+///
+/// ```
+/// type Place = { id: Int } derives Json.Decode, Rules.Checked
+/// let place: Result[Place, Typed.Refusal] = Typed.path(&request)
+/// ```
+export fn path[T: Json.Decode + Rules.Checked](incoming: &Route.Request) -> Result[T, Refusal] {
+  part(incoming, PATH)
+}
+
+/// The fields of the query. A field holding a list takes every value written
+/// under its name, and any other the last one.
+export fn query[T: Json.Decode + Rules.Checked](incoming: &Route.Request) -> Result[T, Refusal] {
+  part(incoming, QUERY)
+}
+
+/// The headers, each under its name in lower case: `@json("x-request-id")`
+/// reads one whose name is no field's.
+export fn headers[T: Json.Decode + Rules.Checked](incoming: &Route.Request) -> Result[T, Refusal] {
+  part(incoming, HEADERS)
+}
+
+/// The body, a JSON document or a form by the type the request states.
+export fn body[T: Json.Decode + Rules.Checked](incoming: &Route.Request) -> Result[T, Refusal] {
+  part(incoming, BODY)
+}
+
+/// The parts a type names: its fields are any of `path`, `query`, `headers`
+/// and `body`, each of a type of its own. A `body` that may be missing is an
+/// `Option`.
+///
+/// ## Examples
+///
+/// ```
+/// type Edit = { path: Place, query: Paging, body: Draft } derives Json.Decode, Rules.Checked
+/// let edit: Result[Edit, Typed.Refusal] = Typed.request(&incoming)
+/// ```
+export fn request[T: Json.Decode + Rules.Checked](incoming: &Route.Request) -> Result[T, Refusal] {
+  checked(&parts(incoming, &T.shape())?)
+}
+
+/// A handler given the request already read as its type. A request that does
+/// not read is refused before the handler runs.
+///
+/// ## Examples
+///
+/// ```
+/// Route.put("/orders/:id", Typed.handling(fn(edit: Edit, request: Route.Request) -> Http.Response {
+///   change(edit.path.id, &edit.body)
+/// }))
+/// ```
+export fn handling[T: Json.Decode + Rules.Checked](
+  answer: fn(T, Route.Request) -> Http.Response
+) -> Route.Handler {
+  fn(incoming: Route.Request) -> Http.Response {
+    let read: Result[T, Refusal] = request(&incoming)
+    match read {
+      case Ok(value) => answer(value, incoming)
+      case Err(refusal) => refused(&refusal)
+    }
+  }
+}
+
+/// A refusal of the program's own, for a rule that spans fields. The place is
+/// written as the others are: `["body", "until"]`.
+export fn mistaken(place: &Array[Str], expected: Str, found: Str) -> Refusal {
+  let steps = place.map(fn(name: Str) -> Json.DecodeStep { Json.Key(name) })
+  Mistaken([Json.DecodeError{path: steps, expected: expected, found: found}])
+}
+
+/// The answer a refusal becomes: a problem whose `errors` holds what was wrong
+/// under each place. It names no value that was sent beyond a number's.
+export fn refused(refusal: &Refusal) -> Http.Response { Problem.respond(&problemOf(refusal)) }
+
+/// The refusal as a problem, for a program that adds to it.
+export fn problemOf(refusal: &Refusal) -> Problem.Problem {
+  match *refusal {
+    case Unreadable(reason) => Problem.detailed(MALFORMED_STATUS, reason)
+    case Unsupported(kind) => Problem.detailed(UNSUPPORTED_STATUS, unsupported(kind))
+    case Mistaken(mistakes) => listing(&mistakes)
+  }
+}
+
+fn unsupported(kind: Str) -> Str {
+  let accepted = Map.keys(&BODY_READERS).join(" or ")
+  if kind.isEmpty() { "the body states no type; send {accepted}" } else { "send {accepted}" }
+}
+
+fn listing(mistakes: &Array[Json.DecodeError]) -> Problem.Problem {
+  var places: Array[Str] = []
+  var reasons: Map[Str, Array[Json.Json]] = Map.empty()
+  for mistake in *mistakes {
+    let place = Json.placeOf(&mistake)
+    let held = Map.getOr(&reasons, place, [])
+    if held.isEmpty() { places = places.push(place) }
+    reasons = Map.insert(&reasons, place, held.push(Json.Text(Json.mismatchOf(&mistake))))
+  }
+  let errors = places.map(fn(place: Str) -> (Str, Json.Json) { (place, Json.List(Map.getOr(&reasons, place, []))) })
+  let base = Problem.detailed(UNPROCESSABLE_STATUS, "{places.length()} field(s) failed validation")
+  Problem.withExtension(&base, "errors", Json.Object(errors))
+}
+
+/// One part read as a type of its own, its problems located under the part's
+/// name.
+fn part[T: Json.Decode + Rules.Checked](incoming: &Route.Request, name: Str) -> Result[T, Refusal] {
+  let Some(reader) = READERS.get(name) else { return Err(Unreadable(name)) }
+  let held = reader(incoming, &T.shape())?
+  let found: Result[T, Array[Json.DecodeError]] = match held {
+    case Some(json) => Rules.read(&json)
+    case None => Rules.read(&Json.Null)
+  }
+  match found {
+    case Ok(value) => Ok(value)
+    case Err(mistakes) => Err(Mistaken(Rules.beneath(Json.Key(name), &mistakes)))
+  }
+}
+
+/// The parts a shape names, as one object.
+fn parts(incoming: &Route.Request, shape: &Rules.Shape) -> Result[Json.Json, Refusal] {
+  let Rules.Group(fields) = *shape else { return Ok(Json.Null) }
+  var entries: Array[(Str, Json.Json)] = []
+  for field in fields {
+    if let Some(reader) = READERS.get(field.name) {
+      if let Some(held) = reader(incoming, &present(&(field.shape)()))? {
+        entries = entries.push((field.name, held))
+      }
+    }
+  }
+  Ok(Json.Object(entries))
+}
+
+/// The shape of a part that is there, whether or not it may be missing.
+fn present(shape: &Rules.Shape) -> Rules.Shape {
+  match *shape {
+    case Rules.Maybe(inner) => inner()
+    case held => held
+  }
+}
+
+fn checked[T: Json.Decode + Rules.Checked](json: &Json.Json) -> Result[T, Refusal] {
+  let found: Result[T, Array[Json.DecodeError]] = Rules.read(json)
+  match found {
+    case Ok(value) => Ok(value)
+    case Err(mistakes) => Err(Mistaken(mistakes))
+  }
+}
+
+fn readPath(incoming: &Route.Request, shape: &Rules.Shape) -> Result[Option[Json.Json], Refusal] {
+  Ok(Some(Texts.document(shape, &single(incoming.params))))
+}
+
+fn readQuery(incoming: &Route.Request, shape: &Rules.Shape) -> Result[Option[Json.Json], Refusal] {
+  let target = incoming.message.target
+  let mark = target.indexOf("?")
+  let written = if mark < 0 { [] } else { Url.parseQuery(target.drop(mark + 1)) }
+  Ok(Some(Texts.document(shape, &repeated(&written))))
+}
+
+fn readHeaders(incoming: &Route.Request, shape: &Rules.Shape) -> Result[Option[Json.Json], Refusal] {
+  let written = incoming.message.headers.map(fn(header: (Str, Str)) -> (Str, Str) { (header[0].toLower(), header[1]) })
+  Ok(Some(Texts.document(shape, &repeated(&written))))
+}
+
+/// A request without a body has none to be of the wrong type.
+fn readBody(incoming: &Route.Request, shape: &Rules.Shape) -> Result[Option[Json.Json], Refusal] {
+  let held = Route.body(incoming)
+  if held.isEmpty() { return Ok(None) }
+  let kind = mediaType(incoming)
+  let Some(reader) = BODY_READERS.get(kind) else { return Err(Unsupported(kind)) }
+  Ok(Some(reader(held, shape)?))
+}
+
+/// The media type a request states, without what follows it.
+fn mediaType(incoming: &Route.Request) -> Str {
+  let Some(stated) = Route.header(incoming, "content-type") else { return "" }
+  let mark = stated.indexOf(";")
+  let kind = (if mark < 0 { stated } else { stated.take(mark) }).trim().toLower()
+  if kind.endsWith(DOCUMENT_SUFFIX) { DOCUMENT_TYPE } else { kind }
+}
+
+fn readDocument(held: Str, _shape: &Rules.Shape) -> Result[Json.Json, Refusal] {
+  match Json.decode(held) {
+    case Ok(json) => Ok(json)
+    case Err(problem) => Err(Unreadable("the body is not JSON: " + Json.explain(&problem)))
+  }
+}
+
+fn readForm(held: Str, shape: &Rules.Shape) -> Result[Json.Json, Refusal] {
+  Ok(Texts.document(shape, &repeated(&Http.parseForm(held))))
+}
+
+/// Texts of which a name has one.
+fn single(held: Map[Str, Str]) -> Texts.Texts {
+  Texts.Texts {
+    one: fn(name: Str) -> Option[Str] { held.get(name) },
+    many: fn(name: Str) -> Array[Str] {
+      match held.get(name) {
+        case Some(text) => [text]
+        case None => []
+      }
+    },
+    begins: fn(prefix: Str) -> Bool { beginsAny(&Map.keys(&held), prefix) }
+  }
+}
+
+/// Texts of which a name may have several, in the order written.
+fn repeated(written: &Array[(Str, Str)]) -> Texts.Texts {
+  var held: Map[Str, Array[Str]] = Map.empty()
+  for (name, text) in *written { held = Map.insert(&held, name, Map.getOr(&held, name, []).push(text)) }
+  let texts = held
+  Texts.Texts {
+    one: fn(name: Str) -> Option[Str] {
+      let every = Map.getOr(&texts, name, [])
+      every.at(every.length() - 1)
+    },
+    many: fn(name: Str) -> Array[Str] { Map.getOr(&texts, name, []) },
+    begins: fn(prefix: Str) -> Bool { beginsAny(&Map.keys(&texts), prefix) }
+  }
+}
+
+fn beginsAny(names: &Array[Str], prefix: Str) -> Bool {
+  for name in *names {
+    if name.startsWith(prefix) { return true }
+  }
+  false
+}

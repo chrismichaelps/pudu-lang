@@ -1,0 +1,55 @@
+module Art.Puda
+
+import Std.Math.Float as Floats
+import Std.Option as Option
+
+/// PUDA's mark: a rounded bowl over a stem cut into three bars.
+export const MARK: Str = "<svg class=\"puda-mark\" viewBox=\"0 0 392 414\" aria-hidden=\"true\"><path d=\"M0 100A100 100 0 0 1 100 0H300A93 93 0 0 1 300 186H0Z\" fill=\"#4db058\"/><path d=\"M0 194H45V414H0ZM54 194H99V413Q80 414 73 414H54ZM108 194H153V334A80 80 0 0 1 108 406Z\" fill=\"#dcf98c\"/></svg>"
+
+/// How many cells the drawing has across and down.
+const COLUMNS: Int = 72
+const ROWS: Int = 24
+
+/// How far one row down moves a beam to the left, in cells.
+const SLANT: Float = 0.62
+
+/// How many beams cross the drawing. They crowd together towards its end,
+/// because the distance along it is raised to the third power.
+const BEAMS: Float = 7.5
+
+/// The colours a beam passes through from its edge to its middle. A cell below
+/// the first is left to the ground.
+const SHADES: Array[Str] = ["#0b1b45", "#12306f", "#1c4a9c", "#2f7f86", "#4aa963"]
+
+/// Beams of light on a grid of cells, as an SVG file, with one shape for each
+/// colour.
+export fn beams() -> Str {
+  var drawn = ""
+  for at in 0..SHADES.length() { drawn = drawn + "<path d=\"" + cellsOf(at + 1) + "\" fill=\"" + SHADES[at] + "\"/>" }
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + show(COLUMNS) + " " + show(ROWS) + "\" shape-rendering=\"crispEdges\">" + drawn + "</svg>"
+}
+
+/// The outline of every cell of one shade, neighbours in a row as one box.
+fn cellsOf(shade: Int) -> Str {
+  var outline = ""
+  for row in 0..ROWS {
+    var width = 0
+    for column in 0..COLUMNS + 1 {
+      if column < COLUMNS && shadeAt(column, row) == shade {
+        width = width + 1
+      } else if width > 0 {
+        outline = outline + "M" + show(column - width) + " " + show(row) + "h" + show(width) + "v1h-" + show(width) + "z"
+        width = 0
+      }
+    }
+  }
+  outline
+}
+
+/// The shade of a cell: nothing for the ground, or its place in `SHADES`
+/// counted from one.
+fn shadeAt(column: Int, row: Int) -> Int {
+  let along = (column.toFloat() + SLANT * row.toFloat()) / (COLUMNS.toFloat() + SLANT * ROWS.toFloat())
+  let light = (1.0 - Floats.cos(Floats.tau() * BEAMS * along * along * along)) / 2.0
+  Option.unwrapOr((light * SHADES.length().toFloat() + 0.4).toInt(), 0)
+}

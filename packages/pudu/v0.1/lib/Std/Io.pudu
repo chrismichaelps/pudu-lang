@@ -16,7 +16,7 @@ import Std.Result as Result
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeLine("Hello from Pudu!")
+/// Io.writeLine("Hello from Pudu!")
 /// ```
 export fn writeLine(message: Str) -> Result[(), Str] { print(message) }
 
@@ -28,7 +28,7 @@ export fn writeLine(message: Str) -> Result[(), Str] { print(message) }
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeErrorLine("could not read the file")
+/// Io.writeErrorLine("could not read the file")
 /// ```
 export fn writeErrorLine(message: Str) -> Result[(), Str] { printError(message) }
 
@@ -40,7 +40,7 @@ export fn writeErrorLine(message: Str) -> Result[(), Str] { printError(message) 
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeValue([1, 2, 3])
+/// Io.writeValue([1, 2, 3])
 /// ```
 export fn writeValue[T](value: T) -> Result[(), Str] { print(show(value)) }
 
@@ -52,7 +52,7 @@ export fn writeValue[T](value: T) -> Result[(), Str] { print(show(value)) }
 /// ## Examples
 ///
 /// ```
-/// let _ = Io.writeLines(&["first", "second"])
+/// Io.writeLines(&["first", "second"])
 /// ```
 export fn writeLines(lines: &Array[Str]) -> Result[(), Str] {
   for line in lines {
@@ -584,6 +584,13 @@ fn firstFailure[T](outcome: Result[T, IoError], after: Result[(), IoError]) -> R
 /// ```
 export fn readFrom(reader: &Reader, count: Int) -> Result[Option[Bytes], IoError] {
   Result.mapErr(readChunk(reader.token, count), fn(message: Str) -> IoError { causeOf(message, "") })
+}
+
+/// Move a reader to a byte counted from the start of its file, so the next read
+/// begins there. A position past the end answers nothing on the next read.
+@since("0.1.6")
+export fn seekTo(reader: &Reader, position: Int) -> Result[(), IoError] {
+  Result.mapErr(seekReader(reader.token, position), fn(message: Str) -> IoError { causeOf(message, "") })
 }
 
 /// Write bytes through a writer.

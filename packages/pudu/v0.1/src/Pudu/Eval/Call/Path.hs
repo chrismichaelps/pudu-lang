@@ -16,7 +16,6 @@ module Pudu.Eval.Call.Path
   , witnessOf
   ) where
 
-import Data.Char (isUpper)
 import Data.Foldable (toList)
 import Data.List (inits)
 import qualified Data.List.NonEmpty as NonEmpty
@@ -31,7 +30,7 @@ import Pudu.Eval.Operator (readMember)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.TypeWitness (witnessOf, selectTypes, withSelf, witnessMethod)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
+import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, namesOwner)
 import Pudu.Frontend.Syntax.Tree
   ( Expression (..)
   , TypeSyntax (..)
@@ -84,24 +83,20 @@ typeOwners name values
 qualifiedParts :: Expression -> Maybe (Text, Text)
 qualifiedParts expression = case expression of
   NameExpression (first :| [method])
-    | isNominalType first -> Just (first, method)
+    | namesOwner first -> Just (first, method)
   MemberExpression (Located _ (NameExpression (first :| []))) member
-    | isNominalType first -> Just (first, locatedValue member)
+    | namesOwner first -> Just (first, locatedValue member)
   -- Generated code names an owner canonically, `Module.Type`; methods are
   -- installed under that canonical owner.
   MemberExpression (Located at (NameExpression path@(_ :| (_ : _)))) member
-    | Just _ <- spanOrigin at, isNominalType (lastSegmentOf path) ->
+    | Just _ <- spanOrigin at, namesOwner (lastSegmentOf path) ->
         Just (Text.intercalate "." (toList path), locatedValue member)
   _ -> Nothing
- where
-  isNominalType name = case Text.uncons name of
-    Just (c, _) -> isUpper c
-    Nothing -> False
 
 {-| A nominal-looking path may instead start with an ordinary local constant. -}
 qualifiedPath :: Expression -> Evaluator Bool
 qualifiedPath expression = case flattenPath expression of
-  Just (first : _) | Just (initial, _) <- Text.uncons first, isUpper initial ->
+  Just (first : _) | namesOwner first ->
     qualifies <$> lookupLocal first
   _ -> pure False
 

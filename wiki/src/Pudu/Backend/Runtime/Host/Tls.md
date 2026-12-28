@@ -11,6 +11,10 @@ Export the family's runtime parts, their prerequisites and `tlsLibraryMarker`.
 
 Secured connections behind their tokens: connecting, securing a plain endpoint the application protocol agreed to secure, sending every byte, receiving one record, naming the proven host, and closing with the protocol's goodbye, as `Pudu.Eval.Tls` answers them, through the system's TLS library (OpenSSL's interface).
 
+## Awaiting arrival
+
+The host runtime adds `host_tls_await`. It answers true when the connection has ended or the TLS library already holds decrypted data. Otherwise it waits on the descriptor for the given budget, passing a negative budget on as -1. A closed connection fails with a refusal. The call takes no bytes.
+
 ## Grill Log
 
 - **Q:** Can a program turn peer verification off? **A:** No. One client configuration per run verifies the peer against the system's trust store.
@@ -25,6 +29,7 @@ Secured connections behind their tokens: connecting, securing a plain endpoint t
 - Upgrading a plain endpoint? The plain token is forgotten first; a far end that does not prove itself closes the descriptor.
 - Another thread closes a connection that is waiting? The waiting operation holds its own reference to the session for the wait, so the session outlives the close.
 - Refusal wording? `the secured connection is closed`, `the plain connection is closed`, `operation timed out` and `HandshakeFailed Error_EOF` are the interpreter's own words. A failure of the descriptor is worded as a plain endpoint words it. A refusal the library itself decides (an expired certificate, a name that does not match, an unknown authority) keeps the interpreter's `HandshakeFailed` opening and carries the system library's reason in parentheses, which differs from the interpreter library's reason by design.
+- **Q:** Does an await consume received data? **A:** No. The await takes nothing.
 
 ## iOS peer verification (#935)
 

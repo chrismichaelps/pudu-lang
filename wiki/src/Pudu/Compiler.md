@@ -32,6 +32,8 @@ data FrontendResult = FrontendResult
   { frontendTokens :: ![Token]
   , frontendModule :: !(Maybe Module)
   , frontendDiagnostics :: ![Diagnostic]
+  , frontendAuthoredGenerics :: ![Located Declaration]
+  , frontendShapeFunctions :: !(Map Text Function)
   }
   deriving stock (Eq, Show)
 
@@ -62,6 +64,10 @@ compileFrontendWithDependencies
   -> CompileContext -> FrontendResult -> IO CompileResult
 runCompileWith :: CompileContext -> Source -> IO CompileResult
 ```
+
+`frontendAuthoredGenerics` holds the declarations each use of which becomes a copy, as written: templates, and functions and types whose parameter is bounded by a shape (`copiedAtUse`, [[Expand Template]]). Expansion removes them. `documentedModule :: FrontendResult -> Module -> Module` puts them back and drops every declaration with a generated name, which is the module [[Doc Index]] describes.
+
+`frontendShapeFunctions` holds the exported functions whose type parameter is bounded by a shape, as written. Importers make their own copies of them ([[Compiler Program Templates]]), so a module that declares anything copied at its use is not read from the syntax store, and a change in a body reaches every module that copied it.
 
 `FrontendResult` also carries `frontendRefinements`, every refinement type the module declares, read from the parsed module before expansion like `frontendTemplates`, so importers can reject direct construction of those types (`E1075`) per [[Expand Template]]. Visibility is applied by [[Compiler Program]], not here.
 
@@ -225,3 +231,9 @@ an empty collection. The source of evidence is checking.
 `compileFrontendWithDependencies` passes `moduleMoves` to `resolveLiterals` beside the literal kinds, selections, providers and owners, so the settled module carries each moving use as `::move`. The owned-binder spans ride in `moduleIntegerKinds` under `::owned`; no new compile-product field is added. Cached and fresh products therefore carry the same ownership facts.
 
 Resolved Grill Log: moves belong to the settled syntax both engines read, not to a parallel cache field that could drift. A module's own `Drop` trait is not the prelude's.
+
+## Prompt rebinding (#1260)
+
+The compile context names the prompt's one function, whose statements may bind a name an earlier statement bound. Every other function and block keeps the rule that a name is bound once. A saved module opens a nested block where a name is bound again.
+
+Resolved Grill Log: the context carries the rule as data, so the program compiler does not decide it from the source text. _Rationale:_ the compile that checks a prompt entry and the compile that checks a saved file must agree on the same rule. _Rejected:_ a separate prompt compiler.

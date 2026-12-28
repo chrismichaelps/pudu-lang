@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces the run of the commit before it; any
+# other run keeps its own group and is not stopped.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 # The compiler is built once, with a cache of the dependency store and of the
 # build tree, and every other job runs the binaries that build produced. The
 # suite runs as parallel shards of one test binary, and the gates as parallel
@@ -249,12 +255,15 @@ jobs:
       # The website is a Pudu program too: nothing else compiles it, formats
       # it, or runs its suites. `PUDU` is what the playground suite's sandbox
       # runs programs with, so it exercises the compiler this job built.
+      # The committed catalogue describes the last release, so the suites read
+      # one made from this commit: a new module without a section fails here.
       - name: Verify the website compiles, is formatted, and passes its suites
         run: |
           (cd website && "$PUDU" install --locked)
+          bash website/scripts/generate-catalog.sh "$PUDU"
           "$PUDU" check $(find website/src -name '*.pudu')
           "$PUDU" fmt --check website/src website/playground/examples
-          "$PUDU" test website/src/Test/Website.pudu website/src/Test/Application.pudu website/src/Test/Playground.pudu website/src/Test/PackageSearch.pudu website/src/Test/Markdown.pudu website/src/Test/Declarations.pudu website/src/Test/LivePackages.pudu website/src/Test/LivePages.pudu
+          "$PUDU" test website/src/Test/Website.pudu website/src/Test/Application.pudu website/src/Test/Playground.pudu website/src/Test/PackageSearch.pudu website/src/Test/Blog.pudu website/src/Test/Lessons.pudu website/src/Test/Markdown.pudu website/src/Test/Declarations.pudu website/src/Test/Presentation.pudu website/src/Test/LivePackages.pudu website/src/Test/LivePages.pudu
       # The Linguist check reads every Pudu source, the website's among them,
       # so it runs where the website's packages are installed.
       - name: Verify the Linguist submission is consistent
@@ -286,6 +295,13 @@ jobs:
           else
             test "$status" -eq 125
           fi
+      # The refusal above needs a host without bubblewrap, so it is installed
+      # only now. The runner's image forbids unprivileged namespaces by default.
+      - name: Verify the playground bounds a native program
+        run: |
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 test/playground-isolation.py --pudu "$PUDU"
 
   runtime:
     name: runtime and tooling gates
@@ -324,6 +340,10 @@ jobs:
         run: node test/lsp-robustness.mjs "$PUDU"
       - name: Verify a watched program starts again for its sources and its --also paths
         run: node test/watch.mjs "$PUDU"
+      - name: Verify a watched service keeps its port and answers through a source that does not compile
+        run: node test/watch-service.mjs "$PUDU"
+      - name: Verify a program run beside a prepared library compiles only itself
+        run: node test/prepared-library.mjs "$PUDU"
       - name: Verify a live run answers its screen and turns strangers away
         run: node test/live-run.mjs "$PUDU"
       # A running process is the only place this can be checked: the request
@@ -361,6 +381,11 @@ jobs:
       # Everything a new project's own README tells somebody to run, run in a
       # project made outside this checkout — where the standard library is not
       # sitting beside the compiler's sources.
+      - name: Verify pudu fmt keeps the files it cannot read
+        run: node test/format-command.mjs "$PUDU"
+      # Neither host may accept a request and then do nothing with it.
+      - name: Verify both mobile hosts serve or refuse every request
+        run: node test/mobile-handlers.mjs
       - name: Verify a new project works from the moment it is made
         run: node test/scaffold.mjs "$PUDU"
       # A module gaining an export gains no test with it, so the untested part
@@ -376,6 +401,10 @@ jobs:
       # Repeated bounded concurrency must keep live memory flat.
       - name: Verify bounded concurrency helpers release what they create
         run: node test/concurrent-release.mjs "$PUDU"
+      # Threads of a built program run at once, so its counts, constants and
+      # shared text are watched for races while eight threads use them.
+      - name: Verify threads of a native program share values without a race
+        run: node test/native-threads.mjs "$PUDU" --require-watch
       # Golden binary64 results across the full exponent range, exact-kernel
       # edge cases and domain refusals, compared bit for bit with the host.
       - name: Verify binary64 kernels round exactly across the full range

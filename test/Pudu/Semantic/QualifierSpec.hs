@@ -56,7 +56,7 @@ identities = do
     , "import Std.Meta as L\ntrait Tag { fn tag(self: &Self) -> Str }\nderive Tag for T: Record { fn tag(self: &T) -> Str { L } }\n"
     ]
   pure $ conjoin [codes actual === expected | (actual, expected) <- zip found
-    [["W2001"], ["W2001", "E2010"], ["E2001", "E2001"], [], ["E2018"], ["E2010"]]]
+    [["W2001"], ["W2001", "E2010"], ["E2001"], [], ["E2018"], ["E2010"]]]
 
 loaded :: IO Property
 loaded = withSystemTempDirectory "pudu-qualifier" $ \root -> do
@@ -78,7 +78,7 @@ loaded = withSystemTempDirectory "pudu-qualifier" $ \root -> do
     , ("import Missing as L", "let held = L\n  0", ["E2014"], Nothing)
     , ("import Library {hidden}", "0", ["E2013"], Nothing)
     , ("import Library as L", "L.hidden()", ["E3033"], Nothing)
-    , ("import Library as L\nimport Library as L", "0", ["E2001", "E2001"], Nothing)
+    , ("import Library as L\nimport Library as L", "0", ["E2001"], Nothing)
     , ("import Library {risky}", "let call = risky\n  call()", ["E3023"], Nothing)
     ]
   pure (conjoin found)

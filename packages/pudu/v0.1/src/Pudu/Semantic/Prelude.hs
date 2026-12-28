@@ -1,6 +1,7 @@
 {-| @Semantic.Prelude.Module — names wired-in types and the implicit prelude -}
 module Pudu.Semantic.Prelude
   ( isPreludeModule
+  , preludeTraitNames
   , preludeTypeNames
   , preludeValueNames
   , wiredInTypeNames
@@ -36,6 +37,10 @@ preludeTypeNames =
   , "Overflow", "DivisionByZero"
   ]
 
+{-| The traits among the names above and the wired-in ones. -}
+preludeTraitNames :: [Text]
+preludeTraitNames = ["Copy", "Drop", "Send", "Sync", "Iterator", "IntoIterator", "From"]
+
 {-| Value-namespace names the implicit prelude module supplies, including the
     constructors of the wired-in `Option` and `Result` sums: their types exist
     without a declaration, so their variants must too. -}
@@ -47,7 +52,7 @@ preludeValueNames =
   , "wordMapIsSubsetOf", "wordMapIsDisjointFrom"
   , "wordMapPopCount", "wordMapMembers", "sha256Of", "sha512Of", "sha3_256Of", "sha3_512Of", "blake2b256Of", "blake2b512Of", "checksumOf", "hmacSha512Of", "constantTimeEqual", "sealBytes", "openSealedBytes", "verifyRsaSha256", "verifyEcdsaSha256", "x25519PublicKeyRaw", "x25519SharedSecretRaw", "ed25519PublicKeyRaw", "ed25519SignRaw", "ed25519VerifyRaw", "hmacSha256Of", "deriveKey", "hashOf"
   , "audioToneBytes", "audioRampBytes"
-  , "bufferAlloc", "bufferReadU64", "bufferWriteU64", "bufferScanU64", "bufferCopy", "bufferSize"
+  , "bufferAlloc", "bufferReadU64", "bufferWriteU64", "bufferScanU64", "bufferCopy", "bytesXor", "bytesJoin", "bufferSize"
   , "textByteAt", "textByteSize", "textByteSlice", "textByteFind", "textByteFindLast", "textScalarAt"
   , "bufferReadI64", "bufferWriteI64", "bufferReadF64", "bufferWriteF64", "bufferReadU32", "bufferWriteU32"
   , "bufferFill", "bufferCompare"
@@ -81,14 +86,14 @@ effectValueNames =
   , "permissionsOf", "setPermissionsOf", "pathIsSymbolicLink", "createSymbolicLink"
   , "canonicalPath", "fileSize", "modifiedTime", "executablePath", "directoryExists"
   , "openReader", "openWriter", "openAppender"
-  , "readChunk", "writeChunk", "flushWriter", "closeHandle"
+  , "readChunk", "seekReader", "writeChunk", "flushWriter", "closeHandle"
   , "tcpListen", "tcpAccept", "tcpConnect", "tcpConnectWithin"
-  , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin"
+  , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin", "socketAwait"
   , "socketClose", "socketPeer", "socketPort", "socketFinish"
   , "udpBind", "udpSendTo", "udpRecvFromWithin", "unixListen", "unixConnect", "netResolve", "socketSetNoDelay", "socketSetKeepAlive"
   , "gzipCompress", "gzipDecompress", "deflateRaw", "inflateRaw", "tlsUpgradeWithin", "tlsConnect", "tlsConnectWithin", "tlsSend", "tlsSendWithin"
-  , "tlsReceive", "tlsReceiveWithin", "tlsClose", "tlsCloseWithin", "tlsPeer"
-  , "spawnThread", "attemptAction", "joinThread", "sleepMillis"
+  , "tlsReceive", "tlsReceiveWithin", "tlsAwait", "tlsClose", "tlsCloseWithin", "tlsPeer"
+  , "spawnThread", "attemptAction", "attemptTracedAction", "joinThread", "sleepMillis"
   , "channelOpen", "channelPush", "channelPull", "channelWaiting", "channelFinish"
   , "channelPullWithin"
   , "mutexOpen", "mutexAcquire", "mutexAcquireWithin", "mutexRelease"

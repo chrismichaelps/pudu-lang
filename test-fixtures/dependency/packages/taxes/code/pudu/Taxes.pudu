@@ -1,0 +1,3 @@
+module Taxes
+
+export fn added(amount: Int) -> Int { amount + amount / 10 }

@@ -29,7 +29,7 @@ Exports `hostAtomicParts :: [(Text, [Text], [Text])]` providing:
   single hardware atomic instructions (`LDADDAL`/`CASAL` on ARM64, `LOCK XADD`/`LOCK CMPXCHG` on
   x86_64) with zero signed-overflow UB and zero mutex locking.
 - `RwLock` uses writer-preference (`waiting_writers > 0` blocks new readers) integrated with
-  `pudu_host_wait` / `pudu_host_changed` so it never deadlocks with Pudu's cooperative run gate.
+  `pudu_host_wait_in` / `pudu_host_wake_all` on its own queue so it never deadlocks with Pudu's cooperative run gate.
 - Both register `atexit` cleanup handlers so undisposed handles never leak in counted runs.
 
 ## Grill Log

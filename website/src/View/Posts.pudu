@@ -1,0 +1,49 @@
+module View.Posts
+
+import Std.Html.Build as H
+import Domain.Post as Posts
+
+/// A post as a card: its cover, what it is about, its title, the sentence that
+/// opens it, and when it was published.
+export fn card(post: &Posts.Post) -> H.Node {
+  H.a().class("post-card").href(Posts.path(post)).holding([
+      cover(post),
+      sort(post),
+      H.h3().says(post.article.title),
+      H.p().says(post.article.summary),
+      dated(post)
+    ])
+}
+
+/// Cards side by side, in the order given.
+export fn cards(posts: &Array[Posts.Post]) -> Array[H.Node] { posts.map(|post: Posts.Post| card(&post)) }
+
+/// The post that opens a page of the blog, across its whole width.
+export fn leading(post: &Posts.Post) -> H.Node {
+  H.a().class("post-lead").href(Posts.path(post)).holding([
+      cover(post),
+      H.div().class("post-lead-words").holding([
+          sort(post),
+          H.h2().says(post.article.title),
+          H.p().says(post.article.summary),
+          dated(post),
+          H.span().class("post-more").says("Read the post")
+        ])
+    ])
+}
+
+/// A post's cover: its few words over its category's pattern. The title beside
+/// it says the same, so assistive technology skips the cover.
+fn cover(post: &Posts.Post) -> H.Node {
+  H.span().class("post-cover " + coverClass(post)).at("aria-hidden", "true").says(post.cover)
+}
+
+/// The class that lays a post's category pattern behind it.
+export fn coverClass(post: &Posts.Post) -> Str { "cover-" + Posts.describe(post.category).slug }
+
+fn sort(post: &Posts.Post) -> H.Node { H.span().class("post-sort").says(Posts.describe(post.category).label) }
+
+/// When a post was published and how long it takes to read.
+export fn dated(post: &Posts.Post) -> H.Node {
+  H.span().class("post-date").holding([H.tag("time").at("datetime", post.date).says(Posts.written(post.date)), H.span().says(" · " + show(post.minutes) + " min read")])
+}

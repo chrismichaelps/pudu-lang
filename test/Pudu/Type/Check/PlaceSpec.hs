@@ -40,6 +40,9 @@ testPlaces = do
   sharedField <- with ["fn set(t: &Tally) -> () { t.count = 1 }"]
   sharedDeref <- with ["fn set(n: &Int) -> () { *n = 1 }"]
   textElement <- with ["fn run() -> () {", "  var s = \"ab\"", "  s[0] = 'c'", "}"]
+  tuplePart <- with ["fn run() -> () {", "  var pair = (1, 2)", "  pair.first = 3", "}"]
+  missingPart <- with ["fn run() -> Int { (1, 2).third }"]
+  soleMissing <- with ["fn run() -> Int { (1,).second }"]
   computed <- with ["fn make() -> Tally { Tally{count: 0, label: \"m\"} }", "fn run() -> () { make().count = 1 }"]
   keptBorrow <- with ["fn run() -> () {", "  var n = 1", "  let r = &mut n", "}"]
   answered <- with ["fn run(n: &mut Int) -> &mut Int { n }"]
@@ -69,6 +72,9 @@ testPlaces = do
     , counterexample "nothing is written through a shared reference's field" (sharedField === ["E3080"])
     , counterexample "nothing is written through a shared reference" (sharedDeref === ["E3080"])
     , counterexample "a character of text is not a place" (textElement === ["E3077"])
+    , counterexample "a part of a tuple is not a place" (tuplePart === ["E3077"])
+    , counterexample "a tuple has no other named part" (missingPart === ["E3005"])
+    , counterexample "a tuple of one has no second part" (soleMissing === ["E3005"])
     , counterexample "a computed value is not a place" (computed === ["E3077"])
     , counterexample "a borrow is not kept in a binding" (keptBorrow === ["E3081", "E3084"])
     , counterexample "a function does not answer &mut" (answered === ["E3083"])

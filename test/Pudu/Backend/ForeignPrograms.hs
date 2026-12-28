@@ -337,10 +337,11 @@ foreignCallbackPrograms =
       [ "fn identity(index: Int64) -> Int64 { index }"
       , "fn main() -> Visit { Visit(identity) }" ])
   , ("a callback token names its declaration in a unary refusal", program $ callbackBindings <>
-      [ "fn identity(index: Int64) -> Int64 { index }"
+      [ "fn flipped[T](value: T) -> T { ~value }"
+      , "fn identity(index: Int64) -> Int64 { index }"
       , "fn main() -> Int {"
       , "  let token = Visit(identity)"
-      , "  let invalid = ~{ print(\"registered\")\n token }"
+      , "  let invalid = flipped({ print(\"registered\")\n token })"
       , "  print(show(invalid))"
       , "  0"
       , "}" ])

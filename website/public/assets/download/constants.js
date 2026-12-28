@@ -2,8 +2,7 @@
 
 export const BUTTONS = ".download-buttons";
 export const BUTTON = ".download-button";
-export const PRIMARY = "button-light";
-export const SECONDARY = "button-ghost";
+export const PRIMARY = "button-primary";
 
 export const PLATFORMS = ".download-platforms";
 export const PLATFORM = ".download-platform";

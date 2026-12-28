@@ -9,6 +9,8 @@ aliases: [website Web Playground]
 
 Serves `/playground`, examples, shared programs, the no-script form post, `POST /api/playground/run`, and `POST /api/playground/assist`. The JSON APIs require `application/json`; the form post requires same-origin provenance. Every answer about one reader's program is `no-store` and `noindex`.
 
+A run carries an optional `arguments` string, at most 1000 characters, beside `source` and `action`. The form post reads it from the `arguments` field. A shared link carries it as the `arguments` query parameter, truncated to the same bound, and the page opens with it filled in.
+
 Resolved Grill Log: the site's server and the serverless function differ only in the reader rule, the gates, and the missing-page answer, which `Serving` carries.
 
 ## Commands through the mediator

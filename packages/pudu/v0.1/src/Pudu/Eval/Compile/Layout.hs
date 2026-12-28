@@ -1,6 +1,7 @@
 {-| @Pudu.Eval.Compile.Layout.Module — where a compiled body keeps its locals -}
 module Pudu.Eval.Compile.Layout
-  ( slotLayout
+  ( boundNames
+  , slotLayout
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
@@ -21,16 +22,14 @@ import Pudu.Frontend.Syntax.Tree
     and uncertain captures retain name lookup. -}
 slotLayout :: [Text] -> FunctionBody -> Maybe (Map Text Int)
 slotLayout parameters body
-  | null placed = Nothing
+  | null parameters && null placed = Nothing
   | Set.size parameterSet /= length parameters = Nothing
   | not (Set.disjoint slottedSet framedSet) = Nothing
   | not (noNestedShadow parameterSet found) = Nothing
   | not (validAccesses slottedSet parameterSet found) = Nothing
   | otherwise = Just (Map.fromList (zip (uniqueOrder (parameters <> placed)) [0 ..]))
  where
-  found = case body of
-    BlockBody block -> fromBlock block
-    ExpressionBody expression -> fromExpression expression
+  found = bodyBinders body
   inventory = flattenBinders found
   declared = [name | Declared name <- inventory]
   placed = declared <> [name | Matched name <- inventory]
@@ -46,6 +45,25 @@ slotLayout parameters body
       | Set.member n seen = go seen rest
       | otherwise = n : go (Set.insert n seen) rest
 
+{-| Every name a body binds itself, however it is bound. -}
+boundNames :: FunctionBody -> Set Text
+boundNames body = Set.fromList
+  [ name
+  | binder <- flattenBinders (bodyBinders body)
+  , Just name <- [nameBound binder]
+  ]
+ where
+  nameBound binder = case binder of
+    Declared name -> Just name
+    Matched name -> Just name
+    Framed name -> Just name
+    _ -> Nothing
+
+bodyBinders :: FunctionBody -> [Binder]
+bodyBinders body = case body of
+  BlockBody block -> fromBlock block
+  ExpressionBody expression -> fromExpression expression
+
 {-| Reject nested shadowing where a binder reintroduces a name already active
     in an enclosing scope, while allowing disjoint sibling scopes to reuse
     the same name. -}
@@ -60,9 +78,8 @@ noNestedShadow active entries = case entries of
     Framed name -> not (Set.member name active) && noNestedShadow (Set.insert name active) rest
 
 {-| A name a body binds: by `let`, or by a pattern the compiled code matches
-    (a `match` arm or an `if let`), each of which takes a slot; or by a pattern
-    the tree walker binds through a frame of its own (`for`, `while let`,
-    `let ... else`, a destructuring `let`), which is read by name. -}
+    (a `match` arm, an `if let`, a loop's, or a destructuring `let`), each of
+    which takes a slot; or by an unrolled loop, which is read by name. -}
 data Binder = Declared Text | Matched Text | Framed Text | Used Text | Scoped [Binder]
 
 flattenBinders :: [Binder] -> [Binder]
@@ -104,8 +121,8 @@ fromStatement (Located _ statement) = case statement of
   BreakStatement _ value -> foldMap fromExpression value
   ContinueStatement _ -> []
   LetElseStatement pattern' subject fallback ->
-    fromExpression subject <> fromBlock fallback <> framed pattern'
-  LetPatternStatement _ pattern' _ subject -> fromExpression subject <> framed pattern'
+    fromExpression subject <> fromBlock fallback <> matched pattern'
+  LetPatternStatement _ pattern' _ subject -> fromExpression subject <> matched pattern'
   InvalidStatement -> []
 
 fromExpression :: Located Expression -> [Binder]
@@ -137,10 +154,10 @@ fromExpression (Located _ expression) = case expression of
   MatchExpression subject arms -> fromExpression subject <> concatMap fromArm arms
   WhileExpression _ condition body -> fromExpression condition <> fromBlock body
   WhileLetExpression _ pattern' subject body ->
-    fromExpression subject <> [Scoped (framed pattern' <> fromBlock body)]
+    fromExpression subject <> [Scoped (matched pattern' <> fromBlock body)]
   LoopExpression _ body -> fromBlock body
   ForExpression _ binder iterated body ->
-    fromExpression iterated <> [Scoped (framed binder <> fromBlock body)]
+    fromExpression iterated <> [Scoped (matched binder <> fromBlock body)]
   {-| The element binds one slot like a pattern with one name; the source and
       body are read for the bindings they declare. -}
   ComptimeForExpression loop ->
@@ -161,6 +178,3 @@ fromExpression (Located _ expression) = case expression of
 
 matched :: Located Pattern -> [Binder]
 matched = map Matched . patternNames
-
-framed :: Located Pattern -> [Binder]
-framed = map Framed . patternNames

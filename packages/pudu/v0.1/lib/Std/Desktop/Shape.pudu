@@ -40,7 +40,7 @@ export derive Describe for T: Record {
   fn describe() -> Shape {
     Reference(Meta.nameOf[T](), fn() -> Shape {
         Object(Meta.collect[T](fn(member: Meta.Field[T, F]) -> Option[(Str, Shape)] where F: Describe {
-              if member.has("skip") { None } else { Some((member.attributeOr("json", member.name), F.describe())) }
+              if member.has("skip") { None } else { Some((member.uniqueName("json"), F.describe())) }
             }))
       })
   }
@@ -58,10 +58,10 @@ export derive Describe for T: Sum {
                 }))
           } else {
             Object(variant.collect(fn(member: Meta.Field[T, F]) -> Option[(Str, Shape)] where F: Describe {
-                  if member.has("skip") { None } else { Some((member.attributeOr("json", member.name), F.describe())) }
+                  if member.has("skip") { None } else { Some((member.uniqueName("json"), F.describe())) }
                 }))
           }
-          cases = cases.push((variant.attributeOr("json", variant.name), payload))
+          cases = cases.push((variant.uniqueName("json"), payload))
         }
         Variants(cases)
       })

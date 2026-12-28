@@ -42,7 +42,7 @@ export fn run(endpoint: &Endpoint, submission: &Play.Submission, limits: &Play.L
   let sent = send(
     endpoint,
     endpoint.url,
-    Wire.request(submission.source, &submission.action),
+    Wire.request(&Wire.Asked{source: submission.source, action: submission.action, arguments: submission.arguments}),
     limits.runMillis + TRANSPORT_MILLIS,
     limits.outputBytes * 12 + ANSWER_OVERHEAD_BYTES,
     client

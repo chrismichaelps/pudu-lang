@@ -56,13 +56,21 @@ tags: [moc, module, stdlib]
 - [[Std Symbol Interner]] — persistent, session-local spelling IDs.
 - [[Std Text]] — total character-oriented search, trim, pad, split, fold, and comparison helpers.
 - [[Std Text Builder]] — persistent fragments with explicit final text materialization.
+- [[Std Text Case]] — word splitting and camel, Pascal, snake, kebab, constant and title joins.
+- [[Std Text Encoding]] — UTF-8, UTF-16, Windows-1252 and Latin-1 read and written, marks, strict and lossy decoding, guess.
+- [[Std Text Grapheme]] — text measured in columns and in the characters a reader sees, cut between those characters at a column count.
+- [[Std Text Grapheme Table]] — the generated character tables that [[Std Text Grapheme]] reads, version 16.0.0.
+- [[Std Text Normal]] — the four normal forms, case folding, and comparison of texts by both (#1386).
+- [[Std Text Normal Table]] — the generated normalization and case folding tables that [[Std Text Normal]] reads, version 16.0.0.
 
 - [[Std Random]] — deterministic generators and OS-backed secure bytes.
 - [[Std Order]] — equality, ordering, and hashing contracts.
 - [[Std Bits]] — fixed-width integer bit operations and generic width-aware helpers.
 - [[Std HashMap]] — persistent indexed lookup with deterministic insertion order.
 - [[Std Bytes]] — compact byte sequences, binary reads/writes, and text codecs.
+- [[Std MessagePack]] — MessagePack values with shortest-form encoding, refusals, a depth limit, and timestamp extensions.
 - [[Std Compress Gzip]] — RFC 1952 GZIP compression, multi-block DEFLATE streaming, IEEE 802.3 CRC-32, and HTTP middleware.
+- [[Std Compress Codec]] — gzip members and CRC-32 over plain bytes, below every protocol, with no HTTP dependency.
 - [[Std Csv]] — quoted separated-row and header-table parsing/rendering.
 - [[Std Toml]] — TOML 1.0 configuration with exact numeric/time spellings.
 - [[Std Yaml]] — the configuration subset of YAML, refusing anchors, tags, and merge keys, with bounded nesting.
@@ -83,6 +91,7 @@ tags: [moc, module, stdlib]
 - [[Std Concurrent Cancel]] — cooperative cancellation tokens with inherited deadlines.
 - [[Std Concurrent Pool]] — a fixed set of workers behind a bounded queue.
 - [[Std Concurrent Coordinate]] — semaphores, latches, wait groups, and run-once values.
+- [[Std Concurrent Flight]] — single flight: concurrent callers for one key share one run and its answer, nothing kept.
 - [[Std Concurrent Retry]] — retries with capped backoff and jitter.
 - [[Std Concurrent Scope]] — sibling tasks that succeed together, cancel together, and never outlive the call.
 - [[Std Channel]] — bounded typed queues with closure, `OneShot`, `Watch`, and `selectTwoWithin`.
@@ -168,6 +177,9 @@ tags: [moc, module, stdlib]
 - [[Std Http Server Guard]] — the steps that make a service safe before anyone asks.
 - [[Std Http Server Socket]] — a connection that stays open, and who may open one.
 - [[Std Http Server Route]] — which handler answers a request, and what it is given.
+- [[Std Http Server Deliver]] — how an answer reaches a connection, and how its body is framed.
+- [[Std Http Server Flow]] — bodies written while they are sent: a producer, server-sent events, and a file.
+- [[Std Http Server Talk]] — a WebSocket conversation a route answers with.
 - [[Std Http Server Reply]] — the answers a handler gives.
 - [[Std Http]] — pure HTTP protocol values and transformations.
 - [[Std Http Message]] — HTTP message parsing, rendering, length validation, and chunk decoding.
@@ -187,7 +199,8 @@ tags: [moc, module, stdlib]
 - [[Std Test]] — checks and suites as values, and a report that says what failed.
 - [[Std Test Property]] — generated values with shrinking, seeded so a failure repeats.
 - [[Std Log]] — a logger as a value, carrying a level, a name, fields, and a format.
-- [[Std Process]] — subprocess results and convenience projections.
+- [[Std Process]] — subprocess results and convenience projections, and a program lookup that runs nothing.
+- [[Std Process Words]] — POSIX command-line quoting and splitting, with no expansion.
 - [[Std Env]] — arguments, environment, portable locations and monotonic time.
 - [[Std Time]] — instants, durations, calendar conversion, and clocks.
 - [[Std Cron]] — five-field schedule expressions, matching, and the next firing minute in UTC.
@@ -199,6 +212,8 @@ tags: [moc, module, stdlib]
 - [[Std Dotenv]] — environment files read into ordered entries, expanded, and rendered back.
 - [[Std Term]] — terminal colour and styling sequences, stripping, and cursor control.
 - [[Std Json]] — deterministic JSON parsing, rendering, lookup, and updates.
+- [[Std Json Pointer]] — RFC 6901 addresses: read, add, remove, and replace one value of a document.
+- [[Std Json Patch]] — RFC 6902 patches, RFC 7396 merge patches, and the difference between two documents.
 - [[Std Xml]] — XML elements, attributes, text, and CDATA with bounded nesting and refused DTDs.
 - [[Std Site]] — the build step a web application calls: pages in parallel, per-host layout and routing.
 - [[Std Semver]] — semantic version parsing, ordering, and selection.
@@ -224,6 +239,7 @@ tags: [moc, module, stdlib]
 - [[Std Diff]] — Myers O(ND) sequence difference, Unified Diff format, and Levenshtein metric.
 - [[Std FenwickTree]] — Binary Indexed Tree for prefix sums, point updates, and binary lifting search.
 - [[Std RingBuffer]] — bounded power-of-two circular FIFO buffer with branchless bitmask wrapping.
+- [[Std SlotMap]] — items under generational keys, where a removed key never finds a later item.
 - [[Std Varint]] — variable-length integer encoding (ULEB128 and signed ZigZag SLEB128).
 - [[Std DisjointSet]] — flat-array Union-Find with iterative path halving and union-by-rank.
 - [[Std Murmur3]] — hardware-oriented non-cryptographic hash function with word rotations and bit avalanche.
@@ -313,6 +329,7 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
 - [[Std Mobile Input]] — typed keyboard, return key, capitalization, masking, correction and length limit for text controls (#1108).
 - [[Std Mobile Text]] — label text flow: line limit, ellipsis, line-breaking strictness and break opportunities as one TEXT_FLOW (#1193).
+- [[Std Mobile Unavailable]] — refused mobile requests decoded from the unavailable event, with the reason and the request names (#1301).
 - [[Std Mobile Permission]] — closed permission kinds and states, and the request commits for them (#976).
 
 ## Typed Web Styling & Client Scripting (#1075)
@@ -418,4 +435,43 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 ### Std/Sys
 
 - [[Std Sys Native]]
+
+### Service release modules
+
+- [[Std App Cached]] — answers kept in a shared store under a group name, one making of each answer at a time.
+- [[Std App Jobs]] — work accepted now and done later, kept where a restart does not lose it.
+- [[Std App Jobs Crew]] — the workers that run a queue's jobs, their claims, keep-alive and stop handling.
+- [[Std App Jobs Table]] — the job queue kept in a database table shared by every instance.
+- [[Std App Limit]] — counts asks per route across instances and refuses those above the rate.
+- [[Std App Sessions]] — sessions every instance can read, held in a shared store, with the browser holding only a random name.
+- [[Std App Settings]] — configuration read as a declared type, with every wrong setting reported at once.
+- [[Std App Shared]] — short texts under names with a time to live, shared by every holder of the same store.
+- [[Std App Shared Memory]] — a shared store held inside one process, for one instance and for tests.
+- [[Std App Shared Pace]] — the arithmetic of a rate, shared by every store.
+- [[Std App Shared Table]] — a shared store kept in a database table.
+- [[Std App TestClient]] — a test browser that calls an application in process with no port, keeping cookies and following redirects.
+- [[Std App TestClient Jar]] — the cookies one test browser holds, updated by each answer.
+- [[Std App TestClient Line]] — both ends of a WebSocket conversation held in one test.
+- [[Std App Typed]] — requests read as a declared type, with every problem reported in one answer.
+- [[Std App Typed Texts]] — named texts such as query values and form fields read as the JSON a declared type decodes.
+- [[Std Auth Bearer]] — admits requests carrying a token a provider signed, without a session.
+- [[Std Auth ClientProof]] — how an application proves to a provider which application it is.
+- [[Std Auth Keys]] — holds the keys a provider publishes and verifies a token against the key it names.
+- [[Std Auth Oidc]] — signs people in through an OpenID Connect provider.
+- [[Std Auth SignIn]] — carries a sign-in from one instance to a provider and back.
+- [[Std Concurrent Breaker]] — stops calling something that keeps failing, shared by every caller, and retries after a rest.
+- [[Std Concurrent Renewed]] — a value someone else publishes, served while fresh and renewed without blocking readers.
+- [[Std Http Client Answer]] — reads one HTTP response from a wire, with the body's end as its framing states.
+- [[Std Http Client Pool]] — keeps finished connections by origin for reuse.
+- [[Std Http Client Wire]] — one transport interface for every scheme the client may use.
+- [[Std Http Multipart Reader]] — reads a multipart form as its bytes arrive, in any division.
+- [[Std Http Precondition]] — decides whether a request still wants a resource, given the version the client holds.
+- [[Std Http Range]] — reads a Range header against a body's size and states the bytes it asks for.
+- [[Std Http Server Arrival]] — turns connection bytes into a request: head, body framing, and refusals.
+- [[Std Http Server Files]] — answers requests with files from disk, whole or in requested parts, read in chunks.
+- [[Std Http Server Intake]] — reads a request body as a route asks for it, with framing and a limit.
+- [[Std Http Server Proxy]] — gives each request its real client address, scheme and host behind trusted proxies.
+- [[Std Http Server Upload]] — keeps an uploaded body on disk as it arrives.
+- [[Std Http Service]] — describes another service the program calls, once: address, timeouts, retries and reuse.
+- [[Std Json Rules]] — rules on a declared type's fields, checked once a value is read, reporting every broken rule.
 

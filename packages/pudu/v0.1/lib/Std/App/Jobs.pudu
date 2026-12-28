@@ -1,0 +1,299 @@
+@since("0.1.6")
+module Std.App.Jobs
+
+import Std.Channel as Channel
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent.Retry as Retry
+import Std.Cron as Cron
+import Std.Hex as Hex
+import Std.Json as Json
+import Std.Option as Option
+import Std.Random as Random
+import Std.Result as Result
+import Std.Sync as Sync
+import Std.Time as Time
+
+/// Why a queue did not do what it was asked.
+export type QueueError
+  = Unavailable(Str)
+  | Refused(Str)
+
+/// Why a job did not finish. `Again` is tried later, until its kind has no
+/// attempts left; `Never` is set aside at once, for a fault no retry changes.
+export type Fault
+  = Again(Str)
+  | Never(Str)
+
+/// One attempt at a job. A job runs at least once and may run again after a
+/// crash, so `id`, the same in every attempt, is what its effects are made
+/// idempotent with. `stop` fires when the attempt should end early: the
+/// service is stopping, its time is over, or another worker has the job.
+export type Turn = { id: Str, attempt: Int, last: Bool, stop: Cancel.Token }
+
+/// A job as the queue keeps it until a worker takes it. A queue holds one
+/// unfinished job of a kind under each `once`.
+export type Entry = {
+  id: Str,
+  kind: Str,
+  payload: Str,
+  once: Option[Str],
+  wait: Int
+}
+
+/// A job a worker holds. `clock` is the moment it was taken, in milliseconds
+/// of the clock every worker shares.
+export type Claimed = { id: Str, kind: Str, payload: Str, attempt: Int, clock: Int }
+
+/// A job that was set aside, and why.
+export type Failed = { id: Str, kind: Str, payload: Str, attempts: Int, reason: Str }
+
+/// How many jobs a queue holds, and how long the most overdue has waited.
+export type Load = { waiting: Int, running: Int, failed: Int, overdue: Int }
+
+/// What becomes of an attempt.
+export type Ending
+  = Finished
+  | Postponed(Int, Int, Str)
+  | Buried(Str)
+
+/// Jobs kept where a restart does not lose them.
+///
+/// Every operation is one step that no other worker can come between. Where
+/// the jobs are is the strategy a queue is built with. Times are in
+/// milliseconds.
+export type Queue = {
+  adding: fn(Entry) -> Result[Bool, QueueError],
+  repeating: fn(Entry) -> Result[(), QueueError],
+  claiming: fn(Str, Array[Str], Int, Int) -> Result[Array[Claimed], QueueError],
+  renewing: fn(Str, Array[Str], Int) -> Result[Array[(Str, Int)], QueueError],
+  ending: fn(Str, Claimed, Ending) -> Result[Bool, QueueError],
+  listing: fn(Int) -> Result[Array[Failed], QueueError],
+  reviving: fn(Str) -> Result[Bool, QueueError],
+  discarding: fn(Str) -> Result[Bool, QueueError],
+  counting: fn() -> Result[Load, QueueError],
+  clock: fn() -> Result[Int, QueueError],
+  signal: Signal
+}
+
+/// Wakes the workers of this process that wait for a job.
+export type Signal = { gate: Sync.Mutex, bell: Channel.Channel[()] }
+
+/// When a job runs, and what keeps it from being kept twice.
+export type Terms = { wait: Int, once: Option[Str] }
+
+/// A kind of job: its name, how it is retried, how long one attempt has, and
+/// what it does with the value it was sent.
+export type Kind[T] = {
+  name: Str,
+  policy: Retry.Policy,
+  limit: Int,
+  work: fn(T, Turn) -> Result[(), Fault]
+}
+
+/// A kind as a worker runs it, over the text the queue keeps. `calendar`
+/// answers when a repeating job runs after a moment.
+export type Handler = {
+  name: Str,
+  policy: Retry.Policy,
+  limit: Int,
+  work: fn(Str, Turn) -> Result[(), Fault],
+  calendar: Option[Calendar]
+}
+
+/// When a repeating job runs: the rule as written, and the first moment after
+/// another, both in milliseconds since the epoch.
+export type Calendar = { rule: Str, next: fn(Int) -> Option[Int] }
+
+/// The longest name of a kind and the longest `once`, in characters.
+export const NAME_LIMIT: Int = 200
+
+/// The longest a job may wait before its first attempt: ten years.
+export const LONGEST: Int = 315360000000
+
+/// How long an attempt has unless its kind says otherwise: ten minutes.
+const LIMIT: Int = 600000
+
+/// The random part of an identifier, in octets.
+const RANDOM_OCTETS: Int = 10
+
+/// The octets of an identifier that say when it was made.
+const TIME_OCTETS: Int = 6
+
+/// Ten attempts, the wait between them doubling from a second to an hour.
+export fn patience() -> Retry.Policy {
+  Retry.Policy{attempts: 10, initialMillis: 1000, maxMillis: 3600000, multiplier: 2, jitter: Retry.EqualJitter}
+}
+
+/// A kind of job that does `work` with each value it is sent.
+export fn kind[T](name: Str, work: fn(T, Turn) -> Result[(), Fault]) -> Kind[T] {
+  Kind{name: name, policy: patience(), limit: LIMIT, work: work}
+}
+
+/// A job that repeats at the minutes a schedule names, in UTC. Every instance
+/// of a service may carry it, and one of them runs each firing.
+export fn calendar(name: Str, schedule: Str, work: fn(Turn) -> Result[(), Fault]) -> Result[Handler, QueueError] {
+  let held = Result.mapErr(Cron.parse(schedule), fn(problem: Cron.CronError) -> QueueError { Refused(Cron.explain(&problem)) })?
+  repeating(name, Calendar{rule: schedule, next: fn(after: Int) -> Option[Int] {
+        Option.map(Cron.next(&held, &Time.instantOf(after)), fn(firing: Time.Instant) -> Int { Time.toMillis(&firing) })
+      } }, work)
+}
+
+/// A job that repeats, `millis` after each time it finished.
+export fn every(name: Str, millis: Int, work: fn(Turn) -> Result[(), Fault]) -> Result[Handler, QueueError] {
+  if millis < 1 || millis > LONGEST { return Err(Refused("a job repeats after 1 to " + show(LONGEST) + " milliseconds")) }
+  repeating(name, Calendar{rule: "every " + show(millis), next: fn(after: Int) -> Option[Int] { Some(after + millis) }}, work)
+}
+
+fn repeating(name: Str, rule: Calendar, work: fn(Turn) -> Result[(), Fault]) -> Result[Handler, QueueError] {
+  named("a kind", name)?
+  Ok(Handler {
+      name: name,
+      policy: patience(),
+      limit: LIMIT,
+      work: fn(_rule: Str, turn: Turn) -> Result[(), Fault] { work(turn) },
+      calendar: Some(rule)
+    })
+}
+
+/// What a program says about a kind of job.
+export trait Shaping {
+  /// The same, retried by `policy`.
+  fn retried(self: &Self, policy: Retry.Policy) -> Self
+  /// The same, each attempt asked to stop after `millis`.
+  fn within(self: &Self, millis: Int) -> Self
+}
+
+impl [T] Shaping for Kind[T] {
+  fn retried(self: &Self, policy: Retry.Policy) -> Self { Kind{..*self, policy: policy} }
+  fn within(self: &Self, millis: Int) -> Self { Kind{..*self, limit: millis} }
+}
+
+impl Shaping for Handler {
+  fn retried(self: &Self, policy: Retry.Policy) -> Self { Handler{..*self, policy: policy} }
+  fn within(self: &Self, millis: Int) -> Self { Handler{..*self, limit: millis} }
+}
+
+/// The kind as a worker runs it. A payload that does not read as a `T` is set
+/// aside, since no retry changes it.
+export fn handler[T: Json.Decode](held: &Kind[T]) -> Handler {
+  let work = held.work
+  Handler {
+    name: held.name,
+    policy: held.policy,
+    limit: held.limit,
+    work: fn(payload: Str, turn: Turn) -> Result[(), Fault] { work(opened[T](payload)?, turn) },
+    calendar: None
+  }
+}
+
+fn opened[T: Json.Decode](payload: Str) -> Result[T, Fault] {
+  let json = Result.mapErr(Json.decode(payload), fn(problem: Json.JsonError) -> Fault { Never("payload: " + Json.explain(&problem)) })?
+  Result.mapErr(T.decode(&json), fn(problem: Json.DecodeError) -> Fault { Never("payload: " + Json.explainDecode(&problem)) })
+}
+
+/// Run as soon as a worker is free.
+export fn soon() -> Terms { Terms{wait: 0, once: None} }
+
+/// Run after `millis`.
+export fn later(millis: Int) -> Terms { Terms{wait: millis, once: None} }
+
+/// Keep no second job of the kind under `key` while one is unfinished.
+export fn once(terms: Terms, key: Str) -> Terms { Terms{..terms, once: Some(key)} }
+
+/// The operations of a queue, checked before they reach the strategy.
+export trait Queueing {
+  /// Keep a job for a worker; its identifier.
+  fn send[T: Json.Encode](self: &Self, held: &Kind[T], value: T) -> Result[Str, QueueError]
+  /// Keep a job under `terms`; its identifier, or nothing when an unfinished
+  /// one is already under the same `once`.
+  fn sendOn[T: Json.Encode](self: &Self, held: &Kind[T], value: T, terms: Terms) -> Result[Option[Str], QueueError]
+  /// The jobs set aside, the latest first.
+  fn failed(self: &Self, most: Int) -> Result[Array[Failed], QueueError]
+  /// Give a job that was set aside its attempts again; whether it was there.
+  fn revive(self: &Self, id: Str) -> Result[Bool, QueueError]
+  /// Remove a job that was set aside; whether it was there.
+  fn discard(self: &Self, id: Str) -> Result[Bool, QueueError]
+  /// How much the queue holds.
+  fn load(self: &Self) -> Result[Load, QueueError]
+}
+
+impl Queueing for Queue {
+  fn send[T: Json.Encode](self: &Self, held: &Kind[T], value: T) -> Result[Str, QueueError] {
+    match self.sendOn(held, value, soon())? {
+      case Some(id) => Ok(id)
+      case None => Err(Refused("the queue kept another job under the same identifier"))
+    }
+  }
+
+  fn sendOn[T: Json.Encode](self: &Self, held: &Kind[T], value: T, terms: Terms) -> Result[Option[Str], QueueError] {
+    named("a kind", held.name)?
+    if let Some(key) = terms.once { named("a key", key)? }
+    if terms.wait < 0 || terms.wait > LONGEST { return Err(Refused("a job waits from 0 to " + show(LONGEST) + " milliseconds")) }
+    let id = identifier()?
+    let kept = (self.adding)(Entry{id: id, kind: held.name, payload: Json.encode(&value.encode()), once: terms.once, wait: terms.wait})?
+    if !kept { return Ok(None) }
+    if terms.wait == 0 { ring(&self.signal) }
+    Ok(Some(id))
+  }
+
+  fn failed(self: &Self, most: Int) -> Result[Array[Failed], QueueError] {
+    if most < 1 { Ok([]) } else { (self.listing)(most) }
+  }
+
+  fn revive(self: &Self, id: Str) -> Result[Bool, QueueError] {
+    let revived = (self.reviving)(id)?
+    if revived { ring(&self.signal) }
+    Ok(revived)
+  }
+
+  fn discard(self: &Self, id: Str) -> Result[Bool, QueueError] { (self.discarding)(id) }
+
+  fn load(self: &Self) -> Result[Load, QueueError] { (self.counting)() }
+}
+
+/// What a refusal says.
+export fn explain(problem: &QueueError) -> Str {
+  match problem {
+    case Unavailable(why) => "the queue did not answer: " + why
+    case Refused(why) => why
+  }
+}
+
+/// A signal nobody has given.
+export fn signal() -> Signal { Signal{gate: Sync.mutex(), bell: Channel.channel(1)} }
+
+/// Wake one waiting worker. The gate keeps the bell at one ring, so ringing
+/// never waits for somebody to hear it.
+export fn ring(held: &Signal) -> () {
+  let bell = held.bell
+  let _rung = Sync.withLock(&held.gate, fn() -> () {
+      if let Ok(0) = Channel.pending(&bell) { let _sent = Channel.send(&bell, ()) }
+    })
+}
+
+/// An identifier that sorts by when it was made, from the system's random
+/// source so that no two instances make the same one.
+export fn identifier() -> Result[Str, QueueError] {
+  let octets = Result.mapErr(Random.secureBytes(RANDOM_OCTETS), fn(why: Str) -> QueueError { Unavailable(why) })?
+  Ok(Hex.encode(&moment(Time.toMillis(&Time.currentInstant())).concat(octets.toArray())))
+}
+
+/// A moment with its most significant octet first, so that later ones sort
+/// after.
+fn moment(millis: Int) -> Array[UInt8] {
+  var left = millis
+  var octets: Array[UInt8] = []
+  while octets.length() < TIME_OCTETS {
+    octets = [Option.unwrapOr(convertInteger[UInt8](left % 256), 0u8)].concat(octets)
+    left = left / 256
+  }
+  octets
+}
+
+fn named(what: Str, name: Str) -> Result[(), QueueError] {
+  if name.isEmpty() || name.length() > NAME_LIMIT {
+    Err(Refused(what + " has from 1 to " + show(NAME_LIMIT) + " characters"))
+  } else {
+    Ok(())
+  }
+}

@@ -10,6 +10,7 @@ import PuduLangLog.Logger as Logger
 import PuduLangLog.Value as Value
 import Site as Site
 import Web.Access as Access
+import Web.Assets as WebAssets
 import Web.LiveReload as LiveReload
 import Web.Routes as Web
 
@@ -39,7 +40,7 @@ fn serve(settings: &Config.Config, app: &StaticApp.App) -> Int {
       if app.site.playground.enabled {
         log.information("Playground runs programs with runner \{Runner\}", [Value.text(settings.playground.runner)])
       }
-      let routed = Server.server(&Web.routes(app)).withLimits(65536, settings.playground.sourceBytes * 4 + 65536).using(Access.middleware(&log))
+      let routed = Server.server(&Web.routes(app)).withLimits(65536, settings.playground.sourceBytes * 4 + 65536).using(WebAssets.middleware(app.site.assetVersion)).using(Access.middleware(&log))
       // Run under `pudu run --watch`, every page follows the files it was made from.
       let served = match LiveReload.fromEnvironment() {
         case Some(watch) => {

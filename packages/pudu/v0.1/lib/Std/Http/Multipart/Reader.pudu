@@ -1,0 +1,121 @@
+@since("0.1.6")
+module Std.Http.Multipart.Reader
+
+import Std.Http.Multipart as Multipart
+import Std.Http.Multipart {MultipartError, NoBoundary, BoundaryMissing, TooManyParts, WholeTooLarge, Malformed}
+
+/// Where the reader stands.
+type Phase
+  = Opening
+  | Dividing
+  | Heading
+  | Content
+  | Ended
+
+/// A form read piece by piece from bytes that arrive in any division.
+///
+/// The reader holds what it cannot yet tell apart from a boundary and nothing
+/// else, so what it costs does not depend on the size of a part.
+export type Reader = {
+  phase: Phase,
+  buffer: Bytes,
+  marker: Bytes,
+  limits: Multipart.Limits,
+  parts: Int,
+  taken: Int
+}
+
+/// What a form is made of, in order: a part begins, its content comes in as
+/// many pieces as it takes, and it finishes.
+export type Piece
+  = Began(Multipart.Heading)
+  | Carried(Bytes)
+  | Finished
+
+/// What one look at the bytes held answers. `Hungry` asks for more of them and
+/// `Complete` says the form is whole.
+export type Look
+  = Found(Piece, Reader)
+  | Hungry(Reader)
+  | Complete
+
+const LINE_END: Bytes = "\r\n".toBytes()
+const HEAD_END: Bytes = "\r\n\r\n".toBytes()
+const CLOSING: Bytes = "--".toBytes()
+
+/// The most bytes the headers of one part may take, and the most that may come
+/// before the first part.
+const HEAD_LIMIT: Int = 16384
+
+/// The longest a boundary may be.
+const BOUNDARY_LIMIT: Int = 70
+
+/// A reader of the form a content type describes.
+export fn reading(contentType: Str, limits: &Multipart.Limits) -> Result[Reader, MultipartError] {
+  let Some(boundary) = Multipart.boundaryOf(contentType) else { return Err(NoBoundary) }
+  if boundary.length() > BOUNDARY_LIMIT { return Err(Malformed("the boundary is too long")) }
+  // The first boundary may begin the form, with no line break before it.
+  Ok(Reader{phase: Opening, buffer: LINE_END, marker: "\r\n--{boundary}".toBytes(), limits: *limits, parts: 0, taken: 0})
+}
+
+/// The reader with more bytes of the form.
+export fn fed(reader: &Reader, chunk: &Bytes) -> Result[Reader, MultipartError] {
+  let taken = reader.taken + chunk.length()
+  if taken > reader.limits.wholeBytes { return Err(WholeTooLarge(reader.limits.wholeBytes)) }
+  let buffer = if reader.buffer.isEmpty() { *chunk } else { reader.buffer.concat(*chunk) }
+  Ok(Reader{..*reader, buffer: buffer, taken: taken})
+}
+
+/// The next piece the held bytes make.
+export fn look(reader: &Reader) -> Result[Look, MultipartError] {
+  match reader.phase {
+    case Opening => opened(reader)
+    case Dividing => divided(reader)
+    case Heading => headed(reader)
+    case Content => Ok(carried(reader))
+    case Ended => Ok(Complete)
+  }
+}
+
+/// Everything before the first boundary is ignored.
+fn opened(reader: &Reader) -> Result[Look, MultipartError] {
+  let at = reader.buffer.indexOf(reader.marker)
+  if at < 0 { return if reader.buffer.length() > HEAD_LIMIT { Err(BoundaryMissing) } else { Ok(Hungry(*reader)) } }
+  look(&past(reader, at + reader.marker.length(), Dividing))
+}
+
+/// What follows a boundary: the end of the form, or a part.
+fn divided(reader: &Reader) -> Result[Look, MultipartError] {
+  if reader.buffer.startsWith(CLOSING) { return Ok(Complete) }
+  let ending = reader.buffer.indexOf(LINE_END)
+  if ending < 0 { return if reader.buffer.length() > HEAD_LIMIT { Err(Malformed("a boundary does not end its line")) } else { Ok(Hungry(*reader)) } }
+  if !blank(&reader.buffer.take(ending)) { return Err(Malformed("a boundary does not end its line")) }
+  if reader.parts >= reader.limits.parts { return Err(TooManyParts(reader.limits.parts)) }
+  look(&Reader{..past(reader, ending + LINE_END.length(), Heading), parts: reader.parts + 1})
+}
+
+fn blank(line: &Bytes) -> Bool {
+  for octet in line.toArray() { if octet != 32u8 && octet != 9u8 { return false } }
+  true
+}
+
+fn headed(reader: &Reader) -> Result[Look, MultipartError] {
+  let ending = reader.buffer.indexOf(HEAD_END)
+  if ending > HEAD_LIMIT || (ending < 0 && reader.buffer.length() > HEAD_LIMIT) { return Err(Malformed("the headers of a part are too long")) }
+  if ending < 0 { return Ok(Hungry(*reader)) }
+  let heading = Multipart.headingOf(&reader.buffer.take(ending))?
+  Ok(Found(Began(heading), past(reader, ending + HEAD_END.length(), Content)))
+}
+
+/// Content up to a boundary, or as much as cannot be the start of one.
+fn carried(reader: &Reader) -> Look {
+  let at = reader.buffer.indexOf(reader.marker)
+  if at == 0 { return Found(Finished, past(reader, reader.marker.length(), Dividing)) }
+  let certain = if at > 0 { at } else { reader.buffer.length() - reader.marker.length() + 1 }
+  if certain <= 0 { return Hungry(*reader) }
+  Found(Carried(reader.buffer.take(certain)), past(reader, certain, Content))
+}
+
+fn past(reader: &Reader, count: Int, phase: Phase) -> Reader {
+  Reader{..*reader, phase: phase, buffer: reader.buffer.drop(count)}
+}

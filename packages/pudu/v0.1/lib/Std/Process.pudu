@@ -2,7 +2,10 @@
 module Std.Process
 
 import Std.Concurrent as Concurrent
+import Std.Env as Env
+import Std.Fs as Fs
 import Std.Option as Option
+import Std.Path as Path
 import Std.Result as Result
 import Std.Sync as Sync
 
@@ -107,6 +110,53 @@ export fn succeeded(program: Str, arguments: &Array[Str]) -> Bool {
 export fn isAvailable(program: Str) -> Bool {
   match run(program, &[]) {
     case Ok(_) => true
+    case Err(_) => false
+  }
+}
+
+/// Where a program would be run from, or None when it is not found.
+///
+/// A name without a separator is looked for in each directory of
+/// `Env.searchPath`, in order; a name with one is a path and only that path is
+/// asked. The file must exist, not be a directory, and be allowed to run.
+/// Nothing is run, unlike `isAvailable`. Where the system separates paths with
+/// a backslash, a name without an ending is also tried with each ending the
+/// `PATHEXT` variable lists.
+///
+/// ## Examples
+///
+/// ```
+/// Process.find("sh")                // Some("/bin/sh")
+/// Process.find("no-such-program")   // None
+/// ```
+@since("0.1.6")
+export fn find(program: Str) -> Option[Str] {
+  if program.isEmpty() { return None }
+  if Path.nameOf(program) != program { return runnable(program) }
+  for directory in Env.searchPath() {
+    let place = if directory.isEmpty() { "." } else { directory }
+    if let Some(found) = runnable(Path.join(place, program)) { return Some(found) }
+  }
+  None
+}
+
+const DEFAULT_ENDINGS: Str = ".COM;.EXE;.BAT;.CMD"
+
+/// The path, or the path with one of the system's program endings, that can run.
+fn runnable(path: Str) -> Option[Str] {
+  if Path.separator() != "\\" || Path.extensionOf(path) != None {
+    return if mayRun(path) { Some(path) } else { None }
+  }
+  for ending in Env.variableOr("PATHEXT", DEFAULT_ENDINGS).split(";") {
+    if !ending.isEmpty() && fileExists(path + ending) { return Some(path + ending) }
+  }
+  None
+}
+
+fn mayRun(path: Str) -> Bool {
+  if directoryExists(path) { return false }
+  match Fs.permissions(path) {
+    case Ok(allowed) => allowed.executable
     case Err(_) => false
   }
 }

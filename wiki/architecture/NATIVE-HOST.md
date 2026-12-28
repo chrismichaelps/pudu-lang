@@ -13,7 +13,7 @@ than they are written, are native (#846).
 | Tasks | `async fn`, async lambdas, an async entry, `.await` |
 | Scopes | `async with scope { ... }`, children joined on its end, `return`, `break`, `continue` and a failure that leaves the function |
 | Shared state | cells, mutexes including waiting close, channels and threads behind their tokens |
-| Process | clocks, sleeping, arguments, environment, directories and separators, `exit`, `secureRandomBytes` |
+| Process | clocks, sleeping, arguments, environment, the executable path, directories and separators, `exit`, `secureRandomBytes` |
 | Time | `formatTime` and `parseTime` over the percent specifiers of the fixed English locale |
 | Signals | watching for the terminate and interrupt requests and reading whether one came |
 | Sockets | stream endpoints: listening, accepting, connecting, bounded and unbounded sends and receives, peer and port, closing |
@@ -21,7 +21,7 @@ than they are written, are native (#846).
 | Compression | the gzip wrapper and the bare compressed stream, with levels and output limits |
 | Child programs | starting with pipes, an environment and a directory; reading, writing, closing input, waiting, stopping; `runProgram` |
 | Standard input | [[Native Host Input]] emits `readLine` directly and as a builtin value, with line, end and decoding outcomes |
-| Files | whole-file reads and writes, directories, links, permissions, temporary files, atomic writes, open readers and writers |
+| Files | whole-file reads and writes, modification times, directories, links, permissions, temporary files, atomic writes, open readers and writers |
 | Math | the binary64 kernels |
 | Lanes | the packed binary64 lane kernels |
 | Constants | a constant folding leaves no product for, such as a table of functions, runs its initializer where it is read |
@@ -46,8 +46,11 @@ is let go; the rest are joined in the order they were made on every way out.
 [[Compiler Lower Kernel Host]] and [[Compiler Lower Concurrent]] describe each
 builtin; [[Native Host Runtime]] holds the C parts. A call that can fail
 answers through [[Native Host State]], read once after the call. A held value
-crosses as a box of one member. Threads take turns through one run gate, so
-reference counts and frames stay single-threaded.
+crosses as a box of one member. In a program built for parallel threads the run gate is a
+plain lock held only during host calls that touch state threads share, and
+reference counts are atomic ([[Native Share Counts]]). Every other program
+takes turns through one run gate, so reference counts and frames stay
+single-threaded.
 
 The generated C asks for `-lm` and `-pthread` after the source on platforms
 that need them, and defines the POSIX feature macros before any header. A
@@ -76,11 +79,15 @@ the parse refusal. The interpreter refuses an instant of magnitude 2^64 or more
 the same way ([[Eval Clock]]), so both engines answer every text alike; a
 field beyond fifteen digits always names an instant past that bound.
 A wait gives up the run gate, so a thread serving an endpoint and a thread
-connecting to it take turns as channel waits do.
+connecting to it take turns as channel waits do. In a parallel program a wait
+releases the lock and sleeps until something changes; the take-turns rule above
+applies only to the programs named in [[Native Share Counts]].
 
 ## Not native
 
-Desktop windows and audio devices keep their typed E6001 refusals, as do
+Desktop windows are native on macOS, and web view windows are native there too
+([[Native Host Desktop]], [[Native Host Webview]]); on other platforms both keep
+their typed refusals. Audio devices keep their typed E6001 refusals, as do
 foreign functions and foreign handles. The raster kernels are native
 ([[Native Host Raster]], #855). Each needs a
 device or a loaded library the generated C cannot name portably.

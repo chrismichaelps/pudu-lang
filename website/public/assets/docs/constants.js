@@ -1,7 +1,11 @@
 // What the page's contents follow while it is read.
 
-// The contents' links to the page's own sections.
-export const SECTION_LINKS = ".docs-toc a[href^='#']";
+// The links to the page's own sections, in its contents or its tabs.
+export const SECTION_LINKS = ":is(.docs-toc, .section-tabs) a[href^='#']";
+
+// The list of pages beside this one, and the row of the page being read.
+export const SIDEBAR = ".docs-sidebar";
+export const CURRENT_ROW = "[aria-current='page']";
 
 // How far below the top of the window a heading counts as the one being read:
 // clear of the space a heading scrolled to by its link stops at.

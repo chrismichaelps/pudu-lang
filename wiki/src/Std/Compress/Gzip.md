@@ -25,6 +25,10 @@ Compress bytes with zlib DEFLATE, decode bounded gzip payloads, and negotiate HT
 
 ## Algorithm and boundaries
 
+Compression and decompression are this module's own calls to the native codec, and failures are
+returned as its structured `GzipError`. The checksum and the three named limits (`BALANCED`,
+`LARGEST_BLOCK`, `OUTPUT_LIMIT`) come from [[Std Compress Codec]]. The HTTP negotiation below is
+the only part that needs [[Std Http]], so a program that imports the codec alone loads no server.
 [[Eval Compress]] owns zlib integration. Stored, fixed and dynamic Huffman blocks are decoded by zlib,
 including gzip header and trailer integrity checks. Trailing data, including additional members,
 is refused. The output limit is checked as chunks emerge, before appending them to retained output.
@@ -38,7 +42,8 @@ no-transform, Authorization, Cookie, Set-Cookie and private/no-store responses. 
 applications must also keep reflected secrets out of compressed public content. No general side-channel
 immunity is claimed. The middleware does not implement a universal 406 negotiation policy for identity.
 
-Encoded bytes live in Response.binaryBody. Stale length, transfer framing, ETag, digest and range
+A body written while it is sent is not compressed: the middleware leaves an answer with a `stream`
+as it is. Encoded bytes live in Response.binaryBody. Stale length, transfer framing, ETag, digest and range
 metadata are removed, then gzip encoding and the actual compressed length are added. Header-only guards
 preserve the binary override. Codec failure returns the original response with Vary rather than mislabeled bytes.
 
@@ -65,6 +70,6 @@ No builds, tests, reviews or measurements ran for this implementation; readiness
 
 ## Referenced by
 
-[[src/Std/_MOC]] · [[Eval Compress]] · [[Std Http]] · [[Std Http Server]]
+[[src/Std/_MOC]] · [[Eval Compress]] · [[Std Compress Codec]] · [[Std Http]] · [[Std Http Server]]
 
 Existing fixture migration: [[src/test-fixtures/stdlib/UsesGzip]]. No execution evidence is claimed.

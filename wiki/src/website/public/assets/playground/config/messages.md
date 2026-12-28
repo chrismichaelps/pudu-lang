@@ -12,10 +12,11 @@ aliases: [Playground Messages]
 
 ## Purpose and interface
 
-- `MESSAGES`: every sentence the playground shows a reader, in one frozen object. Covers run and format status,
-  empty and silent program results, rate limiting, a refused or timed-out answer, an unreachable service, paused
-  or unavailable editor help, the next-problem shortcut, the reset and example confirmations, share limits,
-  copy results, the output stream names, and the resize label.
+- `MESSAGES`: every sentence the playground shows a reader, in one frozen object. Covers run and format status
+  (`running`, `formatted`, `alreadyFormatted`, `changedWhileFormatting`), the empty program and silent result,
+  rate limiting, a bad, timed-out, or unreachable answer, paused or unavailable editor help, the run shortcut on Apple
+  platforms, the next-problem hint, the reset and example confirmations, share limits, copy results, the output stream
+  names, the resize label, and the suggestions label.
 - `problems(errors, warnings)`: a summary of the counts, such as `2 errors, 1 warning`, with zero counts omitted.
 
 ## Negative Logic (Prohibited Paths)

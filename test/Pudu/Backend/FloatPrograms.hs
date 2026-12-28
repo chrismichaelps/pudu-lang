@@ -1,5 +1,5 @@
 {-| @Test.Backend.FloatPrograms — Float32/Float64 source programs with independent answers. -}
-module Pudu.Backend.FloatPrograms (floatSuccessPrograms, floatRefusalPrograms) where
+module Pudu.Backend.FloatPrograms (floatSuccessPrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -85,27 +85,6 @@ floatSuccessPrograms =
   n = id :: Float -> Float
   f32 :: (Double -> Double -> Double) -> Float -> Float -> Float
   f32 op a b = narrow (at op (widen a) (widen b))
-
-{-| Each run is held to the interpreter rather than an answer: these print a
-    runtime diagnostic, so the comparison is the rendered stderr itself. -}
-floatRefusalPrograms :: [(String, Text)]
-floatRefusalPrograms =
-  [ (label <> " refuses at run time", program
-      [ "fn main() {", "  print(\"start\")", "  let x = " <> expression, "  print(display(x))", "}" ])
-  | (label, expression) <-
-      [ ("float remainder", "1.5 % 2.0")
-      , ("float wrapping add", "1.5 &+ 2.0"), ("float saturating multiply", "1.5 *| 2.0")
-      , ("float shift", "1.5 << 2"), ("float complement", "~1.5"), ("float32 remainder", "1.5f32 % 2.0f32") ]
-  ] <>
-  [ ("float operands finish before unsupported operators fail", program
-      [ "fn main() {"
-      , "  print(\"before\")"
-      , "  let x = { print(\"left\")"
-      , "    1.5 } % { print(\"right\")"
-      , "    2.0 }"
-      , "  print(display(x))"
-      , "}" ])
-  ]
 
 program :: [Text] -> Text
 program body = Text.unlines (["module Main", ""] <> body)

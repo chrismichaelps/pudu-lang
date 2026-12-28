@@ -1,0 +1,84 @@
+@since("0.1.6")
+module Std.App.Limit
+
+import Std.App.Shared as Shared
+import Std.Crypto as Crypto
+import Std.Http as Http
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+
+/// What a limit does with a request while its store does not answer.
+export type Failing = Admit | Refuse
+
+/// How often one caller may ask, counted in a store: across a service when its
+/// instances share the store.
+export type Limit = {
+  store: Shared.Store,
+  group: Str,
+  rate: Shared.Rate,
+  caller: fn(Route.Request) -> Option[Str],
+  failing: Failing
+}
+
+/// Seconds a caller waits when the store is what refused it.
+const STORE_WAIT: Int = 1
+
+const SECOND: Int = 1000
+
+/// What a request gets while the store does not answer, by the kind of failing
+/// the limit chose.
+const FAILURES: Map[Failing, fn(Route.Request, Route.Handler) -> Http.Response] = mapOf([
+    (Admit, admitted),
+    (Refuse, unanswered)
+  ])
+
+/// A limit on each address, under the name of what it protects. Two limits
+/// with one name on one store count together.
+export fn perAddress(store: &Shared.Store, group: Str, rate: &Shared.Rate) -> Limit {
+  Limit{store: *store, group: group, rate: *rate, caller: address, failing: Admit}
+}
+
+/// A limit with one part of it changed.
+export trait Adjusting {
+  /// Count by what `caller` answers, such as an account; a request it answers
+  /// nothing for is not counted.
+  fn by(self: &Self, caller: fn(Route.Request) -> Option[Str]) -> Self
+  /// What happens while the store does not answer.
+  fn whenFailing(self: &Self, failing: Failing) -> Self
+  /// The limit as a step around handlers.
+  fn step(self: &Self) -> Route.Middleware
+}
+
+impl Adjusting for Limit {
+  fn by(self: &Self, caller: fn(Route.Request) -> Option[Str]) -> Self { Limit{..*self, caller: caller} }
+
+  fn whenFailing(self: &Self, failing: Failing) -> Self { Limit{..*self, failing: failing} }
+
+  fn step(self: &Self) -> Route.Middleware {
+    let limit = *self
+    fn(request: Route.Request, next: Route.Handler) -> Http.Response { guarded(&limit, request, next) }
+  }
+}
+
+fn guarded(limit: &Limit, request: Route.Request, next: Route.Handler) -> Http.Response {
+  let Some(caller) = (limit.caller)(request) else { return next(request) }
+  let Ok(taken) = limit.store.take(nameOf(limit, caller), &limit.rate) else { return failed(limit, request, next) }
+  if taken.allowed { next(request) } else { Reply.tooManyRequests(seconds(taken.wait)) }
+}
+
+fn failed(limit: &Limit, request: Route.Request, next: Route.Handler) -> Http.Response {
+  let Some(answer) = FAILURES.get(limit.failing) else { return next(request) }
+  answer(request, next)
+}
+
+fn admitted(request: Route.Request, next: Route.Handler) -> Http.Response { next(request) }
+
+fn unanswered(_request: Route.Request, _next: Route.Handler) -> Http.Response { Reply.serviceUnavailable(STORE_WAIT) }
+
+fn address(request: Route.Request) -> Option[Str] { Some(Route.addressOf(&request)) }
+
+/// The caller is written as a digest: it may be longer than a name, and a key
+/// or an account does not belong in a table of counters.
+fn nameOf(limit: &Limit, caller: Str) -> Str { "limit:" + limit.group + ":" + Crypto.sha256Hex(caller) }
+
+fn seconds(millis: Int) -> Int { (millis + SECOND - 1) / SECOND }

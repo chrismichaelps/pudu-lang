@@ -5,6 +5,7 @@ import Std.App.Problem as Problem
 import Std.Crypto as Crypto
 import Std.Http as Http
 import Std.Http.Server.Route as Route
+import Std.Option as Option
 import Std.Sync as Sync
 
 /// One key's state: the request it was first used with, and the answer once
@@ -67,9 +68,10 @@ export fn begin(held: &Store, key: Str, fingerprint: Str, now: Int) -> Store {
 
 /// The store with the answer for `key` recorded.
 ///
-/// A 5xx answer releases the key instead, so a retry runs the request again.
+/// A 5xx answer releases the key instead, so a retry runs the request again. So
+/// does an answer written while it is sent, which holds no body to repeat.
 export fn finish(held: &Store, key: Str, answer: &Http.Response, now: Int) -> Store {
-  if answer.status.code >= 500 { return release(held, key) }
+  if answer.status.code >= 500 || Option.isSome(&answer.stream) { return release(held, key) }
   match held.entries.get(key) {
     case Some(entry) => {
       let done = Held{..entry, answer: Some(*answer), until: now + held.lifetime}

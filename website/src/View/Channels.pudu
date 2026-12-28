@@ -1,0 +1,35 @@
+module View.Channels
+
+import Std.Html.Build as H
+import Art.Icon as Icon
+import Constants as Constants
+import Domain.Post as Posts
+import Service.Feed as Feed
+
+/// A place where the project is worked on or talked about.
+type Channel = { icon: Icon.IconKind, title: Str, says: Str, target: Str }
+
+const CHANNELS: Array[Channel] = [
+  Channel{icon: Icon.Social, title: "X", says: "Releases, new guides, and what is being worked on.", target: Constants.SOCIAL_URL},
+  Channel{icon: Icon.Post, title: "Blog", says: "What is new in Pudu, and the reasons behind it.", target: Posts.PATH},
+  Channel{icon: Icon.Discussion, title: "Discussions", says: "Ask how to write something, or propose an idea.", target: Constants.REPOSITORY_URL + "discussions"},
+  Channel{icon: Icon.Issue, title: "Issue tracker", says: "Report a bug, or a message that left you stuck.", target: Constants.REPOSITORY_URL + "issues"},
+  Channel{icon: Icon.Repository, title: "Source repository", says: "The compiler, the standard library, and this site.", target: Constants.REPOSITORY_URL},
+  Channel{icon: Icon.Feed, title: "RSS feed", says: "Every post, in the reader you already use.", target: Feed.PATH}
+]
+
+/// The channels as a row of icons.
+export fn links() -> Array[H.Node] {
+  CHANNELS.map(|channel: Channel| leading(&channel).label(channel.title).title(channel.title).holding([H.nothing().raw(Icon.icon(channel.icon))]))
+}
+
+/// The channels as cards that say what each is for.
+export fn cards() -> H.Node {
+  H.div().class("channels").holding(CHANNELS.map(|channel: Channel| leading(&channel).class("channel").holding([H.nothing().raw(Icon.icon(channel.icon)), H.h3().says(channel.title), H.p().says(channel.says)])))
+}
+
+/// A link to a channel, marked when it leaves the site.
+fn leading(channel: &Channel) -> H.Node {
+  let link = H.a().href(channel.target)
+  if channel.target.startsWith("/") { link } else { link.at("rel", "external noopener noreferrer") }
+}

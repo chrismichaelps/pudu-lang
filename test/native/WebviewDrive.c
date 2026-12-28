@@ -93,6 +93,79 @@ static int evaluate_title(pudu_buffer *commands, const char *view, const char *s
   return 0;
 }
 
+
+/* Microseconds. The adapters look for an inspector's window for up to ten
+   seconds; a state counts as settled when nothing else is reported after it. */
+#define INSPECTOR_REPORT_LIMIT 15000000
+#define INSPECTOR_SETTLED_AFTER 1500000
+
+/* Whether view 2's inspector is reported as `wanted` and stays so. */
+static int inspector_settles(pudu_buffer *commands, const char *wanted) {
+  int matches = 0;
+  int64_t deadline = monotonic_us() + INSPECTOR_REPORT_LIMIT;
+  while (monotonic_us() < deadline) {
+    if (pudu_webview_pump(50) < 0) return 0;
+    int64_t size = pudu_webview_events(NULL, 0);
+    if (size <= 0) continue;
+    uint8_t *events = malloc((size_t)size);
+    size_t at = 0;
+    pudu_field fields[PUDU_RECORD_FIELDS];
+    int count = 0;
+    if (pudu_webview_events(events, (size_t)size) == size) {
+      while ((count = pudu_record_next(events, (size_t)size, &at, fields, PUDU_RECORD_FIELDS)) > 0) {
+        if (count != 3 || !pudu_field_is(fields[0], "devtools")) continue;
+        matches = pudu_field_is(fields[2], wanted);
+        if (matches) deadline = monotonic_us() + INSPECTOR_SETTLED_AFTER;
+      }
+    }
+    free(events);
+  }
+  const char *state[] = {"view", "2", "devtools-state"};
+  record(commands, state, 3);
+  if (send_all(commands) != PUDU_WEBVIEW_DONE) return 0;
+  int64_t size = pudu_webview_events(NULL, 0);
+  if (size <= 0) return 0;
+  uint8_t *events = malloc((size_t)size);
+  size_t at = 0;
+  pudu_field fields[PUDU_RECORD_FIELDS];
+  int count = 0, asked = 0;
+  if (pudu_webview_events(events, (size_t)size) == size) {
+    while ((count = pudu_record_next(events, (size_t)size, &at, fields, PUDU_RECORD_FIELDS)) > 0) {
+      if (count == 3 && pudu_field_is(fields[0], "devtools")) asked = pudu_field_is(fields[2], wanted);
+    }
+  }
+  free(events);
+  return matches && asked;
+}
+#endif
+
+#ifdef __APPLE__
+#include <unistd.h>
+
+/* A notification only shows its text: a body written to leave its quotes and
+   make a file must make none within the time the notifier takes. */
+static int notification_is_text(pudu_buffer *commands) {
+  char marker[] = "/tmp/pudu-notification-XXXXXX", command[64], body[512];
+  int held = mkstemp(marker);
+  if (held < 0) return 0;
+  close(held);
+  unlink(marker);
+  snprintf(command, sizeof command, "touch %s", marker);
+  int length = snprintf(body, sizeof body, "\\\" & (do shell script (string id {%d", command[0]);
+  for (const char *at = command + 1; *at != 0; at++) length += snprintf(body + length, sizeof body - (size_t)length, ", %d", *at);
+  snprintf(body + length, sizeof body - (size_t)length, "})) --");
+  const char *notify[] = {"system", "notify", "harness", "Harness", body, "", "0"};
+  record(commands, notify, 7);
+  if (send_all(commands) != PUDU_WEBVIEW_DONE) return 0;
+  int made = 0;
+  for (int turn = 0; turn < 30 && !made; turn++) {
+    pudu_webview_pump(100);
+    usleep(100000);
+    made = access(marker, F_OK) == 0;
+  }
+  unlink(marker);
+  return !made;
+}
 #endif
 
 #ifdef __linux__
@@ -429,19 +502,21 @@ int main(void) {
     commands.length = 0;
     if (status != (i == 3 ? PUDU_WEBVIEW_UNSUPPORTED : PUDU_WEBVIEW_MALFORMED)) return 1;
   }
+  printf("window-controls=1\n");
+#endif
   const char *toggle[] = {"view", "2", "devtools-toggle"};
   record(&commands, toggle, 3);
   int32_t inspector_status = pudu_webview_send(commands.data, commands.length);
   commands.length = 0;
   if (inspector_status == PUDU_WEBVIEW_DONE) {
+    int opened = inspector_settles(&commands, "open");
     record(&commands, toggle, 3);
     if (send_all(&commands) != PUDU_WEBVIEW_DONE) return 1;
+    if (!opened || !inspector_settles(&commands, "closed")) return 1;
     printf("inspector-toggle=1\n");
   } else if (inspector_status == PUDU_WEBVIEW_UNSUPPORTED) {
     printf("inspector-toggle=unsupported\n");
   } else return 1;
-  printf("window-controls=1\n");
-#endif
 #if defined(__APPLE__) || defined(_WIN32)
   int isolated = evaluate_title(&commands, "1", "localStorage.setItem('pudu-harness-private','private');document.title='private-written';void 0", "private-written") &&
     evaluate_title(&commands, "2", "document.title='private-isolated:'+(localStorage.getItem('pudu-harness-private')===null);void 0", "private-isolated:true");
@@ -468,6 +543,11 @@ int main(void) {
     authority_probe(&commands, "2", bridge_key, "pudu://app", 1) && wait_maximized(&commands, 0);
   printf("native-authority=%d\n", authority);
   if (!authority) return 1;
+#endif
+#ifdef __APPLE__
+  int plain = notification_is_text(&commands);
+  printf("notification-text=%d\n", plain);
+  if (!plain) return 1;
 #endif
   const char *close[] = {"window", "1", "close"};
   record(&commands, close, 3);

@@ -1,0 +1,304 @@
+module UsesTestClient
+
+import Std.App as App
+import Std.App.Config as Config
+import Std.App.Sessions as Sessions
+import Std.App.Shared.Memory as Memory
+import Std.App.TestClient as Test
+import Std.Http as Http
+import Std.Http.Multipart as Multipart
+import Std.Http.Server.Flow as Flow
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.Server.Talk as Talk
+import Std.Http.Server.Upload as Upload
+import Std.Json as Json
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+
+type City = { name: Str, people: Int } derives Json.Encode, Json.Decode
+
+fn count(facts: &Array[Bool], group: Str) -> Int {
+  var held = 0
+  var index = 0
+  for fact in *facts {
+    index = index + 1
+    if fact { held = held + 1 } else { print(group + " fact " + show(index) + " does not hold") }
+  }
+  held
+}
+
+fn baking(code: Int, name: Str, lines: Array[Str]) -> Http.Response {
+  let answer = Reply.text(code, name)
+  Http.Response{..answer, headers: answer.headers.concat(lines.map(fn(line: Str) -> (Str, Str) { ("Set-Cookie", line) }))}
+}
+
+fn moved(code: Int, to: Str) -> Http.Response {
+  let answer = Reply.empty(code)
+  Http.Response{..answer, headers: answer.headers.push(("Location", to))}
+}
+
+fn echoed(request: Route.Request) -> Http.Response {
+  Reply.text(200, Http.methodName(&request.message.method) + "|" + Option.unwrapOr(Route.header(&request, "content-type"), "-") + "|" + Option.unwrapOr(Route.header(&request, "content-length"), "-") + "|" + Route.body(&request))
+}
+
+fn talked(talk: Talk.Talk) -> () {
+  while let Some(message) = talk.receive() {
+    match message {
+      case Talk.Text(content) => { let _said = talk.say("heard " + content) }
+      case Talk.Binary(content) => { let _sent = talk.send(content.concat(content)) }
+    }
+  }
+}
+
+fn uploaded(request: Route.Request) -> Http.Response {
+  match Upload.each(&request, fn(_chunk: Bytes) -> Result[(), Str] { Ok(()) }) {
+    case Ok(size) => Reply.text(200, show(size))
+    case Err(problem) => Upload.refusal(&problem)
+  }
+}
+
+fn formed(request: Route.Request) -> Http.Response {
+  let Ok(parts) = Route.formOf(&request, &Multipart.limits()) else { return Reply.text(400, "no form") }
+  Reply.text(200, parts.map(fn(part: Multipart.Part) -> Str { part.field + "=" + Option.unwrapOr(part.filename, "") + ":" + show(part.content.length()) }).join(","))
+}
+
+fn events(talk: Flow.Events) -> Result[(), Str] {
+  var index = 0
+  loop {
+    talk.say("tick " + show(index))?
+    index = index + 1
+    if index > 3 { talk.pause(20)? }
+  }
+}
+
+fn routes() -> Array[Route.Route] {
+  [
+    Route.get("/hello/:name", fn(request: Route.Request) -> Http.Response {
+        Reply.text(200, Option.unwrapOr(Route.param(&request, "name"), "") + " " + Option.unwrapOr(Route.queryParam(&request, "q"), "") + " " + Route.addressOf(&request))
+      }),
+    Route.post("/echo", echoed),
+    Route.put("/echo", echoed),
+    Route.get("/echo", echoed),
+    Route.post("/city", fn(request: Route.Request) -> Http.Response { Reply.json(201, Route.body(&request)) }),
+    Route.get("/crash", fn(_request: Route.Request) -> Http.Response {
+        let none: Array[Int] = []
+        Reply.text(200, show(none[3]))
+      }),
+    Route.get("/split", fn(_request: Route.Request) -> Http.Response {
+        let answer = Reply.text(200, "x")
+        Http.Response{..answer, headers: answer.headers.push(("X-Name", "a\r\nX-Other: b"))}
+      }),
+    Route.get("/bake", fn(_request: Route.Request) -> Http.Response {
+        baking(200, "baked", ["a=1; Path=/; Secure; HttpOnly", "deep=2; Path=/area", "gone=3; Path=/; Max-Age=0", "old=4; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT", "long=5; Path=/; Max-Age=60; Expires=Thu, 01 Jan 1970 00:00:00 GMT"])
+      }),
+    Route.get("/unbake", fn(_request: Route.Request) -> Http.Response { baking(200, "unbaked", ["a=; Path=/; Max-Age=0"]) }),
+    Route.get("/seen", fn(request: Route.Request) -> Http.Response { Reply.text(200, Option.unwrapOr(Route.header(&request, "cookie"), "none")) }),
+    Route.get("/area/seen", fn(request: Route.Request) -> Http.Response { Reply.text(200, Option.unwrapOr(Route.header(&request, "cookie"), "none")) }),
+    Route.post("/enter", fn(request: Route.Request) -> Http.Response {
+        if Route.body(&request) == "x" { moved(303, "area/../me?from=enter#top") } else { Reply.text(400, "?") }
+      }),
+    Route.get("/me", fn(request: Route.Request) -> Http.Response { Reply.text(200, "me " + Option.unwrapOr(Route.queryParam(&request, "from"), "")) }),
+    Route.post("/again", fn(_request: Route.Request) -> Http.Response { moved(307, "/echo") }),
+    Route.get("/loop", fn(_request: Route.Request) -> Http.Response { moved(302, "/loop") }),
+    Route.get("/away", fn(_request: Route.Request) -> Http.Response { moved(302, "https://elsewhere.example/") }),
+    Route.get("/rows", fn(_request: Route.Request) -> Http.Response {
+        Flow.body(200, "text/csv", fn(sink: Http.Sink) -> Result[(), Str] {
+            for row in ["a,b\n", "1,2\n", "3,4\n"] { Flow.written(&sink, row.toBytes())? }
+            Ok(())
+          })
+      }),
+    Route.get("/cut", fn(_request: Route.Request) -> Http.Response {
+        Flow.body(200, "text/csv", fn(sink: Http.Sink) -> Result[(), Str] {
+            Flow.written(&sink, "half".toBytes())?
+            Err("the source is gone")
+          })
+      }),
+    Route.get("/events", fn(_request: Route.Request) -> Http.Response { Flow.events(events) }),
+    Route.get("/talk", fn(request: Route.Request) -> Http.Response { Talk.over(&request, &["https://localhost"], talked) }),
+    Route.post("/upload", uploaded).receiving(100000),
+    Route.post("/form", formed)
+  ]
+}
+
+fn stamped(request: Route.Request, next: Route.Handler) -> Http.Response {
+  if request.path == "/refused" { return Reply.text(403, "no") }
+  let answer = next(request)
+  Http.Response{..answer, headers: answer.headers.push(("X-Stamp", show(answer.status.code)))}
+}
+
+fn requestFacts(client: &Test.Client) -> Int {
+  let hello = client.get("/hello/ana%20m?q=a%26b")
+  let city = client.call(&Test.post("/city").json(City{name: "Ñu", people: 3}))
+  let form = client.call(&Test.post("/echo").form(&[("a", "1 2"), ("b", "&")]))
+  let text = client.sending("X-Common", "c").call(&Test.put("/echo").text("ñ"))
+  let head = client.call(&Test.on(Http.Head, "/rows"))
+  let crash = client.get("/crash")
+  let split = client.get("/split")
+  let read: Result[City, Str] = city.json()
+  let unread: Result[City, Str] = hello.json()
+  count(&[
+      hello.status == 200 && hello.text() == "ana m a&b 127.0.0.1",
+      client.from("203.0.113.9:1").get("/hello/x").text() == "x  203.0.113.9",
+      city.status == 201 && read == Ok(City{name: "Ñu", people: 3}),
+      Result.isErr(&unread),
+      form.text() == "POST|application/x-www-form-urlencoded|11|a=1+2&b=%26" || form.text() == "POST|application/x-www-form-urlencoded|13|a=1%202&b=%26",
+      text.text() == "PUT|text/plain; charset=utf-8|2|ñ",
+      head.status == 200 && head.body.isEmpty() && Result.isOk(&head.ended),
+      crash.status == 500 && crash.text() == "internal server error" && crash.header("x-stamp") == Some("500"),
+      split.status == 500 && split.header("x-other") == None,
+      client.get("/refused").status == 403,
+      client.get("/nowhere").status == 404,
+      client.call(&Test.delete("/echo")).status == 405,
+      client.get("no-slash").status == 400,
+      Option.isSome(&hello.header("x-content-type-options")),
+      client.call(&Test.post("/echo").text("x".repeat(2001))).status == 413,
+      client.call(&Test.post("/echo").header("Sec-Fetch-Site", "cross-site")).status == 403
+    ], "request")
+}
+
+fn cookieFacts(client: &Test.Client) -> Int {
+  let before = client.get("/seen").text()
+  let _baked = client.get("/bake")
+  let after = client.get("/seen").text()
+  let deep = client.get("/area/seen").text()
+  let own = client.call(&Test.get("/seen").header("Cookie", "mine=9")).text()
+  let other = client.fresh().get("/seen").text()
+  let named = client.cookie("/", "a")
+  let _unbaked = client.get("/unbake")
+  count(&[
+      before == "none",
+      after == "a=1; long=5",
+      deep == "deep=2; a=1; long=5",
+      own == "mine=9; a=1; long=5",
+      other == "none",
+      named == Some("1") && client.cookie("/", "deep") == None && client.cookie("/area", "deep") == Some("2"),
+      client.get("/seen").text() == "long=5"
+    ], "cookie")
+}
+
+fn redirectFacts(client: &Test.Client) -> Int {
+  let entered = client.call(&Test.post("/enter").text("x"))
+  count(&[
+      entered.status == 303 && entered.header("location") == Some("area/../me?from=enter#top"),
+      client.follow(&Test.post("/enter").text("x")).text() == "me enter",
+      client.follow(&Test.post("/again").text("kept")).text() == "POST|text/plain; charset=utf-8|4|kept",
+      client.follow(&Test.get("/loop")).status == 302,
+      client.follow(&Test.get("/away")).status == 302
+    ], "redirect")
+}
+
+fn bodyFacts(client: &Test.Client) -> Int {
+  let rows = client.get("/rows")
+  let cut = client.get("/cut")
+  let heard = Sync.cell(0)
+  let some = client.watch(&Test.get("/events"), fn(_chunk: Bytes) -> Bool {
+      let seen = Result.unwrapOr(Sync.get(&heard), 0) + 1
+      let _kept = Sync.set(&heard, seen)
+      seen < 3
+    })
+  let timed = client.waiting(120).get("/events")
+  let data = Result.unwrapOr(some.events(), []).map(fn(event) { event.data })
+  let content = "z".repeat(40000).toBytes()
+  let form = client.call(&Test.post("/form").upload(&[Test.Field("title", "a \"b\""), Test.File("photo", "ñ \"1\".png", "image/png", bytesOf([0u8, 255u8, 13u8, 10u8]))]))
+  count(&[
+      rows.text() == "a,b\n1,2\n3,4\n" && rows.ended == Ok(()),
+      cut.text() == "half" && cut.ended == Err("the source is gone"),
+      data == ["tick 0", "tick 1", "tick 2"] && Result.isErr(&some.ended),
+      Result.isErr(&timed.ended) && Result.unwrapOr(timed.events(), []).length() > 3,
+      client.call(&Test.post("/upload").bytes("application/octet-stream", content)).text() == "40000",
+      client.call(&Test.post("/upload").bytes("application/octet-stream", "z".repeat(100001).toBytes())).status == 413,
+      form.text() == "title=:5,photo=ñ %221%22.png:4"
+    ], "body")
+}
+
+fn talkFacts(client: &Test.Client) -> Int {
+  let said: Sync.Cell[Array[Str]] = Sync.cell([])
+  let keep = fn(message: Option[Talk.Message]) -> () {
+    let line = match message {
+      case Some(Talk.Text(content)) => content
+      case Some(Talk.Binary(content)) => show(content.length())
+      case None => "over"
+    }
+    let _kept = Sync.set(&said, Result.unwrapOr(Sync.get(&said), []).push(line))
+  }
+  let held = client.converse(&Test.get("/talk"), fn(talk: Talk.Talk) -> () {
+      let _first = talk.say("one")
+      keep(talk.receive())
+      let _second = talk.send("abc".toBytes())
+      keep(talk.receive())
+      let _long = talk.say("ñ".repeat(70000))
+      keep(Option.map(talk.receive(), fn(message: Talk.Message) -> Talk.Message {
+            match message {
+              case Talk.Text(content) => Talk.Text(show(content.length()))
+              case _ => message
+            }
+          }))
+    })
+  let refused = client.converse(&Test.get("/talk").header("Origin", "https://evil.example"), fn(_talk: Talk.Talk) -> () { () })
+  let plain = client.converse(&Test.get("/rows"), fn(_talk: Talk.Talk) -> () { () })
+  count(&[
+      Result.isOk(&held),
+      Sync.get(&said) == Ok(["heard one", "6", "70006"]),
+      match refused { case Err(answer) => answer.status == 403 case Ok(_) => false },
+      match plain { case Err(answer) => answer.status == 200 case Ok(_) => false }
+    ], "talk")
+}
+
+/// An application whose stage, sessions and proxies the client goes through.
+fn wholeFacts() -> Int {
+  let up = Sync.cell(false)
+  let sessions = Sessions.over(&Memory.store(100))
+  let router = Route.routing(&[
+      Route.post("/in", fn(request: Route.Request) -> Http.Response {
+          Result.unwrapOr(sessions.begin(&request, "ana", &mapOf([]), &moved(303, "/who")), Reply.text(500, "no session"))
+        }),
+      Route.post("/out", fn(request: Route.Request) -> Http.Response {
+          Result.unwrapOr(sessions.finish(&request, &moved(303, "/who")), Reply.text(500, "no session"))
+        }),
+      Route.get("/who", sessions.identified(fn(request: Route.Request, visitor: Sessions.Visitor) -> Http.Response {
+            Reply.text(200, visitor.identity + " " + Route.addressOf(&request) + " " + show(Result.unwrapOr(Sync.get(&up), false)))
+          }))
+    ])
+  let stage = App.stage("flag",
+    fn() -> Result[(), Str] { Result.mapErr(Sync.set(&up, true), fn(problem: Sync.SyncError) -> Str { show(problem) }) },
+    fn() -> Result[(), Str] { Result.mapErr(Sync.set(&up, false), fn(problem: Sync.SyncError) -> Str { show(problem) }) })
+  let settings = Config.declaring(&[("server.proxies", "10.0.0.0/8, 127.0.0.1")])
+  let app = App.using(&App.over("whole", &settings, &router), stage)
+  let answers = Test.running(&app, fn(client: Test.Client) -> Array[Str] {
+      let near = client.sending("X-Forwarded-For", "198.51.100.4, 10.1.1.1")
+      let far = client.sending("X-Forwarded-For", "198.51.100.4").from("203.0.113.5:99")
+      [
+        show(client.get("/who").status),
+        client.follow(&Test.post("/in")).text(),
+        near.get("/who").text(),
+        far.get("/who").text(),
+        show(client.fresh().get("/who").status),
+        show(client.follow(&Test.post("/out")).status)
+      ]
+    })
+  let odd = App.over("odd", &Config.declaring(&[("server.proxies", "nowhere")]), &router)
+  let header = App.over("odd", &Config.declaring(&[("server.proxies", "127.0.0.1"), ("server.proxyHeader", "x-real-ip")]), &router)
+  let broken = App.using(&app, App.once("broken", fn() -> Result[(), Str] { Err("no disk") }))
+  count(&[
+      answers == Ok(["401", "ana 127.0.0.1 true", "ana 198.51.100.4 true", "ana 203.0.113.5 true", "401", "401"]),
+      Sync.get(&up) == Ok(false),
+      Result.isErr(&Test.over(&odd)) && Result.isErr(&Test.over(&header)),
+      match Test.running(&broken, fn(_client: Test.Client) -> Int { 1 }) {
+        case Err(problem) => App.explain(&problem) == "broken did not start: no disk"
+        case Ok(_) => false
+      },
+      match Test.over(&App.over("odd", &Config.declaring(&[("server.workers", "0")]), &router)) {
+        case Err(problem) => App.explain(&problem) == "configuration: server.workers must be in 1..1024"
+        case Ok(_) => false
+      }
+    ], "whole")
+}
+
+export fn main() -> Int {
+  let settings = Config.declaring(&[("server.bodyBytes", "2000")])
+  let app = App.wrapping(&App.over("tested", &settings, &Route.routing(&routes())), stamped)
+  let Ok(client) = Test.over(&app) else { return -1 }
+  requestFacts(&client) + cookieFacts(&client.fresh()) + redirectFacts(&client) + bodyFacts(&client) + talkFacts(&client) + wholeFacts()
+}

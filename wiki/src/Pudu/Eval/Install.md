@@ -78,6 +78,10 @@ against it, then evaluate each constant in declaration order.
 - No installing a constant before the functions it may call.
 - No typing decisions.
 
+## Inherited defaults that name Self
+
+`installMethods` binds an inherited default whose reachable names include `Self` with `withTarget`, using the implementation target, before it installs the default. Other defaults install unchanged. Reachable names come from the capture module.
+
 ## Grill Log
 
 - **Q:** Where does the self-call flag come from for installed functions and declared methods? **A:** Both `FunctionDeclaration` and `declaredClosure` pass `callsItself` of the function as the final `Closure` field, so every construction site here agrees with the one in [[Evaluator]] for function literals. _Rationale:_ a closure built without the flag would silently drop a self-calling function from the whole-function tier. _Rejected:_ defaulting the field to `True` at install time, which would offer every declared function to the tier and pay the lookup on calls that can never use it.
@@ -95,6 +99,8 @@ against it, then evaluate each constant in declaration order.
 - **Q:** Store impl parameters separately? **A:** No; the function's parameter list is what selection binds against.
 
 Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) is installed under `urlEncodeComponent` with the other pure builtins, and kernel names still derive from the owning identity list.
+- **Q:** How are the two builtins bound into the environment? **A:** Each is bound by its source name beside the other buffer builtins. (2026-12-25, refs #1365).
+- **Q:** Why are defaults that name `Self` bound when they are installed? **A:** A default is written before its `Self` is known, and a call by the type's name supplies no receiver to read `Self` from.
 
 ## Binary64 kernels
 
@@ -356,3 +362,16 @@ Resolved Grill Log: `htmlRender` is bound to [[Eval Html Render]].
 Installs `httpHeaderPairs` as `HttpHeadersBuiltin`, beside `urlEncodeComponent`, so the builtin is also a value that can be passed as a callable.
 
 Resolved Grill Log: the binding is made with the other builtins, so a callable reference and a direct call reach the same function.
+
+## Carried sums (#1351)
+
+- Installing a type's variants works out its carried-sum table once and stores it in `Fixed` as `fixedCarriedSums`. Classification reads that table and never rebuilds it.
+
+## Variant parts
+
+- `carriedVariant` records every variant of a declared sum with positional parts. A part the declaration writes as a scalar has that kind, and any other part is pending. A variant with named fields is not carried.
+
+## Constant order (uses Eval Constant Order)
+
+Constants are evaluated in the order [[Eval Constant Order]] gives: a constant comes after the
+constants its initialiser reads, directly or through a function. A cycle keeps source order.

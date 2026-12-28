@@ -1,0 +1,92 @@
+module View.Community
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Art.Mark as Mark
+import Constants as Constants
+import Service.Assets as Assets
+import View.Channels as Channels
+import View.Layout as Layout
+import View.Puda as Puda
+
+const DISCUSSIONS_URL: Str = Constants.REPOSITORY_URL + "discussions"
+
+/// A way to take part: what it is, what it asks for, and where it begins.
+type Part = { title: Str, says: Str, path: Str, action: Str }
+
+const PARTS: Array[Part] = [
+  Part{title: "Report what went wrong", says: "Send the smallest program that shows it, the command you ran, and what pudu printed. The code in the message, such as E3078, says which check fired.", path: Constants.REPOSITORY_URL + "issues/new", action: "Open an issue"},
+  Part{title: "Send a change", says: "Fix a page, add a missing function, or improve a message from the compiler. The guide says how to build Pudu and what a change has to pass.", path: "/contributing", action: "Read the guide"},
+  Part{title: "Publish a package", says: "Any public repository with a pudu.toml can be a package. Give it the topic pudu-package, and it appears here with its source and documentation.", path: "/packages", action: "Browse packages"}
+]
+
+/// What helps the language most before its first stable version.
+const WANTED: Array[Str] = [
+  "Programs you tried to write and could not, or could only write awkwardly.",
+  "Functions you expected in the standard library and did not find.",
+  "Messages that said something was wrong without saying what to do.",
+  "Anything in the documentation that turned out to be untrue."
+]
+
+/// The community page: where people meet, how to take part, what is built
+/// around the language, and where to write.
+export fn page(siteUrl: Str) -> Html.Html {
+  let shown = Layout.listed("Community", "Where to ask about Pudu, follow what is new, report what went wrong, and take part in the language.", "/community")
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      sheets: [Assets.Community],
+      banner: H.div().class("community").holding([hero(), channels(), parts(), wanted(), H.section().class("page-width community-section").holding([Puda.panel()]), feedback()])
+    })
+}
+
+fn hero() -> H.Node {
+  H.header().class("community-hero page-width").holding([
+      H.div().holding([
+          H.h1().says("Get involved in the community"),
+          H.p().says("Pudu is young and made in the open. Using it, and saying what happened, is the quickest way to shape what it becomes.")
+        ]),
+      H.div().class("community-mark").holding([H.nothing().raw(Mark.MARKUP)])
+    ])
+}
+
+fn channels() -> H.Node {
+  H.section().class("community-band").holding([
+      H.div().class("page-width").holding([
+          H.h2().says("Keep in touch"),
+          Channels.cards(),
+          H.p().class("community-more").holding([
+              H.span().says("Other resources: "),
+              H.a().href("/conduct").says("Code of Conduct"),
+              H.span().says(", "),
+              H.a().href("/security").says("reporting a vulnerability"),
+              H.span().says(", and "),
+              H.a().href("/brand").says("brand assets"),
+              H.span().says(".")
+            ])
+        ])
+    ])
+}
+
+fn parts() -> H.Node {
+  H.section().class("page-width community-section").holding([
+      H.h2().says("Take part"),
+      H.div().class("community-parts").holding(PARTS.map(|part: Part| H.div().holding([H.h3().says(part.title), H.p().says(part.says), H.a().href(part.path).says(part.action)])))
+    ])
+}
+
+fn wanted() -> H.Node {
+  H.section().class("page-width community-section community-wanted").holding([
+      H.h2().says("What helps most right now"),
+      H.ul().holding(WANTED.map(|wish: Str| H.li().says(wish)))
+    ])
+}
+
+fn feedback() -> H.Node {
+  H.section().class("community-feedback on-dark").holding([
+      H.div().class("page-width").holding([
+          H.h2().says("Help us improve"),
+          H.p().says("Tell us what you think, or ask anything about the language. No question is too small."),
+          H.a().class("button button-light button-large").href(DISCUSSIONS_URL).at("rel", "external noopener noreferrer").says("Start a discussion")
+        ])
+    ])
+}

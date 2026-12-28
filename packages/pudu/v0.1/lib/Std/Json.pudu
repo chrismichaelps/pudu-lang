@@ -680,6 +680,21 @@ export type DecodeError = { path: Array[DecodeStep], expected: Str, found: Str }
 /// ```
 @since("0.1.3")
 export fn explainDecode(problem: &DecodeError) -> Str {
+  let place = placeOf(problem)
+  let prefix = if place == "" { "" } else { "at " + place + ": " }
+  prefix + mismatchOf(problem)
+}
+
+/// What was wanted and what was there, without where.
+@since("0.1.6")
+export fn mismatchOf(problem: &DecodeError) -> Str {
+  "expected " + problem.expected + ", found " + problem.found
+}
+
+/// Where in the value the problem is, as `lines[2].price`; empty for the value
+/// itself.
+@since("0.1.6")
+export fn placeOf(problem: &DecodeError) -> Str {
   var place = ""
   for step in problem.path {
     place = place + match step {
@@ -687,17 +702,17 @@ export fn explainDecode(problem: &DecodeError) -> Str {
       case Index(index) => "[" + show(index) + "]"
     }
   }
-  let prefix = if place == "" { "" } else { "at " + place + ": " }
-  prefix + "expected " + problem.expected + ", found " + problem.found
+  place
 }
 
 /// `@json("name")` writes and reads a field, or names a variant, under another
 /// JSON key.
 export attribute json(Str)
 
-/// `@default("json")` gives a field the value this JSON text decodes to when
-/// its key is missing.
-export attribute default(Str)
+/// `@default(value)` gives a field its value when its key is missing. The value
+/// is a literal of the field's type, or a text its JSON reads as; a literal the
+/// field cannot hold is refused where it is written.
+export attribute default(Field)
 
 /// A type that writes itself as JSON.
 ///
@@ -835,7 +850,7 @@ impl [A: Decode] Decode for Option[A] {
 export derive Encode for T: Record {
   fn encode(self: &T) -> Json {
     Object(Meta.collect[T](fn(member: Meta.Field[T, F]) -> Option[(Str, Json)] where F: Encode {
-          if member.has("skip") { None } else { Some((member.attributeOr("json", member.name), member.get(self).encode())) }
+          if member.has("skip") { None } else { Some((member.uniqueName("json"), member.get(self).encode())) }
         }))
   }
 }
@@ -853,10 +868,10 @@ export derive Encode for T: Sum {
               }))
         } else {
           Object(variant.collect(fn(member: Meta.Field[T, F]) -> Option[(Str, Json)] where F: Encode {
-                if member.has("skip") { None } else { Some((member.attributeOr("json", member.name), member.get(self).encode())) }
+                if member.has("skip") { None } else { Some((member.uniqueName("json"), member.get(self).encode())) }
               }))
         }
-        return Object([(variant.attributeOr("json", variant.name), payload)])
+        return Object([(variant.uniqueName("json"), payload)])
       }
     }
     Null
@@ -864,36 +879,59 @@ export derive Encode for T: Sum {
 }
 
 /// A record reads an object. Unknown keys are ignored and a key consumed twice
-/// is refused. A missing field takes its `@default(json)` when it has one and
+/// is refused. A missing field takes its `@default` when it has one and
 /// otherwise reads `null`, so an `Option` becomes `None` while a required value
 /// refuses absence. A `@skip` field never reads the object.
+///
+/// An object whose keys follow the fields' order holds none twice, so a field
+/// found at its own position needs no search.
 export derive Decode for T: Record {
   fn decode(json: &Json) -> Result[T, DecodeError] {
     let entries = objectEntries(json)?
+    var matched = 0
+    comptime for member: Meta.Field[T, F] in Meta.fields[T]() {
+      if !member.has("skip") {
+        if matched < entries.length() && entries[matched][0] == member.uniqueName("json") { matched = matched + 1 }
+      }
+    }
+    let ordered = matched == entries.length()
     Meta.build[T](fn(member: Meta.Field[T, F]) -> Result[F, DecodeError] where F: Decode {
-        let key = member.attributeOr("json", member.name)
-        let fallback = if member.has("default") { defaulted(member.attributeOr("default", "null")) } else { Null }
-        if member.has("skip") { return within(Key(key), F.decode(&fallback)) }
-        match consumed(&entries, key)? {
-          case Some(found) => within(Key(key), F.decode(&found))
-          case None => absent(key, F.decode(&fallback))
+        let key = member.uniqueName("json")
+        let found = if member.has("skip") {
+          None
+        } else if ordered && member.index < entries.length() && entries[member.index][0] == key {
+          Some(entries[member.index][1])
+        } else {
+          consumed(&entries, key)?
+        }
+        match found {
+          case Some(held) => within(Key(key), F.decode(&held))
+          case None => unwritten(key, member.literal("default"), if member.has("default") { Some(member.attributeOr("default", "null")) } else { None })
         }
       })
   }
 }
 
 /// A sum reads the one-key object its encoding writes, selecting the variant
-/// by wire name and reading its payload by position or by name.
+/// by wire name and reading its payload by position or by name. A named payload
+/// follows the rules of a record's fields.
 export derive Decode for T: Sum {
   fn decode(json: &Json) -> Result[T, DecodeError] {
     let (tag, payload) = soleEntry(json)?
     comptime for variant: Meta.Variant[T] in Meta.variants[T]() {
-      if tag == variant.attributeOr("json", variant.name) {
+      if tag == variant.uniqueName("json") {
         return within(Key(tag), variant.build(fn(member: Meta.Field[T, F]) -> Result[F, DecodeError] where F: Decode {
-              let (step, found) = payloadMember(&payload, member.attributeOr("json", member.name))?
+              let key = member.uniqueName("json")
+              let (step, found) = if member.has("skip") {
+                (Key(key), None)
+              } else if variant.positional {
+                positioned(&payload, member.index)?
+              } else {
+                keyed(&payload, key)?
+              }
               match found {
                 case Some(held) => within(step, F.decode(&held))
-                case None => absent(member.name, F.decode(&Null))
+                case None => unwritten(key, member.literal("default"), if member.has("default") { Some(member.attributeOr("default", "null")) } else { None })
               }
             }))
       }
@@ -958,11 +996,29 @@ fn consumed(entries: &Array[(Str, Json)], key: Str) -> Result[Option[Json], Deco
   Ok(found)
 }
 
-/// A default written as JSON text, or as plain text when it is not JSON.
-fn defaulted(text: Str) -> Json {
-  match decode(text) {
+/// The value of a field nothing was written for: its default, or what `null`
+/// reads as.
+fn unwritten[F: Decode](key: Str, value: Option[F], default: Option[Str]) -> Result[F, DecodeError] {
+  match (value, default) {
+    case (Some(held), _) => Ok(held)
+    case (None, Some(text)) => defaulted(key, text)
+    case (None, None) => absent(key, F.decode(&Null))
+  }
+}
+
+/// A default read as JSON, or as plain text when the field takes no such JSON.
+fn defaulted[F: Decode](key: Str, text: Str) -> Result[F, DecodeError] {
+  let plain = Text(text)
+  let written = match decode(text) {
     case Ok(value) => value
-    case Err(_) => Text(text)
+    case Err(_) => plain
+  }
+  match F.decode(&written) {
+    case Ok(held) => Ok(held)
+    case Err(problem) => match F.decode(&plain) {
+      case Ok(held) => Ok(held)
+      case Err(_) => Err(DecodeError{path: [Key(key)].concat(problem.path), expected: problem.expected, found: problem.found + " in its default"})
+    }
   }
 }
 
@@ -975,17 +1031,19 @@ fn soleEntry(json: &Json) -> Result[(Str, Json), DecodeError] {
   }
 }
 
-/// A payload member by position in a list, or by name in an object.
-fn payloadMember(payload: &Json, name: Str) -> Result[(DecodeStep, Option[Json]), DecodeError] {
+/// A positional payload's member. An object keyed by position reads as the list.
+fn positioned(payload: &Json, index: Int) -> Result[(DecodeStep, Option[Json]), DecodeError] {
   match payload {
-    case List(members) => match decimalOf(name) {
-      case Some(position) => match decimalToInt(position) {
-        case Some(index) => Ok((Index(index), if index < members.length() { Some(members[index]) } else { None }))
-        case None => mismatch("an object", payload)
-      }
-      case None => mismatch("an object", payload)
-    }
-    case Object(entries) => Ok((Key(name), consumed(&entries, name)?))
+    case List(members) => Ok((Index(index), if index < members.length() { Some(members[index]) } else { None }))
+    case _ => keyed(payload, show(index))
+  }
+}
+
+/// A named payload's member.
+fn keyed(payload: &Json, key: Str) -> Result[(DecodeStep, Option[Json]), DecodeError] {
+  match payload {
+    case Object(entries) => Ok((Key(key), consumed(&entries, key)?))
+    case List(_) => mismatch("an object", payload)
     case _ => mismatch("a list or an object", payload)
   }
 }

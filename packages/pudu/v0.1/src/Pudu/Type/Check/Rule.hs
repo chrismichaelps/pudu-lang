@@ -7,18 +7,21 @@ module Pudu.Type.Check.Rule
   , elementType
   , rangeType
   , sliceType
+  , joinedElement
   , enclosingFunctionType
   , enclosingReturnType
   , instantiate
   , instantiateWith
   , literalType
   , memberType
+  , calledMemberType
   , nameType
   , namedVariantAsValue
   , qualifiedMemberType
   , qualifiedTraitValueType
   , localValueHead
   , selfName
+  , openedForEntry
   , tryType
   , typesNamingModules
   , typeMemberHelp
@@ -35,22 +38,25 @@ import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.FloatLiteral
   ( ParsedFloat (..), floatWidthType, parseFloatLiteral )
 import Pudu.Source (Span)
-import Pudu.Frontend.Syntax.Located (locatedValue)
+import Pudu.Frontend.Syntax.Located (Located, locatedValue)
 import Pudu.Semantic.Prelude (preludeTypeNames, preludeValueNames)
 import Pudu.IntegerLiteral
   ( ParsedInteger (..), integerKindName, integerSuffixType, parseIntegerLiteral )
 import Pudu.NumericMethod (NumericMethod, NumericReceiver (..), Operand (..), numericMethod, numericMethodNames, numericMethodSignature)
-import Pudu.Frontend.Syntax.Tree (Capability (..))
+import Pudu.Frontend.Syntax.Tree (Capability (..), Expression)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import Pudu.TuplePart (tuplePart)
 import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
 import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
 import Pudu.Type.Check.Receiver (bindReceiver)
-import Pudu.Type.Check.Bitwise (bitwiseOperators, bitwiseType)
+import Pudu.Type.Check.Operand (requireOperand)
+import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method (methodScheme)
 import Pudu.Type.Env
   ( Checker
+  , isEntryResult
   , DeclaredTypes (..)
   , NameBinding (..)
   , lookupBinding
@@ -63,6 +69,8 @@ import Pudu.Type.Env
   , insideUnsafe
   , useUnsafeRegion
   , addObligation
+  , WaitKind (..)
+  , addWait
   , constrainIntegerLiteral
   , freshVariable
   , ambiguousProviders
@@ -76,8 +84,10 @@ import Pudu.Type.Env
   , negateIntegerLiteral
   , report
   , settleIntegerLiteral
+  , methodProvider
+  , recordProvider
   )
-import Pudu.Type.Unify (expect, unify, zonk)
+import Pudu.Type.Unify (expect, readableOwner, unify, zonk)
 import Pudu.Type.Value
   ( Scheme (..)
   , NominalId (..)
@@ -385,7 +395,7 @@ builtinMethodNames =
   , "drop", "take", "spanOf", "spanNotOf", "escapeHtml"
   , "slice", "trim", "toUpper", "toLower", "replace", "repeat", "split", "chars"
   , "lines", "reverse", "get", "push", "pop", "insert", "remove", "concat"
-  , "map", "filter", "reduce", "sortBy", "at", "toArray", "toText", "toBytes", "join"
+  , "map", "filter", "reduce", "sortBy", "at", "first", "last", "toArray", "toText", "toBytes", "join"
   , "toInt", "toIntRadix", "toFloat", "toDecimal"
   ]
     <> numericMethodNames IntReceiver
@@ -400,6 +410,14 @@ selfName = "__return"
 
 enclosingReturnType :: Text -> Checker Type
 enclosingReturnType binding = snd <$> enclosingFunctionType binding
+
+{-| The result `?` answers to. A prompt's entries are statements of one
+    function whose result no caller sees, and each entry stands alone, so a
+    failure in one says nothing about the carrier another may use. -}
+openedForEntry :: Type -> Checker Type
+openedForEntry result = do
+  entry <- isEntryResult result
+  if entry then freshVariable else pure result
 
 enclosingFunctionType :: Text -> Checker (Bool, Type)
 enclosingFunctionType binding = do
@@ -521,11 +539,11 @@ unaryType spanValue operator operand = case operator of
   "!" -> unify spanValue boolType operand
   "-" -> do
     _ <- negateIntegerLiteral operand
-    pure operand
+    requireOperand spanValue operator operand
   "&" -> pure (ReferenceTypeValue False operand)
   "&mut" -> pure (ReferenceTypeValue True operand)
   "*" -> dereferenceType spanValue operand
-  _ -> pure operand
+  _ -> requireOperand spanValue operator operand
 
 {-| `*r` reads through a borrow. There is no implicit conversion in either
     direction, so dereferencing anything that is not a reference is a mistake
@@ -546,7 +564,7 @@ dereferenceType spanValue operand = do
       pure ErrorType
 
 {-| Operator typing follows [[grammar/pudu]]'s bands: arithmetic keeps its
-    operand type, comparison and equality produce `Bool`, boolean operators
+    operand type, and its operands belong to the operator's class; comparison and equality produce `Bool`, boolean operators
     require `Bool`, a range produces a range over its endpoints, and assignment
     produces unit. -}
 binaryType :: Span -> Text -> Type -> Type -> Checker Type
@@ -562,7 +580,7 @@ binaryType spanValue operator left right
       _ <- unify spanValue left right
       pure boolType
   | operator `elem` ["<", "<=", ">", ">="] = do
-      _ <- unify spanValue left right
+      _ <- unify spanValue left right >>= requireOperand spanValue operator
       pure boolType
   | operator == "in" = do
       _ <- unify spanValue (NominalType "Set" [left]) right
@@ -573,11 +591,12 @@ binaryType spanValue operator left right
       generic shift over the integer family impossible to write at all. -}
   | operator `elem` ["<<", ">>"] = do
       _ <- unify spanValue integerType right
-      pure left
-  | Set.member operator bitwiseOperators = bitwiseType spanValue operator left right
-  | otherwise = unify spanValue left right
+      requireOperand spanValue operator left
+  | otherwise = unify spanValue left right >>= requireOperand spanValue operator
 
-callType :: Span -> Type -> [Type] -> Checker Type
+{-| Each argument is given with where it is written, which is where a mismatch
+    against its parameter is reported. -}
+callType :: Span -> Type -> [(Span, Type)] -> Checker Type
 callType spanValue calleeType argumentTypes = case calleeType of
   ErrorType -> pure ErrorType
   {-| Every call arrives here, whatever spelling reached it — a name, a module
@@ -602,7 +621,7 @@ callType spanValue calleeType argumentTypes = case calleeType of
     callType spanValue inner argumentTypes
   FunctionTypeRequiring asynchronous inputs required result
     | length inputs == length argumentTypes -> do
-        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith expectArgument inputs argumentTypes)
         callResult asynchronous result
     {-| Fewer arguments than parameters is only a call that leaned on defaults,
         and only the trailing run of them may be left out. The count came from
@@ -610,10 +629,10 @@ callType spanValue calleeType argumentTypes = case calleeType of
         through a function value as much as for one written against the name. -}
     | length argumentTypes < length inputs
     , length argumentTypes >= requiredCount required -> do
-        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith expectArgument inputs argumentTypes)
         callResult asynchronous result
     | length argumentTypes < requiredCount required -> do
-        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith expectArgument inputs argumentTypes)
         report "E3003" spanValue
           ( "expected " <> countText (requiredCount required)
               <> ", found " <> countText (length argumentTypes)
@@ -629,13 +648,16 @@ callType spanValue calleeType argumentTypes = case calleeType of
         callResult asynchronous result
   VariableType _ -> do
     result <- freshVariable
-    _ <- unify spanValue calleeType (FunctionTypeValue False argumentTypes result)
+    _ <- unify spanValue calleeType (FunctionTypeValue False (map snd argumentTypes) result)
     pure result
   _ -> do
     rendered <- zonk calleeType
     report "E3004" spanValue ("this is not callable: " <> renderCallee rendered)
       (Just "call a function, a variant constructor, or a value of function type")
     pure ErrorType
+
+expectArgument :: Type -> (Span, Type) -> Checker Type
+expectArgument input (writtenAt, actual) = expect writtenAt input actual
 
 callResult :: Bool -> Type -> Checker Type
 callResult asynchronous result
@@ -714,10 +736,19 @@ tshow :: Int -> Text
 tshow = Text.pack . show
 
 memberType :: Span -> Type -> Text -> Checker Type
-memberType spanValue targetType member = do
-  resolved <- zonk targetType
+memberType = calledMemberType Nothing
+
+{-| The type of a member of a value, with the expression of that value when the
+    member is called: a queued method needs it to say how it takes the value. -}
+calledMemberType :: Maybe (Located Expression) -> Span -> Type -> Text -> Checker Type
+calledMemberType receiver spanValue targetType member = do
+  resolved <- knownType spanValue targetType
+  declared <- declaredOnBuiltin resolved member
   case resolved of
     ErrorType -> pure ErrorType
+    {-| A method declared for a built-in type is the one read, under a built-in
+        name as under any other. -}
+    NominalType owner _ | declared -> methodType spanValue resolved owner member
     {-| An integer literal is settled before its member is looked up, so the
         member is checked against `Int` rather than accepted unseen. Every
         value answers `toText` with `Str`, whatever its type turns out to be. -}
@@ -725,7 +756,8 @@ memberType spanValue targetType member = do
       settled <- settleIntegerLiteral variable
       if settled
         then memberType spanValue integerType member
-        else if member == textMember then pure textMethodType else freshVariable
+        else if member == textMember then pure textMethodType else
+          addWait (MemberWait member receiver) spanValue resolved
     {-| Every value answers `toText`. The built-in collections and text have
         closed method tables with no such entry, so it is answered here, before
         them; `Char` and `Bytes` keep their own, and `Bytes` answers `Option`
@@ -764,12 +796,25 @@ memberType spanValue targetType member = do
         provides a member. -}
     AppliedType (RigidType name) _ -> do
       rigidMethod spanValue resolved name member
-    ReferenceTypeValue _ inner -> memberType spanValue inner member
+    ReferenceTypeValue _ inner -> calledMemberType receiver spanValue inner member
+    TupleTypeValue members | Just position <- tuplePart (length members) member -> pure (members !! position)
     _ | member == textMember -> pure textMethodType
     _ -> do
-      report "E3005" spanValue ("a " <> renderType resolved <> " has no fields")
-        (Just "read a field from a record value")
+      let (missing, help) = case resolved of
+            TupleTypeValue (_ : _) ->
+              ( " has no part " <> member
+              , "a tuple's parts are first and second, and any part by position, as in value[0]" )
+            _ -> (" has no fields", "read a field from a record value")
+      report "E3005" spanValue ("a " <> renderType resolved <> missing) (Just help)
       pure ErrorType
+
+declaredOnBuiltin :: Type -> Text -> Checker Bool
+declaredOnBuiltin receiver member = case receiver of
+  NominalType owner _ | nominalModule owner == Nothing -> do
+    let key = nominalKey owner <> "." <> member
+    providers <- ambiguousProviders key
+    if null providers then isMethodKey key else pure True
+  _ -> pure False
 
 {-| Built-in map methods, typed exactly.
 
@@ -1045,6 +1090,9 @@ arrayMethodType spanValue member element = case member of
   "length" -> pure (FunctionTypeValue False [] integerType)
   "isEmpty" -> pure (FunctionTypeValue False [] boolType)
   "get" -> pure (FunctionTypeValue False [integerType] element)
+  "at" -> pure (FunctionTypeValue False [integerType] (optionOf element))
+  "first" -> pure (FunctionTypeValue False [] (optionOf element))
+  "last" -> pure (FunctionTypeValue False [] (optionOf element))
   "indexOf" -> pure (FunctionTypeValue False [element] integerType)
   "contains" -> pure (FunctionTypeValue False [element] boolType)
   "push" -> pure (FunctionTypeValue False [element] arrayType)
@@ -1053,7 +1101,9 @@ arrayMethodType spanValue member element = case member of
   "remove" -> pure (FunctionTypeValue False [integerType] arrayType)
   "slice" -> pure (FunctionTypeValue False [integerType, integerType] arrayType)
   "concat" -> pure (FunctionTypeValue False [arrayType] arrayType)
-  "join" -> pure (FunctionTypeValue False [stringType] stringType)
+  "join" -> do
+    joinedElement spanValue element
+    pure (FunctionTypeValue False [stringType] stringType)
   "reverse" -> pure (FunctionTypeValue False [] arrayType)
   "map" -> do
     result <- freshVariable
@@ -1071,6 +1121,28 @@ arrayMethodType spanValue member element = case member of
  where
   arrayType = NominalType "Array" [element]
   arrayOf t = NominalType "Array" [t]
+  optionOf t = NominalType "Option" [t]
+
+{-| `join` reads its elements as text. An open element type is judged once it
+    settles, and is `Str` when nothing settles it. A `dynamic` element may hold text, which only
+    the running program knows, so `join` itself decides there. -}
+joinedElement :: Span -> Type -> Checker ()
+joinedElement spanValue element = do
+  resolved <- zonk element
+  case resolved of
+    NominalType "Str" [] -> pure ()
+    NeverType -> pure ()
+    ErrorType -> pure ()
+    DynamicTypeValue _ -> pure ()
+    ReferenceTypeValue _ inner -> joinedElement spanValue inner
+    VariableType variable -> do
+      number <- settleIntegerLiteral variable
+      if number then refuse integerType else () <$ addWait JoinWait spanValue resolved
+    _ -> refuse resolved
+ where
+  refuse held = report "E3121" spanValue
+    ("join needs an array of Str, and this one holds " <> renderType held)
+    (Just "turn each element into text first, as in values.map(fn(each) => each.toText()).join(\", \")")
 
 {-| `null` lives behind the unsafe boundary: [[grammar/pudu]] permits it only in
     a foreign-interface expression, and it has no type until raw pointers exist.
@@ -1132,10 +1204,12 @@ methodType spanValue receiver owner member = do
     (_, Nothing)
       | member == textMember -> pure textMethodType
     (_, Nothing) -> do
-      report "E3005" spanValue (nominalName owner <> " has no field or method " <> member)
+      shown <- readableOwner owner
+      report "E3005" spanValue (shown <> " has no field or method " <> member)
         (Just "check the name against the type declaration and its implementations")
       pure ErrorType
     (_, Just scheme) -> do
+      methodProvider key >>= mapM_ (recordProvider spanValue)
       instantiated <- instantiate spanValue scheme
       bindReceiver spanValue receiver instantiated
 

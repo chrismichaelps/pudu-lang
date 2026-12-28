@@ -1,0 +1,167 @@
+@since("0.1.6")
+module Std.App.Shared
+
+import Std.App.Stage as Lifecycle
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Timer as Timer
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// Why a store did not answer.
+export type StoreError
+  = Unavailable(Str)
+  | Refused(Str)
+
+/// A value under a name, and the milliseconds it has left.
+export type Kept = { value: Str, remaining: Int }
+
+/// What asking a limit answered: whether one more is allowed, how many more
+/// would be at this moment, and the milliseconds until the next one is.
+export type Taken = { allowed: Bool, left: Int, wait: Int }
+
+/// How often something may happen: `most` times in any `millis`, spread
+/// evenly once those are spent.
+export type Rate = { most: Int, millis: Int }
+
+/// Short texts under names, each with a time to live.
+///
+/// Every operation is one step that nothing else on the same store can come
+/// between, so programs that share a store need no lock of their own. Where
+/// the texts are is the strategy a store is built with: this process, or a
+/// table every instance of a service reads.
+export type Store = {
+  reading: fn(Str) -> Result[Option[Kept], StoreError],
+  writing: fn(Str, Str, Int) -> Result[(), StoreError],
+  adding: fn(Str, Str, Int) -> Result[Bool, StoreError],
+  swapping: fn(Str, Str, Str, Int) -> Result[Bool, StoreError],
+  extending: fn(Str, Int) -> Result[Bool, StoreError],
+  removing: fn(Str) -> Result[Bool, StoreError],
+  taking: fn(Str, Rate) -> Result[Taken, StoreError],
+  sweeping: fn(Int) -> Result[Int, StoreError]
+}
+
+/// The longest name a store takes, in characters.
+export const NAME_LIMIT: Int = 200
+
+/// The longest time to live, in milliseconds: ten years.
+export const LONGEST: Int = 315360000000
+
+/// The most a `Rate` may allow in its time.
+export const MOST: Int = 1000000
+
+/// How many expired names one sweep removes, so it never holds a table long.
+const SWEEP_BATCH: Int = 1000
+
+/// How a stop asks the sweeping to end.
+const STOPPING: Str = "stopping"
+
+/// The operations of a store, checked before they reach the strategy. Times
+/// are in milliseconds.
+export trait Sharing {
+  /// What is under `name`, unless its time has passed.
+  fn read(self: &Self, name: Str) -> Result[Option[Kept], StoreError]
+  /// Put `value` under `name`, over whatever was there.
+  fn write(self: &Self, name: Str, value: Str, millis: Int) -> Result[(), StoreError]
+  /// Put `value` under `name` only when nothing is there; whether it was put.
+  fn add(self: &Self, name: Str, value: Str, millis: Int) -> Result[Bool, StoreError]
+  /// Put `value` under `name` only when `expected` is there; whether it was.
+  fn swap(self: &Self, name: Str, expected: Str, value: Str, millis: Int) -> Result[Bool, StoreError]
+  /// Give what is under `name` this long from now; whether it was there.
+  fn extend(self: &Self, name: Str, millis: Int) -> Result[Bool, StoreError]
+  /// Take `name` out; whether it was there.
+  fn remove(self: &Self, name: Str) -> Result[Bool, StoreError]
+  /// Count one more against the limit kept under `name`.
+  fn take(self: &Self, name: Str, rate: &Rate) -> Result[Taken, StoreError]
+  /// Remove expired names; how many were removed.
+  fn sweep(self: &Self) -> Result[Int, StoreError]
+}
+
+impl Sharing for Store {
+  fn read(self: &Self, name: Str) -> Result[Option[Kept], StoreError] {
+    named(name)?
+    (self.reading)(name)
+  }
+
+  fn write(self: &Self, name: Str, value: Str, millis: Int) -> Result[(), StoreError] {
+    timed(name, millis)?
+    (self.writing)(name, value, millis)
+  }
+
+  fn add(self: &Self, name: Str, value: Str, millis: Int) -> Result[Bool, StoreError] {
+    timed(name, millis)?
+    (self.adding)(name, value, millis)
+  }
+
+  fn swap(self: &Self, name: Str, expected: Str, value: Str, millis: Int) -> Result[Bool, StoreError] {
+    timed(name, millis)?
+    (self.swapping)(name, expected, value, millis)
+  }
+
+  fn extend(self: &Self, name: Str, millis: Int) -> Result[Bool, StoreError] {
+    timed(name, millis)?
+    (self.extending)(name, millis)
+  }
+
+  fn remove(self: &Self, name: Str) -> Result[Bool, StoreError] {
+    named(name)?
+    (self.removing)(name)
+  }
+
+  fn take(self: &Self, name: Str, rate: &Rate) -> Result[Taken, StoreError] {
+    timed(name, rate.millis)?
+    if rate.most < 1 || rate.most > MOST { return Err(Refused("a rate allows from 1 to " + show(MOST))) }
+    (self.taking)(name, *rate)
+  }
+
+  fn sweep(self: &Self) -> Result[Int, StoreError] { (self.sweeping)(SWEEP_BATCH) }
+}
+
+/// A stage that removes expired names every `millis` while the service runs.
+/// A sweep that fails is tried again at the next turn.
+export fn sweeping(store: &Store, millis: Int) -> Lifecycle.Stage {
+  let swept = *store
+  let every = if millis < 1 { 1 } else { millis }
+  let running: Sync.Cell[Option[(Concurrent.Task, Cancel.Token)]] = Sync.cell(None)
+  Lifecycle.create("sweeping",
+    fn() -> Result[(), Str] {
+      let stop = Cancel.token()
+      let worker = Result.mapErr(Concurrent.start(fn() -> () { sweepUntil(&swept, every, &stop) }), said)?
+      Result.mapErr(Sync.set(&running, Some((worker, stop))), said)
+    },
+    fn() -> Result[(), Str] {
+      let Some((worker, stop)) = Result.mapErr(Sync.swap(&running, None), said)? else { return Ok(()) }
+      Result.mapErr(Cancel.cancel(&stop, STOPPING), said)?
+      Result.mapErr(Concurrent.join(&worker), said)
+    })
+}
+
+fn sweepUntil(store: &Store, every: Int, stop: &Cancel.Token) -> () {
+  while Timer.sleepCancelable(every, stop) {
+    while !Cancel.stopped(stop) && Result.unwrapOr(store.sweep(), 0) >= SWEEP_BATCH {}
+  }
+}
+
+/// What a refusal says.
+export fn explain(problem: &StoreError) -> Str {
+  match problem {
+    case Unavailable(why) => "the shared store did not answer: " + why
+    case Refused(why) => why
+  }
+}
+
+fn named(name: Str) -> Result[(), StoreError] {
+  if name.isEmpty() || name.length() > NAME_LIMIT {
+    Err(Refused("a name has from 1 to " + show(NAME_LIMIT) + " characters"))
+  } else {
+    Ok(())
+  }
+}
+
+fn timed(name: Str, millis: Int) -> Result[(), StoreError] {
+  named(name)?
+  if millis < 1 || millis > LONGEST { return Err(Refused("a time to live is from 1 to " + show(LONGEST) + " milliseconds")) }
+  Ok(())
+}
+
+fn said[E](problem: E) -> Str { show(problem) }

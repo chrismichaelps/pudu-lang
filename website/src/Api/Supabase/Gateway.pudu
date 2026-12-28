@@ -1,0 +1,21 @@
+module Api.Supabase.Gateway
+
+import Std.Http as Http
+
+/// One request to the project, by its path under the project's address.
+export type Call = { method: Http.Method, path: Str, headers: Array[(Str, Str)], content: Bytes }
+
+/// What the project answered.
+export type Answer = { status: Int, content: Str }
+
+/// Takes a call to the project and brings its answer, or why there is none.
+export type Carrier = fn(Call) -> Result[Answer, Str]
+
+/// What every request to the project goes through.
+export type Gateway = { carry: Carrier }
+
+/// Sends a call through the gateway.
+export fn call(gateway: &Gateway, asked: Call) -> Result[Answer, Str] { (gateway.carry)(asked) }
+
+/// Whether the project did what it was asked.
+export fn succeeded(answer: &Answer) -> Bool { answer.status >= 200 && answer.status < 300 }

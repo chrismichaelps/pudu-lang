@@ -17,7 +17,7 @@ handleHelpers :: CoreType -> Text -> [(Text, ([Text], [Text]))]
 handleHelpers kind name =
   [ helper "drop" []
       [ "static void " <> named "drop" <> "(pudu_box *box) {"
-      , "  if (box == NULL || --box->count != 0) return;"
+      , "  if (box == NULL || !pudu_unshare(box->count)) return;"
       , "  free(box);"
       , "}" ]
   , helper "show" ["text_concat", "text_literal"]

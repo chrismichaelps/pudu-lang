@@ -22,6 +22,7 @@ without a runtime function. Operand and result carriers are those the frame
 already holds; nothing is converted here.
 
 Resolved Grill Log: `pudu_url_encode` (issue #1007) is emitted for `KernelUrlEncode` in the total kernel table, so the builtin cannot be emitted without its runtime function.
+- **Q:** Which symbols do the join and xor kernels emit? **A:** `pudu_bytes_join` and `pudu_bytes_xor`, the names the runtime part defines. (2026-12-25, refs #1365).
 
 ## Binary codec (#935)
 
@@ -55,3 +56,7 @@ Resolved Grill Log: `KernelHtmlRender` calls `pudu_html_render` from [[Native HT
 `frameKernel` passes the drop helper of the page's own type to `pudu_html_render`, after its constants. For `KernelHttpHeaders` it passes the pair maker of the result's element type to `pudu_http_header_pairs`, so the kernel builds each pair with the program's own constructor.
 
 Resolved Grill Log: the kernel never constructs a pair layout itself; the maker is always the one emitted for the program's tuple type.
+
+## Parallel programs (#1292)
+
+`ungatedHosts` lists the host calls that touch only their operands (math, integer and float helpers, lanes, raster, clocks, whole-file reads and queries). A parallel program emits these without taking the gate lock; every other host call in it takes the lock. See [[Native Share Counts]].

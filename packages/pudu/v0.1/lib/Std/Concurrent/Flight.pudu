@@ -1,0 +1,126 @@
+@since("0.1.6")
+module Std.Concurrent.Flight
+
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Future as Future
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// One run of the work for a key. The ticket tells a run apart from a later
+/// one for the same key.
+export type Run[V] = { ticket: Int, answer: Future.Future[V] }
+
+/// Work shared by everyone who asks for the same key at the same time.
+export type Flight[K, V] = {
+  running: Sync.Cell[Map[K, Run[V]]],
+  tickets: Sync.Counter,
+  guard: Sync.Mutex
+}
+
+/// What a caller does for a key: run the work, or wait for the run under way.
+type Part[V] = Lead(Run[V]) | Follow(Run[V])
+
+/// Nothing under way.
+export fn flight[K, V]() -> Flight[K, V] {
+  let none: Map[K, Run[V]] = mapOf([])
+  Flight{running: Sync.cell(none), tickets: Sync.counter(0), guard: Sync.mutex()}
+}
+
+/// The answer of `work` for `key`. The first caller runs it; callers that ask
+/// for the key before it answers wait and get the same answer, a crash
+/// included. Nothing is kept: the next call runs its own work. Work that asks
+/// for its own key waits for itself.
+export fn share[K, V](target: &Flight[K, V], key: K, work: fn() -> V) -> Result[V, Concurrent.ConcurrentError] {
+  match join(target, key)? {
+    case Lead(run) => {
+      lead(target, key, &run, work)
+      Future.wait(&run.answer)
+    }
+    case Follow(run) => Future.wait(&run.answer)
+  }
+}
+
+/// The same, for a caller that stops waiting when `stop` fires; `None` then.
+/// The caller that runs the work finishes it either way, because others may
+/// be waiting for the answer.
+export fn shareUntil[K, V](
+  target: &Flight[K, V],
+  key: K,
+  stop: &Cancel.Token,
+  work: fn() -> V
+) -> Result[Option[V], Concurrent.ConcurrentError] {
+  match join(target, key)? {
+    case Lead(run) => {
+      lead(target, key, &run, work)
+      Result.map(Future.wait(&run.answer), fn(held: V) -> Option[V] { Some(held) })
+    }
+    case Follow(run) => Future.waitUntil(&run.answer, stop)
+  }
+}
+
+/// Let the next call for `key` run its own work while an earlier run is still
+/// under way. Whoever waits for the earlier run still gets its answer. Answers
+/// whether there was one.
+export fn forget[K, V](target: &Flight[K, V], key: K) -> Result[Bool, Concurrent.ConcurrentError] {
+  guarded(target, fn() -> Bool {
+      match Sync.get(&target.running) {
+        case Ok(running) => {
+          let _taken = Sync.set(&target.running, running.remove(key))
+          running.containsKey(key)
+        }
+        case Err(_) => false
+      }
+    })
+}
+
+/// How many keys have work under way.
+export fn underWay[K, V](source: &Flight[K, V]) -> Int {
+  match Sync.get(&source.running) {
+    case Ok(running) => running.size()
+    case Err(_) => 0
+  }
+}
+
+/// The run under way for `key`, or a new one listed for the caller to lead.
+fn join[K, V](target: &Flight[K, V], key: K) -> Result[Part[V], Concurrent.ConcurrentError] {
+  guarded(target, fn() -> Result[Part[V], Concurrent.ConcurrentError] {
+      let running = synced(Sync.get(&target.running))?
+      if let Some(run) = running.get(key) { return Ok(Follow(run)) }
+      let ticket = synced(Sync.increment(&target.tickets, 1))?
+      let run = Run{ticket: ticket, answer: Future.promise()}
+      synced(Sync.set(&target.running, running.insert(key, run)))?
+      Ok(Lead(run))
+    })?
+}
+
+/// Run the work and settle the run. The key is taken off first, so a caller
+/// that finds it listed always finds a run that will settle.
+fn lead[K, V](target: &Flight[K, V], key: K, run: &Run[V], work: fn() -> V) -> () {
+  let made: Sync.Cell[Option[V]] = Sync.cell(None)
+  let ran = Concurrent.contain(fn() -> () {
+      let _kept = Sync.set(&made, Some(work()))
+    })
+  let _left = guarded(target, fn() -> () { leave(target, key, run.ticket) })
+  match (ran, Sync.get(&made)) {
+    case (Ok(_), Ok(Some(value))) => { let _settled = Future.fulfil(&run.answer, value) }
+    case (Err(problem), _) => { let _settled = Future.fail(&run.answer, problem) }
+    case _ => { let _settled = Future.fail(&run.answer, Concurrent.Other("the work left no answer")) }
+  }
+}
+
+fn leave[K, V](target: &Flight[K, V], key: K, ticket: Int) -> () {
+  if let Ok(running) = Sync.get(&target.running) {
+    if let Some(listed) = running.get(key) {
+      if listed.ticket == ticket { let _taken = Sync.set(&target.running, running.remove(key)) }
+    }
+  }
+}
+
+fn guarded[K, V, T](target: &Flight[K, V], action: fn() -> T) -> Result[T, Concurrent.ConcurrentError] {
+  synced(Sync.withLock(&target.guard, action))
+}
+
+fn synced[T](result: Result[T, Sync.SyncError]) -> Result[T, Concurrent.ConcurrentError] {
+  Result.mapErr(result, fn(problem: Sync.SyncError) -> Concurrent.ConcurrentError { Concurrent.Other(show(problem)) })
+}

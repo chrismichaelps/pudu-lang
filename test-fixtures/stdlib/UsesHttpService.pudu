@@ -1,0 +1,284 @@
+module UsesHttpService
+
+import Std.Bytes as ByteSeq
+import Std.Concurrent.Breaker as Breaker
+import Std.Concurrent as Concurrent
+import Std.Http.Client as Client
+import Std.Http.Client.Pool as Pool
+import Std.Http as Http
+import Std.Http.Retry as Retry
+import Std.Http.Service as Service
+import Std.Net as Net
+import Std.Result as Result
+import Std.Sync as Sync
+
+/// A server that answers exactly the bytes a test asks for, and counts what
+/// reaches it.
+type Far = { listener: Net.Listener, port: Int, connections: Sync.Counter, requests: Sync.Counter, last: Sync.Cell[Str] }
+
+/// What a path is answered with, and whether the connection is dropped after
+/// it without saying so.
+type Script = { answer: Str, dropped: Bool }
+
+const SCRIPTS: Map[Str, Script] = mapOf([
+    ("/plain", Script{answer: "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello", dropped: false}),
+    ("/empty", Script{answer: "HTTP/1.1 204 No Content\r\n\r\n", dropped: false}),
+    ("/chunks", Script{answer: "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4;x=1\r\nwiki\r\nA\r\n0123456789\r\n0\r\nSum: 14\r\n\r\n", dropped: false}),
+    ("/early", Script{answer: "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: </a.css>\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", dropped: false}),
+    ("/closing", Script{answer: "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 3\r\n\r\nbye", dropped: true}),
+    ("/older", Script{answer: "HTTP/1.0 200 OK\r\nContent-Length: 3\r\n\r\nold", dropped: false}),
+    ("/unending", Script{answer: "HTTP/1.1 200 OK\r\n\r\nuntil the end", dropped: true}),
+    ("/dropped", Script{answer: "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", dropped: true}),
+    ("/extra", Script{answer: "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nokHTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\npoison", dropped: false}),
+    ("/short", Script{answer: "HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nfew", dropped: true}),
+    ("/twice", Script{answer: "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 3\r\n\r\nabc", dropped: true}),
+    ("/length", Script{answer: "HTTP/1.1 200 OK\r\nContent-Length: many\r\n\r\nabc", dropped: true}),
+    ("/chunk", Script{answer: "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nabc\r\n0\r\n\r\n", dropped: true}),
+    ("/large", Script{answer: "HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n", dropped: true}),
+    ("/silent", Script{answer: "", dropped: true}),
+    ("/failing", Script{answer: "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n", dropped: false}),
+    ("/busy", Script{answer: "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n", dropped: false}),
+    ("/later", Script{answer: "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 1\r\nContent-Length: 0\r\n\r\n", dropped: false}),
+    ("/move", Script{answer: "HTTP/1.1 302 Found\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n", dropped: false})
+  ])
+
+/// A path that is answered by nothing, late.
+const HANGING: Str = "/hanging"
+
+fn count(facts: &Array[Bool], group: Str) -> Int {
+  var held = 0
+  var index = 0
+  for fact in *facts {
+    index = index + 1
+    if fact { held = held + 1 } else { print(group + " fact " + show(index) + " does not hold") }
+  }
+  held
+}
+
+fn listening() -> Result[Far, Net.NetError] {
+  let listener = Net.listenLocal(0)?
+  let far = Far{listener: listener, port: Net.portOf(&listener)?, connections: Sync.counter(0), requests: Sync.counter(0), last: Sync.cell("")}
+  let _accepting = Concurrent.start(fn() -> () { accepting(&far) })
+  Ok(far)
+}
+
+fn accepting(far: &Far) -> () {
+  while let Ok(connection) = Net.accept(&far.listener) {
+    let _count = Sync.increment(&far.connections, 1)
+    let _task = Concurrent.start(fn() -> () { answering(far, &connection) })
+  }
+}
+
+fn answering(far: &Far, connection: &Net.Connection) -> () {
+  var open = true
+  while open {
+    let asked = headFrom(connection)
+    open = !asked.isEmpty() && answered(far, connection, asked)
+  }
+  let _closed = Net.close(connection)
+}
+
+/// One request, whose body the tests keep in the same piece as its head.
+fn headFrom(connection: &Net.Connection) -> Str {
+  let Ok(Some(piece)) = Net.receiveWithin(connection, 65536, 5000) else { return "" }
+  Result.unwrapOr(ByteSeq.toText(&piece), "")
+}
+
+fn answered(far: &Far, connection: &Net.Connection, asked: Str) -> Bool {
+  let _count = Sync.increment(&far.requests, 1)
+  let _kept = Sync.set(&far.last, asked)
+  let path = asked.split(" ")[1]
+  if path == HANGING { let _wait = Concurrent.sleep(400) }
+  let Some(script) = SCRIPTS.get(path) else { return false }
+  let sent = Net.sendText(connection, script.answer)
+  Result.isOk(&sent) && !script.dropped
+}
+
+fn seen(counter: &Sync.Counter) -> Int { Result.unwrapOr(Sync.count(counter), -1) }
+
+fn post(path: Str) -> Http.Request {
+  Http.Request{method: Http.Post, target: path, headers: [], body: "x", binaryBody: None}
+}
+
+fn body(outcome: &Result[Http.Response, Service.ServiceError]) -> Str {
+  match *outcome {
+    case Ok(answer) => show(answer.status.code) + " " + answer.body
+    case Err(problem) => Service.explain(&problem)
+  }
+}
+
+fn malformed(outcome: &Result[Http.Response, Service.ServiceError]) -> Bool {
+  if let Err(Service.Failed(Client.Malformed(_))) = *outcome { true } else { false }
+}
+
+/// One connection carries every answer that ends where it says.
+fn reuseFacts(far: &Far, service: &Service.Service) -> Int {
+  let plain = body(&service.fetch("/plain"))
+  let empty = body(&service.fetch("/empty"))
+  let chunked = body(&service.fetch("/chunks"))
+  let early = body(&service.fetch("early"))
+  let failing = body(&service.fetch("/failing"))
+  let moved = body(&service.fetch("/move"))
+  let one = seen(&far.connections)
+  let waiting = Pool.waiting(&service.pool)
+  let stated = Result.unwrapOr(Sync.get(&far.last), "").toLower()
+  let closing = body(&service.fetch("/closing"))
+  let afterClosing = Pool.waiting(&service.pool)
+  let older = body(&service.fetch("/older"))
+  let afterOlder = Pool.waiting(&service.pool)
+  let unending = body(&service.fetch("/unending"))
+  let extra = body(&service.fetch("/extra"))
+  let afterExtra = Pool.waiting(&service.pool)
+  let clean = body(&service.fetch("/plain"))
+  count(&[
+      plain == "200 hello", empty == "204 ", chunked == "200 wiki0123456789", early == "200 ok",
+      failing == "500 ", moved == "200 hello", one == 1, waiting == 1, !stated.contains("connection: close"),
+      closing == "200 bye", afterClosing == 0, older == "200 old", afterOlder == 0,
+      unending == "200 until the end", extra == "200 ok", afterExtra == 0, clean == "200 hello"
+    ], "reuse")
+}
+
+/// A connection the far end let go of is replaced, and a request that may not
+/// repeat is not sent twice.
+fn staleFacts(far: &Far, service: &Service.Service) -> Int {
+  let before = seen(&far.requests)
+  let first = body(&service.fetch("/dropped"))
+  let _gone = Concurrent.sleep(50)
+  let second = body(&service.fetch("/plain"))
+  let posted = body(&service.send(&post("/plain")))
+  let sent = seen(&far.requests) - before
+  let silent = service.send(&post("/silent"))
+  let once = seen(&far.requests) - before
+  let short = service.fetch("/short")
+  count(&[
+      first == "200 ok", second == "200 hello", posted == "200 hello", sent == 3,
+      Result.isErr(&silent), once == 4, malformed(&short),
+      malformed(&service.fetch("/twice")), malformed(&service.fetch("/length")), malformed(&service.fetch("/chunk")),
+      service.accepting(4999).fetch("/large") == Err(Service.Failed(Client.TooLarge(4999))),
+      service.within(60).fetch(HANGING) == Err(Service.Failed(Client.TimedOut(60)))
+    ], "stale")
+}
+
+/// Many tasks share the connections, and no more are kept than was allowed.
+fn sharedFacts(far: &Far, address: Str) -> Int {
+  let Ok(plain) = Service.at(address) else { return 0 }
+  let service = plain.keeping(&Pool.Keep{perOrigin: 2, whole: 2, idleMillis: 100})
+  let right = Sync.counter(0)
+  let before = seen(&far.connections)
+  var actions: Array[fn() -> ()] = []
+  for _task in 0..8 {
+    actions = actions.push(fn() -> () {
+        for _turn in 0..10 {
+          if body(&service.fetch("/plain")) == "200 hello" { let _count = Sync.increment(&right, 1) }
+        }
+      })
+  }
+  let _ran = Concurrent.parallel(&actions)
+  let kept = Pool.waiting(&service.pool)
+  let opened = seen(&far.connections) - before
+  let _old = Concurrent.sleep(150)
+  let fresh = body(&service.fetch("/plain"))
+  let replaced = seen(&far.connections) - before - opened
+  service.close()
+  let closed = Pool.waiting(&service.pool)
+  let after = body(&service.fetch("/plain"))
+  count(&[
+      seen(&right) == 80, kept >= 1 && kept <= 2, opened < 80, fresh == "200 hello", replaced == 1,
+      closed == 0, after == "200 hello", Pool.waiting(&service.pool) == 0
+    ], "shared")
+}
+
+fn retryFacts(far: &Far, service: &Service.Service) -> Int {
+  let quick = Retry.backoff().waiting(1, 2)
+  let patient = service.retrying(&quick)
+  let before = seen(&far.requests)
+  let busy = body(&patient.fetch("/busy"))
+  let thrice = seen(&far.requests) - before
+  let posted = body(&patient.send(&post("/busy")))
+  let once = seen(&far.requests) - before - thrice
+  let keyed = Http.Request{..post("/busy"), headers: [("Idempotency-Key", "k1")]}
+  let _keyed = patient.send(&keyed)
+  let again = seen(&far.requests) - before - thrice - once
+  let failing = body(&patient.fetch("/failing"))
+  let unrepeated = seen(&far.requests) - before - thrice - once - again
+  let began = clock()
+  let later = body(&service.retrying(&quick.attempts(2)).fetch("/later"))
+  let waited = clock() - began
+  let bounded = clock()
+  let _brief = service.retrying(&quick.budget(500)).fetch("/later")
+  count(&[
+      busy == "503 ", thrice == 3, posted == "503 ", once == 1, again == 3, failing == "500 ", unrepeated == 1,
+      later == "429 ", waited >= 1000, clock() - bounded < 900
+    ], "retry")
+}
+
+fn breakerFacts(far: &Far, service: &Service.Service) -> Int {
+  let careful = service.breaking(&Breaker.afterFailures(2, 80))
+  let before = seen(&far.requests)
+  let _one = careful.fetch("/failing")
+  let _good = careful.fetch("/plain")
+  let _two = careful.fetch("/failing")
+  let third = careful.fetch("/failing")
+  let refused = careful.fetch("/plain")
+  let sent = seen(&far.requests) - before
+  let _rest = Concurrent.sleep(100)
+  let trial = body(&careful.fetch("/plain"))
+  let closed = body(&careful.fetch("/plain"))
+  let resting = match refused { case Err(Service.Resting(millis)) => millis > 0 && millis <= 80 case _ => false }
+  count(&[
+      body(&third) == "500 ", resting, sent == 4, trial == "200 hello", closed == "200 hello",
+      Result.isOk(&careful.carrying("Authorization", "Bearer t").fetch("/plain")),
+      Result.unwrapOr(Sync.get(&far.last), "").contains("Authorization: Bearer t")
+    ], "service breaker")
+}
+
+fn called(breaker: &Breaker.Breaker, good: Bool) -> Result[Bool, Int] {
+  Breaker.run(breaker, fn() -> Bool { good }, fn(held: &Bool) -> Bool { !*held })
+}
+
+/// The breaker by itself: a share of failures trips it, one call tries after
+/// the rest, and a failed trial rests again.
+fn ruleFacts() -> Int {
+  let rate = Breaker.breaker(&Breaker.atRate(50, 4, 60000, 60))
+  let _a = called(&rate, false)
+  let _b = called(&rate, true)
+  let _c = called(&rate, true)
+  let below = Breaker.resting(&rate)
+  let _d = called(&rate, false)
+  let tripped = Breaker.resting(&rate)
+  let refused = Result.isErr(&called(&rate, true))
+  let _rest = Concurrent.sleep(80)
+  let nested = Breaker.run(&rate, fn() -> Bool { Result.isErr(&called(&rate, true)) }, fn(_held: &Bool) -> Bool { true })
+  let restsAgain = Breaker.resting(&rate)
+  let _more = Concurrent.sleep(80)
+  let back = called(&rate, true)
+  let windowed = Breaker.breaker(&Breaker.atRate(50, 2, 30, 60))
+  let _early = called(&windowed, false)
+  let _aged = Concurrent.sleep(50)
+  let _late = called(&windowed, false)
+  count(&[
+      !below, tripped, refused, nested == Ok(true), restsAgain, back == Ok(true), !Breaker.resting(&rate),
+      !Breaker.resting(&windowed)
+    ], "rule")
+}
+
+fn run() -> Result[Int, Str] {
+  let far = Result.mapErr(listening(), fn(problem: Net.NetError) -> Str { show(problem) })?
+  let address = "http://127.0.0.1:" + show(far.port) + "/"
+  let service = Result.mapErr(Service.at(address), fn(problem: Client.ClientError) -> Str { Client.explain(&problem) })?
+  let total = reuseFacts(&far, &service) + staleFacts(&far, &service) + sharedFacts(&far, address)
+    + retryFacts(&far, &service) + breakerFacts(&far, &service) + ruleFacts()
+  service.close()
+  let _done = Net.closeListener(&far.listener)
+  Ok(total)
+}
+
+export fn main() -> Int {
+  match run() {
+    case Ok(total) => total
+    case Err(problem) => {
+      print(problem)
+      0
+    }
+  }
+}

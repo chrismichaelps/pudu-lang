@@ -27,7 +27,7 @@ fn handleNames(found: &Array[Packages.Profile]) -> Array[Str] {
 export fn main() -> Int {
   let fixture = match Packages.load("website/test/fixtures/packages") {
     case Ok(value) => value
-    case Err(_) => { return 1 }
+    case Err(_) => { return -1 }
   }
   let seed = fixture.projects[0]
   let parsing = Packages.Project{..seed, name: "@bruno/parsing", handle: "@bruno", project: "parsing", description: "Parser combinators", keywords: ["parsing"], searchEntries: [

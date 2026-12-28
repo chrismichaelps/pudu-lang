@@ -19,6 +19,7 @@ formatProperties =
   , ("a wrapped parameter list belongs to its declaration", testWrappedParameters)
   , ("a list written one item to a line keeps its items level", testLeadingCommas)
   , ("a statement opening with a prefix operator starts its own line", testPrefixStatements)
+  , ("a wrapping operator that opens a line stays spaced", testLeadingWrap)
   , ("spacing is normalised inside a line", testSpacing)
   , ("if let chains retain their flat spelling", testIfLetSpacing)
   , ("a record construction stays tight and a body does not", testBraces)
@@ -58,6 +59,19 @@ testIdempotent = pure $ conjoin (map (ioProperty . check) samples)
     once <- formatOf text
     twice <- formatOf once
     pure (counterexample (Text.unpack once) (twice === once))
+
+{-| `&-` and `&*` continue an operand above them and open a reference anywhere
+    else, whether or not a comment stands between. -}
+testLeadingWrap :: IO Property
+testLeadingWrap = do
+  continued <- formatOf "fn f() -> Int {\n  let x = a\n    // note\n    &-1\n  x\n}\n"
+  opened <- formatOf "fn f() -> Int {\n  g(\n    &- x\n  )\n}\n"
+  statement <- formatOf "fn f() -> () {\n  g()\n  * count = 0\n}\n"
+  pure $ conjoin
+    [ counterexample (Text.unpack continued) (property ("&- 1" `Text.isInfixOf` continued))
+    , counterexample (Text.unpack opened) (property ("&-x" `Text.isInfixOf` opened))
+    , counterexample (Text.unpack statement) (property ("*count = 0" `Text.isInfixOf` statement))
+    ]
 
 {-| A comment is the one thing in a file the compiler never reads, so nothing
     else would notice if the formatter dropped one. -}

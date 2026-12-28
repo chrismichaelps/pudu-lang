@@ -326,6 +326,12 @@
 			<array>
 				<dict>
 					<key>name</key>
+					<string>keyword.operator.assignment.compound.pudu</string>
+					<key>match</key>
+					<string>(?:&lt;&lt;|&gt;&gt;|&amp;[+\-*]|[+\-*]\||[+\-*/%&amp;|^])=(?!=)</string>
+				</dict>
+				<dict>
+					<key>name</key>
 					<string>keyword.operator.wrapping.pudu</string>
 					<key>match</key>
 					<string>&amp;[+\-*]</string>

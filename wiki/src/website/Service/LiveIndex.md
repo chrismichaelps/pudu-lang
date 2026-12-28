@@ -13,6 +13,9 @@ most ten pages (GitHub's own ceiling). `search` answers the repositories and whe
 stated. Only a complete listing lets [[website Service LivePackages]] conclude that a package absent
 from it has left the topic; a listing cut short concludes nothing. `None` when the first page is unknown.
 
+`OWNER_KINDS` maps GitHub's account type to `user` or `organization`, the same words the package
+build writes. An account of any other type, or of no type, is a person's and reads as `user`.
+
 Resolved Grill Log: completeness is proven from GitHub's own counts rather than assumed from a page
 count, because a repository updated while the pages are read moves between pages and would otherwise
 look removed. _Rejected:_ hiding a package on any search that omits it.

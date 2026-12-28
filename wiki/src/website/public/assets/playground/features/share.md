@@ -12,23 +12,27 @@ aliases: [Playground Share]
 
 ## Purpose and interface
 
-- `bindShare({ endpoint, limit, editor, copyKeys })`: returns `{ open }`, which opens the share dialog.
+- `bindShare({ endpoint, limit, editor, argumentsField, copyKeys })`: returns `{ open }`, which opens the share dialog.
 
-The dialog holds a link that carries the program in its query. A link longer than the limit is not offered: the field is
-empty, a fixed message explains the limit, and the copy button is disabled. Copying writes the link to the clipboard; when
-that is refused, the link is selected and the reader is told the keys for copying it by hand. Closing the dialog returns
-focus to the editor.
+The link is the share endpoint with the program in its `code` query parameter and, when the arguments field is not blank,
+the trimmed line in its `arguments` parameter. The dialog offers two formats, chosen by pressed buttons: the bare link, or
+Markdown holding the program in a fenced `pudu` block followed by a link labelled with the open-in-playground message.
+Copying writes the field to the clipboard; when that is refused, the field is selected and the reader is told the keys for
+copying it by hand.
 
-Where the dialog is not supported, the link is opened in place of the dialog.
+The quick "copy link" button copies the link directly and shows the linked-copied label for `COPIED_MS`. When that copy is
+refused, the dialog opens instead, holding the link to copy by hand.
 
 ## Algorithm
 
-The link is built from the page origin, the share endpoint, and the encoded program. Its length is compared with the limit
-before the dialog is shown.
+The link is built from the page origin, the endpoint, and the encoded program and arguments. Its length is compared with
+`limit` each time the link is built. The fence in the Markdown form is one backquote longer than the longest run of
+backquotes in the program.
 
 ## Negative Logic (Prohibited Paths)
 
-- A link over the limit is never placed in the field or offered for copying.
+- A link over the limit is never placed in the field or offered for copying; the note says the program is too long and the
+  copy button is disabled.
 
 ## Grill Log
 
@@ -36,6 +40,8 @@ before the dialog is shown.
   state; the length limit is the cost of that choice, and the dialog says so when it is reached.
 - **Q:** Why does the copy failure select the link instead of showing an error? **A:** The selected link lets the reader copy
   it with the keyboard, which is the fallback the message names.
+- **Q:** Why is the arguments line part of the link? **A:** A program's output can depend on its arguments, so a shared link
+  must open the program with the arguments it was run with.
 
 ## Referenced by
 

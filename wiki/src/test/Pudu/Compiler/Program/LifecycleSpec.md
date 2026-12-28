@@ -32,11 +32,16 @@ Compile twelve fixtures with the shared complete-program runner [[Program Test C
 
 Each fixture must produce exactly its listed codes, so a missing or extra diagnostic fails the property. The fixtures are compiled from source, so the attribute schemas come from `lifecycleSchemas` in [[Lifecycle Constants]] and need no import of `Std.Lifecycle`.
 
+## Copied marks
+
+The lifecycle declarations check adds `test-fixtures/lifecycle/Copied.pudu`, which must produce no diagnostic codes.
+
 ## Grill Log
 
 - **Q:** Why one fixture per code rather than one fixture with every break? **A:** A single file with several breaks would hide a code that a later rule suppresses. One refusal per fixture makes each code's trigger visible in its own file.
 - **Q:** Why is the use fixture separate from the lifecycle fixtures? **A:** Use warnings are raised after the module is checked, against imported tables, so they need an importing program. The accepted fixture pairs with it: the same unstable use with and without the feature in `pudu.toml` must produce different results.
 - **Q:** Why does the imported replacement have its own fixture? **A:** Local targets are checked against the module's own lifecycle, while an imported target is checked only for being exported. The two paths read different tables, so they need separate fixtures.
+- **Q:** Which fixture pins the copied-mark case? **A:** test-fixtures/lifecycle/Copied.pudu, which expects no diagnostic codes.
 
 ## Referenced by
 

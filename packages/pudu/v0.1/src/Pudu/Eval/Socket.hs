@@ -2,6 +2,8 @@
 module Pudu.Eval.Socket
   ( SocketStore
   , acceptOn
+  , awaitOn
+  , readableWithin
   , closeSocketStore
   , closeSocketAt
   , connectTo
@@ -26,6 +28,7 @@ module Pudu.Eval.Socket
   , setKeepAliveAt
   ) where
 
+import Control.Concurrent (threadWaitRead)
 import Control.Exception (IOException, SomeException, bracketOnError, try)
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Char8 as Char8
@@ -33,13 +36,17 @@ import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (nub)
-import Data.Maybe (mapMaybe)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Network.Socket as Net
 import qualified Network.Socket.ByteString as NetBytes
 import Pudu.Eval.Io (IoOutcome (..), trySynchronous)
+import Pudu.Eval.Listener (borrowListener, lenderVariable, openListener, ownSocket)
 import qualified System.Directory as Directory
+import System.Environment (lookupEnv)
 import qualified System.Timeout as Timeout
 
 {-| Every endpoint one evaluation has open. The store is shared by captured
@@ -47,10 +54,13 @@ import qualified System.Timeout as Timeout
 data SocketStore = SocketStore
   { socketTable :: !(IORef (IntMap Net.Socket))
   , socketNextToken :: !(IORef Int)
+  , socketAsked :: !(IORef (Map (Text, Int) [Int]))
+  -- ^ What this evaluation has listened on through a watcher, under the
+  -- address asked for.
   }
 
 newSocketStore :: IO SocketStore
-newSocketStore = SocketStore <$> newIORef IntMap.empty <*> newIORef 1
+newSocketStore = SocketStore <$> newIORef IntMap.empty <*> newIORef 1 <*> newIORef Map.empty
 
 remember :: SocketStore -> Net.Socket -> IO Int
 remember store socket = do
@@ -61,53 +71,29 @@ remember store socket = do
 lookupSocket :: SocketStore -> Int -> IO (Maybe Net.Socket)
 lookupSocket store token = IntMap.lookup token <$> readIORef (socketTable store)
 
-{-| The address a host and port name.
-
-    Asked of the resolver rather than parsed here, so a name, a numeric
-    address, and either family of address all arrive the same way. A library
-    that read the text itself would have to decide what a name meant, which is
-    a question only the machine's own configuration can answer. -}
-addressFor :: Bool -> String -> Int -> IO (Either Text Net.AddrInfo)
-addressFor passive host port = do
-  let hints =
-        Net.defaultHints
-          { Net.addrSocketType = Net.Stream
-          , Net.addrFlags = if passive then [Net.AI_PASSIVE] else []
-          }
-      wanted = if passive && null host then Nothing else Just host
-  found <- trySynchronous (Net.getAddrInfo (Just hints) wanted (Just (show port)))
-  pure $ case found of
-    Left problem -> Left (Text.pack (show problem))
-    Right [] -> Left (Text.pack ("no address for " <> host <> ":" <> show port))
-    Right (address : _) -> Right address
-
-{-| Open an endpoint that waits for connections.
-
-    The address is marked reusable before it is bound. Without that, an
-    endpoint that has just closed keeps its port reserved while the operating
-    system waits out the connections that may still be in flight, and a server
-    restarted inside that window cannot bind the port it just had. -}
+{-| Open an endpoint that waits for connections, or take the one a watcher
+    keeps for this program. A port this program is still listening on is not
+    asked of the watcher again: opening it a second time is refused as it
+    would be without one. -}
 listenOn :: SocketStore -> Text -> Int -> Int -> IO (IoOutcome Int)
 listenOn store host port backlog = do
-  resolved <- addressFor True (Text.unpack host) port
-  case resolved of
-    Left problem -> pure (IoFailed problem)
-    Right address -> do
-      attempted <-
-        trySynchronous
-          ( bracketOnError
-              (Net.openSocket address)
-              Net.close
-              ( \socket -> do
-                  Net.setSocketOption socket Net.ReuseAddr 1
-                  Net.bind socket (Net.addrAddress address)
-                  Net.listen socket backlog
-                  pure socket
-              )
-          )
-      case attempted of
-        Left problem -> pure (IoFailed (Text.pack (show problem)))
-        Right socket -> IoDone <$> remember store socket
+  watcher <- lookupEnv lenderVariable
+  case watcher of
+    Just path | not (null path) -> do
+      table <- readIORef (socketTable store)
+      earlier <- Map.findWithDefault [] address <$> readIORef (socketAsked store)
+      let open = port /= 0 && any (`IntMap.member` table) earlier
+          nth = if port == 0 then length earlier else 0
+      borrowed <- if open then pure Nothing else borrowListener path host port backlog nth
+      opened <- maybe (openListener host port backlog) pure borrowed >>= settled
+      case opened of
+        IoDone token -> atomicModifyIORef' (socketAsked store) (\asked -> (Map.insertWith (<>) address [token] asked, ()))
+        IoFailed _ -> pure ()
+      pure opened
+    _ -> openListener host port backlog >>= settled
+ where
+  address = (host, port)
+  settled = either (pure . IoFailed) (fmap IoDone . remember store)
 
 {-| Wait for the next connection and answer the token naming it. -}
 acceptOn :: SocketStore -> Int -> IO (IoOutcome Int)
@@ -134,7 +120,7 @@ connectToWithin store host port millis = do
       Right address ->
         Right
           <$> bracketOnError
-            (Net.openSocket address)
+            (ownSocket (Net.openSocket address))
             Net.close
             ( \socket -> do
                 _ <- trySynchronous (Net.setSocketOption socket Net.NoDelay 1)
@@ -190,6 +176,20 @@ receiveFromWithin store token count millis
             Right (Just chunk)
               | ByteString.null chunk -> pure (IoDone Nothing)
               | otherwise -> pure (IoDone (Just chunk))
+
+{-| Wait until a read would answer at once, taking nothing. Unlike a read whose
+    budget is spent, a wait that finds nothing leaves the endpoint as it was. -}
+awaitOn :: SocketStore -> Int -> Integer -> IO (IoOutcome Bool)
+awaitOn store token millis = withSocket store token (`readableWithin` millis)
+
+{-| Whether a socket has something to read within a budget. No budget at all is
+    still long enough to look once. -}
+readableWithin :: Net.Socket -> Integer -> IO (IoOutcome Bool)
+readableWithin socket millis = do
+  attempted <- attemptWithin (if millis == 0 then 1 else millis) (Net.withFdSocket socket (threadWaitRead . fromIntegral))
+  pure $ case attempted of
+    Left problem -> IoFailed (Text.pack (show problem))
+    Right found -> IoDone (isJust found)
 
 {-| Say that nothing more will be sent, while still reading what arrives.
 
@@ -317,7 +317,7 @@ udpBindOn store host port
         Left err -> pure (IoFailed (Text.pack (show err)))
         Right [] -> pure (IoFailed ("no address for " <> host))
         Right (addr : _) -> do
-          attempted <- trySynchronous $ bracketOnError (Net.openSocket addr) Net.close $ \sock -> do
+          attempted <- trySynchronous $ bracketOnError (ownSocket (Net.openSocket addr)) Net.close $ \sock -> do
             Net.setSocketOption sock Net.ReuseAddr 1
             Net.bind sock (Net.addrAddress addr)
             pure sock
@@ -360,7 +360,7 @@ unixListenOn store path backlog
       pure (IoFailed "Unix socket path length invalid")
   | otherwise = do
       let cpath = Text.unpack path
-      attempted <- trySynchronous $ bracketOnError (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \sock -> do
+      attempted <- trySynchronous $ bracketOnError (ownSocket (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol)) Net.close $ \sock -> do
         Net.bind sock (Net.SockAddrUnix cpath)
         Directory.setPermissions cpath (Directory.emptyPermissions {Directory.readable = True, Directory.writable = True})
         Net.listen sock (max 1 backlog)
@@ -375,7 +375,7 @@ unixConnectTo store path
   | Text.null path || Text.length path >= 100 || Text.any (== '\0') path =
       pure (IoFailed "Unix socket path length invalid")
   | otherwise = do
-      attempted <- trySynchronous $ bracketOnError (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \sock -> do
+      attempted <- trySynchronous $ bracketOnError (ownSocket (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol)) Net.close $ \sock -> do
         Net.connect sock (Net.SockAddrUnix (Text.unpack path))
         pure sock
       case attempted of

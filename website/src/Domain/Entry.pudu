@@ -1,5 +1,7 @@
 module Domain.Entry
 
+import Std.Url as Url
+
 export type Entry = {
   name: Str,
   kind: Str,
@@ -21,4 +23,9 @@ export fn category(entry: &Entry) -> Str {
 export fn summary(entry: &Entry) -> Str {
   if entry.documentation.length() == 0 { "No description is available." }
   else { entry.documentation[0] }
+}
+
+/// The address of a declaration's page.
+export fn path(entry: &Entry) -> Str {
+  "/docs/" + Url.encodeComponent(entry.moduleName) + "/" + Url.encodeComponent(category(entry)) + "/" + Url.encodeComponent(entry.name)
 }

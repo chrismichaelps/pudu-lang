@@ -15,9 +15,11 @@ module Pudu.Frontend.Parser.Expression.Recovery
   , reservedKeywordGuidance
   , reservedPrefix
   , skipToLineBoundary
+  , prefixPairs
   , unaryOperators
   ) where
 
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Pudu.Frontend.Parser.State
   ( Parser
@@ -39,6 +41,7 @@ import Pudu.Frontend.Token
   , SymbolKind (..)
   , Token (..)
   , TokenKind (..)
+  , compoundOperators
   , keywordText
   , symbolText
   )
@@ -163,9 +166,9 @@ binaryOperatorSymbols :: [Text]
 binaryOperatorSymbols =
   [ "<<", ">>", "+", "-", "*", "/", "%", "&", "|", "^"
   , "&&", "||", "==", "!=", "<", "<=", ">", ">="
-  , "..", "..=", "=", "+=", "-=", "*=", "/="
+  , "..", "..=", "="
   , "&+", "&-", "&*", "+|", "-|", "*|"
-  ]
+  ] <> map symbolText (Map.keys compoundOperators)
 
 {-| Reserved keywords that appear in expression position — typically because the
     REPL submits them as entries — produce a targeted diagnostic instead of the
@@ -241,6 +244,12 @@ invalidAtCurrent = currentSpan >>= \spanValue -> pure (Located spanValue Invalid
 unaryOperators :: [SymbolKind]
 unaryOperators = [SymBang, SymMinus, SymAmpersand, SymTilde, SymStar]
 
+{-| The two-character symbols that open an expression as a reference to a
+    prefixed operand, each with the inner prefix. Between two operands the same
+    symbols are the wrapping operators. -}
+prefixPairs :: [(SymbolKind, SymbolKind)]
+prefixPairs = [(SymWrapSubtract, SymMinus), (SymWrapMultiply, SymStar)]
+
 {-| A line-leading binary symbol continues exactly when it cannot instead be
     read as a prefix expression.
 
@@ -286,7 +295,7 @@ beginsExpression kind = case kind of
       `elem` [ SymLeftParen, SymLeftBrace, SymLeftBracket, SymHash, SymAt
              , SymPipe, SymLogicalOr
              ]
-      || symbol `elem` (unaryOperators <> rangeOperators)
+      || symbol `elem` (unaryOperators <> map fst prefixPairs <> rangeOperators)
 
 isPrefixCapableBinary :: TokenKind -> Bool
 isPrefixCapableBinary kind = case kind of

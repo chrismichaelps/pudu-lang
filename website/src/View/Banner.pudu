@@ -1,0 +1,39 @@
+module View.Banner
+
+import Std.Html.Build as H
+import Std.Order {Ord}
+import Std.Show {Show}
+
+/// How a page opens: `Plain` on the page's own ground, or `Stage` on a dark
+/// one with the site's pattern at its end.
+export type BannerKind = Plain | Stage derives Show, Ord
+
+const CLASSES: Map[BannerKind, Str] = mapOf([(Plain, "banner"), (Stage, "banner banner-stage on-dark")])
+
+/// The class of a banner's outermost element.
+export fn className(kind: BannerKind) -> Str {
+  match CLASSES.get(kind) {
+    case Some(found) => found
+    case None => ""
+  }
+}
+
+/// The banner that opens a page: a label, the page's one `h1`, a lead, and
+/// whatever the page places under it.
+export fn banner(kind: BannerKind, label: Str, title: Str, lead: Str, extra: Array[H.Node]) -> H.Node {
+  H.header().class(className(kind)).holding([H.div().class("banner-inner").holding(words(label, title, lead).concat(extra))])
+}
+
+/// The heading of a page inside a section: the reader has come for the text
+/// under it.
+export fn heading(label: Str, title: Str, extra: Array[H.Node]) -> H.Node {
+  H.header().class("page-heading").holding(words(label, title, "").concat(extra))
+}
+
+fn words(label: Str, title: Str, lead: Str) -> Array[H.Node] {
+  [
+    if label.isEmpty() { H.nothing() } else { H.span().class("banner-label").says(label) },
+    H.h1().says(title),
+    if lead.isEmpty() { H.nothing() } else { H.p().class("banner-lead").says(lead) }
+  ]
+}

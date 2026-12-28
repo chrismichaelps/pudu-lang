@@ -143,7 +143,7 @@ testRuntimeEvaluation = do
         refused, unchanged files left alone, one worker and eight agreeing,
         and each host's layout and routing. -}
     , counterexample "a site builds for its host and rewrites only what changed"
-        (built === Just "40")
+        (built === Just "43")
     {-| Each checksum's published check value, chunked updates equal to the
         whole, and a one-bit change moving every one. -}
     , counterexample "checksums match their published values and chain over chunks"
@@ -284,7 +284,7 @@ testRuntimeEvaluation = do
         back from its output, and output larger than one read can carry. -}
     , counterexample
         "a program that fails still ran and its two streams stay apart"
-        (spawned === Just "47")
+        (spawned === Just "52")
     {-| Every export of the calendar, compression and logging modules. The
         calendar is asked in both directions from the same pair, since a reader
         and a writer that shifted a day the same way agree with each other
@@ -343,7 +343,7 @@ testRuntimeEvaluation = do
         the clock are asked only what holds of any reading. -}
     , counterexample
         "every time operation answers for a stated moment"
-        (moments === Just "41")
+        (moments === Just "46")
     {-| Every export of the parser module, on text it accepts and text it
         refuses. A parser is only worth its name if it also refuses, and
         `run` insists the whole text is consumed, so one that stopped early is
@@ -397,7 +397,7 @@ testRuntimeEvaluation = do
         additions only under the load that makes the loss hardest to find. -}
     , counterexample
         "threads share a channel, a lock, and a cell without losing a write"
-        (threads === Just "32")
+        (threads === Just "33")
     , counterexample "an import alias spelled like a type does not take over its methods"
         (aliasDispatch === Just "224")
     , counterexample

@@ -1,10 +1,15 @@
 module Site
 
 import Config as Config
+import Domain.Article {Article}
 import Error as SiteError
+import Seo as Seo
+import Service.Articles as Articles
+import Service.Blog as Blog
 import Service.Catalog as Catalog
 import Service.Docs as Docs
 import Service.Documents as Documents
+import Service.Lessons as Lessons
 import Service.Packages as Packages
 import Service.Playground.Examples as Examples
 import Service.Playground as Playground
@@ -17,13 +22,18 @@ import Service.Search as Search
 /// same value, so what a page shows cannot depend on which of them rendered it.
 export type Site = {
   siteUrl: Str,
+  /// The version pages name in the address of every asset.
+  assetVersion: Str,
   catalog: Catalog.Catalog,
   packages: Packages.Packages,
   /// The catalogue as search reads it, prepared with the catalogue.
   search: Search.Index,
   docs: Docs.Docs,
+  blog: Blog.Blog,
+  lessons: Lessons.Lessons,
   release: Releases.Release,
-  documents: Documents.Documents,
+  /// The documents published at the top of the site.
+  documents: Array[Article],
   playground: Playground.Playground,
   gates: Playground.Gates
 }
@@ -32,18 +42,28 @@ export type Site = {
 export fn load(settings: &Config.Config) -> Result[Site, SiteError.SiteError] {
   let catalog = Catalog.load(settings.cataloguePath)?
   let packages = Packages.load(settings.packagesPath)?
-  let docs = Docs.load(settings.docsPath)?
   let release = Releases.load(settings.releasesPath, settings.releaseNotesPath)?
-  let documents = Documents.load(settings.documentsPath)?
   let examples = Examples.load(settings.playground.examplesPath)?
+  let posts = Blog.read(settings.blogPath)?
+  let taught = Lessons.read(settings.lessonsPath)?
+  let written = Docs.read(settings.docsPath)?.concat(Documents.read(settings.documentsPath)?).concat(posts).concat(taught)
+  let articles = match Articles.publish(&written, &Seo.linkable(&catalog, &examples)) {
+    case Ok(found) => found
+    case Err(findings) => { return Err(SiteError.ArticlesInvalid(findings)) }
+  }
+  let blog = Blog.among(&posts, &articles)?
+  let lessons = Lessons.among(&taught, &articles, &Lessons.recordings(settings.recordingsPath)?, settings.mediaUrl)?
   Ok(Site {
       siteUrl: settings.siteUrl,
+      assetVersion: settings.assetVersion,
       catalog: catalog,
       packages: packages,
       search: Search.index(&catalog.entries),
-      docs: docs,
+      docs: Docs.among(&articles),
+      blog: blog,
+      lessons: lessons,
       release: release,
-      documents: documents,
+      documents: articles,
       playground: Playground.configured(&settings.playground, &examples),
       gates: Playground.gatesFor(&settings.playground)
     })

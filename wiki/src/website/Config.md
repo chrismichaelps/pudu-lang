@@ -8,10 +8,28 @@ aliases: [website Config]
 # Website Config
 
 Reads host, port, connection limit, catalogue path, package snapshot path (`PUDU_PACKAGES_PATH`), and documentation directory
-(`PUDU_DOCS_PATH`, default `website/docs`) from environment variables with checked defaults and typed
+(`PUDU_DOCS_PATH`, default `website/docs`), and blog directory (`PUDU_BLOG_PATH`, default `website/blog`) from environment variables with checked defaults and typed
 errors.
 
 Resolved Grill Log: malformed values fail startup rather than silently disabling a bound.
+
+Added in the video lessons work: `PUDU_LESSONS_PATH` (default `website/lessons`), `PUDU_RECORDINGS_PATH` (default `website/data/lessons.json`) and `PUDU_MEDIA_URL`. The media address must begin with `https://` or `http://`, or be left empty, and is kept without a trailing slash. An empty address makes each lesson page show its text without a video.
+
+## Playground settings
+
+`loadPlayground` reads the runner, token, sandbox script, compiler, library, workspace, isolation
+(`bwrap`, `confined`, or `none`), native offer, memory, source, run, and output limits, the rate limits,
+tracked clients, cache entries, concurrency, and the runner's listen address. `RUNNER_OFF` (`off`) is the
+default runner; `RUNNER_LOCAL` (`local`) runs programs in the site's own process. A runner that is an
+address must have `PUDU_PLAYGROUND_TOKEN` set.
+
+`loadServing` is the variant the serverless function uses. A playground that cannot be configured is
+switched off with `switchedOff` and its reason returned beside the settings, so search still serves.
+`switchedOff` is also the default playground: runner off, `bwrap` isolation, examples read from
+`PUDU_PLAYGROUND_EXAMPLES`.
+
+Each whole-number setting is listed once with its default and bounds, in `SITE_NUMBERS` and
+`PLAYGROUND_NUMBERS`, and one rule is built from each row.
 
 ## Every wrong setting at once
 

@@ -1,0 +1,248 @@
+@since("0.1.6")
+module Std.Http.Server.Intake
+
+import Std.Bytes as ByteSeq
+import Std.Http as Http
+import Std.Http.Message as Message
+import Std.Net as Net
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+import Std.Text as Text
+
+/// How the body of a request leaves its connection: the framing it arrives in,
+/// the bytes it may not pass, and the time a slow client has.
+
+/// What the server says of reading one body.
+export type Terms = {
+  /// The most bytes the body may hold.
+  limit: Int,
+  /// How long the client may be silent, and how far behind it may fall.
+  readMillis: Int,
+  /// The client waits to be told that its body is wanted.
+  awaited: Bool
+}
+
+/// How the end of a body is known.
+export type Framing
+  = Counted
+  | Chunked
+
+/// Where the reader stands in what arrives.
+type Phase
+  = Counting(Int)
+  | Sizing
+  | Filling(Int)
+  | Closing
+  | Trailing(Int)
+  | Over
+  | Lost(Http.ArrivalError)
+
+/// What was read and not yet given, and what was given.
+type Held = { phase: Phase, buffer: Bytes, given: Int, waited: Int, awaited: Bool }
+
+/// What one look at the held bytes answers.
+type Step
+  = Moved(Held)
+  | Gave(Bytes, Held)
+  | Wants
+  | Refused(Http.ArrivalError)
+
+/// A body on its way in.
+export type Intake = {
+  arriving: Http.Arriving,
+  turn: Sync.Mutex,
+  held: Sync.Cell[Held]
+}
+
+/// The phase a body of each framing begins in.
+const BEGINNINGS: Map[Framing, fn(Int) -> Phase] = mapOf([(Counted, counting), (Chunked, sizing)])
+
+const LINE_END: Bytes = bytesOf([13u8, 10u8])
+
+/// What a client that waits is told before its body is read.
+const CONTINUE: Bytes = "HTTP/1.1 100 Continue\r\n\r\n".toBytes()
+
+const READ_BYTES: Int = 65536
+
+/// The longest line that states the size of a chunk, and the most that may
+/// follow the last one.
+const LINE_LIMIT: Int = 1024
+const TRAILER_LIMIT: Int = 8192
+
+/// The most digits of a chunk's size, which keeps it within an `Int`.
+const SIZE_DIGITS: Int = 15
+
+/// The slowest a client may send, in bytes for each second it is waited for.
+const LEAST_RATE: Int = 1024
+
+/// How long an answer waits for a client that is still sending.
+const LINGER_MILLIS: Int = 2000
+
+fn counting(length: Int) -> Phase { if length == 0 { Over } else { Counting(length) } }
+
+fn sizing(_length: Int) -> Phase { Sizing }
+
+/// Begin reading a body, starting from what arrived behind the head.
+export fn begin(connection: &Net.Connection, framing: Framing, length: Int, arrived: &Bytes, terms: &Terms) -> Intake {
+  let phase = Option.unwrapOr(Option.map(BEGINNINGS.get(framing), fn(make: fn(Int) -> Phase) -> Phase { make(length) }), Over)
+  let turn = Sync.mutex()
+  let held = Sync.cell(Held{phase: phase, buffer: *arrived, given: 0, waited: 0, awaited: terms.awaited})
+  let socket = *connection
+  let rules = *terms
+  let next = fn() -> Result[Option[Bytes], Http.ArrivalError] {
+    Result.unwrapOr(
+      Sync.withLock(&turn, fn() -> Result[Option[Bytes], Http.ArrivalError] { taken(&socket, &held, &rules) }),
+      Err(Http.Broken("the request has been answered"))
+    )
+  }
+  Intake{arriving: Http.Arriving{length: if framing == Counted { Some(length) } else { None }, next: next}, turn: turn, held: held}
+}
+
+/// The next bytes of the body. Whatever ends it early ends it for good.
+fn taken(socket: &Net.Connection, cell: &Sync.Cell[Held], terms: &Terms) -> Result[Option[Bytes], Http.ArrivalError] {
+  let Ok(before) = Sync.get(cell) else { return Err(Http.Broken("the request has been answered")) }
+  let outcome = advanced(socket, before, terms)
+  let after = match &outcome {
+    case Ok((_, held)) => held
+    case Err(problem) => Held{..before, phase: Lost(problem), buffer: ByteSeq.empty()}
+  }
+  let _kept = Sync.set(cell, after)
+  Result.map(outcome, fn(found: (Option[Bytes], Held)) -> Option[Bytes] { found[0] })
+}
+
+/// Steps through what is held, reading more when there is not enough, until
+/// there is content to give or the body is over.
+fn advanced(socket: &Net.Connection, before: Held, terms: &Terms) -> Result[(Option[Bytes], Held), Http.ArrivalError] {
+  var held = before
+  loop {
+    match step(&held, terms) {
+      case Moved(after) => { held = after }
+      case Gave(content, after) => { return Ok((Some(content), after)) }
+      case Refused(problem) => { return Err(problem) }
+      case Wants => {
+        if held.phase == Over { return Ok((None, held)) }
+        held = filled(socket, &held, terms)?
+      }
+    }
+  }
+}
+
+/// The held bytes with what the client sent next behind them.
+fn filled(socket: &Net.Connection, held: &Held, terms: &Terms) -> Result[Held, Http.ArrivalError] {
+  if held.awaited && held.buffer.isEmpty() { Result.mapErr(Net.sendWithin(socket, &CONTINUE, terms.readMillis), broken)? }
+  let left = terms.readMillis + held.given / LEAST_RATE * 1000 - held.waited
+  if left <= 0 { return Err(Http.TooSlow) }
+  let began = clock()
+  let wait = if left < terms.readMillis { left } else { terms.readMillis }
+  if !Result.mapErr(Net.awaitWithin(socket, wait), broken)? { return Err(Http.TooSlow) }
+  let Some(found) = Result.mapErr(Net.receive(socket, READ_BYTES), broken)? else { return Err(Http.Broken("the client has left")) }
+  if found.isEmpty() { return Err(Http.Broken("the client has left")) }
+  let buffer = if held.buffer.isEmpty() { found } else { held.buffer.concat(found) }
+  Ok(Held{..*held, buffer: buffer, waited: held.waited + (clock() - began), awaited: false})
+}
+
+fn broken(problem: Net.NetError) -> Http.ArrivalError { Http.Broken(show(problem)) }
+
+fn step(held: &Held, terms: &Terms) -> Step {
+  match held.phase {
+    case Counting(left) => given(held, left, terms, Over, fn(rest: Int) -> Phase { Counting(rest) })
+    case Filling(left) => given(held, left, terms, Closing, fn(rest: Int) -> Phase { Filling(rest) })
+    case Sizing => sized(held, terms)
+    case Closing => closed(held)
+    case Trailing(left) => trailed(held, left)
+    case Over => Wants
+    case Lost(problem) => Refused(problem)
+  }
+}
+
+/// Content the client promised: as much of it as is here.
+fn given(held: &Held, left: Int, terms: &Terms, after: Phase, going: fn(Int) -> Phase) -> Step {
+  if held.given + left > terms.limit { return Refused(Http.TooLarge(terms.limit)) }
+  if held.buffer.isEmpty() { return Wants }
+  let content = held.buffer.take(left)
+  let rest = left - content.length()
+  let phase = if rest == 0 { after } else { going(rest) }
+  Gave(content, Held{..*held, phase: phase, buffer: held.buffer.drop(content.length()), given: held.given + content.length()})
+}
+
+/// The line that states how long the next chunk is.
+fn sized(held: &Held, terms: &Terms) -> Step {
+  let ending = held.buffer.indexOf(LINE_END)
+  if ending < 0 { return if held.buffer.length() > LINE_LIMIT { misframed("the size of a chunk is too long") } else { Wants } }
+  let Some(size) = sizeOf(&held.buffer.take(ending)) else { return misframed("the size of a chunk is not a number") }
+  if held.given + size > terms.limit { return Refused(Http.TooLarge(terms.limit)) }
+  let rest = held.buffer.drop(ending + LINE_END.length())
+  Moved(Held{..*held, phase: if size == 0 { Trailing(TRAILER_LIMIT) } else { Filling(size) }, buffer: rest})
+}
+
+fn sizeOf(line: &Bytes) -> Option[Int] {
+  let stated = line.toText()?
+  let mark = stated.indexOf(";")
+  let digits = if mark < 0 { stated } else { stated.take(mark) }
+  if digits.length() > SIZE_DIGITS { None } else { Message.chunkSize(Text.trimEnd(digits)) }
+}
+
+/// The line break behind the content of a chunk.
+fn closed(held: &Held) -> Step {
+  if held.buffer.length() < LINE_END.length() { return Wants }
+  if !held.buffer.startsWith(LINE_END) { return misframed("a chunk is longer than its size") }
+  Moved(Held{..*held, phase: Sizing, buffer: held.buffer.drop(LINE_END.length())})
+}
+
+/// The lines after the last chunk, up to an empty one and within `left` bytes.
+/// They are not kept.
+fn trailed(held: &Held, left: Int) -> Step {
+  let ending = held.buffer.indexOf(LINE_END)
+  if ending > left || (ending < 0 && held.buffer.length() > left) { return misframed("the trailer is too long") }
+  if ending < 0 { return Wants }
+  let rest = held.buffer.drop(ending + LINE_END.length())
+  if ending == 0 { return Moved(Held{..*held, phase: Over, buffer: rest}) }
+  Moved(Held{..*held, phase: Trailing(left - ending - LINE_END.length()), buffer: rest})
+}
+
+fn misframed(reason: Str) -> Step { Refused(Http.Misframed(reason)) }
+
+/// The whole of a body, for a route that is asked once it has it.
+export fn gathered(intake: &Intake) -> Result[Bytes, Http.ArrivalError] {
+  let next = intake.arriving.next
+  var pieces: Array[Bytes] = []
+  while let Some(piece) = next()? { pieces = pieces.push(piece) }
+  Ok(ByteSeq.join(&pieces))
+}
+
+/// What arrived behind the body, or nothing while some of it is still to come.
+export fn behind(intake: &Intake) -> Option[Bytes] {
+  let held = Result.toOption(Sync.get(&intake.held))?
+  if held.phase == Over { Some(held.buffer) } else { None }
+}
+
+/// End the reading of a body, so nothing reads the connection once its request
+/// is answered.
+export fn finish(intake: &Intake) -> () {
+  let _disposed = (Sync.disposeCell(&intake.held), Sync.disposeMutex(&intake.turn))
+}
+
+/// Let the client read an answer that came before it sent its whole body.
+/// Closing at once would discard the answer on its way.
+export fn linger(connection: &Net.Connection) -> () {
+  let ends = clock() + LINGER_MILLIS
+  if Result.isErr(&Net.finish(connection)) { return () }
+  loop {
+    let left = ends - clock()
+    if left <= 0 { return () }
+    if !Result.unwrapOr(Net.awaitWithin(connection, left), false) { return () }
+    let Ok(Some(found)) = Net.receive(connection, READ_BYTES) else { return () }
+    if found.isEmpty() { return () }
+  }
+}
+
+/// The status and the words that answer a body which did not arrive.
+export fn explained(problem: &Http.ArrivalError) -> (Int, Str) {
+  match problem {
+    case Http.TooLarge(limit) => (413, "the body is larger than {limit} bytes")
+    case Http.TooSlow => (408, "the body did not arrive in time")
+    case Http.Misframed(reason) => (400, reason)
+    case Http.Broken(_) => (400, "the body did not arrive")
+  }
+}

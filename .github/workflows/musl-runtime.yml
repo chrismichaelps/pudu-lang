@@ -25,6 +25,11 @@ on:
 permissions:
   contents: read
 
+# A new push replaces the run of the commit before it.
+concurrency:
+  group: musl-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   runtime:
     runs-on: ubuntu-24.04

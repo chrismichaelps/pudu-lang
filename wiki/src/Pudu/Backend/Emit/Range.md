@@ -25,6 +25,10 @@ operation with its failure sites.
 
 [[Backend Emit Cell]] · [[Native Range Runtime]]
 
+## Shared count release
+
+Release calls `pudu_unshare` on the box count ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[Native Aggregate Emission]] · [[Backend Frame Values]] · [[Native Range Values]] · [[src/Pudu/Backend/_MOC]]

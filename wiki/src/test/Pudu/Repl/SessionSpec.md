@@ -19,6 +19,11 @@ those groups export. The list covers command parsing and classification, persist
 diagnostic location, inspection, description, kinds, completion, static type inspection, loaded offsets, loops,
 traits, runtime errors, recursion, control transfer, iteration edges, operators, match, and interactive imports.
 
+The list also takes in the suggestion group ([[Repl Suggest]]) and the prompt group
+(`Pudu.Repl.Session.PromptSpec`). The prompt group checks, among other things, that a loaded file's imports are
+found from any directory, and that a saved session is named after its file. Its checks are described in
+[[Repl Session Prompt Spec]].
+
 Exports `replProperties` and re-exports the three session test modules.
 
 ## Grill Log

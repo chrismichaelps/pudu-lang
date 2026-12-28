@@ -1,0 +1,162 @@
+/* The search opens over the end of the masthead, and its matches hang under
+   the field. */
+.finder {
+  width: min(460px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - 24px);
+  margin: 10px var(--gutter) auto auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.finder[open] {
+  display: flex;
+  flex-direction: column;
+}
+.finder::backdrop {
+  background: transparent;
+}
+.finder-form {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 44px;
+  margin: 0;
+  border: 1px solid #fff;
+  background: var(--bar);
+}
+.finder-form input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.finder-form input::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+.finder-form input::-webkit-search-cancel-button {
+  display: none;
+}
+.finder-close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #19191c;
+  cursor: pointer;
+}
+.finder-close .icon {
+  width: 16px;
+  height: 16px;
+}
+.finder-start,
+.finder-answer {
+  min-height: 0;
+  max-height: 620px;
+  margin-top: 8px;
+  overflow-y: auto;
+  padding: 12px 0;
+  background: var(--soft);
+  box-shadow: var(--lift);
+}
+.finder-start[hidden],
+.finder-answer[hidden] {
+  display: none;
+}
+.finder-start > p {
+  margin: 0 20px 8px;
+  color: var(--muted);
+}
+.finder-suggestions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finder-suggestions a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 8px 20px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.finder-suggestions a:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.finder-suggestions code {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* A match reads as its module, its name, and then its signature. */
+.finder-option {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 10px 20px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.finder-option[aria-selected="true"] {
+  background: var(--line);
+}
+.finder-kind {
+  order: 3;
+  margin-left: auto;
+  color: var(--tone);
+  font-size: .8125rem;
+}
+.finder-name {
+  order: 2;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.finder-module::after {
+  content: "›";
+  margin-left: 8px;
+  color: var(--muted);
+}
+.finder-signature {
+  order: 4;
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finder-all {
+  display: block;
+  padding: 12px 20px 4px;
+}
+.finder-none {
+  margin: 0;
+  padding: 8px 20px;
+}
+@media (max-width: 560px) {
+  .finder {
+    width: auto;
+    max-width: none;
+    margin: 10px;
+  }
+}
+@media (forced-colors: active) {
+  .finder-option[aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
+}

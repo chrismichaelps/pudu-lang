@@ -3,9 +3,9 @@ module Pudu.Eval.Call.Needs
   ( CallNeeds (..)
   ) where
 
-import Data.Text (Text)
 import Pudu.Eval.Env (Evaluator)
-import Pudu.Eval.Value (Value)
+import Pudu.Eval.State (Prepared)
+import Pudu.Eval.Value (Closure, Value)
 import Pudu.Frontend.Syntax.Located (Located)
 import Pudu.Frontend.Syntax.Tree (Block, Expression, FunctionBody)
 
@@ -17,5 +17,5 @@ data CallNeeds = CallNeeds
   { callEvaluate :: Located Expression -> Evaluator Value
   , callBlock :: Located Block -> Evaluator Value
   {-| A function body compiled to closures, for a run that compiles them. -}
-  , callCompile :: [Text] -> FunctionBody -> Evaluator (Evaluator Value)
+  , callCompile :: Closure -> FunctionBody -> Evaluator Prepared
   }

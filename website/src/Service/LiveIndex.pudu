@@ -15,6 +15,11 @@ export const SEARCH_URL: Str = "https://api.github.com/search/repositories?q=top
 const PAGES: Int = 10
 const PAGE_SIZE: Int = 100
 
+/// The kinds of owner a package can have, by the type GitHub gives the
+/// account. An account of any other type is a person's.
+const PERSON: Str = "user"
+const OWNER_KINDS: Map[Str, Str] = mapOf([("User", PERSON), ("Organization", "organization")])
+
 /// What one search result says about a repository.
 export type Repository = {
   handle: Str,
@@ -84,7 +89,6 @@ fn repositoryOf(item: &Json.Json) -> Option[Repository] {
   for topic in J.list(item, "topics") {
     if let Some(word) = Json.asText(&topic) { topics = topics.push(word) }
   }
-  let kind = J.text(&owner, "type").toLower()
   Some(Repository {
       handle: "@" + login,
       project: repo,
@@ -97,7 +101,7 @@ fn repositoryOf(item: &Json.Json) -> Option[Repository] {
       pushedAt: J.text(item, "pushed_at"),
       license: J.at(item, &["license", "spdx_id"]),
       topics: topics,
-      owner: Packages.Profile{handle: "@" + login, name: "", avatar: "", avatarUrl: J.text(&owner, "avatar_url"), githubUrl: J.text(&owner, "html_url"), kind: if kind == "organization" { "org" } else { "user" }}
+      owner: Packages.Profile{handle: "@" + login, name: "", avatar: "", avatarUrl: J.text(&owner, "avatar_url"), githubUrl: J.text(&owner, "html_url"), kind: Option.unwrapOr(OWNER_KINDS.get(J.text(&owner, "type")), PERSON)}
     })
 }
 

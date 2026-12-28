@@ -14,7 +14,7 @@ import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
 
 hostPrimitives :: [(Text, Primitive)]
-hostPrimitives = mathPrimitives <> numericPrimitives <> processPrimitives <> concurrentPrimitives <> filePrimitives <> netPrimitives <> tlsPrimitives <> compressPrimitives <> childPrimitives <> lanePrimitives <> desktopPrimitives <> audioPrimitives
+hostPrimitives = mathPrimitives <> numericPrimitives <> processPrimitives <> concurrentPrimitives <> filePrimitives <> netPrimitives <> tlsPrimitives <> compressPrimitives <> childPrimitives <> lanePrimitives <> desktopPrimitives <> webviewPrimitives <> audioPrimitives
 
 {-| A host kernel over every operand in order. -}
 host :: Text -> Int -> Call
@@ -113,6 +113,8 @@ filePrimitives =
   , ("createDirectory", Primitive [text] (outcome unit) [] (Outcome (host "create_directory" 1)))
   , ("renamePath", Primitive [text, text] (outcome unit) [] (Outcome (host "rename_path" 2)))
   , ("fileSize", Primitive [text] (outcome int) [] (Outcome (host "file_size" 1)))
+  , ("modifiedTime", Primitive [text] (outcome int) [] (Outcome (host "modified_time" 1)))
+  , ("executablePath", Primitive [] (outcome text) [] (Outcome (host "executable_path" 0)))
   , ("permissionsOf", Primitive [text] (outcome int) [] (Outcome (host "permissions_of" 1)))
   , ("setPermissionsOf", Primitive [text, int] (outcome unit) [] (Outcome (host "set_permissions_of" 2)))
   , ("pathIsSymbolicLink", Primitive [text] (outcome CoreBoolType) [] (Outcome (host "is_symbolic_link" 1)))
@@ -126,6 +128,7 @@ filePrimitives =
   , ("openAppender", Primitive [text] (outcome int) [] (Outcome (moded "open_handle" 2 1)))
   , ("readChunk", Primitive [int, int] (outcome (option bytes)) [] (OutcomeOptional (host "read_chunk" 2)))
   , ("writeChunk", Primitive [int, bytes] (outcome unit) [] (Outcome (host "write_chunk" 2)))
+  , ("seekReader", Primitive [int, int] (outcome unit) [] (Outcome (host "seek_reader" 2)))
   , ("flushWriter", Primitive [int] (outcome unit) [] (Outcome (host "flush_writer" 1)))
   , ("closeHandle", Primitive [int] (outcome unit) [] (Outcome (host "close_handle" 1)))
   ]
@@ -140,6 +143,7 @@ netPrimitives =
   , ("socketSendWithin", Primitive [int, bytes, int] (outcome unit) [] (Outcome (host "socket_send_within" 3)))
   , ("socketReceive", Primitive [int, int] (outcome (option bytes)) [] (OutcomeOptional (host "socket_receive" 2)))
   , ("socketReceiveWithin", Primitive [int, int, int] (outcome (option bytes)) [] (OutcomeOptional (host "socket_receive_within" 3)))
+  , ("socketAwait", Primitive [int, int] (outcome CoreBoolType) [] (Outcome (host "socket_await" 2)))
   , ("socketClose", Primitive [int] (outcome unit) [] (Outcome (host "socket_close" 1)))
   , ("socketFinish", Primitive [int] (outcome unit) [] (Outcome (host "socket_finish" 1)))
   , ("socketPeer", Primitive [int] (outcome text) [] (Outcome (host "socket_peer" 1)))
@@ -163,6 +167,7 @@ tlsPrimitives =
   , ("tlsSendWithin", Primitive [int, bytes, int] (outcome unit) [] (Outcome (host "tls_send_within" 3)))
   , ("tlsReceive", Primitive [int, int] (outcome (option bytes)) [] (OutcomeOptional (host "tls_receive" 2)))
   , ("tlsReceiveWithin", Primitive [int, int, int] (outcome (option bytes)) [] (OutcomeOptional (host "tls_receive_within" 3)))
+  , ("tlsAwait", Primitive [int, int] (outcome CoreBoolType) [] (Outcome (host "tls_await" 2)))
   , ("tlsClose", Primitive [int] (outcome unit) [] (Outcome (host "tls_close" 1)))
   , ("tlsCloseWithin", Primitive [int, int] (outcome unit) [] (Outcome (host "tls_close_within" 2)))
   , ("tlsPeer", Primitive [int] (outcome text) [] (Outcome (host "tls_peer" 1)))
@@ -205,6 +210,15 @@ desktopPrimitives =
   , ("desktopClipboardRead", Primitive [] (outcome CoreTextType) [] (Outcome (host "desktop_clipboard_read" 0)))
   , ("desktopAccessibilityReport", Primitive [int] (outcome CoreTextType) [] (Outcome (host "desktop_accessibility_report" 1)))
   , ("desktopMenuReport", Primitive [int] (outcome CoreTextType) [] (Outcome (host "desktop_menu_report" 1)))
+  ]
+
+webviewPrimitives :: [(Text, Primitive)]
+webviewPrimitives =
+  [ ("webviewSend", Primitive [text] (outcome unit) [] (Outcome (host "webview_send" 1)))
+  , ("webviewPump", Primitive [int] (outcome CoreBoolType) [] (Outcome (host "webview_pump" 1)))
+  , ("webviewEvents", Primitive [] (outcome bytes) [] (Outcome (host "webview_events" 0)))
+  , ("webviewBody", Primitive [int] (outcome bytes) [] (Outcome (host "webview_body" 1)))
+  , ("webviewRespond", Primitive [int, int, text, bytes] (outcome unit) [] (Outcome (host "webview_respond" 4)))
   ]
 
 audioPrimitives :: [(Text, Primitive)]

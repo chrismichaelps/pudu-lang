@@ -1,0 +1,35 @@
+@since("0.1.6")
+module Std.App.Shared.Pace
+
+import Std.App.Shared as Shared
+
+/// A rate as the arithmetic of one moment: the microsecond at which everything
+/// spent has come back. Spending one moves that moment `step` later, and one
+/// more is refused when it would be more than `span` away.
+export type Pace = { step: Int, span: Int }
+
+/// Microseconds in a millisecond.
+export const MICROS: Int = 1000
+
+/// The pace of a rate.
+export fn paceOf(rate: &Shared.Rate) -> Pace {
+  let shared = rate.millis * MICROS / rate.most
+  let step = if shared < 1 { 1 } else { shared }
+  Pace{step: step, span: step * rate.most}
+}
+
+/// What asking answered, from whether it was allowed and how far away the
+/// moment is after it, in microseconds.
+export fn takenAt(pace: &Pace, allowed: Bool, away: Int) -> Shared.Taken {
+  let ahead = if away > 0 { away } else { 0 }
+  let free = pace.span - ahead
+  let lacking = pace.step - free
+  Shared.Taken {
+    allowed: allowed,
+    left: if free > 0 { free / pace.step } else { 0 },
+    wait: if lacking > 0 { inMillis(lacking) } else { 0 }
+  }
+}
+
+/// Microseconds as milliseconds, a part of one counting as one.
+export fn inMillis(micros: Int) -> Int { (micros + MICROS - 1) / MICROS }

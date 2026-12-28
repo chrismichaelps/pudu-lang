@@ -35,6 +35,8 @@ Rex says woof
 Tom says meow
 ```
 
+An implementation provides every method the trait leaves without a body, with the signature the trait declares, and nothing else. A method that is missing, misspelled, repeated or written with another signature is refused before the program runs.
+
 Inside an implementation, `Self` is the type being implemented. An implementation must live in the module that declares the trait or the module that declares the type, so two libraries can never provide conflicting implementations of the same pair.
 
 ## Where methods come from

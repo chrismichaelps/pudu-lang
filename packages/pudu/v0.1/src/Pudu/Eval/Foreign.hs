@@ -26,11 +26,12 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Eval.Confinement (guardConfined)
+import Pudu.Eval.Outside (noteOutside)
 import Pudu.Eval.Array (arrayFromList)
 import Pudu.Eval.Env (Evaluator (..), Eval (..), abortAt, currentForeignStore, performEffect)
 import Pudu.Eval.Foreign.Binding (ForeignCallbackSlot)
 import Pudu.Eval.Foreign.Callback (withCallbackDispatch)
-import Pudu.Eval.Place (Lent (..), storePlace)
+import Pudu.Eval.Place (Lent (..), returnLoan)
 import Pudu.Eval.Value (ForeignBinding (..), ForeignClaim (..), ForeignSlot (..), Value (..))
 import Pudu.Foreign.Call
   ( CrossedValue (..)
@@ -74,6 +75,7 @@ callForeign
   -> Span -> ForeignBinding -> Lent -> [Value] -> Evaluator Value
 callForeign apply spanValue binding lent values = maskedBoundary $ do
   guardConfined spanValue ("the foreign function " <> foreignBindingSymbol binding) False
+  Evaluator (\env -> Done () env <$ noteOutside)
   (crossed, callbacks, loans) <- crossArguments spanValue binding (lentArguments lent) values
   runs <-
     if Map.null (foreignBindingRuns binding) && null (foreignBindingBounds binding)
@@ -138,7 +140,7 @@ callForeign apply spanValue binding lent values = maskedBoundary $ do
       held <- case value of
         CrossedRun _ elements -> arrayFromList <$> traverse receiveLoan elements
         _ -> receiveLoan value
-      storePlace target held
+      returnLoan target held
 
 afterCallbackSettlement :: Span -> ForeignStore -> Maybe Diagnostic -> Evaluator Value -> Evaluator Value
 afterCallbackSettlement _ _ Nothing action = action

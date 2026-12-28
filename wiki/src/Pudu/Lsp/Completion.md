@@ -56,7 +56,12 @@ source root; the catalog is run only when the cursor is at an import site.
   qualifiers, and built-in primitive types.
 - In an import position, completion offers whole module paths from [[Lsp Import Completion]]: the
   server's on-disk catalog plus the modules the program already reached. Inside comments and quoted
-  literals, completion returns no unrelated code candidates.
+  text, completion offers nothing. An interpolation's hole completes as the expression in it: the
+  hole is found by [[Lsp Quotation]], and the expression is read from the text with the string
+  written over, so its names and members are the ones the program has at that position.
+- A receiver in an unfinished construct (`if xs.`, `match xs.`, `for x in xs.`, `(xs.`) is typed
+  from a text with that expression alone on its line ([[Lsp Repair]] `aloneOnLine`), so the members
+  of `xs` are offered without the rest of the construct being written.
 - Items keep the order they were found in when an editor sorts: an item with no rank of its own is
   given its position as `sortText`, so the nearest binding comes before the prelude and a sum's
   variants come as declared, `_` last. Import paths carry their own rank.
@@ -86,6 +91,7 @@ source root; the catalog is run only when the cursor is at an import site.
   its brackets closed, and the same with other broken declarations blanked; a pattern position
   replaces the unfinished arm with a placeholder arm. [[Lsp Repair]] takes the first candidate that
   answers.
+- A name the compiler generated (`generatedName`, [[Syntax Name]]) is never offered.
 - Completion responses are pure functions of the stored compiler analysis.
 
 ## Algorithm
@@ -98,8 +104,9 @@ source root; the catalog is run only when the cursor is at an import site.
 3. If syntax proves a match-pattern position, use the checked subject type and canonical visible-sum
    facts to produce variants spelled according to the root module's imports.
 4. If syntax proves a type position, produce scoped type parameters and visible type names.
-5. If tokens prove an import site, offer module paths with an edit replacing the written path; if tokens prove comment or quoted-literal
-   text, return no code candidates.
+5. If tokens prove an import site, offer module paths with an edit replacing the written path; if tokens prove comment
+   text, return no code candidates. Quoted text is decided by [[Lsp Quotation]]: a hole completes as its expression,
+   any other place in a string returns no candidates.
 6. Otherwise return documented symbols from `analysisProgramIndex` merged with language keywords and primitive types.
 
 ## Negative Logic (Prohibited Paths)
@@ -115,6 +122,8 @@ source root; the catalog is run only when the cursor is at an import site.
   refutable pattern mentioned it.
 - Do not offer ordinary value keywords in a proven pattern or type position.
 
+Built-in template names offered by completion are read from [[Builtin Templates]]; the list is not held here.
+
 ## Grill Log
 
 - **Q:** Why include keywords and primitive types in completions? **A:** Editor completion lists without language keywords feel incomplete and force users to type keywords manually.
@@ -126,6 +135,10 @@ source root; the catalog is run only when the cursor is at an import site.
   every documented name for constructor-shaped entries.
 - **Q:** Let the syntax context decide impl bodies? **A:** No; a body at member level holds only members, and the context classifier reads `Type {` as a record or type position.
 - **Q:** Offer `derive`/`derives` though they are not keywords? **A:** Yes; a declaration is where they begin.
+
+## Tuple parts and array items (#1408, #1409)
+
+Completion offers `first` and `second` for a tuple, with the type of each part, and offers no part for a tuple shorter than the name (#1408).
 
 ## Referenced by
 

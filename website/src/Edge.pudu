@@ -10,6 +10,8 @@ import Service.Search as Search
 /// files at the edge.
 export type Edge = {
   siteUrl: Str,
+  /// The version of the assets deployed beside the function.
+  assetVersion: Str,
   catalog: Catalog.Catalog,
   /// The catalogue as search reads it, prepared once per cold start.
   search: Search.Index,

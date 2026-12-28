@@ -6,7 +6,11 @@
     read with, and a redundant pair of parentheses never changes a meaning.
     Layout is left to the formatter. -}
 module Pudu.Frontend.Syntax.Print
-  ( printImpl
+  ( printFunctionHeader
+  , printImpl
+  , printTemplateHeader
+  , printTypeHeader
+  , printTemplateType
   , printType
   ) where
 
@@ -33,13 +37,23 @@ printImpl home value =
 
 function :: Home -> Function -> Text
 function home value =
-  (if functionAsync value then "async " else "")
-    <> "fn " <> locatedValue (functionName value) <> typeParameters home (functionTypeParams value)
-    <> signature home value <> body (functionBody value)
+  printFunctionHeader home value <> body (functionBody value)
  where
   body Nothing = ""
   body (Just (Located _ (BlockBody held))) = " " <> block home 0 (locatedValue held)
   body (Just (Located _ (ExpressionBody held))) = " = " <> expression home 0 held
+
+{-| A function without its body, with everything a caller has to meet. -}
+printFunctionHeader :: Home -> Function -> Text
+printFunctionHeader home value =
+  (if functionComptime value then "comptime " else "")
+    <> maybe "" unsafety (functionUnsafe value)
+    <> (if functionAsync value then "async " else "")
+    <> "fn " <> locatedValue (functionName value) <> typeParameters home (functionTypeParams value)
+    <> signature home value
+ where
+  unsafety [] = "unsafe "
+  unsafety capabilities = "unsafe(" <> capabilityList capabilities <> ") "
 
 signature :: Home -> Function -> Text
 signature home value =
@@ -69,8 +83,11 @@ constraints home written = " where " <> commaSeparated (map (one . locatedValue)
   one held = locatedValue (constraintSubject held) <> bounds home (constraintBounds held)
 
 bounds :: Home -> [Located TypeSyntax] -> Text
-bounds _ [] = ""
-bounds home written = ": " <> Text.intercalate " + " (map (typeText home) written)
+bounds home written = Text.concat (map ((" " <>) . typeText home) shapes) <> named traits
+ where
+  (shapes, traits) = List.partition isShapeBound written
+  named [] = ""
+  named names = ": " <> Text.intercalate " + " (map (typeText home) names)
 
 printType :: Home -> Located TypeSyntax -> Text
 printType = typeText
@@ -86,8 +103,64 @@ typeText home (Located _ written) = case written of
     (if async then "async " else "") <> "fn(" <> commaSeparated (map (typeText home) inputs) <> ") -> " <> typeText home result
   UnsafeType capabilities target -> "unsafe(" <> capabilityList capabilities <> ") " <> typeText home target
   UnitType -> "()"
-  TemplateType _ -> "_"
+  TemplateType expr -> printTemplateType (typeText home) expr
   InvalidType -> "_"
+
+{-| A declared type's name and parameters, with the bounds they declare. -}
+printTypeHeader :: Home -> TypeDeclarationValue -> Text
+printTypeHeader home value =
+  "type " <> locatedValue (typeName value) <> typeParameters home (typeTypeParams value)
+
+{-| A template's name and parameters, with the bounds and defaults they declare. -}
+printTemplateHeader :: Home -> Template -> Text
+printTemplateHeader home value =
+  "template " <> locatedValue (templateName value)
+    <> "[" <> commaSeparated (map (parameter . locatedValue) (templateParams value)) <> "]"
+ where
+  parameter held =
+    locatedValue (templateParamName held)
+      <> maybe "" ((" extends " <>) . typeText home) (templateParamExtends held)
+      <> maybe "" ((" = " <>) . typeText home) (templateParamDefault held)
+
+{-| A compile-time type expression, its operands written by the renderer given. -}
+printTemplateType :: (Located TypeSyntax -> Text) -> TemplateTypeExpr -> Text
+printTemplateType renderSub expr = case expr of
+  RecordShapeExpr fs ->
+    "{ "
+      <> Text.intercalate ", "
+          [ (if fieldMutable f then "mut " else "") <> locatedValue (fieldName f) <> ": " <> renderSub (fieldType f)
+          | Located _ f <- fs
+          ]
+      <> " }"
+  WithoutTypeExpr t ks -> renderSub t <> " without " <> renderKeyTarget ks
+  OnlyTypeExpr t ks -> renderSub t <> " only " <> renderKeyTarget ks
+  KeySetTypeExpr ks -> "#{" <> Text.intercalate ", " (map locatedValue ks) <> "}"
+  InferTypeExpr (Located _ nm) mBound ->
+    "infer " <> nm <> maybe "" (\b -> " extends " <> renderSub b) mBound
+  ConditionalTypeExpr subj pat t e ->
+    renderSub subj <> " extends " <> renderSub pat
+      <> " ? " <> renderSub t <> " : " <> renderSub e
+  MapFieldsTypeExpr (Located _ k) t mFilter v ->
+    "{ for " <> k <> " in keyof " <> renderSub t <> renderFilter mFilter <> " => " <> k <> ": " <> renderSub v <> " }"
+  FieldLookupTypeExpr t (Located _ k) ->
+    renderSub t <> "[" <> k <> "]"
+  VariadicFnTypeExpr isAsync mParam r ->
+    (if isAsync then "async fn(" else "fn(")
+      <> maybe ".._" (\(Located _ p) -> "..infer " <> p) mParam
+      <> ") -> " <> renderSub r
+  ExtendsBoundExpr b -> "extends " <> renderSub b
+  TypeOfExpr (Located _ nm) -> "typeof " <> nm
+  MergeTypeExpr a b -> renderSub a <> " & " <> renderSub b
+  StringLiteralTypeExpr txt -> "\"" <> txt <> "\""
+  SpreadTypeExpr inner -> ".." <> renderSub inner
+ where
+  renderFilter Nothing = ""
+  renderFilter (Just (FilterMutable True (Located _ k))) = " when mut " <> k
+  renderFilter (Just (FilterMutable False (Located _ k))) = " when !mut " <> k
+  renderFilter (Just (FilterExtends True s p)) = " when " <> renderSub s <> " extends " <> renderSub p
+  renderFilter (Just (FilterExtends False s p)) = " when !(" <> renderSub s <> " extends " <> renderSub p <> ")"
+  renderKeyTarget (KeyParamTarget (Located _ p)) = p
+  renderKeyTarget (KeyListTarget ks) = "{ " <> Text.intercalate ", " (map locatedValue ks) <> " }"
 
 capabilityList :: [Located Capability] -> Text
 capabilityList = commaSeparated . map (capability . locatedValue)

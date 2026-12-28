@@ -25,14 +25,12 @@ import Pudu.Compiler.Program (ProgramResult (..), rootCompileResult)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Expand.Hygiene (readableName)
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameSegments, moduleNameText)
+import Pudu.Frontend.Syntax.Print (printTemplateType)
 import Pudu.Frontend.Syntax.Tree
   ( Declaration (..)
   , FieldDeclaration (..)
   , Function (..)
   , Module (..)
-  , TemplateFieldFilter (..)
-  , TemplateKeyTarget (..)
-  , TemplateTypeExpr (..)
   , Trait (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
@@ -231,7 +229,7 @@ renderTypeSyntaxUnfolding synth substitutions = go Set.empty
       "unsafe(" <> Text.intercalate ", " (map (capabilityName . locatedValue) capabilities)
         <> ") " <> go seen target
     UnitType -> "()"
-    TemplateType expr -> renderTemplateExpr (go seen) expr
+    TemplateType expr -> printTemplateType (go seen) expr
     InvalidType -> "?"
   typeArguments _ [] = ""
   typeArguments seen arguments = "[" <> Text.intercalate ", " (map (go seen) arguments) <> "]"
@@ -260,42 +258,3 @@ renderFields seen synth subs fs =
             Just inner | not (Set.member nm seen) -> renderFields (Set.insert nm seen) synth subs inner
             _ -> renderTypeSyntaxUnfolding synth subs loc
     _ -> renderTypeSyntaxUnfolding synth subs loc
-
-renderTemplateExpr :: (Located TypeSyntax -> Text) -> TemplateTypeExpr -> Text
-renderTemplateExpr renderSub expr = case expr of
-  RecordShapeExpr fs ->
-    "{ "
-      <> Text.intercalate ", "
-          [ (if fieldMutable f then "mut " else "") <> locatedValue (fieldName f) <> ": " <> renderSub (fieldType f)
-          | Located _ f <- fs
-          ]
-      <> " }"
-  WithoutTypeExpr t ks -> renderSub t <> " without " <> renderKeyTarget ks
-  OnlyTypeExpr t ks -> renderSub t <> " only " <> renderKeyTarget ks
-  KeySetTypeExpr ks -> "#{" <> Text.intercalate ", " (map locatedValue ks) <> "}"
-  InferTypeExpr (Located _ nm) mBound ->
-    "infer " <> nm <> maybe "" (\b -> " extends " <> renderSub b) mBound
-  ConditionalTypeExpr subj pat t e ->
-    renderSub subj <> " extends " <> renderSub pat
-      <> " ? " <> renderSub t <> " : " <> renderSub e
-  MapFieldsTypeExpr (Located _ k) t mFilter v ->
-    "{ for " <> k <> " in keyof " <> renderSub t <> renderFilter mFilter <> " => " <> k <> ": " <> renderSub v <> " }"
-  FieldLookupTypeExpr t (Located _ k) ->
-    renderSub t <> "[" <> k <> "]"
-  VariadicFnTypeExpr isAsync mParam r ->
-    (if isAsync then "async fn(" else "fn(")
-      <> maybe ".._" (\(Located _ p) -> "..infer " <> p) mParam
-      <> ") -> " <> renderSub r
-  ExtendsBoundExpr b -> "extends " <> renderSub b
-  TypeOfExpr (Located _ nm) -> "typeof " <> nm
-  MergeTypeExpr a b -> renderSub a <> " & " <> renderSub b
-  StringLiteralTypeExpr txt -> "\"" <> txt <> "\""
-  SpreadTypeExpr inner -> ".." <> renderSub inner
- where
-  renderFilter Nothing = ""
-  renderFilter (Just (FilterMutable True (Located _ k))) = " when mut " <> k
-  renderFilter (Just (FilterMutable False (Located _ k))) = " when !mut " <> k
-  renderFilter (Just (FilterExtends True s p)) = " when " <> renderSub s <> " extends " <> renderSub p
-  renderFilter (Just (FilterExtends False s p)) = " when !(" <> renderSub s <> " extends " <> renderSub p <> ")"
-  renderKeyTarget (KeyParamTarget (Located _ p)) = p
-  renderKeyTarget (KeyListTarget ks) = "{ " <> Text.intercalate ", " (map locatedValue ks) <> " }"

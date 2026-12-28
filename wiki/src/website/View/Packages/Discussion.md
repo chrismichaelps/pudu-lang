@@ -19,6 +19,10 @@ navigation without script.
 An empty discussion list has an explanatory banner; populated lists and the next-page control
 expose loaded and loading states respectively.
 
+`records` reads a project's conversations of one kind through `RECORDS`, a const map from each talk
+kind to where a project holds it: Issues to `tickets`, Pulls to `contributions`. A kind without an
+entry reads as an empty list.
+
 See [[architecture/PACKAGES]] · [[website Service Packages]] · [[website View Packages Frame]].
 
 ## Grill Log

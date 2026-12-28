@@ -1,0 +1,123 @@
+@since("0.1.6")
+module Std.Auth.Bearer
+
+import Std.App.Jwt as Jwt
+import Std.App.Problem as Problem
+import Std.Auth.Keys as Keys
+import Std.Http as Http
+import Std.Http.Server.Route as Route
+import Std.Json as Json
+import Std.Option as Option
+
+/// Requests that carry a token a provider signed. A service that takes them
+/// needs no session and no secret: the provider's published keys are enough.
+export type Bearer = { keys: Keys.KeySet, rule: Jwt.JwtValidation, realm: Str }
+
+/// Why a request was not let in. `Absent` is one with no token at all.
+export type BearerError
+  = Absent
+  | Invalid(Keys.TokenError)
+  | Lacking(Str)
+
+const SCHEME: Str = "bearer "
+
+/// Tokens signed with these keys, within `rule`, which should name the issuer
+/// and this service as the audience.
+export fn tokens(keys: &Keys.KeySet, rule: &Jwt.JwtValidation) -> Bearer { Bearer{keys: *keys, rule: *rule, realm: "api"} }
+
+/// What a service does with the tokens it takes.
+export trait Admitting {
+  /// Name what the tokens open, in the answers that refuse one.
+  fn named(self: &Self, realm: Str) -> Self
+  /// The claims of the token a request carries.
+  fn claims(self: &Self, request: &Route.Request) -> Result[Jwt.JwtClaims, BearerError]
+  /// A handler for requests with a token, given its claims.
+  fn identified(self: &Self, handler: fn(Route.Request, Jwt.JwtClaims) -> Http.Response) -> Route.Handler
+  /// The same, for tokens that were granted this scope.
+  fn granted(self: &Self, wanted: Str, handler: fn(Route.Request, Jwt.JwtClaims) -> Http.Response) -> Route.Handler
+  /// A step that lets only requests with a token through.
+  fn step(self: &Self) -> Route.Middleware
+}
+
+impl Admitting for Bearer {
+  fn named(self: &Self, realm: Str) -> Self { Bearer{..*self, realm: realm} }
+
+  fn claims(self: &Self, request: &Route.Request) -> Result[Jwt.JwtClaims, BearerError] {
+    let Some(token) = carried(request) else { return Err(Absent) }
+    match Keys.verifyNow(&self.keys, token, &self.rule) {
+      // A token that never ends could not be taken back, so it is not taken.
+      case Ok(claims) => if Option.isSome(&claims.expiresAt) { Ok(claims) } else { Err(Invalid(Keys.Refused(Jwt.ExpiredToken))) }
+      case Err(problem) => Err(Invalid(problem))
+    }
+  }
+
+  fn identified(self: &Self, handler: fn(Route.Request, Jwt.JwtClaims) -> Http.Response) -> Route.Handler {
+    let bearer = *self
+    fn(request: Route.Request) -> Http.Response {
+      match bearer.claims(&request) {
+        case Ok(claims) => handler(request, claims)
+        case Err(problem) => refused(&bearer, &problem)
+      }
+    }
+  }
+
+  fn granted(self: &Self, wanted: Str, handler: fn(Route.Request, Jwt.JwtClaims) -> Http.Response) -> Route.Handler {
+    let bearer = *self
+    self.identified(fn(request: Route.Request, claims: Jwt.JwtClaims) -> Http.Response {
+        if scopesOf(&claims).contains(wanted) { handler(request, claims) } else { refused(&bearer, &Lacking(wanted)) }
+      })
+  }
+
+  fn step(self: &Self) -> Route.Middleware {
+    let bearer = *self
+    fn(request: Route.Request, next: Route.Handler) -> Http.Response {
+      match bearer.claims(&request) {
+        case Ok(_) => next(request)
+        case Err(problem) => refused(&bearer, &problem)
+      }
+    }
+  }
+}
+
+/// What a token was granted: the words of `scope`, or the list in `scp`.
+export fn scopesOf(claims: &Jwt.JwtClaims) -> Array[Str] {
+  if let Some(written) = Jwt.getClaim(claims, "scope") { return written.split(" ") }
+  if let Some(written) = Jwt.getClaim(claims, "scp") { return written.split(" ") }
+  var scopes: Array[Str] = []
+  let listed = Option.andThen(Json.field(&claims.content, "scp"), fn(found: Json.Json) -> Option[Array[Json.Json]] { Json.asList(&found) })
+  for entry in Option.unwrapOr(listed, []) {
+    if let Some(word) = Json.asText(&entry) { scopes = scopes.push(word) }
+  }
+  scopes
+}
+
+/// What a problem says, for a log.
+export fn explain(problem: &BearerError) -> Str {
+  match problem {
+    case Absent => "the request carries no token"
+    case Invalid(why) => Keys.explain(&why)
+    case Lacking(wanted) => "the token was not granted " + wanted
+  }
+}
+
+fn carried(request: &Route.Request) -> Option[Str] {
+  let written = Route.header(request, "authorization")?
+  if written.slice(0, SCHEME.length()).toLower() != SCHEME { return None }
+  Some(written.slice(SCHEME.length(), written.length()).trim())
+}
+
+/// The refusal RFC 6750 asks for. Keys that cannot be had are this service's
+/// trouble and not the token's.
+fn refused(bearer: &Bearer, problem: &BearerError) -> Http.Response {
+  match problem {
+    case Absent => challenged(bearer, 401, "")
+    case Invalid(Keys.Unavailable(_)) => Problem.respond(&Problem.status(503))
+    case Invalid(_) => challenged(bearer, 401, ", error=\"invalid_token\"")
+    case Lacking(wanted) => challenged(bearer, 403, ", error=\"insufficient_scope\", scope=\"" + wanted + "\"")
+  }
+}
+
+fn challenged(bearer: &Bearer, code: Int, detail: Str) -> Http.Response {
+  let answer = Problem.respond(&Problem.status(code))
+  Http.Response{..answer, headers: answer.headers.push(("WWW-Authenticate", "Bearer realm=\"" + bearer.realm + "\"" + detail))}
+}

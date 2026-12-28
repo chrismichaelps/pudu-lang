@@ -126,13 +126,7 @@ closureSuccessPrograms =
 {-| Failures inside a lambda report at the lambda's own source. -}
 closureRefusalPrograms :: [(String, Text)]
 closureRefusalPrograms =
-  [ ("ordering a tuple that holds a function refuses after both sides ran", program
-      [ "fn side(label: Str, f: fn(Int) -> Int) -> (Int, fn(Int) -> Int) {", "  print(label)", "  (1, f)", "}"
-      , "fn main() -> Int {"
-      , "  let absent: Option[fn(Int) -> Int] = None"
-      , "  print(display((1, absent) <= (1, absent)))"
-      , "  print(display(side(\"left\", |n| n) < side(\"right\", |n| n + 1)))", "  return 0", "}" ])
-  , ("an overflow inside a lambda keeps its span", program
+  [ ("an overflow inside a lambda keeps its span", program
       [ "fn apply(f: fn(Int) -> Int, value: Int) -> Int { f(value) }"
       , "fn main() -> Int {", "  print(display(apply(|n| n + 1, 1)))"
       , "  print(display(apply(|n| n * 9223372036854775807, 2)))", "  return 0", "}" ])

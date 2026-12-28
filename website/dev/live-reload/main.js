@@ -6,11 +6,13 @@
 // anything typed. While the site is starting again it does not answer, and the
 // page keeps asking until it does.
 
-import { POLL_MS, RELOAD_PARAMETER, RETRY_MS, STATE_PATH, STYLE_EXTENSION } from "./constants.js";
+import { POLL_MS, PROBLEM_STYLE, RELOAD_PARAMETER, RETRY_MS, STATE_PATH, STYLE_EXTENSION } from "./constants.js";
 
 const tag = document.querySelector("script[data-start]");
 let shown = Number(tag?.dataset.start ?? 0);
 let timer = null;
+let panel = null;
+let problemShown = "";
 
 async function ask() {
   timer = null;
@@ -34,7 +36,23 @@ async function ask() {
       return;
     }
   }
+  showProblem(state.problem ?? "");
   later(POLL_MS);
+}
+
+// The site keeps answering while a source does not compile; the page says why
+// it is not showing the edit, and goes back to itself once that is mended.
+function showProblem(problem) {
+  if (problem === problemShown) return;
+  problemShown = problem;
+  panel?.remove();
+  panel = null;
+  if (!problem) return;
+  panel = document.createElement("pre");
+  panel.setAttribute("role", "alert");
+  panel.textContent = problem;
+  Object.assign(panel.style, PROBLEM_STYLE);
+  document.body.append(panel);
 }
 
 function onlyStyles(changed) {

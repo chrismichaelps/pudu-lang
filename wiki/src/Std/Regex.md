@@ -31,6 +31,7 @@ with no groups, so its result is the slot count divided by two. An empty match m
 one character on.
 A repeat count whose digits spell more than an `Int` holds is `BadRepeat` at its brace, checked before
 each multiplication, rather than an overflow that stops the program.
+`UnknownEscape` carries the position of the backslash in the pattern.
 ## Grill Log
 - **Q:** Walk the pattern as a tree while matching? **A:** No. _Rationale:_ the call stack would then
   depend on the pattern. _Accepted:_ a flat program with its own resume stack.

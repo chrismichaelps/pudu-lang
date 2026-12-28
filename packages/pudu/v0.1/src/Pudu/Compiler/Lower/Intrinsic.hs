@@ -1,7 +1,6 @@
 {-| @Pudu.Compiler.Lower.Intrinsic — callable bodies for prelude values. -}
-module Pudu.Compiler.Lower.Intrinsic (lowerIntrinsicValue, specializeIntrinsicValue, annotatedPanic) where
+module Pudu.Compiler.Lower.Intrinsic (lowerIntrinsicValue, specializeIntrinsicValue) where
 
-import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -17,12 +16,10 @@ import Pudu.Compiler.Lower.Keyed (Blame (AtCaller), keyedBuilderCarrier, keyedFr
 import Pudu.Compiler.Lower.Store (storeCallable, storePrimitive)
 import Pudu.Compiler.Lower.Kernel (kernelCallable)
 import Pudu.Compiler.Lower.Swiss (swissCallable, swissPrimitive)
-import Pudu.Compiler.Lower.State (CallableSource (..), CallableTemplate (..), LowerContext (..), LowerState (..), halt, lookupLocal, resolveFunction, startFunction)
+import Pudu.Compiler.Lower.State (CallableSource (..), CallableTemplate (..), LowerContext (..), LowerState (..), halt, startFunction)
 import Pudu.Compiler.Lower.Stop (panicBody, untypedConvertBody, wrongPanicBody)
 import Pudu.Compiler.Lower.Types (nativeValueType, typeForSpan)
 import Pudu.Core
-import Pudu.Frontend.Syntax (Expression (..), Located (..), TypeSyntax (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Source (Span)
 
 type Lowered = (LowerState, Maybe (CoreExpression, CoreType))
@@ -47,25 +44,6 @@ adaptable :: Text -> Bool
 adaptable name = name `elem`
   ["display", "show", "print", "printPart", "printError", "printErrorPart", "panic", "mapOf", "setOf", "bytesOf", "charFromCode"]
   || case textCallable name of { Just _ -> True; Nothing -> False }
-
-{-| `let stop: fn(Str) -> Never = panic`. Checking gives panic no type (#634),
-    so the binding and the name both read as the error type and only the
-    written annotation says what the value is. Only panic's own signature is
-    taken from it; any other annotation stays refused, since nothing checked
-    that the calls through it agree. -}
-annotatedPanic :: LowerState -> Maybe (Located TypeSyntax) -> Located Expression -> Maybe Lowered
-annotatedPanic state annotation value = case (annotation, value) of
-  (Just (Located _ written), Located at (NameExpression ("panic" :| [])))
-    | Nothing <- lookupLocal state "panic"
-    , Nothing <- resolveFunction state ["panic"]
-    , Nothing <- typeForSpan (contextTypes (lowerContext state)) at
-    , panicSignature written -> intrinsic state at "panic" (Just (CoreFunctionType [CoreTextType] CoreNeverType))
-  _ -> Nothing
- where
-  panicSignature written = case written of
-    FunctionType False [Located _ argument] (Located _ result) -> builtin "Str" argument && builtin "Never" result
-    _ -> False
-  builtin name written = written == NamedType (ModuleName (name :| [])) []
 
 intrinsic :: LowerState -> Span -> Text -> Maybe CoreType -> Maybe Lowered
 intrinsic state at name solved
@@ -124,10 +102,7 @@ intrinsic state at name solved
         then register state at name ("$builtin:" <> name <> ":" <> Text.pack (show kind)) kind arguments result
           (\entered -> build entered at)
         else halt at "a Decimal builtin without its represented callable type" state
-  -- Checking binds no type for panic, so its reference reads as an error type
-  -- unless the value lands somewhere that names one; fn(Str) -> Never is what
-  -- every call of it accepts then.
-  | name `elem` ["panic", "convertInteger"] = Just $ case stoppingKind of
+  | name `elem` ["panic", "convertInteger"] = Just $ case solved of
       Just kind@(CoreFunctionType arguments result) | all nativeValueType arguments ->
           let body entered operands = case (name, operands) of
                 ("panic", [message]) ->
@@ -138,11 +113,6 @@ intrinsic state at name solved
            in register state at name ("$builtin:" <> name <> ":" <> Text.pack (show kind)) kind arguments result body
       _ -> halt at "a stopping builtin without its represented callable type" state
   | otherwise = Nothing
- where
-  stoppingKind = case solved of
-    Just kind@(CoreFunctionType _ _) -> Just kind
-    _ | name == "panic" -> Just (CoreFunctionType [CoreTextType] CoreNeverType)
-    _ -> Nothing
 
 one :: (LowerState -> CoreExpression -> Lowered) -> LowerState -> [CoreExpression] -> Lowered
 one build entered operands = case operands of

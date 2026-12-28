@@ -14,6 +14,7 @@ module Pudu.Eval.Program
   , evaluateInteractiveBlock
   , evaluateProgramEntry
   , evaluateProgramEntryFolded
+  , evaluateProgramEntryPlaced
   , evaluateProgramTallied
   , evaluateProgramTalliedFolded
   , foldModule
@@ -26,6 +27,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Diagnostic (Diagnostic)
 import Pudu.Eval.Env
   ( Env (..)
   , withIntegerKinds
@@ -41,7 +43,7 @@ import Pudu.Eval.Env
   , Evaluator (..)
   , bind
   , abortAt
-  , lookupName
+  , lookupName, Fixed (..), changeFixed
   )
 import Pudu.Eval.Drop (dropValue, implementsDropAnywhere)
 import Pudu.Eval.Frozen (Frozen, freeze, thaw)
@@ -49,6 +51,8 @@ import Pudu.Eval.Install
   ( installBuiltinConstructors
   , loadNamedModuleDeclarationsWith
   )
+import Pudu.Eval.Render (renderValue)
+import Pudu.Eval.State (Unwind (..), settingMethods)
 import Pudu.Eval.Value
   ( Closure (..)
   , Frame (..)
@@ -116,8 +120,22 @@ evaluateProgramEntryFolded
   -> Text
   -> Module
   -> IO EvalOutcome
-evaluateProgramEntryFolded folded integerKinds dependencies entryName moduleValue =
-  runCounted Nothing (programEntry folded integerKinds dependencies entryName moduleValue)
+evaluateProgramEntryFolded = evaluateProgramEntryPlaced (const "")
+
+{-| The same, given how to say where a failure happened, which a program that
+    contains a failure can then report. -}
+evaluateProgramEntryPlaced
+  :: (Diagnostic -> Text)
+  -> Map.Map Text (Map.Map Text Frozen)
+  -> Map.Map Span Text
+  -> [(Text, Module)]
+  -> Text
+  -> Module
+  -> IO EvalOutcome
+evaluateProgramEntryPlaced place folded integerKinds dependencies entryName moduleValue =
+  runCounted Nothing $ do
+    Evaluator (\env -> pure (Done () (changeFixed (\fixed -> fixed{fixedPlace = place}) env)))
+    programEntry folded integerKinds dependencies entryName moduleValue
 
 {-| The same, and what running it cost.
 
@@ -193,7 +211,7 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
   installed <- currentMethods
   when (implementsDropAnywhere installed) $ do
     installDrops (dropValue callNeeds)
-    Evaluator (\env -> pure (Done () env{envCompiledBodies = Nothing}))
+    Evaluator (\env -> pure (Done () (changeFixed (\fixed -> fixed{fixedCompiledBodies = Nothing}) env)))
   found <- lookupName entryName
   case found of
     Just (FunctionValue closure) -> do
@@ -210,13 +228,13 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
 evaluateInteractiveBlock
   :: Bool -> Map.Map Span Text -> [(Text, Module)] -> Module -> Located Block -> Evaluator Value
 evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue block = do
-  Evaluator $ \env -> pure (Done () env
-    { envIntegerKinds = Map.union integerKinds (envIntegerKinds env) })
+  Evaluator $ \env -> pure (Done ()
+    (changeFixed (\fixed -> fixed{fixedIntegerKinds = Map.union integerKinds (fixedIntegerKinds fixed)}) env))
   unless reuseDeclarations $ do
     locals <- currentFrame
-    Evaluator $ \env -> pure (Done () env
-      { envFrames = [MapFrame Map.empty], envFrameCount = 1, envMethods = Map.empty, envVariantOwners = Map.empty
-      , envRecordFields = Map.empty })
+    Evaluator $ \env -> pure (Done ()
+      (changeFixed (\fixed -> (settingMethods Map.empty fixed){fixedVariantOwners = Map.empty, fixedCarriedSums = Map.empty, fixedRecordFields = Map.empty})
+        env{envFrames = [MapFrame Map.empty], envFrameCount = 1}))
     builtins <- linkDependencies dependencies
     pushFrame builtins
     pushFrame Map.empty
@@ -230,12 +248,26 @@ evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue
   Evaluator $ \env -> do
     result <- execute env
     case result of
-      Unwound _ _ ->
-        let Evaluator reject = abortAt (Just (locatedSpan block)) "E7001"
-              "an interactive entry must finish without returning, breaking or continuing its outer frame"
-              (Just "put early-return control flow inside a named function")
+      Unwound transfer _ ->
+        let Evaluator reject = uncurry (abortAt (Just (locatedSpan block)) "E7001") (endedEarly transfer)
          in reject env
       _ -> pure result
+
+{-| What an entry that stopped before its end is reported as: `?` leaves with
+    the failure it met, and anything else has no function to leave. -}
+endedEarly :: Unwind -> (Text, Maybe Text)
+endedEarly transfer = case transfer of
+  ReturnUnwind failure | isFailure failure ->
+    ( "the entry stopped at `?` with " <> renderValue failure
+    , Just "nothing it would have bound is bound; use `match` to go on after a failure" )
+  _ ->
+    ( "an interactive entry must finish without returning, breaking or continuing its outer frame"
+    , Just "put early-return control flow inside a named function" )
+ where
+  isFailure value = case value of
+    VariantValue "Err" _ -> True
+    VariantValue "None" [] -> True
+    _ -> False
 
 {-| Evaluate a module for its constants alone, with no access to the world.
 

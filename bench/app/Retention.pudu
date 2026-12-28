@@ -18,7 +18,7 @@ export fn main() -> Int {
   let handle = Server.handlerOf(&Server.server(&router))
   for index in 0..count {
     let message = Http.withBody(&Http.request(Http.Get, "/"), show(index))
-    let answer = handle(Route.Request{message: message, path: "/", params: mapOf([]), query: mapOf([]), peer: "test"})
+    let answer = handle(Route.Request{message: message, path: "/", params: mapOf([]), query: mapOf([]), peer: "test", arriving: None})
     if answer.status.code != 200 || answer.body != show(index) + "payload".repeat(20) {
       panic("handler response changed")
     }

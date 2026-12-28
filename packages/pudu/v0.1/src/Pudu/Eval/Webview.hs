@@ -29,6 +29,7 @@ import Foreign.C.Types (CInt (..), CSize (..))
 import Foreign.Marshal.Alloc (allocaBytes)
 import Foreign.Ptr (Ptr, castPtr, nullPtr)
 import GHC.Clock (getMonotonicTimeNSec)
+import Pudu.Eval.Collection (allocateSparingly)
 import Pudu.Eval.Io (trySynchronous)
 import Pudu.Eval.Signal (stopRequested)
 #endif
@@ -41,6 +42,7 @@ respondWebview :: Int -> Int -> Text -> Bytes.ByteString -> IO (IoOutcome ())
 
 #ifdef PUDU_NATIVE_WEBVIEW
 sendWebview records = guarded $ do
+  allocateSparingly
   status <- Bytes.useAsCStringLen (TextEncoding.encodeUtf8 records) $ \(bytes, count) ->
     cSend (castPtr bytes) (fromIntegral count)
   if status == 0
@@ -57,7 +59,9 @@ pumpWebview milliseconds
       slices (started + fromIntegral milliseconds * 1000000)
  where
   {- A thread inside a foreign call receives no interrupt until it returns,
-     so the wait is cut into slices with the runtime in between. -}
+     so the wait is cut into slices with the runtime in between. An event
+     ends the wait at once, so a slice bounds only how late a request to stop
+     is noticed. -}
   slices deadline = do
     now <- getMonotonicTimeNSec
     let remaining = if now >= deadline then 0 else (deadline - now) `div` 1000000
@@ -70,7 +74,11 @@ pumpWebview milliseconds
         | otherwise -> slices deadline
       _ -> pure (IoFailed (statusTag status <> "the platform loop could not run"))
 
-drainWebviewEvents = guarded (IoDone <$> measuredCopy cEvents)
+drainWebviewEvents = guarded $ do
+  held <- cEvents nullPtr 0
+  if held < 0
+    then pure (IoFailed (statusTag (fromIntegral held) <> "events could not be read"))
+    else IoDone <$> measuredCopy cEvents
 
 webviewRequestBody request = guarded $ do
   held <- cBody (fromIntegral request) nullPtr 0
@@ -134,8 +142,10 @@ statusTag status = case status of
   -7 -> "unsupported: "
   _ -> "platform: "
 
+{-| How long one native wait may last. An event ends it at once, so this is
+    only how late an interrupt or a stop request is seen. -}
 sliceMilliseconds :: Word64
-sliceMilliseconds = 16
+sliceMilliseconds = 250
 
 foreign import ccall unsafe "pudu_webview_send"
   cSend :: Ptr Word8 -> CSize -> IO CInt

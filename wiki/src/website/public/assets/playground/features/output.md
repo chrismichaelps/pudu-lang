@@ -12,30 +12,35 @@ aliases: [Playground Output]
 
 ## Purpose and interface
 
-- `createOutput(pane, { onJump })`: returns the output pane controller with `status`, `outcome`, `reset`, `reveal`, and `busy`.
+- `createOutput(panel, { onJump, onToggle })`: returns the output controller with `status(kind, text)`, `outcome(answer)`,
+  `close()`, and `busy(on)`.
 - `statusClass(answer)`: the status class of an answer, by its outcome and exit status.
 
-The pane shows a headline, an optional meaning, and for a finished or timed-out run the standard output and standard
-error streams. Each place a diagnostic names, such as `Main.pudu:4:7`, is a button that moves the caret there.
+The panel holds a `.playground-printed` region. `show` replaces its children, resets its scroll to the top, and opens the
+panel when it was hidden; `onToggle` runs whenever the panel opens or closes, so the editor can re-measure. The close button
+in the panel hides it.
+
+For a finished or timed-out run the panel shows the standard output and standard error streams, or a fixed message when both
+are empty. The answer's meaning, when present, comes first after the streams, and the headline or refusal reason closes the
+panel. Each place a diagnostic names, such as `Main.pudu:4:7`, is a button that calls `onJump` with the zero-based line and
+character, which moves the caret there.
 
 ## Algorithm
 
-`statusClass` returns a success class for a finished run with exit status zero, a failure class for a non-zero exit or a
-timeout, and a success class for a formatting answer; any other outcome is shown as refused. When the run printed nothing,
-a fixed message says so. The pane is scrolled to the top on each new answer. `reveal` brings the pane into view when it
-starts below the window, which is the case under the editor on a narrow screen.
+`statusClass` returns `is-ok` for a finished run with exit status zero and for a formatting answer, `is-failed` for a non-zero
+exit or a timeout, and `is-refused` for any other outcome. `busy(on)` sets or clears `aria-busy` on the panel.
 
 ## Negative Logic (Prohibited Paths)
 
 - Stream text is never parsed as markup; it is placed as text, with only the diagnostic places made into buttons.
-- `reveal` does not scroll when the pane is already on screen.
+- A refused or formatted answer shows no streams.
 
 ## Grill Log
 
 - **Q:** Why do the nodes match the server-rendered form response? **A:** An answer shown in place and an answer from a
   posted form should read the same, so a reader sees no difference between the two paths.
-- **Q:** Why is reduced motion respected in `reveal`? **A:** A reader who asked for reduced motion gets an immediate scroll
-  rather than an animated one.
+- **Q:** Why does the panel reset its scroll on every answer? **A:** A new answer starts at its headline, not wherever the
+  previous output was left.
 
 ## Referenced by
 

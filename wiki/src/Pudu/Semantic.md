@@ -25,6 +25,7 @@ Expose name-resolution products, symbol facts, tooling projections, and the pure
 
 ```haskell
 resolveModule :: Module -> (Resolution, [Diagnostic])
+resolveModuleRebinding :: Maybe Text -> Maybe ExportIndex -> Module -> (Resolution, [Diagnostic])
 resolveModuleWith :: ExportIndex -> Module -> (Resolution, [Diagnostic])
 moduleSymbolNames :: Resolution -> [Text]
 boundSymbolNames :: Resolution -> [Text]

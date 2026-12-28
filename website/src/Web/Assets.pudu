@@ -1,0 +1,62 @@
+module Web.Assets
+
+import Std.Http as Http
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Option as Option
+import Service.Assets as Assets
+
+/// A versioned address never changes what it answers, so a browser keeps it.
+export const FOREVER: Str = "public, max-age=31536000, immutable"
+
+/// A file at a fixed address is kept for a day and refreshed behind the reader.
+export const DAILY: Str = "public, max-age=86400, stale-while-revalidate=604800"
+
+/// A file served from the sources is checked again on every load.
+const CHECKED: Str = "no-cache"
+
+/// The routes of every file a page fetches: those with a fixed address, the
+/// versioned assets, and the two at the root of the site. A version's route
+/// also matches an address with nothing below it, so the fixed ones are tried
+/// first.
+export fn routes() -> Array[Route.Route] {
+  [
+    Route.get("/assets/:name", fn(asked: Route.Request) -> Http.Response { answered(Assets.fixed(paramOf(&asked, "name")), DAILY) }),
+    Route.get("/assets/:version/*name", fn(asked: Route.Request) -> Http.Response {
+        let kept = if paramOf(&asked, "version") == Assets.LOCAL_VERSION { CHECKED } else { FOREVER }
+        answered(Assets.read(paramOf(&asked, "name")), kept)
+      }),
+    Route.get("/favicon.ico", fn(_asked: Route.Request) -> Http.Response { answered(Assets.root("favicon.ico"), DAILY) }),
+    Route.get("/site.webmanifest", fn(_asked: Route.Request) -> Http.Response { answered(Assets.root("site.webmanifest"), DAILY) })
+  ]
+}
+
+/// A page whose assets are named by `version`. Any other answer is as it was.
+export fn versioned(response: Http.Response, version: Str) -> Http.Response {
+  if !isPage(&response) { return response }
+  Http.Response{..response, body: Assets.versioned(response.body, version)}
+}
+
+/// Every page a router answers, with its assets named by `version`.
+export fn middleware(version: Str) -> Route.Middleware {
+  fn(request: Route.Request, next: Route.Handler) -> Http.Response { versioned(next(request), version) }
+}
+
+fn isPage(response: &Http.Response) -> Bool {
+  for header in response.headers {
+    if header[0].toLower() == "content-type" && header[1].startsWith("text/html") { return true }
+  }
+  false
+}
+
+fn paramOf(asked: &Route.Request, name: Str) -> Str { Option.unwrapOr(Route.param(asked, name), "") }
+
+fn answered(found: Option[Assets.Asset], kept: Str) -> Http.Response {
+  match found {
+    case Some(asset) => {
+      let reply = Reply.bytes(200, asset.mediaType, &asset.content)
+      Http.Response{..reply, headers: [("content-type", asset.mediaType), ("cache-control", kept)]}
+    }
+    case None => Reply.text(404, "asset not found")
+  }
+}

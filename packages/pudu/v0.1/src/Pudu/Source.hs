@@ -7,6 +7,7 @@ module Pudu.Source
   , SourceName (..)
   , Span
   , mergeSpans
+  , spanCovers
   , advanceOffset
   , authoredSpan
   , emptySpan
@@ -24,6 +25,7 @@ module Pudu.Source
   , sourceText
   , spanEnd
   , spanOrigin
+  , withOrigin
   , spanSource
   , spanStart
   , unOffset
@@ -186,6 +188,12 @@ generatedSpan ordinal definition request = definition
       (spanIdentity request) (spanStart request) (spanEnd request) ordinal)
   }
 
+{-| A span given the origin another span had: what a stored tree needs to read
+    one back exactly, whatever the span itself covers. -}
+withOrigin :: (Span, Span, Int) -> Span -> Span
+withOrigin (definition, request, ordinal) value =
+  value{spanOriginValue = spanOriginValue (generatedSpan ordinal definition request)}
+
 spanOrigin :: Span -> Maybe (Span, Span, Int)
 spanOrigin value = case spanOriginValue value of
   Nothing -> Nothing
@@ -237,6 +245,11 @@ enclosingSpan spanValue@Span{spanStart = Offset start, spanEnd = Offset end, spa
   | start < 1 = Nothing
   | Just _ <- origin = Nothing
   | otherwise = Just spanValue{spanStart = Offset (start - 1), spanEnd = Offset (end + 1)}
+
+{-| Whether one span lies within another of the same text. -}
+spanCovers :: Span -> Span -> Bool
+spanCovers outer inner =
+  spanIdentity outer == spanIdentity inner && spanStart outer <= spanStart inner && spanEnd inner <= spanEnd outer
 
 mergeSpans :: Span -> Span -> Maybe Span
 mergeSpans left right

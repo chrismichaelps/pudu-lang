@@ -36,4 +36,8 @@ releases it.
 
 ## Referenced by
 
-[[Backend Frame Program]] · [[Native Runtime Dependencies]] · [[Native Indexed Stores]]
+[[Backend Frame Program]] · [[Native Runtime Dependencies]] · [[Native Indexed Stores]] · [[Native Share Counts]]
+
+## Parallel programs (#1292)
+
+The hash seed is drawn once and published atomically, so two threads that first hash a value agree on the seed and neither reads a partly written one. See [[Native Share Counts]].

@@ -6,8 +6,29 @@ import System.Directory (doesDirectoryExist, setCurrentDirectory)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.DecimalLiteralSpec (decimalProperties)
+import Pudu.Eval.BodyScopeSpec (bodyScopeProperties)
+import Pudu.Eval.MapValuesSpec (mapValuesProperties)
+import Pudu.Eval.NestedValuesSpec (nestedValuesProperties)
+import Pudu.Eval.CompoundAssignmentSpec (compoundAssignmentProperties)
+import Pudu.Eval.IntegerConversionSpec (integerConversionProperties)
+import Pudu.Eval.MemberReadSpec (memberReadProperties)
+import Pudu.Eval.CharacterLoopSpec (characterLoopProperties)
+import Pudu.Eval.FloatFunctionSpec (floatFunctionProperties)
+import Pudu.Eval.MachineCodeSpec (machineCodeProperties)
+import Pudu.Eval.SharedArraySpec (sharedArrayProperties)
+import Pudu.Eval.LateKindSpec (lateKindProperties)
+import Pudu.Eval.LoopMemorySpec (loopMemoryProperties)
+import Pudu.Eval.LoopReturnSpec (loopReturnProperties)
+import Pudu.Eval.NestedWritesSpec (nestedWritesProperties)
+import Pudu.Eval.VariantValuesSpec (variantValuesProperties)
+import Pudu.Eval.SharedStorageSpec (sharedStorageProperties)
+import Pudu.Eval.WaitingLineSpec (waitingLineProperties)
+import Pudu.Eval.WholeSlotSpec (wholeSlotProperties)
+import Pudu.Eval.FunctionValueSpec (functionValueProperties)
 import Pudu.Eval.VmCoverageSpec (vmCoverageProperties)
+import Pudu.Eval.EnginePauseSpec (enginePauseProperties)
 import Pudu.Eval.VmResidencySpec (vmResidencyProperties)
+import Pudu.Eval.CallTraceSpec (callTraceProperties)
 import Pudu.Eval.EntryAritySpec (entryArityProperties)
 import Pudu.Eval.RecordOrderSpec (recordOrderProperties)
 import Pudu.Eval.FloatOrderSpec (floatOrderProperties)
@@ -21,6 +42,7 @@ import Pudu.Derive.GraphSpec (deriveGraphProperties)
 import Pudu.Derive.LibrarySpec (deriveLibraryProperties)
 import Pudu.Type.ImplementationSpec (implementationProperties)
 import Pudu.GeneratedIdentitySpec (generatedIdentityProperties)
+import Pudu.ProgramImageSpec (programImageProperties)
 import Pudu.DiagnosticSpec (diagnosticProperties)
 import Pudu.FormatSpec (formatProperties)
 import Pudu.Lsp.JsonSpec (jsonProperties)
@@ -32,7 +54,9 @@ import Pudu.Lsp.DiagnosticsSpec (diagnosticsProperties)
 import Pudu.Lsp.ImplMembersSpec (implMemberProperties)
 import Pudu.Lsp.MethodDefinitionSpec (methodDefinitionProperties)
 import Pudu.Diagnostic.RenderSpec (renderProperties)
+import Pudu.Cache.PackSpec (packProperties)
 import Pudu.Cache.PersistSpec (persistProperties)
+import Pudu.Compiler.VerdictSpec (verdictProperties)
 import Pudu.Diagnostic.NativeSpec (nativeDiagnosticProperties)
 import Pudu.CoreSpec (coreProperties)
 import Pudu.Backend.LowerTypesSpec (lowerTypesProperties)
@@ -54,6 +78,7 @@ import Pudu.Type.Check.OwnershipSpec (moveProperties)
 import Pudu.Backend.TextCaseSpec (textCaseProperties)
 import Pudu.Backend.BrokenPipeSpec (brokenPipeProperties)
 import Pudu.Cli.MemorySpec (memoryProperties)
+import Pudu.Cli.UsageSpec (usageProperties)
 import Pudu.Backend.EmitSpec (backendEmitProperties)
 import Pudu.Backend.OutputSpec (outputProperties, runOutputOracle)
 import Pudu.Backend.NativeSpec (backendNativeProperties)
@@ -72,8 +97,14 @@ import Pudu.Compiler.LiteralsSpec (literalsProperties)
 import Pudu.Compiler.ProgramSpec (programProperties)
 import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
 import Pudu.Cli.InitSpec (initProperties)
+import Pudu.Package.ScaleSpec (packageScaleProperties)
+import Pudu.Package.WorkspaceSpec (packageWorkspaceProperties)
 import Pudu.PackageSpec (packageProperties)
+import Pudu.Cli.JudgeSpec (judgeProperties)
+import Pudu.Cli.TestRunSpec (testRunProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
+import Pudu.Cli.OptionsSpec (optionProperties)
+import Pudu.Cli.ReplaceSpec (replaceProperties)
 import Pudu.LintSpec (lintProperties)
 import Pudu.Foreign.SlotSpec (slotProperties)
 import Pudu.Foreign.OwnershipSpec (ownershipProperties)
@@ -85,6 +116,9 @@ import Pudu.Frontend.RefinementSpec (refinementProperties)
 import Pudu.Frontend.DeepTemplateSpec (deepTemplateProperties)
 import Pudu.Frontend.StdTypesGapsSpec (stdTypesGapsProperties)
 import Pudu.Frontend.MutFieldPatternSpec (mutFieldPatternProperties)
+import Pudu.Frontend.TemplatePatternSpec (templatePatternProperties)
+import Pudu.Frontend.ShapeBoundSpec (shapeBoundProperties)
+import Pudu.Frontend.ShapeImportSpec (shapeImportProperties)
 import Pudu.Frontend.TemplateScopeSpec (templateScopeProperties)
 import Pudu.Frontend.TemplateSpec (templateProperties)
 import Pudu.Frontend.LexerSpec (lexerProperties)
@@ -115,6 +149,7 @@ import Pudu.Semantic.QualifiedImportSpec (qualifiedImportProperties)
 import Pudu.Semantic.QualifiedShadowSpec (qualifiedShadowProperties)
 import Pudu.Semantic.ResolveSpec (resolveProperties)
 import Pudu.Semantic.ReflectionSpec (reflectionProperties)
+import Pudu.Type.Check.DroppedBranchSpec (droppedBranchProperties)
 import Pudu.Type.CheckSpec (typeProperties)
 import Pudu.Type.Check.ImportSpec (importTypeProperties)
 import Pudu.Type.InterfaceSpec (interfaceProperties)
@@ -174,13 +209,13 @@ runTests = do
   schedulerOutcomes <- traverse (uncurry check) schedulerProperties
   renderOutcomes <- traverse (uncurry check) renderProperties
   programOutcomes <- traverse (uncurry check) (programProperties <> authenticationProperties)
-  persistOutcomes <- traverse (uncurry check) persistProperties
-  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
+  persistOutcomes <- traverse (uncurry check) (persistProperties <> packProperties <> verdictProperties <> programImageProperties)
+  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> usageProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
   literalsOutcomes <- traverse (uncurry check) literalsProperties
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
-  packageOutcomes <- traverse (uncurry check) packageProperties
-  lintCommandOutcomes <- traverse (uncurry check) lintCommandProperties
+  packageOutcomes <- traverse (uncurry check) (packageProperties <> packageScaleProperties <> packageWorkspaceProperties)
+  lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> testRunProperties <> lintCommandProperties <> optionProperties <> replaceProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties
   cursorOutcomes <- traverse (uncurry check) cursorProperties
@@ -188,7 +223,7 @@ runTests = do
   numberSymbolOutcomes <- traverse (uncurry check) numberSymbolProperties
   quotedOutcomes <- traverse (uncurry check) quotedProperties
   expandOutcomes <- traverse (uncurry check) expandProperties
-  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templateScopeProperties <> deepTemplateProperties
+  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templatePatternProperties <> templateScopeProperties <> shapeBoundProperties <> shapeImportProperties <> deepTemplateProperties
       <> stdTypesGapsProperties
       <> mutFieldPatternProperties)
   lexerOutcomes <- traverse (uncurry check) lexerProperties
@@ -203,7 +238,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> vmResidencyProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> functionValueProperties <> loopMemoryProperties <> waitingLineProperties <> bodyScopeProperties <> wholeSlotProperties <> nestedValuesProperties <> variantValuesProperties <> mapValuesProperties <> nestedWritesProperties <> integerConversionProperties <> memberReadProperties <> characterLoopProperties <> lateKindProperties <> machineCodeProperties <> floatFunctionProperties <> sharedArrayProperties <> loopReturnProperties <> compoundAssignmentProperties <> droppedBranchProperties <> sharedStorageProperties <> vmResidencyProperties <> enginePauseProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties <> callTraceProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties

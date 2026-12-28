@@ -2,6 +2,7 @@
 
 export const MESSAGES = Object.freeze({
   running: "Running…",
+  runOnApple: "Run the program (⌘ + Enter)",
   formatted: "Formatted.",
   alreadyFormatted: "Already formatted.",
   emptyProgram: "Write a program first, or pick an example.",
@@ -17,8 +18,11 @@ export const MESSAGES = Object.freeze({
   confirmReset: "Reset the editor to the original program? Undo can bring your changes back.",
   confirmExample: "Open the example? The program in the editor will be replaced.",
   shareTooLong: "This program is too long to share as a link. Save it as a file, or share a shorter version.",
+  openInPlayground: "Open in the Pudu playground",
+  copyLink: "Copy link",
+  linkCopied: "Link copied",
   copied: "Copied to the clipboard.",
-  copyByHand: (keys) => `Press ${keys} to copy the selected link.`,
+  copyByHand: (keys) => `Press ${keys} to copy the selected text.`,
   standardOutput: "Standard output",
   standardError: "Standard error",
   resizePanes: "Resize the editor and the output",

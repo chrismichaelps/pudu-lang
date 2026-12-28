@@ -1,0 +1,150 @@
+module UsesJsonPatchAll
+
+import Std.Json as Json
+import Std.Json.Patch as Patch
+import Std.Json.Pointer as Pointer
+
+fn json(text: Str) -> Json.Json {
+  match Json.decode(text) {
+    case Ok(value) => value
+    case Err(_) => Json.Text("unreadable")
+  }
+}
+
+fn applies(document: Str, patch: Str, expected: Str) -> Bool {
+  match Patch.apply(&json(document), &json(patch)) {
+    case Ok(value) => Patch.same(&value, &json(expected)) && Json.encode(&value).length() == expected.length()
+    case Err(_) => false
+  }
+}
+
+fn refuses(document: Str, patch: Str, problem: Patch.Problem) -> Bool {
+  Patch.apply(&json(document), &json(patch)) == Err(problem)
+}
+
+/// Whether the patch between two values turns the first into the second.
+fn turns(before: &Json.Json, after: &Json.Json) -> Bool {
+  match Patch.apply(before, &Patch.difference(before, after)) {
+    case Ok(value) => Patch.same(&value, after)
+    case Err(_) => false
+  }
+}
+
+fn differs(before: Str, after: Str, operations: Int) -> Bool {
+  let size = match Patch.difference(&json(before), &json(after)) {
+    case Json.List(members) => members.length()
+    case _ => -1
+  }
+  size == operations && turns(&json(before), &json(after))
+}
+
+fn next(seed: Int) -> Int { (seed * 1103515245 + 12345) & 2147483647 }
+
+/// A value made from a seed, with keys that need escapes, and the seed after it.
+fn made(seed: Int, depth: Int) -> (Json.Json, Int) {
+  let names = ["a", "b/c", "~d", ""]
+  var turn = next(seed)
+  let choice = (turn >> 8) % 8
+  if depth == 0 || choice < 3 {
+    let whole = (turn >> 12) % 3
+    return (if choice == 0 { Json.Null } else if choice == 1 { Json.Fractional("{whole}.0") } else { Json.Number(whole) }, turn)
+  }
+  var members: Array[Json.Json] = []
+  var entries: Array[(Str, Json.Json)] = []
+  for position in 0..((turn >> 16) % 5) {
+    let (value, after) = made(turn, depth - 1)
+    turn = next(after)
+    members = members.push(value)
+    if position < names.length() && (turn >> 9) % 3 != 0 { entries = entries.push((names[position], value)) }
+  }
+  (if choice < 6 { Json.List(members) } else { Json.Object(entries) }, turn)
+}
+
+fn reproduces(pairs: Int) -> Bool {
+  var seed = 7
+  for _ in 0..pairs {
+    let (before, middle) = made(seed, 4)
+    let (after, end) = made(middle, 4)
+    seed = end
+    if !turns(&before, &after) { return false }
+  }
+  true
+}
+
+fn main() -> Int {
+  let checks = [
+    applies("\{\"foo\":\"bar\"\}", "[\{\"op\":\"add\",\"path\":\"/baz\",\"value\":\"qux\"\}]", "\{\"baz\":\"qux\",\"foo\":\"bar\"\}"),
+    applies("\{\"foo\":[\"bar\",\"baz\"]\}", "[\{\"op\":\"add\",\"path\":\"/foo/1\",\"value\":\"qux\"\}]", "\{\"foo\":[\"bar\",\"qux\",\"baz\"]\}"),
+    applies("\{\"baz\":\"qux\",\"foo\":\"bar\"\}", "[\{\"op\":\"remove\",\"path\":\"/baz\"\}]", "\{\"foo\":\"bar\"\}"),
+    applies("\{\"foo\":[\"bar\",\"qux\",\"baz\"]\}", "[\{\"op\":\"remove\",\"path\":\"/foo/1\"\}]", "\{\"foo\":[\"bar\",\"baz\"]\}"),
+    applies("\{\"baz\":\"qux\",\"foo\":\"bar\"\}", "[\{\"op\":\"replace\",\"path\":\"/baz\",\"value\":\"boo\"\}]", "\{\"baz\":\"boo\",\"foo\":\"bar\"\}"),
+    applies("\{\"foo\":\{\"bar\":\"baz\",\"waldo\":\"fred\"\},\"qux\":\{\"corge\":\"grault\"\}\}", "[\{\"op\":\"move\",\"from\":\"/foo/waldo\",\"path\":\"/qux/thud\"\}]", "\{\"foo\":\{\"bar\":\"baz\"\},\"qux\":\{\"corge\":\"grault\",\"thud\":\"fred\"\}\}"),
+    applies("\{\"foo\":[\"all\",\"grass\",\"cows\",\"eat\"]\}", "[\{\"op\":\"move\",\"from\":\"/foo/1\",\"path\":\"/foo/3\"\}]", "\{\"foo\":[\"all\",\"cows\",\"eat\",\"grass\"]\}"),
+    applies("\{\"baz\":\"qux\",\"foo\":[\"a\",2,\"c\"]\}", "[\{\"op\":\"test\",\"path\":\"/baz\",\"value\":\"qux\"\},\{\"op\":\"test\",\"path\":\"/foo/1\",\"value\":2\}]", "\{\"baz\":\"qux\",\"foo\":[\"a\",2,\"c\"]\}"),
+    applies("\{\"foo\":\"bar\"\}", "[\{\"op\":\"add\",\"path\":\"/child\",\"value\":\{\"grandchild\":\{\}\}\}]", "\{\"foo\":\"bar\",\"child\":\{\"grandchild\":\{\}\}\}"),
+    applies("\{\"foo\":\"bar\"\}", "[\{\"op\":\"add\",\"path\":\"/baz\",\"value\":\"qux\",\"xyz\":123\}]", "\{\"foo\":\"bar\",\"baz\":\"qux\"\}"),
+    applies("\{\"/\":9,\"~1\":10\}", "[\{\"op\":\"test\",\"path\":\"/~01\",\"value\":10\}]", "\{\"/\":9,\"~1\":10\}"),
+    applies("\{\"foo\":[\"bar\"]\}", "[\{\"op\":\"add\",\"path\":\"/foo/-\",\"value\":[\"abc\",\"def\"]\}]", "\{\"foo\":[\"bar\",[\"abc\",\"def\"]]\}"),
+    applies("\{\"a\":\{\"b\":1\}\}", "[\{\"op\":\"copy\",\"from\":\"/a\",\"path\":\"/c\"\},\{\"op\":\"replace\",\"path\":\"/a/b\",\"value\":2\}]", "\{\"a\":\{\"b\":2\},\"c\":\{\"b\":1\}\}"),
+    applies("\{\"a\":1\}", "[\{\"op\":\"move\",\"from\":\"/a\",\"path\":\"/a\"\}]", "\{\"a\":1\}"),
+    applies("\{\"a\":null\}", "[\{\"op\":\"test\",\"path\":\"/a\",\"value\":null\},\{\"op\":\"add\",\"path\":\"\",\"value\":[]\}]", "[]"),
+    applies("\{\"a\":1.0\}", "[\{\"op\":\"test\",\"path\":\"/a\",\"value\":1\}]", "\{\"a\":1.0\}"),
+    applies("[1]", "[]", "[1]"),
+    refuses("\{\"baz\":\"qux\"\}", "[\{\"op\":\"test\",\"path\":\"/baz\",\"value\":\"bar\"\}]", Patch.Problem{operation: 0, cause: Patch.Different(Json.Text("qux"))}),
+    refuses("\{\"foo\":\"bar\"\}", "[\{\"op\":\"add\",\"path\":\"/baz/bat\",\"value\":\"qux\"\}]", Patch.Problem{operation: 0, cause: Patch.Address(Pointer.Missing("/baz"))}),
+    refuses("\{\"/\":9,\"~1\":10\}", "[\{\"op\":\"test\",\"path\":\"/~01\",\"value\":\"10\"\}]", Patch.Problem{operation: 0, cause: Patch.Different(Json.Number(10))}),
+    refuses("\{\"a\":1\}", "[\{\"op\":\"remove\",\"path\":\"/a\"\},\{\"op\":\"remove\",\"path\":\"/a\"\}]", Patch.Problem{operation: 1, cause: Patch.Address(Pointer.Missing("/a"))}),
+    refuses("\{\"a\":\{\"b\":1\}\}", "[\{\"op\":\"move\",\"from\":\"/a\",\"path\":\"/a/b\"\}]", Patch.Problem{operation: 0, cause: Patch.Within("/a")}),
+    refuses("\{\}", "\{\}", Patch.Problem{operation: -1, cause: Patch.Unreadable("a patch is a list")}),
+    refuses("\{\}", "[\{\"op\":\"jump\",\"path\":\"\"\}]", Patch.Problem{operation: 0, cause: Patch.Unreadable("\"jump\" is not an operation")}),
+    refuses("\{\}", "[\{\"path\":\"\"\}]", Patch.Problem{operation: 0, cause: Patch.Unreadable("an operation needs the text \"op\"")}),
+    refuses("\{\}", "[\{\"op\":\"add\",\"path\":\"/a\"\}]", Patch.Problem{operation: 0, cause: Patch.Unreadable("this operation needs a \"value\"")}),
+    refuses("\{\}", "[\{\"op\":\"add\",\"path\":\"a\",\"value\":1\}]", Patch.Problem{operation: 0, cause: Patch.Address(Pointer.Malformed("a"))}),
+    Json.encode(&Patch.merge(&json("\{\"a\":\"b\"\}"), &json("\{\"a\":\"c\"\}"))) == "\{\"a\":\"c\"\}",
+    Json.encode(&Patch.merge(&json("\{\"a\":\"b\"\}"), &json("\{\"b\":\"c\"\}"))) == "\{\"a\":\"b\",\"b\":\"c\"\}",
+    Json.encode(&Patch.merge(&json("\{\"a\":\"b\"\}"), &json("\{\"a\":null\}"))) == "\{\}",
+    Json.encode(&Patch.merge(&json("\{\"a\":\"b\",\"b\":\"c\"\}"), &json("\{\"a\":null\}"))) == "\{\"b\":\"c\"\}",
+    Json.encode(&Patch.merge(&json("\{\"a\":[\"b\"]\}"), &json("\{\"a\":\"c\"\}"))) == "\{\"a\":\"c\"\}",
+    Json.encode(&Patch.merge(&json("\{\"a\":\"c\"\}"), &json("\{\"a\":[\"b\"]\}"))) == "\{\"a\":[\"b\"]\}",
+    Json.encode(&Patch.merge(&json("\{\"a\":\{\"b\":\"c\"\}\}"), &json("\{\"a\":\{\"b\":\"d\",\"c\":null\}\}"))) == "\{\"a\":\{\"b\":\"d\"\}\}",
+    Json.encode(&Patch.merge(&json("\{\"a\":[\{\"b\":\"c\"\}]\}"), &json("\{\"a\":[1]\}"))) == "\{\"a\":[1]\}",
+    Json.encode(&Patch.merge(&json("[\"a\",\"b\"]"), &json("[\"c\",\"d\"]"))) == "[\"c\",\"d\"]",
+    Json.encode(&Patch.merge(&json("\{\"a\":\"b\"\}"), &json("[\"c\"]"))) == "[\"c\"]",
+    Json.encode(&Patch.merge(&json("\{\"a\":\"foo\"\}"), &json("null"))) == "null",
+    Json.encode(&Patch.merge(&json("\{\"a\":\"foo\"\}"), &json("\"bar\""))) == "\"bar\"",
+    Json.encode(&Patch.merge(&json("\{\"e\":null\}"), &json("\{\"a\":1\}"))) == "\{\"e\":null,\"a\":1\}",
+    Json.encode(&Patch.merge(&json("[1,2]"), &json("\{\"a\":\"b\",\"c\":null\}"))) == "\{\"a\":\"b\"\}",
+    Json.encode(&Patch.merge(&json("\{\}"), &json("\{\"a\":\{\"bb\":\{\"ccc\":null\}\}\}"))) == "\{\"a\":\{\"bb\":\{\}\}\}",
+    Patch.same(&json("1"), &json("1.0")),
+    Patch.same(&json("100"), &json("1e2")),
+    Patch.same(&json("0"), &json("-0.0")),
+    Patch.same(&json("1.50"), &json("15E-1")),
+    !Patch.same(&json("1"), &json("2")),
+    !Patch.same(&json("-1"), &json("1")),
+    !Patch.same(&json("1"), &json("\"1\"")),
+    Patch.same(&json("\{\"a\":1,\"b\":2\}"), &json("\{\"b\":2,\"a\":1\}")),
+    !Patch.same(&json("\{\"a\":1\}"), &json("\{\"b\":1\}")),
+    !Patch.same(&json("[1,2]"), &json("[2,1]")),
+    Patch.same(&json("1e99999999999999999999"), &json("1e99999999999999999999")),
+    !Patch.same(&json("1e99999999999999999999"), &json("1e99999999999999999998")),
+    !Patch.same(&json("null"), &json("false")),
+    !Patch.same(&json("9007199254740993.0"), &json("9007199254740992")),
+    Patch.same(&json("\{\"a\":1,\"a\":2\}"), &json("\{\"a\":1\}")) == true,
+    Patch.same(&json("\{\"a\":1,\"a\":1\}"), &json("\{\"a\":1,\"b\":2\}")) == false,
+    Patch.same(&json("\{\"a\":1,\"b\":2\}"), &json("\{\"a\":1,\"a\":1\}")) == false,
+    differs("\{\"a\":1,\"a\":2\}", "\{\}", 1),
+    differs("[1,2,3]", "[1,3]", 1),
+    differs("[1,3]", "[1,2,3]", 1),
+    differs("[1,2,3]", "[1,2.0,3]", 0),
+    differs("\{\"a\":1,\"b\":[1]\}", "\{\"b\":[1,2],\"c\":3\}", 3),
+    differs("[]", "null", 1),
+    differs("[1,1,1,1]", "[1]", 3),
+    reproduces(400),
+    Patch.explain(&Patch.Problem{operation: 2, cause: Patch.Within("/a")}) == "operation 2: \"/a\" cannot move inside itself",
+    Patch.explain(&Patch.Problem{operation: -1, cause: Patch.Unreadable("a patch is a list")}) == "a patch is a list",
+  ]
+  var held = 0
+  for check in checks { if check { held = held + 1 } }
+  print("{held}")
+  held
+}

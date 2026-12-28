@@ -10,7 +10,7 @@ bytesHelpers :: CoreType -> [(Text, ([Text], [Text]))]
 bytesHelpers kind =
   [ helper "drop" ["text"]
       [ "static void " <> name "drop" <> "(pudu_box *box) {"
-      , "  if (box == NULL || --box->count != 0) return;"
+      , "  if (box == NULL || !pudu_unshare(box->count)) return;"
       , "  pudu_text_release(box->fields[0].text);"
       , "  free(box);"
       , "}" ]

@@ -1,0 +1,14 @@
+module DefaultMisfit
+
+import Std.Json as Json
+
+/// Each default is a value its field cannot hold.
+type Settings = {
+  @default("many") retries: Int,
+  @default(1) name: Str,
+  @default(300) level: UInt8,
+  @default(null) active: Bool,
+  @default(2) steps: Array[Int]
+}
+
+export fn main() -> Int { 0 }

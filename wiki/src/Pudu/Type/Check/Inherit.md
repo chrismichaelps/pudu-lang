@@ -22,7 +22,6 @@ declared on the implementing type.
 ```haskell
 inheritedMembers :: Set (NominalId, Text) -> NominalId -> Trait -> Impl -> [Located Function]
 renameApart :: [Text] -> [(Text, Int)] -> ([(Text, Int)], [(Text, Type)])
-selfArguments :: [Text] -> Impl -> [Type]
 ```
 
 - `inheritedMembers` answers the trait's members that carry a body, or that an
@@ -31,9 +30,6 @@ selfArguments :: [Text] -> Impl -> [Type]
 - `renameApart taken parameters` renames each parameter whose name is in
   `taken` to the first name ending in primes that is not taken, and answers the
   renamed list beside the replacements that perform the renaming.
-- `selfArguments parameters impl` answers the arguments `Self` carries inside
-  the implementation: a written argument naming one of `parameters` is that
-  rigid parameter, and anything else is formed as written.
 
 ## Invariants
 

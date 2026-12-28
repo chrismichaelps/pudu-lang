@@ -50,11 +50,78 @@ export type Request = {
 }
 
 /// A response, with nothing about how it arrived.
+///
+/// `stream`, when present, writes the body while it is sent, and takes
+/// precedence over the other two.
 export type Response = {
   status: Status,
   headers: Array[(Str, Str)],
   body: Str,
-  binaryBody: Option[Bytes]
+  binaryBody: Option[Bytes],
+  @since("0.1.6")
+  stream: Option[Stream]
+}
+
+/// A body written while it is sent, or a connection handed over once the head
+/// is sent.
+@since("0.1.6")
+export type Stream
+  = Produced(Producer)
+  | Carried(Carrier)
+
+/// Writes a body. An error says why the body is not whole.
+@since("0.1.6")
+export type Producer = fn(Sink) -> Result[(), Str]
+
+/// Speaks another protocol over a connection until it returns.
+@since("0.1.6")
+export type Carrier = fn(Wire) -> ()
+
+/// Why bytes were not taken.
+@since("0.1.6")
+export type WriteError
+  = Gone(Str)
+  | Overrun(Int)
+  | Stopping
+
+/// Where a body is written. `write` answers once the bytes are on their way, so
+/// a slow client slows its producer. `stopping` says the server is ending.
+@since("0.1.6")
+export type Sink = {
+  write: fn(Bytes) -> Result[(), WriteError],
+  stopping: fn() -> Bool
+}
+
+/// What one read of a connection found.
+@since("0.1.6")
+export type Heard
+  = Came(Bytes)
+  | Quiet
+  | Ended
+
+/// A connection as bytes in and bytes out. `read` waits no longer than the
+/// milliseconds it is given.
+@since("0.1.6")
+export type Wire = {
+  read: fn(Int) -> Heard,
+  write: fn(Bytes) -> Result[(), WriteError],
+  stopping: fn() -> Bool
+}
+
+/// Why the rest of a body does not arrive. Each ends the body.
+@since("0.1.6")
+export type ArrivalError
+  = Broken(Str)
+  | TooLarge(Int)
+  | TooSlow
+  | Misframed(Str)
+
+/// A body read while it arrives. `next` answers the bytes that came, or nothing
+/// once the body is whole; `length` is what the message stated of it.
+@since("0.1.6")
+export type Arriving = {
+  length: Option[Int],
+  next: fn() -> Result[Option[Bytes], ArrivalError]
 }
 
 /// A method written the way the protocol writes it.
@@ -149,6 +216,20 @@ export fn isIdempotent(value: &Method) -> Bool {
     case Delete => true
     case _ => isSafe(value)
   }
+}
+
+/// The headers that say a repeated request is the same one.
+const IDEMPOTENCY_HEADERS: Array[Str] = ["idempotency-key", "x-idempotency-key"]
+
+/// Whether a request may be sent twice without meaning something different:
+/// its method says so, or it carries a key that makes the second one the first.
+@since("0.1.6")
+export fn isRepeatable(asked: &Request) -> Bool {
+  if isIdempotent(&asked.method) { return true }
+  for name in IDEMPOTENCY_HEADERS {
+    if Option.isSome(&header(&asked.headers, name)) { return true }
+  }
+  false
 }
 
 /// A status built from its number, with the reason the protocol gives.
@@ -846,7 +927,8 @@ fn formDecode(value: Str) -> Str { Url.decodeComponent(value) }
 ///
 /// The body alone, not the status line and headers: this is what a
 /// `Content-Length` counts and what `Std.Http.Message` puts after the head it
-/// renders separately.
+/// renders separately. A body written while it is sent is not held, so it
+/// answers none.
 export fn responseBytes(response: &Response) -> Bytes {
   match response.binaryBody {
     case Some(payload) => payload

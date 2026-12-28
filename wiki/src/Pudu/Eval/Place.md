@@ -31,6 +31,7 @@ placeOf :: (Located Expression -> Evaluator Value) -> Located Expression -> Eval
 plainPlace :: Located Expression -> Maybe Place
 readPlace :: Blame -> Place -> Evaluator Value
 storePlace :: Place -> Value -> Evaluator ()
+returnLoan :: Place -> Value -> Evaluator ()
 storeName :: Span -> Text -> Value -> Evaluator ()
 withFrameKeeping :: [(Text, Value)] -> [Text] -> Evaluator a -> Evaluator (a, [Value])
 exclusiveParameters :: Function -> [Int]
@@ -49,6 +50,7 @@ exclusiveParameters :: Function -> [Int]
 - `withFrameKeeping` is `withFrame` that also reads the named parameters out of the frame when the
   body finishes. Because [[Eval Call]] catches `return` and `?` inside the frame, every way a body
   finishes answers them.
+- `returnLoan` hands a lent place its final value and drops nothing. `storePlace` replaces what a place holds, so storing over a name that owns a value needing drop drops the old value first.
 
 Resolved Grill Log: a place is re-read from its root at store time rather than held as a pointer into
 a value, because values are immutable and the root is the only thing that changes.
@@ -96,3 +98,9 @@ Resolved Grill Log: a place recorded one span for its whole path, which blamed t
 `storeName` asks `ownedName` whether the destination owns a value needing drop and, when it does, looks the old value up and drops it immediately before the store. `withFrameKeeping` now runs through `scopedFrame`, so the kept frame's drops share the ordinary scope cleanup.
 
 Resolved Grill Log: the new value is evaluated before the old one is dropped, and the store happens after the drop; a failed right side leaves the old value in place.
+
+## Returned loans (#1438)
+
+A `&mut` parameter's final value goes back through `returnLoan`. The owner kept the value for the whole call, and [[Type Ownership]] refuses assigning a value that needs drop through a reference, so a loan never replaces the value it was lent.
+
+Resolved Grill Log: returning a loan through `storePlace` treated it as a replacement and ran `drop` on a value still in use, then again when its owner ended. Asking the store whether the value had changed was rejected, because a changed field still belongs to the same value.

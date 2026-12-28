@@ -11,6 +11,7 @@ tags: [moc, module]
 
 - [[Native Signed Programs]] — fixed signed-width mathematical and diagnostic conformance (#497).
 
+- [[Cli Options]] · [[Cli Replace]] — one option reader for `check`, `lint` and `fmt`, and the atomic file replacement that `lint --fix` and `fmt` use (#1254, #1259).
 - [[Host Failure Vocabulary]] · [[CLI Memory Failure]] · [[CLI Memory Tests]] — shared catchable host-exhaustion presentation without swallowing cancellation (#499).
 - [[Backend Frame Program]] · [[Backend Frame Runtime]] · [[Native Frame Runtime Tests]] — production frame ownership, dispatcher and controlled failure checks (#499).
 - [[Backend Typed Integer Calls]] — typed C entries for suitable direct callees.
@@ -96,9 +97,10 @@ tags: [moc, module]
   - [[Lsp Impl Members Spec]] — implementation member completion and its quick fix.
   - [[Derive Library Spec]] — every shipped derive, field callbacks, static selection and the expansion snapshot in both evaluators.
   - [[Derive Field Callbacks]] · [[Derive Residual Context]] — build/collect unrolling and shared residual state.
+  - [[Derive Member Names]] · [[Derive Written Value]] — member names unique among siblings, and the value a `Field` attribute writes.
   - [[Derive Expansion Output]] · [[Syntax Printer]] · [[Statement Inlining]] — `pudu expand` text.
-  - Attribute fixtures: [[src/test-fixtures/attributes/UnknownAttribute]] · [[src/test-fixtures/attributes/WrongAttributeArgument]] · [[src/test-fixtures/attributes/conflict/Main]] · [[src/test-fixtures/attributes/conflict/Tags]] · [[src/test-fixtures/attributes/UndeclaredRead]] · [[src/test-fixtures/attributes/UnsupportedKind]] · [[src/test-fixtures/attributes/DeclaredAttribute]].
-  - Fixtures: [[src/test-fixtures/derive/StdOrder]] · [[src/test-fixtures/derive/StdShow]] · [[src/test-fixtures/derive/StdJson]] · [[src/test-fixtures/derive/StdRow]] · [[src/test-fixtures/derive/Builders]] · [[src/test-fixtures/derive/StaticSelection]] · [[src/test-fixtures/derive/StaticMember]] · [[src/test-fixtures/derive/BuildEscape]] · [[src/test-fixtures/derive/UnmetStdField]] · [[src/test-fixtures/derive/Expand]].
+  - Attribute fixtures: [[src/test-fixtures/attributes/UnknownAttribute]] · [[src/test-fixtures/attributes/WrongAttributeArgument]] · [[src/test-fixtures/attributes/RepeatedDeclaration]] · [[src/test-fixtures/attributes/apart/Main]] · [[src/test-fixtures/barename/Main]] · [[src/test-fixtures/attributes/UndeclaredRead]] · [[src/test-fixtures/attributes/UnsupportedKind]] · [[src/test-fixtures/attributes/DeclaredAttribute]] · [[src/test-fixtures/attributes/RepeatedFieldName]] · [[src/test-fixtures/attributes/RepeatedVariantName]] · [[src/test-fixtures/attributes/RepeatedPayloadName]] · [[src/test-fixtures/attributes/SkippedName]] · [[src/test-fixtures/attributes/DefaultMisfit]] · [[src/test-fixtures/attributes/MisreadKind]].
+  - Fixtures: [[src/test-fixtures/derive/StdOrder]] · [[src/test-fixtures/derive/StdShow]] · [[src/test-fixtures/derive/StdJson]] · [[src/test-fixtures/derive/StdRow]] · [[src/test-fixtures/derive/Builders]] · [[src/test-fixtures/derive/StaticSelection]] · [[src/test-fixtures/derive/StaticMember]] · [[src/test-fixtures/derive/BuildEscape]] · [[src/test-fixtures/derive/UnmetStdField]] · [[src/test-fixtures/derive/Expand]] · [[src/test-fixtures/derive/StdJsonDefaults]].
   - [[Derive Capture Inference]] — resolved private contract dependency closure.
   without leftover declaration parameters or source-string generation.
 
@@ -301,6 +303,7 @@ tags: [moc, module]
 - [[Compiler Lower State]]
 - [[Compiler Lower Signature]]
 - [[Backend Function Programs]]
+- [[Backend Operand Programs]]
 - [[Backend Toolchain Tests]]
 - [[Backend Export Tests]] — exported functions called from a C host (#899).
 - [[Native App Tests]] — application identifiers and property lists for `pudu build --app`.
@@ -458,6 +461,11 @@ tags: [moc, module]
 - [[pudu-ios-compose]] — iOS system sheets, with the StoreKit, EventKit and MessageUI handlers (#994).
 - [[PuduCompose]] — Android system sheets: share, calendar insert, mailto and smsto intents (#994).
 - [[PuduFiles]] — read-only provider sharing cache files with other applications (#994).
+- [[PuduCapture]] — Android screenshot observation through the screen capture callback, unsupported before API level 34 (#1301).
+- [[PuduFence]] — Android geofence receiver for circular regions, watched through the proximity alert service (#1301).
+- [[PuduJob]] — Android periodic background job service, scheduled by id (#1301).
+- [[PuduLater]] — Android events kept while no activity exists, sent when the program starts (#1301).
+- [[PuduRefusal]] — Android sender of the unavailable event with its reason codes and request names (#1301).
 - [[Uses Mobile Compose]] — stdlib fixture for the system sheet requests and COMPLETED answers (#994).
 - [[Outbox Example]] — share, review prompt, calendar, mail and message sheets on the simulator and device (#994).
 - Pudu Backend Toolchain Assets — application asset listing, refused names and links, staging (#973).

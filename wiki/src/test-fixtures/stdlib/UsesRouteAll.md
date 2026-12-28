@@ -22,6 +22,15 @@ Imports:
 - `import Std.Map as Map`
 - `import Std.Option as Option`
 
+## Cases
+
+- A route written first wins whether its piece is literal or a `:name` capture.
+- A `*rest` route matches a path with nothing after it.
+- A method known on a later route answers after another method's match.
+- 405 is returned only when no route has the requested method.
+- Repeated and trailing separators name the same place.
+- `dispatch` and `dispatching` give the same answers over many routes.
+
 ## Grill Log
 
 - **Q:** Why does this fixture check the behaviour it states? **A:** A target is split into its path and its query.

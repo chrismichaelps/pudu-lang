@@ -1,0 +1,200 @@
+@since("0.1.6")
+module Std.Http.Client.Answer
+
+import Std.Bytes as ByteSeq
+import Std.Http.Client.Wire as Wire
+import Std.Http as Http
+import Std.Http.Message as Message
+import Std.Option as Option
+import Std.Result as Result
+
+/// Why an answer could not be read. `Silent` is a wire that ended before the
+/// first byte, which is how a kept connection the far end let go of answers.
+export type AnswerError
+  = Silent
+  | Late
+  | Broken(Str)
+  | Oversized
+  | Unreadable(Str)
+
+/// An answer, and whether the wire it came over can carry another request.
+export type Answer = { response: Http.Response, reusable: Bool }
+
+/// What has arrived and is not read yet.
+type Source = { wire: Wire.Wire, held: Bytes, started: Bool, expires: Int }
+
+/// The longest a head may be, in bytes.
+const HEAD_LIMIT: Int = 131072
+
+/// The longest a chunk's size line or a trailer line may be.
+const LINE_LIMIT: Int = 8192
+
+/// The longest a chunk's size may be written.
+const SIZE_DIGITS: Int = 8
+
+/// How many informational answers may come before the one that counts.
+const INFORMATIONAL_LIMIT: Int = 16
+
+/// The informational answer that is the last one: the wire changes protocol.
+const SWITCHING: Int = 101
+
+const LINE_END: Str = "\r\n"
+
+const HEAD_END: Str = "\r\n\r\n"
+
+/// Read the answer to a request of this method, with a body of at most
+/// `limit` bytes, before the clock reads `expires`.
+export fn read(wire: &Wire.Wire, method: &Http.Method, limit: Int, expires: Int) -> Result[Answer, AnswerError] {
+  var source = Source{wire: *wire, held: bytesOf([]), started: false, expires: expires}
+  let head = finalHead(&mut source)?
+  let response = parsed(&head)?
+  let framing = framed(&head, &response, method)?
+  let body = bodyOf(&mut source, &framing, limit)?
+  Ok(Answer {
+      response: Http.Response{..response, body: Result.unwrapOr(ByteSeq.toText(&body), ""), binaryBody: Some(body)},
+      reusable: framing != Message.UntilClose && source.held.isEmpty() && staysOpen(&head, &response)
+    })
+}
+
+/// The head of the first answer that is not informational.
+fn finalHead(source: &mut Source) -> Result[Bytes, AnswerError] {
+  for _turn in 0..INFORMATIONAL_LIMIT {
+    let head = through(source, HEAD_END, HEAD_LIMIT)?
+    let code = parsed(&head)?.status.code
+    if code >= 200 || code == SWITCHING { return Ok(head) }
+  }
+  Err(Unreadable("too many informational answers"))
+}
+
+fn parsed(head: &Bytes) -> Result[Http.Response, AnswerError] {
+  let Ok(text) = ByteSeq.toText(head) else { return Err(Unreadable("response head is not text")) }
+  Result.mapErr(Message.parseResponse(text), fn(problem: Message.MessageError) -> AnswerError { Unreadable(Message.explain(&problem)) })
+}
+
+/// How the body ends. Lengths that disagree would let one answer be read as
+/// two, so they are refused.
+fn framed(head: &Bytes, response: &Http.Response, method: &Http.Method) -> Result[Message.Framing, AnswerError] {
+  let lengths = Http.headerValues(&response.headers, "content-length")
+  for length in lengths {
+    if length.trim() != lengths[0].trim() { return Err(Unreadable("response states two lengths")) }
+  }
+  let Some(framing) = Message.framingOf(head, method) else { return Err(Unreadable("response head is malformed")) }
+  if framing == Message.UntilClose && lengths.length() > 0 { return Err(Unreadable("response length is not a number")) }
+  Ok(framing)
+}
+
+fn bodyOf(source: &mut Source, framing: &Message.Framing, limit: Int) -> Result[Bytes, AnswerError] {
+  match framing {
+    case Message.HeadOnly => Ok(bytesOf([]))
+    case Message.Length(length) => if length > limit { Err(Oversized) } else { exactly(source, length) }
+    case Message.Chunked => chunks(source, limit)
+    case Message.UntilClose => rest(source, limit)
+  }
+}
+
+fn staysOpen(head: &Bytes, response: &Http.Response) -> Bool {
+  if response.status.code == SWITCHING { return false }
+  let stated = Option.unwrapOr(Http.header(&response.headers, "connection"), "").toLower()
+  if stated.contains("close") { return false }
+  head.startsWith("HTTP/1.1".toBytes()) || stated.contains("keep-alive")
+}
+
+/// Hold one more piece; false when the far end has finished.
+fn more(source: &mut Source) -> Result[Bool, AnswerError] {
+  let arrived = match (source.wire.receive)(remaining(source.expires)) {
+    case Ok(piece) => piece
+    case Err(Wire.Late) => { return Err(Late) }
+    case Err(Wire.Broken(why)) => { return Err(if source.started { Broken(why) } else { Silent }) }
+  }
+  let Some(piece) = arrived else { return Ok(false) }
+  *source = Source{..*source, held: source.held.concat(piece), started: true}
+  Ok(true)
+}
+
+/// Everything up to and with the first `mark`.
+fn through(source: &mut Source, mark: Str, limit: Int) -> Result[Bytes, AnswerError] {
+  let ending = mark.toBytes()
+  loop {
+    let at = source.held.indexOf(ending)
+    if at >= 0 { return Ok(taken(source, at + ending.length())) }
+    if source.held.length() > limit { return Err(Oversized) }
+    if !more(source)? { return Err(if source.started { ended() } else { Silent }) }
+  }
+}
+
+fn taken(source: &mut Source, count: Int) -> Bytes {
+  let piece = source.held.take(count)
+  *source = Source{..*source, held: source.held.drop(count)}
+  piece
+}
+
+fn exactly(source: &mut Source, count: Int) -> Result[Bytes, AnswerError] {
+  var pieces: Array[Bytes] = []
+  var wanted = count
+  while wanted > 0 {
+    if source.held.isEmpty() && !more(source)? { return Err(ended()) }
+    let piece = taken(source, wanted)
+    wanted = wanted - piece.length()
+    pieces = pieces.push(piece)
+  }
+  Ok(ByteSeq.join(&pieces))
+}
+
+fn rest(source: &mut Source, limit: Int) -> Result[Bytes, AnswerError] {
+  var pieces: Array[Bytes] = []
+  var size = 0
+  loop {
+    let piece = taken(source, source.held.length())
+    size = size + piece.length()
+    if size > limit { return Err(Oversized) }
+    pieces = pieces.push(piece)
+    if !more(source)? { return Ok(ByteSeq.join(&pieces)) }
+  }
+}
+
+fn chunks(source: &mut Source, limit: Int) -> Result[Bytes, AnswerError] {
+  var pieces: Array[Bytes] = []
+  var size = 0
+  loop {
+    let next = chunkLength(source)?
+    if next == 0 {
+      trailers(source)?
+      return Ok(ByteSeq.join(&pieces))
+    }
+    size = size + next
+    if size > limit { return Err(Oversized) }
+    pieces = pieces.push(exactly(source, next)?)
+    if exactly(source, LINE_END.length())? != LINE_END.toBytes() { return Err(Unreadable("chunk missing CRLF")) }
+  }
+}
+
+fn chunkLength(source: &mut Source) -> Result[Int, AnswerError] {
+  let digits = line(source)?.split(";")[0].trim()
+  if digits.length() > SIZE_DIGITS { return Err(Unreadable("invalid chunk size")) }
+  let Some(size) = Message.chunkSize(digits) else { return Err(Unreadable("invalid chunk size")) }
+  Ok(size)
+}
+
+fn trailers(source: &mut Source) -> Result[(), AnswerError] {
+  var size = 0
+  loop {
+    let field = line(source)?
+    if field.isEmpty() { return Ok(()) }
+    if field.indexOf(":") <= 0 { return Err(Unreadable("invalid chunk trailer")) }
+    size = size + field.length()
+    if size > HEAD_LIMIT { return Err(Oversized) }
+  }
+}
+
+fn line(source: &mut Source) -> Result[Str, AnswerError] {
+  let written = through(source, LINE_END, LINE_LIMIT)?
+  let Ok(text) = ByteSeq.toText(&written) else { return Err(Unreadable("invalid chunk line")) }
+  Ok(text.slice(0, text.length() - LINE_END.length()))
+}
+
+fn ended() -> AnswerError { Unreadable("the answer ended early") }
+
+fn remaining(expires: Int) -> Int {
+  let left = expires - clock()
+  if left < 0 { 0 } else { left }
+}

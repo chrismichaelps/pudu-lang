@@ -225,6 +225,7 @@ def cases(space, work):
     transitive(app, run)
     removal(app, run)
     refusals(app, run, space, work)
+    integrity(space, work)
 
 
 def adding(app, run):
@@ -404,6 +405,32 @@ def refusals(app, run, space, work):
     outside.mkdir()
     code, out = space.run(outside, "install", "@alice/json-kit@1.0.0")
     check("install outside a project says how to start one", code != 0 and "pudu init" in out and not (outside / "pudu.toml").exists(), out)
+
+
+def integrity(space, work):
+    kept = space.publish("dave", "kept", [(v, library("@dave/kept", "Kept"), module("Kept.One")) for v in ["1.0.0", "1.1.0"]])
+    space.run(work, "init", "steady")
+    app = Project(work / "steady")
+    run = lambda *args: space.run(app.root, *args)
+    run("install", "@dave/kept@1.0.0")
+    (app.root / "pudu.toml").write_text(app.manifest().replace('"=1.0.0"', '"^1.0.0"'))
+    code, out = run("install")
+    check("widening a requirement keeps the locked release", code == 0 and app.locked("@dave/kept") == "1.0.0", app.lock() + out)
+    lock = app.lock()
+    digest = lock.split('sha256:')[1][:8]
+    (app.root / "pudu.lock").write_text(lock.replace(digest, "00000000"))
+    shutil.rmtree(app.root / "deps")
+    altered = app.lock()
+    code, out = run("install")
+    check("a lock checksum the content does not have is refused and kept", code != 0 and "00000000" in out and app.lock() == altered, out)
+    (app.root / "pudu.lock").write_text(lock)
+    space.git(kept, "tag", "-d", "v1.0.0")
+    shutil.rmtree(work / "home" / "cache")
+    code, out = run("install")
+    check("a locked release whose tag is gone installs into an empty cache", code == 0 and app.installed("@dave/kept") and app.lock() == lock, out)
+    (app.root / "pudu.toml").write_text(app.manifest().replace('"^1.0.0"', '"^1.1.0"'))
+    code, out = run("install")
+    check("a requirement raised past the lock finds the newer release", code == 0 and app.locked("@dave/kept") == "1.1.0", out)
 
 
 if __name__ == "__main__":

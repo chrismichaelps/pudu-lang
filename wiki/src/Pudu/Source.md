@@ -138,6 +138,10 @@ ordinary source bounds. Diagnostic construction adds authored related locations.
 
 DEPTH 0.61 (MEDIUM). A small interface hides validation and position conventions. Deletion would scatter off-by-one/source-identity policy through every phase. Position lookup uses an immutable line index justified by formatter profiling.
 
+## Span containment
+
+`spanCovers` is exported. It holds when both spans have the same identity and the inner span starts no earlier and ends no later than the outer span.
+
 ## Grill Log
 
 - **Q:** Why keep the whole map rather than a line count? **A:** Because a column needs the line's own start. _Rationale:_ knowing which line an offset falls on is half the answer; subtracting the line's start is what gives the column, and storing both costs one entry per line rather than one per character. _Rejected:_ counting newlines on demand, which is what this replaced.
@@ -150,6 +154,7 @@ DEPTH 0.61 (MEDIUM). A small interface hides validation and position conventions
 - **Q:** Is display name or source content sufficient identity? **A:** No; `newSource` mints an opaque runtime `Unique` at ingestion and spans copy that compact identity. _Rationale:_ editors reuse names, content equality is O(source), hashes can collide, and caller-supplied numeric IDs are forgeable. _Rejected:_ comparing only `SourceName`; content-backed equality; unchecked IDs; global unsafe counters.
 - **Q:** Does IO identity pollute compiler phases? **A:** No; only source ingestion mints identity. _Rationale:_ loading/inserting a source is already a boundary operation, while every consumer receives an immutable value and remains pure. _Rejected:_ source-sized equality in hot paths to preserve a superficially pure constructor.
 - **Q:** Rebuild the authored span from its origin? **A:** No; a generated span's offsets already are its authored anchor's.
+- **Q:** What must hold for one span to cover another? **A:** Both spans must come from the same text, and the inner span must lie within the outer one.
 
 ## Variants
 
@@ -180,3 +185,7 @@ delimited form ask for it here instead of doing offset arithmetic.
 ## Data instance (#976)
 
 `Span` has an opaque `Data` instance, so the core IR, which derives `Data`, can be traversed generically by [[Pudu Backend Permissions]]. The constructor stays hidden; the traversal sees a span as one leaf and never reads its offsets.
+
+## Origin rebinding (#1349)
+
+- `withOrigin :: (Span, Span, Int) -> Span -> Span` gives a span the origin another span had, keeping the span's own bounds. It is used when a stored span with a generated origin is read back.

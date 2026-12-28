@@ -29,11 +29,13 @@ tags: [moc, tooling, lsp]
 - [[Lsp Completion]] — member method, symbol, keyword, and primitive type completions.
 - [[Lsp Impl Members]] — an implementation's unwritten trait members, as completions and a quick fix.
 - [[Lsp Context]] — syntax- and token-directed completion positions.
+- [[Lsp Quotation]] — the string a cursor stands in, read from its line, and an interpolation written over with spaces.
 - [[Lsp Receiver]] — the member access being completed and its whole receiver's type.
 - [[Lsp Shapes]] — declared sum and record shapes by canonical identity, with generic substitution.
 - [[Lsp Import Completion]] — whole module paths offered while an import is written.
 - [[Lsp Module Catalog]] — every module an import could reach, found once per source root.
 - [[Lsp Pattern Completion]] — typed sum candidates, conservative coverage, and payload details.
+- [[Builtin Templates]] — built-in template names read by completion, hover and semantic tokens.
 - [[Lsp Json]] — reading and writing the protocol's JSON.
 
 ## Referenced by

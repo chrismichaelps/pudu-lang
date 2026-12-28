@@ -6,6 +6,7 @@ tags: [moc, module]
 # Pudu Module Map
 
 - [[Core Keyed Operations]] — closed map/set and word-map operation tags (#810).
+- [[Pudu Tuple Part]] — the names a tuple's parts are read by, shared by the checker, evaluator, loop engine, native lowering and completion (#1408).
 - [[Core Text Operations]] — closed text operation tags (#853).
 - [[Core Byte Operations]] — closed byte-sequence operation tags (#846).
 - [[Core Closure Identities]] — closure identities shared by lowering and emission (#846).
@@ -13,6 +14,7 @@ tags: [moc, module]
 - [[Derive Record Residualizer]] · [[Derive Residual State]] · [[Derive Reflection Facts]] · [[Compile Time Limits]] — bounded shape residualization.
 
 - [[Derive Field Callbacks]] · [[Derive Residual Context]] · [[Derive Expansion Output]] — build/collect unrolling, shared residual state and `pudu expand`.
+- [[Derive Member Names]] · [[Derive Written Value]] — member names unique among siblings, and the value a `Field` attribute writes.
 
 - [[Derive Catalogue]] · [[Validated Derive Definitions]] · [[Derive Target Application]] — canonical requests, generic admission and actual target arguments.
 
@@ -24,6 +26,7 @@ tags: [moc, module]
 - [[Pudu Lint Security]] — syntax-only secret-literal and blanket-unsafe concerns (`W7102`, `W7103`).
 - [[Pudu Lint Constants]] — lint codes, secret word tables and the literal length floor.
 - [[Cache Persist]] — the compact binary form stored products are written in, with deferred parts.
+- [[Cache Pack]] — the products carried in one file beside a library, read by table and entry on demand.
 - [[Source]] — immutable source identity, cached scalar length, positions, and spans.
 - [[Diagnostic Model]] — phase-independent structured diagnostics, deterministic ordering, and error gating.
 - [[Integer Literal]] — shared arbitrary-precision integer decoding, suffix vocabulary, and concrete-type fit laws.
@@ -48,8 +51,10 @@ tags: [moc, module]
 - Diagnostic Native — the `E6xxx` family: native-subset refusals and toolchain failures.
 - [[Pudu CLI]] — the `pudu` executable and its exit-status contract.
 - [[Pudu CLI Doctor]] — `pudu doctor --native`: the native platform state, one line per item (#926).
+- [[Pudu CLI Prepare]] — `pudu prepare`: compiles the library and named programs and keeps their products beside the library.
 - [[Pudu CLI Watch]] — the source watch loop behind `pudu run --watch` and the live run, driven by a plan record (#1202).
 - [[Pudu CLI Live]] — `pudu ios run --live` and `pudu android run --live`: the program runs on the developer machine and the screen only draws (#1202).
+- [[Pudu CLI Watch Stamps]] — the files a watch sees, and the stamps it last read of each.
 - [[Pudu Version]] — Cabal-derived version reporting, language constraints, and semver checking.
 - [[Cli RuntimePack]] — the release's musl runtime, fetched, verified, and kept for `pudu build --target`.
 - [[Cli ReleaseCatalogue]] — the API reference `pudu release` attaches to a GitHub release as `pudu-api.json`.
@@ -74,6 +79,9 @@ tags: [moc, module]
 ### Pudu/Cli
 
 - [[Cli Terminate]]
+- [[CLI Usage]] — the one table of commands and forms behind the help screen and per-command help (#1275).
+- [[Pudu CLI Banner]] — the help screen header and the command sections read from [[CLI Usage]].
+- [[Cli Judge]] — per-file judging for `check` and `lint`: verdict lookup, bounded concurrent work, output in file order.
 
 
 ## Numeric method modules (#1218)
@@ -82,3 +90,16 @@ tags: [moc, module]
 - [[Eval Builtin Numeric Method]] — applies those methods to values, with overflow refusals and the fixed-digit text.
 - [[Lower Kernel Numeric]] — native primitives for the non-kernel numeric methods, with their overflow guards.
 - [[Backend Runtime Host Numeric]] — native runtime parts for the non-kernel numeric methods.
+- [[Diagnostic Calls]] — the calls a run-time failure passed through, printed innermost first with the entry last.
+
+## Package modules
+
+- [[Package Expand]] — turns a manifest's repository and path dependencies into solver input, one round at a time, with canonical directory identity and cycle errors.
+- [[Package Install]] — makes `pudu.lock` and `deps/` match the manifest.
+- [[Package Solve]] — chooses one version per package.
+- [[Package Workspace]] — the packages of one repository.
+- [[Package Project File]] — reads `pudu.toml` and `pudu.lock` as UTF-8, and says so by name when a file is not.
+- [[Pudu CLI Workspace Tests]] — which of them `pudu test` runs.
+- [[Pudu CLI Test Run]] — runs suites side by side, or answers them from an earlier run.
+- [[Package Git]] — the shared git cache, checkouts and locks.
+- [[Package GitHubIndex]] — GitHub repositories as a registry.

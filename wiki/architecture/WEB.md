@@ -74,7 +74,9 @@ library at all — see the rendering table below. That limit is real and is not 
 | Can the language run in the browser? | **Absent** | The evaluator walks a tree; there is no code generation backend. This is a compiler project and a language decision, not a library one. Nothing here approximates it. |
 | Does a page work without scripting? | **Ready** | A rendered page is markup and forms. Nothing in [[Std Html]] requires a script to display or to submit. |
 | Is the markup crawlable? | **Ready** | It is markup, present in the first response. |
-| Can a response be streamed as it is produced? | **Ready** | [[Std Http Server Stream]] and [[Std Html Stream]]: HTTP/1.1 chunked transport over raw sockets with early flush of `<head>` and out-of-order Suspense streaming. |
+| Can a response be streamed as it is produced? | **Ready** | A route can answer with a body written while it is sent: [[Std Http Server Flow]] `body` and `file`, framed and sent by [[Std Http Server Deliver]]. [[Std Http Server Stream]] and [[Std Html Stream]]: HTTP/1.1 chunked transport over raw sockets with early flush of `<head>` and out-of-order Suspense streaming. |
+| Can a route send server-sent events? | **Ready** | A route can answer with a list of events: [[Std Http Server Flow]] `events`, with `say`, `emit` and `pause`, and a comment every 15 s. Framing is in [[Std Http Server Deliver]]. |
+| Can a route hold a WebSocket? | **Ready** | A route can answer an upgrade with a conversation: [[Std Http Server Talk]] `over`, which checks the origin, and `receive`, `say`, `send` and `end`. The handshake and framing are [[Std Http Server Socket]]. |
 | Can it call another service? | **Partial** | [[Std Http Client]]. Verified transport, a whole-chain deadline, bounded redirects and response size, transfer decoding, trusted-network refusal, and cross-origin credential stripping are covered locally and against public HTTP/HTTPS/JSON endpoints. Explicit cancellation and connection reuse are absent. |
 | Client-side routing? | **Absent** | Follows the browser-execution row. |
 
@@ -164,6 +166,7 @@ in the program's composition or absent:
 | Joint | Written as | Modules |
 |---|---|---|
 | A step around every handler | `App.wrapping(app, step)` | [[Std App Problem]] `uniform`, [[Std App Idempotency]] `guarded`, [[Std Http Server Guard]], [[Std App Access]], [[Std App Tenant]] |
+| A step around a group of routes | `router.through(&[step])` | [[Std Http Server Route]] |
 | Routes | `App.serving(app, router)`, `App.describing(app, document, path)` | [[Std App Health]], [[Std App OpenApi]], handlers using [[Std App Page]] and [[Std App Bind]] |
 | A stage that starts and stops | `App.using(app, stage)` | [[Std App Database]], pools, [[Std App Work]] schedules draining [[Std App Events]] outboxes |
 | A value handlers read | passed in the composition | [[Std App Config]], [[Std App Metrics]], [[Std App Cache]], [[Std App Flag]], [[Std App Locale]] |

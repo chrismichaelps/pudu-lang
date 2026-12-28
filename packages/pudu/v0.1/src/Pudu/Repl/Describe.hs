@@ -6,6 +6,7 @@ module Pudu.Repl.Describe
   , describeKindLines
   , describeName
   , importSummary
+  , wiredInArity
   ) where
 
 import qualified Data.List.NonEmpty as NonEmpty

@@ -1,0 +1,37 @@
+module Lib
+
+export const LIMIT: Int = 3
+
+export type Color = Red | Green(Int)
+
+export trait Tag {
+  fn tag(self: &Self) -> Str
+}
+
+export fn shout(text: Str) -> Str { "{text}!" }
+
+export fn nameOf[T extends { name: Str }](value: T) -> Str { shout(value.name) }
+
+export fn rebound[T extends { name: Str }](value: T) -> Str {
+  let nameOf = nameOf[T](value)
+  nameOf
+}
+
+export fn colour[T extends { age: Int }](value: T) -> Color {
+  if value.age > LIMIT { Green(value.age) } else { Color.Red }
+}
+
+export fn shade[T extends { held: Color }](value: T) -> Int {
+  match value.held {
+    case Red => 0
+    case Color.Green(n) => n
+  }
+}
+
+export fn down[T extends { age: Int }](value: T, left: Int = LIMIT) -> Int {
+  if left == 0 { value.age - 6 } else { down[T](value, left - 1) }
+}
+
+export fn tagged[T extends { name: Str }](value: T) -> Str where T: Tag { value.tag() }
+
+export type Box[T extends { name: Str }] = { item: T, held: Color }

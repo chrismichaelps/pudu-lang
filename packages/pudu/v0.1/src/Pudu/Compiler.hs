@@ -7,6 +7,7 @@ module Pudu.Compiler
   , compileFrontendWithDependencies
   , emptyCompileContext
   , recoveredSyntax
+  , documentedModule
   , runCompile
   , runCompileWith
   , runFrontend
@@ -20,19 +21,26 @@ import Pudu.Frontend.Parser (ParseResult (..), parseModule)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..), Template)
+import Pudu.Frontend.Syntax.Name (generatedName)
+import Pudu.Frontend.Syntax.Tree
+  ( Declaration (..)
+  , Function (functionName, functionVisibility)
+  , Module (..)
+  , Template
+  , TypeDeclarationValue (typeName)
+  , Visibility (Exported)
+  )
 import Pudu.Frontend.Token (Token)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Eval.Program (foldModuleWith)
 import Pudu.Frontend.Expand (expandModule)
-import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, expandTemplates)
+import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, collectShapeFunctions, copiedAtUse, expandTemplates)
 import Pudu.Semantic
   ( ExportIndex
   , Resolution
   , emptyExportIndex
-  , resolveModule
-  , resolveModuleWith
+  , resolveModuleRebinding
   , writableReferences
   )
 import Pudu.Doc (DocIndex, buildIndex)
@@ -55,6 +63,12 @@ data FrontendResult = FrontendResult
   -- ^ The refinement types the module declares, as written: importers may
   -- not build the exported ones directly, and the import pass must not let
   -- any of them name a generated shape after the local pass lowered them.
+  , frontendAuthoredGenerics :: ![Located Declaration]
+  -- ^ The declarations each use of which becomes a copy, as written. Expansion
+  -- removes them from the module, and documentation describes them from here.
+  , frontendShapeFunctions :: !(Map Text Function)
+  -- ^ The exported functions whose type parameter is bounded by a shape, as
+  -- written: importers make their own copies of them.
   }
   deriving stock (Eq, Show)
 
@@ -102,11 +116,14 @@ data CompileContext = CompileContext
   , contextStrictImports :: !Bool
   {-| Manifest lifecycle settings. -}
   , contextLifecycle :: !LifecycleSettings
+  {-| The function whose own statements may bind a name again: a prompt keeps
+      every entry as a statement of one function. -}
+  , contextRebinds :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 emptyCompileContext :: CompileContext
-emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False noSettings
+emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False noSettings Nothing
 
 {-| Preserve tooling syntax while the graph's earliest failed phase gates execution. -}
 rejectFrontend :: FrontendResult -> [Diagnostic] -> CompileResult
@@ -156,7 +173,7 @@ compileFrontendWithDependencies
   -> CompileContext
   -> FrontendResult
   -> IO CompileResult
-compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies context FrontendResult{frontendTokens, frontendModule, frontendDiagnostics} =
+compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies context frontend@FrontendResult{frontendTokens, frontendModule, frontendDiagnostics} =
   case frontendModule of
         Nothing ->
           pure CompileResult
@@ -177,9 +194,8 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
         Just original ->
           let (parsed, expansionDiagnostics) = expandModule original
               (resolution, resolutionDiagnostics) =
-                if contextStrictImports context
-                  then resolveModuleWith (contextExports context) parsed
-                  else resolveModule parsed
+                resolveModuleRebinding (contextRebinds context)
+                  (if contextStrictImports context then Just (contextExports context) else Nothing) parsed
               resolved =
                 sortDiagnostics
                   (frontendDiagnostics <> expansionDiagnostics <> resolutionDiagnostics)
@@ -210,7 +226,7 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
                     , compileIntegerKinds =
                         maybe Map.empty moduleIntegerKinds typing
                     , compileDocs =
-                        (\checked -> buildIndex frontendTokens checked parsed) <$> typing
+                        (\checked -> buildIndex frontendTokens checked (documentedModule frontend parsed)) <$> typing
                     , compileDiagnostics = diagnostics
                     , compileMethods = maybe [] moduleMethods typing
                     , compileSchemes = maybe [] moduleSchemes typing
@@ -218,6 +234,18 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
                     , compileShapes = moduleShapes <$> typing
                     , compileDynamicWidenings = maybe [] moduleDynamicWidenings typing
                     }
+{-| The module as its author declared it, for the documentation index: with the
+    declarations expansion took out and without the copies it made of them. It
+    is never resolved, checked, or evaluated. -}
+documentedModule :: FrontendResult -> Module -> Module
+documentedModule frontend parsed =
+  parsed{moduleDeclarations = filter (authored . locatedValue) (moduleDeclarations parsed) <> frontendAuthoredGenerics frontend}
+ where
+  authored declaration = not (copiedAtUse declaration || any generatedName (declaredName declaration))
+  declaredName declaration = case declaration of
+    TypeDeclaration value -> Just (locatedValue (typeName value))
+    FunctionDeclaration value -> Just (locatedValue (functionName value))
+    _ -> Nothing
 
 {-| Evaluate the module's constants at compile time.
 
@@ -244,7 +272,10 @@ foldConstants foldedDependencies integerKinds dependencies parsed
     has no type, and reporting one would explain the same defect twice. -}
 typedResult :: CompileContext -> Resolution -> Module -> (Maybe ModuleTypes, [Diagnostic])
 typedResult context resolution parsed =
-  let imported = (importsFor (contextTypes context) parsed){importedLifecycle = contextLifecycle context}
+  let imported = (importsFor (contextTypes context) parsed)
+        { importedLifecycle = contextLifecycle context
+        , importedEntry = contextRebinds context
+        }
       (checked, diagnostics) = checkTypesDetailed imported (writableReferences resolution) parsed
    in (Just checked, diagnostics)
 
@@ -271,6 +302,11 @@ runFrontend source =
         if hasErrors frontDiagnostics
           then Set.empty
           else maybe Set.empty collectRefinements parseModuleValue
+      shapeFunctions =
+        if hasErrors frontDiagnostics
+          then Map.empty
+          else maybe Map.empty (Map.filter ((== Exported) . functionVisibility) . collectShapeFunctions . moduleDeclarations) parseModuleValue
+      authoredGenerics = maybe [] (filter (copiedAtUse . locatedValue) . moduleDeclarations) parseModuleValue
       (expandedModule, templateDiagnostics) =
         if hasErrors frontDiagnostics
           then (Nothing, [])
@@ -287,4 +323,6 @@ runFrontend source =
         , frontendDiagnostics = diagnostics
         , frontendTemplates = exportedTemplates
         , frontendRefinements = refinements
+        , frontendAuthoredGenerics = authoredGenerics
+        , frontendShapeFunctions = shapeFunctions
         }

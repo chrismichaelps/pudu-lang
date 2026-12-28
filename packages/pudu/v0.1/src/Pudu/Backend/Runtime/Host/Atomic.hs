@@ -96,7 +96,7 @@ hostAtomicParts =
       , "}"
       ])
   , ("host_rwlock", ["host_objects", "host_gate", "host_self"],
-      [ "typedef struct { int readers; int writer; uint64_t writer_owner; int waiting_writers; } pudu_host_rwlock;"
+      [ "typedef struct { int readers; int writer; uint64_t writer_owner; int waiting_writers; pudu_host_queue waiters; } pudu_host_rwlock;"
       ])
   , ("host_rwlock_open", ["host_rwlock", "kernel_int", "memory_failure"],
       [ "static void pudu_host_rwlocks_end(void) {"
@@ -118,6 +118,7 @@ hostAtomicParts =
       , "  rw->writer = 0;"
       , "  rw->writer_owner = 0;"
       , "  rw->waiting_writers = 0;"
+      , "  rw->waiters = (pudu_host_queue){NULL, NULL};"
       , "  return pudu_kernel_int(pudu_host_register(6, rw));"
       , "}"
       ])
@@ -129,7 +130,7 @@ hostAtomicParts =
       , "    if (rw == NULL) { pudu_host_fail(\"no such rwlock\"); return 0; }"
       , "    if (rw->writer && rw->writer_owner == pudu_host_self) { pudu_host_fail(\"the rwlock is already write-locked by this thread\"); return 0; }"
       , "    if (!rw->writer && rw->waiting_writers == 0) { rw->readers += 1; pudu_host_done(0); return 1; }"
-      , "    (void)pudu_host_wait(NULL);"
+      , "    (void)pudu_host_wait_in(&rw->waiters, NULL);"
       , "  }"
       , "}"
       ])
@@ -139,7 +140,7 @@ hostAtomicParts =
       , "  if (rw == NULL) { pudu_host_fail(\"no such rwlock\"); return 0; }"
       , "  if (rw->readers <= 0) { pudu_host_fail(\"the rwlock is not read-locked\"); return 0; }"
       , "  rw->readers -= 1;"
-      , "  if (rw->readers == 0) pudu_host_changed();"
+      , "  if (rw->readers == 0) pudu_host_wake_all(&rw->waiters);"
       , "  pudu_host_done(0);"
       , "  return 1;"
       , "}"
@@ -162,7 +163,7 @@ hostAtomicParts =
       , "      pudu_host_done(0);"
       , "      return 1;"
       , "    }"
-      , "    (void)pudu_host_wait(NULL);"
+      , "    (void)pudu_host_wait_in(&rw->waiters, NULL);"
       , "  }"
       , "}"
       ])
@@ -174,7 +175,7 @@ hostAtomicParts =
       , "  if (rw->writer_owner != pudu_host_self) { pudu_host_fail(\"the rwlock is write-locked by another thread\"); return 0; }"
       , "  rw->writer = 0;"
       , "  rw->writer_owner = 0;"
-      , "  pudu_host_changed();"
+      , "  pudu_host_wake_all(&rw->waiters);"
       , "  pudu_host_done(0);"
       , "  return 1;"
       , "}"

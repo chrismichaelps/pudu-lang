@@ -32,6 +32,8 @@ finding.
 
 `knownWarningCodes` admits `W3005` (deprecated use), `W3006` (unstable use) and `W3007` (missing `since`), the three lifecycle warnings raised by [[Lifecycle Use]]. A project may allow or deny them like any other registered warning; an unregistered code in the same `W3xxx` range is still an error.
 
+`W3008` is a known warning code, and its rule name is `unknown-receiver`.
+
 ## Grill Log
 
 - **Q:** Accept any future-shaped `W7xxx` code? **A:** No. _Rationale:_ a typo such as `W7102`

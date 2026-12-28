@@ -1,0 +1,68 @@
+.post-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.post-card:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.post-cover {
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 16 / 9;
+  padding: 16px;
+  color: #fff;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+}
+/* The ground darkens at the start, where the words are. */
+.cover-news {
+  background: linear-gradient(75deg, #0b0d18 12%, rgba(11, 13, 24, 0) 62%), #0b0d18 url("art/news.svg") no-repeat right center / cover;
+}
+.cover-releases {
+  background: linear-gradient(75deg, #0e0b1a 12%, rgba(14, 11, 26, 0) 62%), #0e0b1a url("art/releases.svg") no-repeat right center / cover;
+}
+.cover-multiplatform {
+  background: linear-gradient(75deg, #081117 12%, rgba(8, 17, 23, 0) 62%), #081117 url("art/multiplatform.svg") no-repeat right center / cover;
+}
+.cover-ecosystem {
+  background: linear-gradient(75deg, #08110f 12%, rgba(8, 17, 15, 0) 62%), #08110f url("art/ecosystem.svg") no-repeat right center / cover;
+}
+.post-sort {
+  color: var(--accent-text);
+  font-size: .8125rem;
+  font-weight: 500;
+}
+.post-card .post-sort {
+  margin: 16px 16px 0;
+}
+.post-card h3 {
+  margin: 6px 16px 0;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+.post-card p {
+  display: -webkit-box;
+  margin: 10px 16px 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .9375rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.post-date {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+.post-card .post-date {
+  margin-top: auto;
+  padding: 14px 16px 16px;
+}

@@ -45,6 +45,8 @@ compileProgram :: FilePath -> IO ProgramResult
 rootCompileResult :: ProgramResult -> Maybe CompileResult
 sourceRootFor :: FilePath -> ModuleName -> (FilePath, Bool)
 compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO ProgramResult
+modulePath :: FilePath -> ModuleName -> FilePath
+compileProgramSourceKeeping :: Maybe Text -> Maybe KeptProgram -> Map FilePath Text -> FilePath -> Source -> IO (ProgramResult, Maybe KeptProgram)
 ```
 
 ### Governance
@@ -66,6 +68,15 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 - A missing `Std` module is reported with help that points at the library, because it is almost
   always a misspelling of a module that exists rather than a file the author forgot to write.
 
+- Only the entry module receives the name of the function whose statements may bind a name again. The
+  entry is the root that `finish` compiles with `rootName`; the context it receives keeps its rebind
+  setting. Every imported module receives the same context with the rebind setting cleared, so a name
+  bound twice in an imported module is refused by the file rule (E2001). The prompt's synthetic function
+  is the case that the setting admits.
+  Resolved Grill Log (#1296): the rebinding rule is granted to the entry module only. _Rationale:_ an
+  imported module is a file, and a file declares a name once in a block; loosening the rule for imports
+  would let a shadowed name in a dependency compile where the same text in its own file is refused.
+  _Rejected:_ granting the rule to every module of the graph.
 - The root source is parsed first. Its declared module name and file suffix determine the source root; `A.B` maps to `A/B.pudu` below that root.
 - Imported module names are absolute. Each name maps to one canonical path and each canonical path is read at most once.
 - Missing/unreadable imports become `E2014` at the importing path. An unreadable root also becomes `E2014`, against a retained empty source snapshot carrying the requested path. Host `IOException` values never escape the boundary.
@@ -73,12 +84,12 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 - Dependency order is deterministic and published as `programOrder` for tooling/test evidence. `Data.Graph.stronglyConnComp` classifies cycles and orders SCCs; modules inside an SCC are ordered by canonical module name.
 - Cycles are allowed for declaration signatures. Interface skeletons for an SCC are available before bodies in that SCC are checked; no module-scope runtime initialization is introduced.
 - The graph compiles through [[Semantic Interface]] and [[Type Interface]]. It never concatenates ASTs or pretends dependency declarations belong to the root module.
-- `expandImportedTemplates` runs the import pass over each module that imports templates or types, and also over any module whose `hasPendingTemplateWork` reports deferred template work, so a declaration deferred by [[Expand Template]] is resolved even when its module imports no templates itself.
-- `expandImportedTemplates` maps each import to the refinement type names it brings into scope (selective items, or `Qualifier.Name` for whole-module imports) and runs the import pass when that set is non-empty, so direct construction of an imported refinement type is rejected with `E1075`.
+- Imported templates, types, refinements and shape-bounded functions are expanded by [[Compiler Program Templates]].
 - Diagnostics retain their original source identities and are stable-sorted once across the program.
 - `compileProgramCached` reuses stored products from the [[Compiler Cache]]: a module whose text
-  was parsed before is not lexed or parsed, and one checked before in a program presenting the
-  same interfaces is not expanded, resolved, or checked. The compile context is built only when a
+  was parsed before is not lexed or parsed, and one checked before in a program whose observed modules present the
+  same keys is not expanded, resolved, or checked. The observed modules are those [[Compiler Reach]]
+  names for it. The compile context is built only when a
   module has to be checked. Reused modules carry no tokens, resolution, types, or documentation,
   so tooling that reads those compiles with `compileProgram`.
 - [[Compiler Product Publication]] now applies that execution-only publication
@@ -182,10 +193,12 @@ DEPTH 0.78 (DEEP). One IO entry point hides source-root derivation, canonical pa
 
 ## Compile-time cache dependencies
 
-Before graph fingerprinting, [[Compile-Time Dependency Closure]] inventories
-constant and derive roots and their transitive loaded imports. Modules in this
-closure contribute full source fingerprints, including private/ordinary helper
-bodies; other modules contribute their existing position-free interface keys.
+Before graph fingerprinting, [[Compiler Reach]] computes, for each module, the modules its checked
+product can observe: its imports, and the introducers of each bare name it or a reached module
+mentions, with the words from [[Compiler Vocabulary]]. [[Compile-Time Dependency Closure]] reports which
+modules' expansion or folding reads their imports' text. Those modules contribute full source
+fingerprints, including private/ordinary helper bodies; other reached modules contribute their
+existing position-free interface keys.
 This deliberately permits additional safe misses after source relocation in a
 compile-time dependency. It changes neither discovery nor body-checking order.
 
@@ -202,16 +215,36 @@ The lifecycle settings are read once per program by `lifecycleSettingsFor` from 
 
 ## Template hygiene wiring (#1153)
 
-- `finish` makes each exported template and type hygienic for its declaring module before any importer receives it, using [[Template Hygiene]].
-- `expandImportedTemplates` follows the dependency closure of what an importer receives. It adds the dependencies' exported templates and types under their qualifiers and appends the hidden dependency imports for them. The importer itself is never added.
-- Hidden dependency imports never name the importer, so an importer's own aliases cannot change what an exported declaration resolves to.
-- Importers receive only the exported refinements: `frontendRefinements` is filtered by the module's exported types. The import pass also receives the module's own `frontendRefinements` so shape naming never lets a refinement own a generated shape ([[Expand Template]]).
+- `finish` makes each exported template, type and shape-bounded function hygienic for its declaring module before any importer receives it, using [[Template Hygiene]].
+- Import-time expansion of exported templates, types, refinements and shape-bounded functions, including the hidden dependency imports that keep an importer's aliases from changing what an export resolves to, is described in [[Compiler Program Templates]].
 
 Resolved Grill Log: rewrite at export rather than resolving template bodies in the declaring module's scope at expansion time. A rewritten name carries its meaning with it, and the import pass only adds the hidden imports. _Rejected:_ requiring every Std.Types caller to import std modules under fixed aliases.
 
+## Kept prompt program (#1273)
+
+`compileProgramSourceKeeping` compiles a root held in memory, given the [[Compiler Program Kept]] of an earlier compile, and returns the result together with the kept program for the next one. Kept modules are reused when [[Compiler Program Kept]] confirms them unchanged. Only the root is expanded, checked and folded when the imported modules are unchanged. A root that declares an `impl` or uses derive is elaborated together with the whole graph, because a generated implementation can conflict with one the root writes; the compile results of the other modules are still reused. `compileProgramSourceOver` is the same with nothing kept.
+
+Resolved Grill Log: elaborate a root that generates code with the whole graph, and reuse the other modules' compile results. _Rationale:_ only whole-graph elaboration sees a generated implementation that conflicts with an `impl` an imported module or the root writes. _Rejected:_ reusing an elaboration computed without the root's generated code, and skipping the conflict check for kept roots.
+
+## Strategy hosts (#1334)
+
+`elaborateGraph` also returns the hosts: the modules given an implementation that another module
+asked for. `finish` checks a host under a hosted name, reading and writing that product, keyed by the texts of
+the modules that asked for its implementations. A host's contents depend on the program that asked, so
+its stored product is keyed by those requesters as well.
+
+Resolved Grill Log: a host is neither looked up in nor written to the cache. _Rationale:_ without
+this, a program importing a strategy's module stored it bare, and a later program deriving with
+that strategy then lost its implementation, because the bare product was reused. _Rejected:_ keying
+the host by the requesting program, which would make every such program a miss for every other.
+
+Superseded 2026-12-25, refs #1349: a host is neither looked up nor written under its bare name. It is
+stored under its hosted name and read with its requesters' texts as its sources, so each requester set
+has its own product.
+
 ## Referenced by
 
-[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Template Hygiene]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]]
+[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Template Hygiene]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]] · [[Compiler Program Kept]] · [[Compiler Program Templates]] · [[Compiler Program Kept Spec]]
 
 ## Dependency-aware folding (#373)
 
@@ -228,3 +261,9 @@ unrelated modules compiled earlier. The evaluator retains capability denial whil
 Analysis products use [[Macro Expansion]] to rebuild documentation from authored modules and settled checked schemes, after graph elaboration. This retains strategy headers and definition comments without exposing generated implementations as authored declarations. Execution products retain no additional documentation or tree traversal.
 
 Resolved Grill Log: [[Doc Index]] is rebuilt only for admitted analysis documentation; ordinary compilation, diagnostics and execution retention remain unchanged.
+
+## Images and hosted products (#1349)
+
+- `ProgramResult` gains `programStored`, the modules whose checked product is stored, by product name and guests. `readSource` is exported for [[Compiler Image]].
+- A host is stored under its name from `hostedName`, read and written with its requesters' texts as `Sources`, and recorded in `programStored` with its guests.
+- A module whose check reports a diagnostic is not stored, so no product of it is kept for a later start.

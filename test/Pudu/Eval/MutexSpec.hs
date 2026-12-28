@@ -15,11 +15,11 @@ import Pudu.Eval.Common (codesOf, codesOfConstant)
 import Pudu.Eval.Concurrent (ConcurrentStore, closeConcurrentStore, concurrentCounts, mutexClose, mutexDispose, mutexLock, mutexLockWithin, mutexNew, mutexUnlock, newConcurrentStore)
 import Pudu.Eval.Io (IoOutcome (..))
 import Pudu.Eval.Program (evaluateInteractiveBlock, evaluateProgramEntry)
-import Pudu.Eval.Env (Env (..), Evaluator (..))
+import Pudu.Eval.Env (Evaluator (..), envConcurrentStore, Fixed (..), changeFixed)
 import Pudu.Eval.Runtime (withRuntimeEnv)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Declaration (FunctionDeclaration), Function (..), FunctionBody (BlockBody), Module (..))
-import qualified Data.Map.Strict as Map
+import qualified Data.IntMap.Strict as IntMap
 import Pudu.Eval.Render (renderValue)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Timeout (timeout)
@@ -202,10 +202,10 @@ scopeRetirement = do
     Just parsed -> case [block | Located _ (FunctionDeclaration function) <- moduleDeclarations parsed,
       locatedValue (functionName function) == "main", Just (Located _ (BlockBody block)) <- [functionBody function]] of
       [block] -> conjoin <$> mapM (\mode -> do
-        bodies <- if mode == "tree" then pure Nothing else Just <$> newIORef Map.empty
+        bodies <- if mode == "tree" then pure Nothing else Just <$> newIORef IntMap.empty
         result <- timeout 20000000 $ withRuntimeEnv $ \initial -> do
           let Evaluator execute = evaluateInteractiveBlock False (programIntegerKinds program) (programDependencies program) parsed block
-          outcome <- execute initial{envEffects = True, envCompiledBodies = bodies}
+          outcome <- execute (changeFixed (\fixed -> fixed{fixedEffects = True, fixedCompiledBodies = bodies}) initial)
           counts <- concurrentCounts (envConcurrentStore initial)
           pure (outcomeOf outcome, counts)
         pure $ case result of

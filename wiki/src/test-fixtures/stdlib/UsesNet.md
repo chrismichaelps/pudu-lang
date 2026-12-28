@@ -24,7 +24,10 @@ Imports:
 - `import Std.Net {Closed, NetOperationTimedOut, Other}`
 - `import Std.Net as Net`
 - `import Std.Option as Option`
+- `import Std.Process as Process`
 - `import Std.Result as Result`
+
+A listener is closed and its address is listened on again while a program started meanwhile still runs.
 
 ## Grill Log
 
@@ -32,4 +35,4 @@ Imports:
 
 ## Referenced by
 
-[[Std Bytes]] · [[Std Channel]] · [[Std Concurrent]] · [[Std Net]] · [[Std Option]] · [[Std Result]]
+[[Std Bytes]] · [[Std Channel]] · [[Std Concurrent]] · [[Std Net]] · [[Std Option]] · [[Std Process]] · [[Std Result]]

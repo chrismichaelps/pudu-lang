@@ -83,12 +83,14 @@ linePieces (Line _ pieces) = pieces
 
 renderTokens :: Source -> [Token] -> Text
 renderTokens source tokens =
-  Text.unlines
-    ( concatMap
-        emitLine
-        ( sortImportRuns (layout source tokens)
-        )
-    )
+  Text.unlines (concat (zipWith emitLine (scanl endingToken Nothing laid) laid))
+ where
+  laid = sortImportRuns (layout source tokens)
+
+{-| The last token written so far, past comments and blank lines. -}
+endingToken :: Maybe TokenKind -> Line -> Maybe TokenKind
+endingToken above line =
+  foldl' (\_ kind -> Just kind) above [tokenKind token | TokenPiece token <- linePieces line]
 
 {-| Lay tokens out on the lines they were written on, with comments taking the
     line they were written on too. -}
@@ -246,10 +248,10 @@ indentLines = go [] []
       TokenPiece token -> tokenKind token == Symbol SymLeftParen
       _ -> False
 
-emitLine :: Line -> [Text]
-emitLine (Line indent pieces)
+emitLine :: Maybe TokenKind -> Line -> [Text]
+emitLine above (Line indent pieces)
   | null pieces = [Text.empty]
-  | otherwise = [Text.replicate indent "  " <> Text.stripEnd (spaced pieces)]
+  | otherwise = [Text.replicate indent "  " <> Text.stripEnd (spaced above pieces)]
 
 {-| Sort each contiguous run of imports lexically, standard-library first.
 

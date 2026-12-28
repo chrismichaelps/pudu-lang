@@ -56,6 +56,9 @@ canonical candidate/request inventory; registration adds no dependency.
 Register [[Validated Derive Definitions]] as the abstract definition admission
 boundary, reusing semantic resolution and the existing checker.
 Register [[Derive Target Application]] for direct bounded type reconstruction.
+Register [[Derive Member Names]], [[Derive Written Value]] and [[Type Field Literal]] as
+production modules: the first two serve the record derive, the last is shared by the checker
+and derive expansion so both read a field's literal the same way.
 Register [[Compile-Time Dependency Closure]] as the pure graph cache-dependency
 inventory, with no new dependency.
 The former validates signatures; the latter is a pure utility shared by ordinary
@@ -96,6 +99,11 @@ links, which made a clean `cabal install exe:pudu` fail even though in-tree buil
   request benchmark after linking the default, rather than reporting flag-only
   experiments as delivered behavior. No library or repository-test default
   changes, additional dependency or hard-coded optimization level is introduced.
+  A program that starts a thread turns parallel collection on at run time with
+  its own collector count, through [[pudu-collect]] (compiled from
+  `cbits/pudu_collect.c`, listed in the library's C sources) and [[Eval Collection]];
+  a choice made on the command line is kept. The default above applies until a
+  thread starts.
 
 - **Q:** Let lane kernel buffers count against the nursery? **A:** No; the executable also
   links `-AL32m`. Each lane kernel allocates a whole pinned buffer, and with the default limit

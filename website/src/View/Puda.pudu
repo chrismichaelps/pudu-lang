@@ -1,0 +1,21 @@
+module View.Puda
+
+import Std.Html.Build as H
+import Art.Puda as Art
+import Constants as Constants
+
+/// The post that introduces PUDA.
+const STORY_PATH: Str = "/blog/meet-puda"
+
+/// The panel about PUDA, the machine learning library written in Pudu.
+export fn panel() -> H.Node {
+  H.div().class("puda on-dark").holding([
+      H.p().class("puda-name").holding([H.nothing().raw(Art.MARK), H.span().says("PUDA"), H.span().class("puda-kind").says("Foundation")]),
+      H.h2().says("Machine learning, written in Pudu"),
+      H.p().class("puda-lead").says("Tensors, training, and inference in one library, on the processor or on Apple silicon graphics."),
+      H.p().class("section-actions").holding([
+          H.a().class("button button-light button-large").href(STORY_PATH).says("Meet PUDA"),
+          H.a().class("button button-large").href(Constants.PUDA_LIBRARY_URL).at("rel", "external noopener noreferrer").says("View the source")
+        ])
+    ])
+}

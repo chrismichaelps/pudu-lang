@@ -1,6 +1,0 @@
-module Tags
-
-/// A tag written as text.
-export attribute tag(Str)
-
-export fn one() -> Int { 1 }

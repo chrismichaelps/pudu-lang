@@ -28,6 +28,9 @@ aliases: [Program Compiler Module Map]
 
 - [[Compiler Program]] — dependency discovery, module graph ordering, and cross-module interface
   orchestration.
+- [[Compiler Program Kept]] — modules kept from one compile, reused by the next when their names, texts and settings are unchanged (#1273).
+- [[Compiler Program Kept Spec]] — recompile equivalence and the changes a recompile must notice (#1273).
+- [[Compiler Program Templates]] — template, type and refinement expansion from imports (#1273).
 - [[Compiler Lower]] — checked tree to [[Core IR]], with typed `E6001` refusals for everything the
   native subset does not carry.
 - [[Compiler Lower Drop]] — owned locals, scope-end drops and one glue per needs-drop type (#1028).
@@ -40,7 +43,12 @@ aliases: [Program Compiler Module Map]
 - [[Compiler Entry]] — the program entry rules (E2020, E2021) shared by every executing command (#1247).
 - [[Compiler Entry Spec]] — entry refusals, library acceptance and the exact E2020 text.
 - [[Compiler Cache]] — compiled products kept across runs under content and interface keys.
+- [[Compiler Vocabulary]] — identifiers a module's text holds, as sorted hashes, for reach (#1334).
+- [[Compiler Reach]] — modules whose checks a module can observe, computed once per program (#1334).
+- [[Compiler Verdict]] — clean verdicts replayed under the same inputs, answering a file without checking it (#1258).
+- [[Compiler Image]] — stored program images, starting a program whose files and surroundings are unchanged from its last clean run (#1349).
 - [[Cache Location]] — cache root, compiler identity and hex digests shared by the product and native caches.
+- [[Compiler Manifest Parse]] — the text of `pudu.toml` as a value
 - [[Compiler Manifest]] — one-read project snapshots, ordered dependency roots, version diagnostics,
   and setup-operation evidence.
 - [[Standard Library Program Spec]] — loaded-standard-library discovery and qualified-member diagnostic regressions.
@@ -97,6 +105,7 @@ Dependency direction: Library → Program. Only [[Compiler Program]] reads files
 - [[Program View Spec]] — public view compatibility and boundary evidence.
 
 - [[Program Attribute Spec]] — declared attribute uses and their refusals, one exact-code property (#965).
+- [[Compiler Verdict Spec]] — clean verdict replay, misses and the disabled cache (#1258).
 
 - [[Compiler Lower Markup]] — kept closed `Std.Html` calls, built once per run.
 

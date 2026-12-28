@@ -26,6 +26,9 @@ import tempfile
 import threading
 import urllib.parse
 
+import package_workspace
+import test_memory
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FAILURES = []
 TOKENS = {"gho_alice": "alice", "gho_bob": "bob"}
@@ -260,6 +263,11 @@ def main():
         code, out = run(["release", "1.0.2"], lib)
         check("a release refuses a working tree with changes", code != 0 and "not committed" in out, out)
         (lib / "pudu.toml").write_text(manifest)
+        (lib / "pudu.toml").write_text(manifest + '\n[dependencies]\nnear = { path = "../near" }\n')
+        git(lib, "commit", "-qam", "depend on a directory")
+        code, out = run(["release", "1.0.1"], lib)
+        check("a release that depends on a directory is refused by name", code != 0 and "@owner/repo" in out and "near" in out, out)
+        git(lib, "reset", "-q", "--hard", "HEAD~1")
         code, out = run(["search", "json"], lib)
         check("search finds the package by its topic", code == 0 and "@alice/json-kit" in out, out)
         GitHub.seen.clear()
@@ -313,7 +321,7 @@ def main():
         code, out = run(["upgrade"], app, {"PUDU_MIN_RELEASE_AGE": "0"})
         check("upgrade raises the requirement and names the major version", code == 0 and "a new major version" in out and '"^2.0.0"' in (app / "pudu.toml").read_text(), out)
         git(lib, "push", "-q", "origin", ":refs/tags/v2.0.0")
-        shutil.rmtree(work / "home" / "cache" / "checkouts")
+        shutil.rmtree(work / "home" / "cache" / "trees")
         shutil.rmtree(app / "deps")
         code, out = run(["install"], app)
         check("a deleted tag still installs from the lock and the cached clone", code == 0 and (app / "deps" / "@alice" / "json-kit").exists(), out)
@@ -324,7 +332,7 @@ def main():
         code, out = run(["install", "@alice/json-kt"], fresh, {"PUDU_MIN_RELEASE_AGE": "0"})
         check("a repository that does not exist is named in the error", code != 0 and "json-kt" in out and "not a repository" in out, out)
 
-        checkouts = work / "home" / "cache" / "checkouts"
+        checkouts = work / "home" / "cache" / "trees"
         for parse in checkouts.glob("*/*/src/JsonKit/Parse.pudu"):
             parse.write_text(parse.read_text() + "// injected\n")
         shutil.rmtree(app / "deps")
@@ -400,6 +408,34 @@ def main():
         warning = next((line for line in out.splitlines() if "outside the package root" in line), "")
         check("a release names each module outside the package root and still publishes", code == 0 and "outside the package root JsonKit" in warning and "src/App/Context.pudu" in warning and "tagged v1.3.0" in out, out)
         check("the executable entry beside the root is not named", "Main.pudu" not in warning, warning)
+
+        def sourced(source, version):
+            manifest = f'[package]\nname = "@alice/json-kit"\nversion = "{version}"\nsource = "{source}"\n'
+            write(lib / "pudu.toml", manifest)
+            git(lib, "add", "-A")
+            git(lib, "commit", "-qm", f"source {source}")
+
+        wrong = lib / "src" / "JsonKit" / "Wrong.pudu"
+        write(wrong, "module JsonKit.Wrong\n\nexport fn wrong() -> Int {\n  \"text\"\n}\n")
+        for source in ["src/", "./src", "."]:
+            sourced(source, "1.4.0")
+            code, out = run(["release", "1.4.0"], lib)
+            check(f"a module that does not check stops a release whose source is {source}", code != 0 and "E3001" in out and "tagged" not in out, out)
+        wrong.unlink()
+        write(lib / "empty" / "README.md", "No modules here.\n")
+        sourced("empty", "1.4.0")
+        code, out = run(["release", "1.4.0"], lib)
+        check("a release without modules is refused", code != 0 and "no modules" in out and "tagged" not in out, out)
+        nested = lib / "packages" / "extra"
+        library(nested, "1.4.0")
+        code, out = run(["release", "1.4.0"], nested)
+        check("a release from a directory inside its repository is refused", code != 0 and "packages/extra" in out and "[workspace]" in out and "tagged" not in out, out)
+        sourced("src/", "1.4.0")
+        code, out = run(["release", "1.4.0"], lib)
+        check("a source directory written with a slash is released", code == 0 and "tagged v1.4.0" in out, out)
+
+        package_workspace.checks(check, run, git, repository, write, work, GitHub)
+        test_memory.checks(check, run, write, work)
 
         code, out = run(["logout"], lib)
         check("logout forgets the token", code == 0 and "signed out" in out, out)

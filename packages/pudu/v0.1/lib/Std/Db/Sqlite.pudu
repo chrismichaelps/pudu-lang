@@ -88,11 +88,18 @@ export fn options() -> Options {
 /// The local Database driver with the default admission wait.
 export fn driver() -> Driver.Driver { driverWithWait(DEFAULT_WAIT_MILLISECONDS) }
 
+/// One writer at a time holds the file, so there are no rows to pass over.
+const CAPABILITIES: Driver.Capabilities = Driver.Capabilities {
+  advisoryLock: None,
+  clock: Some("cast((julianday('now') - 2440587.5) * 86400000000.0 as integer)"),
+  skipLocked: None
+}
+
 /// Override client admission; invalid waits are refused before opening.
 @since("0.1.4")
 export fn driverWithWait(millis: Int) -> Driver.Driver {
   Driver.Driver{name: "sqlite", engine: Driver.Sqlite, schemes: ["sqlite"], placeholders: Driver.QuestionMark,
-    capabilities: Driver.plainCapabilities(), open: fn(uri: Str, capacity: Int) -> Result[Driver.Client, Driver.Error] { connectWithWait(uri, capacity, millis) } }
+    capabilities: CAPABILITIES, open: fn(uri: Str, capacity: Int) -> Result[Driver.Client, Driver.Error] { connectWithWait(uri, capacity, millis) } }
 }
 
 /// One serialized connection preserves one local Database with finite admission.

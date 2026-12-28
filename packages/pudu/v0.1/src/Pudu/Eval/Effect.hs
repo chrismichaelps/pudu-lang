@@ -4,6 +4,7 @@ module Pudu.Eval.Effect
   , effectBuiltins
   ) where
 
+import Control.Monad (unless)
 import Data.Foldable (toList)
 import Data.Maybe (fromMaybe)
 import qualified Data.Sequence as Seq
@@ -70,6 +71,7 @@ import Pudu.Eval.Handle
   , openReadHandle
   , openWriteHandle
   , readHandleChunk
+  , seekHandleAt
   , writeHandleChunk
   )
 import Pudu.Eval.Concurrent
@@ -107,7 +109,8 @@ import Pudu.Eval.Concurrent
   , threadForget
   )
 import Pudu.Eval.Tls
-  ( closeTlsAt
+  ( awaitTls
+  , closeTlsAt
   , closeTlsAtWithin
   , receiveTls
   , receiveTlsWithin
@@ -120,6 +123,7 @@ import Pudu.Eval.Tls
   )
 import Pudu.Eval.Socket
   ( acceptOn
+  , awaitOn
   , closeSocketAt
   , connectTo
   , connectToWithin
@@ -141,10 +145,12 @@ import Pudu.Eval.Socket
   , unixListenOn
   )
 import Pudu.Eval.Confinement (guardConfined, keptWhenConfined)
+import Pudu.Eval.Outside (noteOutside, repeatable)
 import Pudu.Eval.Io
 import Pudu.Eval.Entropy (secureBytes)
 import Pudu.Eval.Env
-  ( effectsAdmitted
+  ( Eval (..)
+  , effectsAdmitted
   , currentConcurrentStore
   , currentDesktopStore
   , currentAudioStreamStore
@@ -228,6 +234,7 @@ effectBuiltins =
   , OpenWriterBuiltin
   , OpenAppenderBuiltin
   , ReadChunkBuiltin
+  , SeekReaderBuiltin
   , WriteChunkBuiltin
   , FlushWriterBuiltin
   , CloseHandleBuiltin
@@ -239,6 +246,7 @@ effectBuiltins =
   , SocketSendWithinBuiltin
   , SocketReceiveBuiltin
   , SocketReceiveWithinBuiltin
+  , SocketAwaitBuiltin
   , SocketCloseBuiltin
   , SocketPeerBuiltin
   , SocketPortBuiltin
@@ -260,11 +268,13 @@ effectBuiltins =
   , TlsSendWithinBuiltin
   , TlsReceiveBuiltin
   , TlsReceiveWithinBuiltin
+  , TlsAwaitBuiltin
   , TlsCloseBuiltin
   , TlsCloseWithinBuiltin
   , TlsPeerBuiltin
   , SpawnThreadBuiltin
   , AttemptActionBuiltin
+  , AttemptTracedBuiltin
   , JoinThreadBuiltin
   , SleepBuiltin
   , ChannelOpenBuiltin
@@ -341,6 +351,7 @@ effectBuiltins =
 callEffect :: Span -> Builtin -> [Value] -> Evaluator Value
 callEffect spanValue builtin arguments = do
   guardConfined spanValue (builtinName builtin) (keptWhenConfined builtin)
+  unless (repeatable builtin) (Evaluator (\env -> Done () env <$ noteOutside))
   admitted <- effectsAdmitted
   handles <- currentHandleStore
   sockets <- currentSocketStore
@@ -398,6 +409,8 @@ callEffect spanValue builtin arguments = do
       (ReadChunkBuiltin, [IntValue _ token, IntValue _ count]) -> do
         outcome <- lift refusal (readHandleChunk handles (fromInteger token) (fromInteger count))
         pure (resultOf (fmap optionalBytes outcome))
+      (SeekReaderBuiltin, [IntValue _ token, IntValue _ position]) ->
+        effectUnit (seekHandleAt handles (fromInteger token) (fromInteger position))
       (WriteChunkBuiltin, [IntValue _ token, BytesValue chunk]) ->
         effectUnit (writeHandleChunk handles (fromInteger token) chunk)
       (FlushWriterBuiltin, [IntValue _ token]) ->
@@ -428,6 +441,8 @@ callEffect spanValue builtin arguments = do
       (SocketReceiveWithinBuiltin, [IntValue _ token, IntValue _ count, IntValue _ timeout]) -> do
         outcome <- lift refusal (receiveFromWithin sockets (fromInteger token) (fromInteger count) timeout)
         pure (resultOf (fmap optionalBytes outcome))
+      (SocketAwaitBuiltin, [IntValue _ token, IntValue _ timeout]) ->
+        resultOf . fmap BoolValue <$> lift refusal (awaitOn sockets (fromInteger token) timeout)
       (SocketCloseBuiltin, [IntValue _ token]) ->
         effectUnit (closeSocketAt sockets (fromInteger token))
       (SocketFinishBuiltin, [IntValue _ token]) ->
@@ -483,6 +498,9 @@ callEffect spanValue builtin arguments = do
         store <- currentTlsStore
         outcome <- lift refusal (receiveTlsWithin store (fromInteger token) (fromInteger count) timeout)
         pure (resultOf (fmap optionalBytes outcome))
+      (TlsAwaitBuiltin, [IntValue _ token, IntValue _ timeout]) -> do
+        store <- currentTlsStore
+        resultOf . fmap BoolValue <$> lift refusal (awaitTls store (fromInteger token) timeout)
       (TlsCloseBuiltin, [IntValue _ token]) -> do
         store <- currentTlsStore
         effectUnit (closeTlsAt store (fromInteger token))

@@ -1,4 +1,5 @@
-// The output pane: what a run printed, and how it ended.
+// The output panel under the editor: what a run printed, and how it ended. It
+// opens when there is something to show, and stays until it is closed.
 //
 // The nodes mirror `View.Playground.outcomeNodes`, so an answer shown in place
 // and an answer to a form post look the same.
@@ -7,37 +8,30 @@ import { OUTCOME, PLACE_PATTERN } from "../config/constants.js";
 import { MESSAGES } from "../config/messages.js";
 import { element, paragraph } from "../dom/nodes.js";
 
-const REVEAL_MARGIN = 80;
+export function createOutput(panel, { onJump, onToggle }) {
+  const printed = panel.querySelector(".playground-printed");
 
-function reducedMotion() {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-}
-
-export function createOutput(pane, { onJump }) {
-  const title = pane.querySelector(".playground-output-title");
-  const initial = Array.from(pane.children).filter((node) => node !== title).map((node) => node.cloneNode(true));
+  function toggle(open) {
+    if (panel.hidden !== open) return;
+    panel.hidden = !open;
+    onToggle();
+  }
 
   function show(nodes) {
-    pane.replaceChildren(...(title ? [title] : []), ...nodes);
-    const status = pane.querySelector(".playground-status");
-    if (status) status.id = "playground-status";
-    pane.scrollTop = 0;
+    printed.replaceChildren(...nodes);
+    printed.scrollTop = 0;
+    toggle(true);
   }
+
+  panel.querySelector(".playground-close").addEventListener("click", () => toggle(false));
 
   return {
     status: (kind, text) => show([paragraph(`playground-status ${kind}`, text)]),
     outcome: (answer) => show(outcomeNodes(answer, onJump)),
-    reset: () => show(initial.map((node) => node.cloneNode(true))),
-    // Bring the pane into view when it starts below the window, as it does
-    // under the editor on a narrow screen.
-    reveal() {
-      if (pane.getBoundingClientRect().top > window.innerHeight - REVEAL_MARGIN) {
-        pane.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
-      }
-    },
+    close: () => toggle(false),
     busy(on) {
-      if (on) pane.setAttribute("aria-busy", "true");
-      else pane.removeAttribute("aria-busy");
+      if (on) panel.setAttribute("aria-busy", "true");
+      else panel.removeAttribute("aria-busy");
     },
   };
 }
@@ -51,14 +45,15 @@ export function statusClass(answer) {
 }
 
 function outcomeNodes(answer, onJump) {
-  const nodes = [paragraph(`playground-status ${statusClass(answer)}`, String(answer.headline || answer.reason || ""))];
+  const nodes = [];
+  if (answer.outcome === OUTCOME.finished || answer.outcome === OUTCOME.timedOut) {
+    const { output = "", errors = "" } = answer;
+    if (output) nodes.push(stream("playground-stream", MESSAGES.standardOutput, output, onJump));
+    if (errors) nodes.push(stream("playground-stream is-errors", MESSAGES.standardError, errors, onJump));
+    if (!output && !errors) nodes.push(paragraph("playground-empty", MESSAGES.printedNothing));
+  }
   if (answer.meaning) nodes.push(paragraph("playground-meaning", String(answer.meaning)));
-  if (answer.outcome !== OUTCOME.finished && answer.outcome !== OUTCOME.timedOut) return nodes;
-  const printed = typeof answer.output === "string" ? answer.output : "";
-  const errors = typeof answer.errors === "string" ? answer.errors : "";
-  if (printed) nodes.push(stream("playground-stream", MESSAGES.standardOutput, printed, onJump));
-  if (errors) nodes.push(stream("playground-stream is-errors", MESSAGES.standardError, errors, onJump));
-  if (!printed && !errors) nodes.push(paragraph("playground-empty", MESSAGES.printedNothing));
+  nodes.push(paragraph(`playground-status ${statusClass(answer)}`, String(answer.headline || answer.reason || "")));
   return nodes;
 }
 

@@ -35,6 +35,11 @@ their existing obligations. [[Refresh Installation Test]] also runs before compi
 
 [[Concurrent Release Gate]] runs after the residency gate.
 
+## Mobile handlers
+
+The step `Verify both mobile hosts serve or refuse every request` runs [[Mobile Handlers Gate]]
+before the generated-project step.
+
 ## Desktop framework (#833)
 
 The library job installs `rpm`, `nsis` and TypeScript and runs [[Desktop Webview Gate]], so every
@@ -75,7 +80,7 @@ remain enforced after integration; preserve every existing workflow step. See [[
 One `build` job restores the cabal store (keyed by the cabal files) and the
 build tree (keyed by commit, restored from the branch's or dev's latest),
 compiles once with `-Werror` (the flag changes no generated code, so those are the binaries every job runs), and uploads the compiler and the test binary as one
-archive so their execute bits survive. Every other job downloads it. The build job's `Verify canonical owners and method providers` step includes `test/qualified-variants.mjs`, and its `Verify the compiler ships only the Std namespace` step runs `node test/shipped-namespaces.mjs "$PUDU"`.
+archive so their execute bits survive. Every other job downloads it. The build job's `Verify canonical owners and method providers` step includes `test/qualified-variants.mjs`, and its `Verify the compiler ships only the Std namespace` step runs `node test/shipped-namespaces.mjs "$PUDU"`. The `runtime` job's `Verify pudu fmt keeps the files it cannot read` step runs [[Format Command Gate]].
 
 Resolved Grill Log: every step that ran before runs once, unchanged except
 that `cabal run pudu` is the built compiler; a run takes as long as its
@@ -124,3 +129,9 @@ belongs with the website scripts, where the normalizer it covers lives.
 ## Package index retries (#1207)
 
 - The `build` job's `cabal update` step retries after 20 seconds and then 60 seconds when the package index mirror refuses a request with 403. A third refusal fails the job. Signature checks on the index are unchanged.
+
+## Run concurrency (#1321)
+
+The workflow holds one concurrency group per pull request. A new push to the pull request cancels the run of the commit it replaces, so replaced runs no longer queue macOS machines. Runs for `dev` and `main` use their own group and are never cancelled by this rule.
+
+Resolved Grill Log: **Q:** Stop replaced runs on `dev` as well? **A:** Rejected. Each merge into `dev` must keep its own result, so `dev` runs are never cancelled.

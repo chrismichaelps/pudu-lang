@@ -174,6 +174,10 @@ DEPTH 0.85 (DEEP). One entry point hides signature collection, scope constructio
 
 Use judgements from [[Lifecycle Use]] are raised after the module is checked. A fatal judgement (E3113) is reported as an error; every other judgement (W3005, W3006) is reported as a warning.
 
+## Implementations of this module's own traits
+
+When a declaration of the module is a generated implementation, which is an implementation carrying an expansion origin, `checkUnit` calls `declareImplementationsOfOwn` after the trait signatures are declared. The call receives the declared types, the traits, the local providers and the imports.
+
 ## Grill Log
 
 - **Q:** Under which names is a variant bound? **A:** Its bare name and its type's canonical key (`M.Shape.Circle`), which is what a qualified `Shape.Circle` is looked up by. Without the canonical key a qualified variant fell through to checking `Shape` as a value, was typed as an error, and was accepted wherever any type was expected (#536).
@@ -199,10 +203,13 @@ Use judgements from [[Lifecycle Use]] are raised after the module is checked. A 
 - **Q:** Infer an omitted method annotation again in each consumer? **A:** No; require a complete interface signature with `E3010`. _Rationale:_ a body-free cycle has no stable evidence from which to reconstruct inference, so fresh consumer variables would change the public contract by context. _Rejected:_ contextual reconstruction; carrying dependency bodies into the consumer checker.
 - **Q:** Default integer literals before checking their context? **A:** No; validate solved constraints after annotations, arguments, operators, and branches unify, but leave an unresolved branch/result constraint for its enclosing context. Force a default only when a rule needs a concrete shape or at the body boundary. _Rationale:_ eager global defaulting recreates the issue where every width except `Int` is unusable, while creation-range settlement lets non-task `.await` name `Int` without stealing the contextual type of an `if` or `match` result. _Rejected:_ eager defaulting; defaulting every literal at a nested expression boundary; implicit narrowing from `Int`.
 - **Q:** Produce selections per declaration? **A:** No; once per module, zonked with its final substitution.
+- **Q:** When does the check install implementations of the module's own traits? **A:** Only when a declaration in the module is a generated implementation.
 
 ## Variants
 
 - Runtime linking, scheduling, cancellation, and specialization join later slices; each extends the rules rather than reshaping the walk.
+
+Resolved Grill Log (#1277): the checked unit names the prompt's entry function from the import context, and that function records its result type when its body is checked. _Rationale:_ only the entry function may open its result for each entry. _Rejected:_ a separate prompt checking pass.
 
 ## Referenced by
 
@@ -309,3 +316,11 @@ continues to answer the same types and diagnostics.
 After `finalizeIntegerLiterals` and `dischargeObligations`, `checkUnit` runs `checkOwnership` for the whole module and records its `(moves, owned)` pair with the other detailed products. The diagnostics-only entry point keeps its types and diagnostics contract.
 
 Resolved Grill Log: ownership is checked once, over the whole module, after every expression's type and every selected receiver is settled. A body is never walked on partial facts.
+
+## Member settling order (#1255, #1256)
+
+Members are settled before and after integer literals are finalized, then required at each top-level declaration. A member waiting after the last settling is reported there rather than at its use.
+
+Resolved Grill Log. Settling runs on both sides of literal finalization because a literal's type can be what gives a receiver its type, and the requirement waits for the whole declaration so that a later argument can still settle it.
+
+A module binding without a written type is checked against the type its signature was given, so a use in an earlier declaration and the value agree.

@@ -5,6 +5,7 @@ fidelity: Active
 domain: "[[Website]]"
 subsystem: "website/_MOC"
 grammar: "[[grammar/pudu]]"
+aliases: [website Service Releases]
 tags: [website, service, releases, download]
 aliases: [Releases Service]
 ---

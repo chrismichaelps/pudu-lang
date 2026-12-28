@@ -1,0 +1,497 @@
+.docs-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 256px;
+  align-items: start;
+}
+.docs-layout-index {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+.docs-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  padding: 24px 0 40px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--line);
+  font-size: .8125rem;
+  line-height: 20px;
+}
+.docs-sidebar ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.docs-sidebar-group {
+  padding: 18px 24px 6px var(--gutter);
+  font-weight: 600;
+}
+.docs-sidebar li a {
+  display: block;
+  padding: 6px 24px 6px var(--gutter);
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.docs-sidebar li a:hover {
+  background: var(--soft);
+}
+.docs-sidebar li a[aria-current="page"] {
+  background: var(--accent);
+  color: #fff;
+}
+.docs-sidebar a:focus-visible {
+  outline-offset: -2px;
+}
+.docs-layout > .doc,
+.docs-layout > .docs-article {
+  width: 100%;
+  max-width: calc(var(--measure) + 96px);
+  padding: 36px 48px var(--space-section);
+}
+/* An index has no contents beside it, so its cards and tables take the room. */
+.docs-layout-index > .doc,
+.docs-layout-index > .docs-article {
+  max-width: 1128px;
+}
+
+.docs-article {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.docs-crumb {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: .9375rem;
+}
+
+.docs-crumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.docs-crumb a:hover {
+  color: var(--ink);
+}
+
+.docs-article h2 {
+  font-size: 1.875rem;
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -.005em;
+  margin: 1.8em 0 .6em;
+  scroll-margin-top: 20px;
+}
+
+.docs-article h3 {
+  font-size: 1.25rem;
+  margin: 1.8em 0 .5em;
+  scroll-margin-top: 20px;
+}
+
+.docs-article h4 {
+  font-size: 1rem;
+  margin: 1.5em 0 .4em;
+  scroll-margin-top: 20px;
+}
+
+.docs-article p,
+.docs-article li {
+  max-width: var(--measure);
+}
+
+.docs-article li {
+  margin: .3em 0;
+}
+
+.docs-article :not(pre) > code,
+.doc p > code,
+.post-body li code,
+.summary code,
+.library-table span > code {
+  font-family: var(--mono);
+  font-size: .9375em;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--code);
+  overflow-wrap: anywhere;
+}
+
+.docs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.docs-meta dd {
+  margin: 0 16px 0 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.docs-nav-mobile {
+  display: none;
+}
+
+.docs-article blockquote {
+  margin: 1.25em 0;
+  padding: 12px 18px;
+  border-left: 4px solid var(--accent);
+  background: var(--paper);
+}
+
+.docs-article blockquote p {
+  margin: 0;
+}
+
+.docs-article table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .95rem;
+}
+
+.docs-article th,
+.docs-article td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.docs-article th {
+  background: var(--paper);
+  font-weight: 600;
+}
+
+.docs-article td > code:only-child {
+  white-space: nowrap;
+}
+
+.docs-toc {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  padding: 44px 24px 40px 0;
+  overflow: auto;
+  font-size: .8125rem;
+  line-height: 20px;
+}
+
+.docs-toc-title {
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.docs-toc ul {
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+
+.docs-toc a {
+  display: block;
+  margin-left: -1px;
+  padding: 4px 0 4px 16px;
+  border-left: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.docs-toc a:hover {
+  color: var(--ink);
+}
+
+.docs-toc a[aria-current="location"] {
+  border-left-color: var(--accent);
+  color: var(--ink);
+}
+
+.docs-toc .toc-level-3 a {
+  padding-left: 30px;
+}
+
+.docs-pager {
+  display: flex;
+  gap: 16px;
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.docs-pager a {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 48%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  text-decoration: none;
+}
+
+.docs-pager a:hover {
+  border-color: var(--accent);
+}
+
+.docs-pager span {
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.pager-next {
+  margin-left: auto;
+  text-align: right;
+}
+
+.docs-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-card {
+  position: relative;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+}
+
+.docs-article .docs-card {
+  margin: 0;
+}
+
+.docs-card:hover {
+  border-color: var(--ink);
+}
+
+.docs-card a {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The whole card answers to its one link. */
+.docs-card a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.docs-card p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: .9375rem;
+}
+
+.package-docs-index {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+
+.package-docs-index-title {
+  margin: 0 0 10px;
+  font-size: .95rem;
+  font-weight: 600;
+}
+
+.package-docs-index ul {
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+
+.package-docs-index a {
+  display: block;
+  margin-left: -1px;
+  padding: 5px 12px;
+  border-left: 4px solid transparent;
+  color: var(--muted);
+  font: .88rem var(--mono);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.package-docs-index a:hover {
+  border-left-color: var(--ink);
+  color: var(--ink);
+}
+
+.package-docs-main {
+  max-width: none;
+  min-width: 0;
+}
+
+/* The link to a section shows beside its heading when either is pointed at. */
+.anchor {
+  margin-left: .35em;
+  color: var(--faint);
+  text-decoration: none;
+  opacity: 0;
+}
+
+.anchor::before {
+  content: "#";
+}
+
+.anchor:focus-visible,
+:is(h2, h3, h4):hover > .anchor {
+  opacity: 1;
+}
+
+/* The contents fold above the page where there is no room beside it. */
+.docs-toc-fold {
+  display: none;
+  margin: 24px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+}
+
+.docs-toc-fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.docs-toc-fold ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-toc-fold a {
+  display: block;
+  padding: 6px 0;
+}
+
+.docs-toc-fold .toc-level-3 {
+  padding-left: 16px;
+}
+
+@media (max-width: 1240px) {
+  .docs-layout {
+    grid-template-columns: 240px minmax(0, 1fr) 208px;
+  }
+
+  .docs-layout-index {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .docs-layout > .doc,
+  .docs-layout > .docs-article {
+    padding-inline: 32px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .docs-layout {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .docs-toc {
+    display: none;
+  }
+
+  .docs-toc-fold {
+    display: block;
+  }
+}
+
+@media (max-width: 860px) {
+  .docs-layout > .doc,
+  .docs-layout > .docs-article {
+    padding: 24px var(--gutter) 64px;
+  }
+
+  .docs-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-layout,
+  .docs-layout-index {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-sidebar {
+    display: none;
+  }
+
+  .docs-nav-mobile {
+    display: block;
+    margin: 0 0 24px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+  }
+
+  .docs-nav-mobile > summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .docs-nav-mobile ol {
+    margin: 8px 0 0;
+    padding-left: 22px;
+  }
+
+  .docs-nav-mobile li {
+    margin: 4px 0;
+  }
+
+  .docs-nav-mobile a[aria-current="page"] {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .docs-article td > code:only-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .docs-article th,
+  .docs-article td {
+    padding: 8px 8px;
+  }
+
+  .docs-pager {
+    flex-direction: column;
+  }
+
+  .docs-pager a {
+    flex-basis: auto;
+  }
+
+  .pager-next {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .package-docs-index {
+    position: static;
+    max-height: none;
+  }
+
+  .package-docs-index ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    border-left: 0;
+  }
+
+  .package-docs-index a {
+    margin: 0;
+    padding: 2px 0;
+    border: 0;
+  }
+}

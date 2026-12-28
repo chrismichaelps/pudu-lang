@@ -36,6 +36,11 @@ module Pudu.Type.Env
   , freshVariable
   , constrainIntegerLiteral
   , finalizeIntegerLiterals
+  , isEntryResult
+  , joinLiteral
+  , noteEntryResult
+  , setEntryFunction
+  , standsForLiteral
   , finalizeIntegerLiteralsBetween
   , finalizeIntegerLiteralsSince
   , integerLiteralCheckpoint
@@ -93,6 +98,19 @@ module Pudu.Type.Env
   , rigidBoundsOf
   , rigidSatisfies
   , takeObligations
+  , TypeWait (..)
+  , OperandUse (..)
+  , keepOperand
+  , takeOperands
+  , WaitKind (..)
+  , addWait
+  , requeueWait
+  , takeWaits
+  , forWaits
+  , inScopeOf
+  , withInputHints
+  , inputHints
+  , hasErrorReport
   , TraitObligation (..)
   , ObligationKind (..)
   , warn
@@ -123,6 +141,8 @@ module Pudu.Type.Env
 import Data.Bits (finiteBitSize)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
+import Data.IntSet (IntSet)
+import qualified Data.IntSet as IntSet
 import Data.List (partition)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -134,6 +154,7 @@ import Pudu.Diagnostic
   ( Diagnostic
   , Severity (..)
   , diagnostic
+  , diagnosticSeverity
   , mkDiagnosticCode
   , sortDiagnostics
   , withHelp
@@ -141,7 +162,7 @@ import Pudu.Diagnostic
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName)
 import Pudu.Lifecycle.Constants (lifecycleModule, lifecycleSchemas)
-import Pudu.Frontend.Syntax.Tree (AttributeParameter, Capability (..))
+import Pudu.Frontend.Syntax.Tree (AttributeParameter, Capability (..), Expression)
 import Pudu.Source (Span)
 import Pudu.IntegerLiteral (fitsIntegerType)
 import Pudu.Type.Frontier (splitSince, splitBetween)
@@ -188,11 +209,12 @@ data DeclaredTypes = DeclaredTypes
       their constructors must name a module-level function. Kept by nominal
       identity, so the rule holds through any import alias. -}
   , declaredStaticFunctions :: !(Set NominalId)
-  {-| Every attribute this module and the modules it loads declare, with the
-      literal kind of each argument. A name absent here is no attribute at all. -}
-  , declaredAttributes :: !(Map Text [AttributeParameter])
-  {-| Declaring module per attribute name. -}
-  , declaredAttributeOwners :: !(Map Text ModuleName)
+  {-| Every attribute name in reach, with the modules that declare it and the
+      literal kind of each argument there. A name absent here is no attribute
+      at all. -}
+  , declaredAttributes :: !(Map Text (Map ModuleName [AttributeParameter]))
+  {-| The attributes the module being checked declares itself. -}
+  , declaredOwnAttributes :: !(Map Text [AttributeParameter])
   }
   deriving stock (Eq, Show)
 
@@ -219,8 +241,8 @@ emptyDeclared =
     , declaredTraitNames = Set.empty
     , declaredQualifiers = Set.empty
     , declaredStaticFunctions = Set.empty
-    , declaredAttributes = lifecycleSchemas
-    , declaredAttributeOwners = Map.map (const lifecycleModule) lifecycleSchemas
+    , declaredAttributes = Map.map (Map.singleton lifecycleModule) lifecycleSchemas
+    , declaredOwnAttributes = Map.empty
     }
 
 {-| Constructor identity follows aliases; ordinary bindings clear it on shadowing. -}
@@ -233,6 +255,40 @@ schemeOf :: NameBinding -> Scheme
 schemeOf binding = case binding of
   ValueBinding scheme -> scheme
   ConstructorBinding _ _ scheme -> scheme
+
+{-| A read of a value whose type is still open. `waitResult` is the type the use
+    of what was read has been given meanwhile, and `waitScope` where it was
+    written. -}
+data TypeWait = TypeWait
+  { waitKind :: !WaitKind
+  , waitSpan :: !Span
+  , waitType :: !Type
+  , waitResult :: !Type
+  , waitScope :: !WaitScope
+  }
+
+{-| The names, closures, and unsafe regions around a queued read. -}
+data WaitScope = WaitScope
+  { scopeFrames :: ![Map Text NameBinding]
+  , scopeClosureDepths :: ![Int]
+  , scopeRegions :: ![UnsafeFrame]
+  }
+
+{-| An operand whose type was open when its operator was checked. -}
+data OperandUse = OperandUse
+  { usedSpan :: !Span
+  , usedOperator :: !Text
+  , usedOperand :: !Type
+  }
+
+{-| What was read: a member, with its receiver when it is called; an
+    element, with every index and the written position of a single one; what a
+    loop binds; or the text a joined element holds. -}
+data WaitKind
+  = MemberWait !Text !(Maybe (Located Expression))
+  | IndexWait ![(Span, Type)] !(Maybe Integer)
+  | IterationWait
+  | JoinWait
 
 {-| @Type.Env.State — the checker's working state.
 
@@ -288,7 +344,22 @@ data CheckerState = CheckerState
       the previous setting on exit. -}
   , stateInDeriveChecking :: !Bool
   , stateObligations :: ![TraitObligation]
+  {-| Reads of a value whose type was open, latest first. -}
+  , stateWaits :: ![TypeWait]
+  {-| Reads still to be looked at while an earlier one is being typed. -}
+  , stateWaitsBehind :: ![TypeWait]
+  {-| Operands to judge once inference has finished, latest first. -}
+  , stateOperandsRev :: ![OperandUse]
+  {-| Unwritten parameters of the enclosing function literals, with the input
+      type each literal's call gives them. -}
+  , stateInputHints :: ![(Type, Type)]
   , stateIntegerLiterals :: ![IntegerConstraint]
+  {-| Variables that stand for an integer literal, or were joined with one. -}
+  , stateLiteralVariables :: !IntSet
+  {-| The function whose statements are a prompt's entries, and its result
+      once its body is being checked. -}
+  , stateEntryFunction :: !(Maybe Text)
+  , stateEntryResult :: !(Maybe Type)
   , stateIntegerKinds :: ![(Span, Text)]
   , stateRigidBounds :: !(Map Text [Type])
   {-| Uses of names that reach a `var` binding, from the resolver. -}
@@ -487,7 +558,14 @@ initialState =
     , stateInComptime = False
     , stateInDeriveChecking = False
     , stateObligations = []
+    , stateWaits = []
+    , stateWaitsBehind = []
+    , stateOperandsRev = []
+    , stateInputHints = []
     , stateIntegerLiterals = []
+    , stateLiteralVariables = IntSet.empty
+    , stateEntryFunction = Nothing
+    , stateEntryResult = Nothing
     , stateIntegerKinds = []
     , stateRigidBounds = Map.empty
     , stateWritableNames = Set.empty
@@ -603,6 +681,7 @@ constrainIntegerLiteral spanValue value selectedType =
             { stateNext = stateNext state + 1
             , stateSubstitution = substitutions
             , stateIntegerLiterals = constraint : stateIntegerLiterals state
+            , stateLiteralVariables = IntSet.insert (stateNext state) (stateLiteralVariables state)
             }
         )
 
@@ -614,14 +693,17 @@ constrainIntegerLiteral spanValue value selectedType =
     variable would accept any name and answer an unchecked result. `Int` is the
     type finalization would choose for a literal nothing else constrained, so
     settling early changes no program that checked before except the ones whose
-    member did not exist. Answers whether the variable was such a literal. -}
+    member did not exist. A literal a queued read uses is left open, because
+    the read may still say which type it is. Answers whether the variable was
+    settled. -}
 settleIntegerLiteral :: TypeVar -> Checker Bool
 settleIntegerLiteral variable = do
   constraints <- Checker $ \state -> (stateIntegerLiterals state, state)
   -- A literal's variable may already stand for another open variable, as it
   -- does once `let n = 3` has unified the binding with the literal.
   resolved <- mapM (resolveRemembering . integerConstraintVariable) constraints
-  if VariableType variable `elem` resolved
+  awaited <- Checker $ \state -> (Set.member variable (awaitedVariables state), state)
+  if VariableType variable `elem` resolved && not awaited
     then setVariable variable integerType >> pure True
     else pure False
 
@@ -765,9 +847,8 @@ finalizeIntegerConstraint constraint = do
 takeIntegerConstraints :: Checker [IntegerConstraint]
 takeIntegerConstraints =
   Checker $ \state ->
-    ( reverse (stateIntegerLiterals state)
-    , state{stateIntegerLiterals = []}
-    )
+    let (awaited, free) = partition (awaitedLiteral state) (stateIntegerLiterals state)
+     in (reverse free, state{stateIntegerLiterals = awaited})
 
 takeIntegerConstraintsWith
   :: ([IntegerConstraint] -> ([IntegerConstraint], [IntegerConstraint]))
@@ -776,7 +857,10 @@ takeIntegerConstraintsWith select =
   Checker $ \state ->
     let constraints = stateIntegerLiterals state
         (selected, retained) = select constraints
-     in (reverse selected, state{stateIntegerLiterals = retained})
+        (awaited, free) = partition (awaitedLiteral state) selected
+     in (reverse free, state{stateIntegerLiterals = if null awaited then retained else filter (not . among free) constraints})
+ where
+  among taken constraint = literalCreation constraint `elem` map literalCreation taken
 
 takeResolvedIntegerConstraintsSince :: Int -> Checker [IntegerConstraint]
 takeResolvedIntegerConstraintsSince checkpoint =
@@ -788,6 +872,42 @@ takeResolvedIntegerConstraintsSince checkpoint =
             _ -> True
         (selected, unresolved) = partition isResolved recent
      in (reverse selected, state{stateIntegerLiterals = unresolved <> older})
+
+{-| Whether a queued read uses the literal, so that its receiver may still say
+    which integer type it is. -}
+awaitedLiteral :: CheckerState -> IntegerConstraint -> Bool
+awaitedLiteral state
+  | Set.null awaited = const False
+  | otherwise = \constraint ->
+      case resolveFinal (stateSubstitution state) (VariableType (integerConstraintVariable constraint)) of
+        VariableType variable -> Set.member variable awaited
+        _ -> False
+ where
+  awaited = awaitedVariables state
+
+{-| The open types the queued reads have been given in use. -}
+awaitedVariables :: CheckerState -> Set TypeVar
+awaitedVariables state = Set.fromList
+  [ variable
+  | wait <- stateWaitsBehind state <> stateWaits state
+  , used <- waitResult wait : waitIndices (waitKind wait)
+  , variable <- openVariables (resolveFinal (stateSubstitution state) used)
+  ]
+ where
+  waitIndices kind = case kind of
+    IndexWait indices _ -> map snd indices
+    _ -> []
+
+openVariables :: Type -> [TypeVar]
+openVariables typeValue = case typeValue of
+  VariableType variable -> [variable]
+  NominalType _ arguments -> concatMap openVariables arguments
+  AppliedType applied arguments -> concatMap openVariables (applied : arguments)
+  TupleTypeValue members -> concatMap openVariables members
+  FunctionTypeRequiring _ inputs _ result -> concatMap openVariables (result : inputs)
+  ReferenceTypeValue _ target -> openVariables target
+  RestrictedType _ inner -> openVariables inner
+  _ -> []
 
 literalCreation :: IntegerConstraint -> Int
 literalCreation constraint =
@@ -852,6 +972,32 @@ setVariable :: TypeVar -> Type -> Checker ()
 setVariable (TypeVar identity) typeValue =
   Checker $ \state ->
     ((), state{stateSubstitution = IntMap.insert identity typeValue (stateSubstitution state)})
+
+{-| Whether a variable can only become an integer type. -}
+standsForLiteral :: TypeVar -> Checker Bool
+standsForLiteral (TypeVar identity) =
+  Checker $ \state -> (IntSet.member identity (stateLiteralVariables state), state)
+
+{-| A variable joined with a literal's is held to what the literal is. -}
+joinLiteral :: TypeVar -> TypeVar -> Checker ()
+joinLiteral (TypeVar joined) (TypeVar kept) = Checker $ \state ->
+  ( ()
+  , if IntSet.member joined (stateLiteralVariables state)
+      then state{stateLiteralVariables = IntSet.insert kept (stateLiteralVariables state)}
+      else state
+  )
+
+setEntryFunction :: Maybe Text -> Checker ()
+setEntryFunction name = Checker $ \state -> ((), state{stateEntryFunction = name})
+
+{-| Keep the result of the function being checked when a prompt's entries are
+    its statements. -}
+noteEntryResult :: Text -> Type -> Checker ()
+noteEntryResult name result = Checker $ \state ->
+  ((), if stateEntryFunction state == Just name then state{stateEntryResult = Just result} else state)
+
+isEntryResult :: Type -> Checker Bool
+isEntryResult result = Checker $ \state -> (stateEntryResult state == Just result, state)
 
 bindName :: Text -> Scheme -> Checker ()
 bindName name = bindBinding name . ValueBinding
@@ -1116,6 +1262,68 @@ queueObligation :: ObligationKind -> Span -> Type -> Type -> Checker ()
 queueObligation kind spanValue typeValue traitText =
   Checker $ \state ->
     ((), state{stateObligations = TraitObligation kind spanValue typeValue traitText : stateObligations state})
+
+{-| Queue a read, answering the type its use is given meanwhile. A member read
+    inside an unsafe region counts as using it, because whether it needs the
+    region is not known when the region ends. -}
+addWait :: WaitKind -> Span -> Type -> Checker Type
+addWait kind spanValue receiver = do
+  result <- freshVariable
+  case kind of
+    MemberWait _ _ -> useUnsafeRegion
+    _ -> pure ()
+  Checker $ \state ->
+    (result, state{stateWaits = TypeWait kind spanValue receiver result (scopeOf state) : stateWaits state})
+
+keepOperand :: OperandUse -> Checker ()
+keepOperand use = Checker $ \state -> ((), state{stateOperandsRev = use : stateOperandsRev state})
+
+takeOperands :: Checker [OperandUse]
+takeOperands = Checker $ \state -> (reverse (stateOperandsRev state), state{stateOperandsRev = []})
+
+requeueWait :: TypeWait -> Checker ()
+requeueWait wait = Checker $ \state -> ((), state{stateWaits = wait : stateWaits state})
+
+takeWaits :: Checker [TypeWait]
+takeWaits = Checker $ \state -> (reverse (stateWaits state), state{stateWaits = []})
+
+{-| Run an action on each queued read, with the ones after it kept in sight. -}
+forWaits :: (TypeWait -> Checker a) -> [TypeWait] -> Checker [a]
+forWaits action waits = case waits of
+  [] -> pure []
+  wait : behind -> do
+    Checker $ \state -> ((), state{stateWaitsBehind = behind})
+    result <- action wait
+    (result :) <$> forWaits action behind
+
+{-| Run a check where a read was written. -}
+inScopeOf :: TypeWait -> Checker a -> Checker a
+inScopeOf wait action = do
+  current <- Checker $ \state -> (scopeOf state, within (waitScope wait) state)
+  result <- action
+  Checker $ \state -> (result, within current state)
+ where
+  within scope state = state
+    { stateFrames = scopeFrames scope
+    , stateClosureDepths = scopeClosureDepths scope
+    , stateUnsafeFrames = scopeRegions scope
+    }
+
+scopeOf :: CheckerState -> WaitScope
+scopeOf state = WaitScope (stateFrames state) (stateClosureDepths state) (stateUnsafeFrames state)
+
+withInputHints :: [(Type, Type)] -> Checker a -> Checker a
+withInputHints hints action = do
+  outer <- Checker $ \state -> (stateInputHints state, state{stateInputHints = hints <> stateInputHints state})
+  result <- action
+  Checker $ \state -> (result, state{stateInputHints = outer})
+
+inputHints :: Checker [(Type, Type)]
+inputHints = Checker $ \state -> (stateInputHints state, state)
+
+{-| Whether this module already has an error. -}
+hasErrorReport :: Checker Bool
+hasErrorReport = Checker $ \state -> (any ((== Error) . diagnosticSeverity) (stateDiagnosticsRev state), state)
 
 takeObligations :: Checker [TraitObligation]
 takeObligations =

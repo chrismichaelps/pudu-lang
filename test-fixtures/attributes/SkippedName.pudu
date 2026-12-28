@@ -1,0 +1,9 @@
+module SkippedName
+
+import Std.Json as Json
+import Std.Meta
+
+/// A skipped field is never written, so it holds no name.
+type Pair = { @skip @json("k") left: Option[Int], k: Int } derives Json.Encode, Json.Decode
+
+export fn main() -> Int { 0 }

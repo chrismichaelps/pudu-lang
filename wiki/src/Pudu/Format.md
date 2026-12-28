@@ -88,6 +88,9 @@ formatText   :: Source -> Text
 Both are decided once per line, before any spacing is, so a closing brace is always spaced like the
 brace it closes rather than like whatever token sits beside it.
 
+`endingToken` carries the last token above a line past comments and blank lines. Its kind is what
+`Pudu.Format.Spacing` reads to decide whether a line opening with `&-` or `&*` continues an operand.
+
 ### Linkage
 
 - **Requires:** [[Lexer]], [[Token]], [[Source Text]], [[Diagnostic Model]], [[src/Pudu/Format/Spacing]].

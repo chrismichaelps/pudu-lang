@@ -67,6 +67,9 @@ Every `Meta` function is compile-time only; naming one from code that runs is re
 | `Meta.variants[T]()` | for a sum, one `Variant[T]` per variant, in declaration order |
 | `field.name`, `field.get(&value)`, `field.set(&value, held)` | the field's name and access to it |
 | `field.has(name)`, `field.attributeOr(name, fallback)` | the field's attributes |
+| `field.uniqueName(name)`, `variant.uniqueName(name)` | the name a member takes under an attribute that renames it, or its own name; unique among its siblings |
+| `field.literal(name)` | an `Option` of the value a `Field` attribute writes, built at compile time; `None` when the attribute is absent or only the field's reader can tell |
+| `field.index` | the field's zero-based declaration position, an `Int` |
 | `Meta.buildT` | a record of `T`, with `each` applied to every field |
 | `Meta.collectT` | an array of what `each` answers per field, leaving out `None` |
 | `variant.name`, `variant.fields()`, `variant.matches(&value)`, `variant.build(each)` | a variant's name, payload fields, test, and construction |
@@ -92,7 +95,7 @@ answers a collect field's `None`.
 
 Types, fields, and variants carry **attributes**, written `@name` or `@name(literal, ...)`. They are
 inert data that only compile-time code reads. A derive's module declares each attribute it reads with an
-`attribute name(...)` declaration; reading or writing an undeclared attribute is an error (`E3104`), and a use whose arguments do not match the declared kinds is `E3105`.
+`attribute name(...)` declaration; reading or writing an undeclared attribute is an error (`E3104`), and a use whose arguments do not match the declared kinds is `E3105`. A parameter may be `Field`, a literal the annotated field takes: it is read against that field's type, and a literal the type cannot hold is `E3105` at the literal. Inside a derive definition, `attributeOr` reads an attribute declared with one argument and a fallback of its kind, `uniqueName` needs one argument, and `literal` needs a `Field` attribute; a mismatch is `E3105` where the derive is written.
 
 ## Phases
 

@@ -18,6 +18,9 @@
 // without one is a name a reader meets with nothing to read, and the only
 // moment anyone is placed to write that sentence is when the export is added.
 //
+// Before either measure, every name the library's own text exports must be in
+// both the API index and the documentation index.
+//
 // Usage: node test/api-coverage.mjs <path-to-pudu> [--report] [--module Std.X]
 
 import { execFileSync } from "node:child_process";
@@ -49,6 +52,26 @@ const index = JSON.parse(
   execFileSync(executable, ["api", "--json", ...library], { stdio: "pipe", maxBuffer: 64 * 1024 * 1024 })
     .toString()
 );
+
+// The names a module's own text exports, read without the compiler: comparing
+// its indexes with each other cannot show a declaration both of them leave out.
+// The name is the last word before the declaration's first delimiter, whatever
+// form the declaration takes, so a form added later is held to the same rule.
+const writtenExports = (text) => {
+  const names = [];
+  for (const [, block] of text.matchAll(/^export[ \t]+foreign[ \t]+"[^"]*"[ \t]*\{\n([\s\S]*?)^\}/gm)) {
+    for (const [, name] of block.matchAll(/^[ \t]+(?:unsafe\([^)]*\)[ \t]*)?(?:fn|type)[ \t]+(\w+)/gm)) names.push(name);
+  }
+  for (const [line, written] of text.matchAll(/^export[ \t]+(.+)$/gm)) {
+    const declaration = written.replace(/^(async[ \t]+)?unsafe\([^)]*\)[ \t]*/, "");
+    if (declaration.startsWith("foreign ")) continue;
+    const derived = /^derive[ \t]+([\w.]+)/.exec(declaration);
+    const name = derived ? derived[1] : /(\w+)[ \t]*(?=[([{:=]|$)/.exec(declaration)?.[1];
+    if (!name) throw new Error(`api-coverage: no name in "${line}"`);
+    names.push(name);
+  }
+  return names;
+};
 
 const exported = new Map();
 for (const item of index.exports) {
@@ -109,6 +132,18 @@ for (const [moduleName, names] of exported) {
   }
 }
 
+// Every name a module's text exports is in both indexes.
+const unlisted = [];
+for (const path of library) {
+  const text = readFileSync(path, "utf8");
+  const moduleName = /^module[ \t]+([\w.]+)/m.exec(text)?.[1];
+  if (!moduleName) throw new Error(`api-coverage: ${path} names no module`);
+  for (const name of writtenExports(text)) {
+    if (!exported.get(moduleName)?.has(name)) unlisted.push(`${moduleName}.${name} is not in the API index`);
+    if (!documented.has(`${moduleName}.${name}`)) unlisted.push(`${moduleName}.${name} is not in the documentation index`);
+  }
+}
+
 let total = 0;
 let covered = 0;
 const gaps = [];
@@ -141,7 +176,15 @@ if (wantsReport) {
 const floor = 3598;
 const percent = total === 0 ? 100 : Math.floor((covered / total) * 100);
 
-console.log(JSON.stringify({ exports: total, covered, percent, floor, undocumented: undocumented.length }));
+console.log(JSON.stringify({ exports: total, covered, percent, floor, unlisted: unlisted.length, undocumented: undocumented.length }));
+
+if (!only && unlisted.length > 0) {
+  console.error(`\napi-coverage: ${unlisted.length} exported names are missing from an index:\n`);
+  for (const line of unlisted.slice(0, 40)) console.error("  " + line);
+  if (unlisted.length > 40) console.error(`  ... and ${unlisted.length - 40} more`);
+  console.error("");
+  process.exit(1);
+}
 
 if (!only && undocumented.length > 0) {
   console.error(`\napi-coverage: ${undocumented.length} public names carry no doc comment:\n`);

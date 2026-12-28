@@ -46,6 +46,8 @@ searches inside one project (no project rows, declarations from that project onl
 serverless routes. Ranking itself is checked in [[website package search suite]]. The avatar checks
 cover the two-tone mark beneath a missing image.
 
+The blog is checked through the same routes: the listing, one category, one post, and the feed answer 200 with the feed's media type, and a missing category or post answers 404. The community page links to the blog, to X and to PUDA. The home page shows the newest posts and the PUDA panel. Every page names the feed in its head. The sitemap lists the blog's pages. The motif check serves all six patterns and `art/puda.svg`.
+
 Resolved Grill Log: tests call the pure route renderer rather than opening a socket, so failures
 identify website behavior and do not depend on a free local port.
 Search checks assert rank position and exclusion for module intent, explicit scope, exact names,
@@ -66,10 +68,21 @@ latest/star spans, and the home page includes the hydration script.
 Renders through quiet [[website App Static]] and [[website App Dynamic]] applications, one per site
 variant, so every page passes the mediator's layers as it does in production.
 
+The multiplatform page is checked for its share and run sections, its own section bar, and its
+presence in the sitemap.
+
+The download page checks that each system's install steps use its own shell: the macOS and Linux steps
+name `shasum` and `sha256sum`, and the Windows steps name `Get-FileHash`. The docs checks require the
+folded contents on a narrow screen and the "On this page" list beside the article. The home page checks
+that the pudu's drawing is present in the news section.
+
+Added in the video lessons work: the regression suite builds the lessons from `website/lessons` and `website/data/lessons.json`, renders `/lessons` and a lesson, checks that an unknown lesson is 404, and checks the lessons are in the sitemap. See [[website lessons suite]].
+
 ## Grill Log
 
 - **Q:** How many documentation pages are required? **A:** All 29 pages, in order, with the derives page seventeenth.
 - **Q:** Are the compact and full catalogues compared? **A:** Yes; ranked results from both must match.
+- **Q:** Why does a failed preparation answer `-1`? **A:** `pudu test` reads a positive answer as the number of checks that held, so any positive status would report a suite that checked nothing as passing.
 
 ## Referenced by
 

@@ -22,6 +22,7 @@ import Pudu.Frontend.ParserExpression.PrecedenceSpec
   , testLineLeadingOperators
   , testPrecedence
   , testPrecedenceBands
+  , testReferencePairs
   )
 import Pudu.Frontend.ParserExpression.PrimarySpec
   ( primaryProperties
@@ -67,5 +68,6 @@ parserExpressionProperties =
   , ("an exhausted budget reports once and stops", testExhaustedBudgetIsQuiet)
   , ("flat list width does not consume nesting depth", testFlatLists)
   , ("every precedence band binds as the grammar states", testPrecedenceBands)
+  , ("a reference to a prefixed operand opens an expression", testReferencePairs)
   , ("an operator that cannot begin an expression continues the line above", testLineLeadingOperators)
   ]

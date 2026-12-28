@@ -9,7 +9,7 @@ module Pudu.Type.Check.Expression
   , checkExpression
   ) where
 
-import Control.Monad (foldM, unless, when)
+import Control.Monad (unless, when)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -19,7 +19,7 @@ import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , ComptimeFor (..)
   , Constraint (..)
-  , Expression (..)
+  , Expression (..), Function
   , Parameter
   )
 import Data.List.NonEmpty (NonEmpty (..))
@@ -52,7 +52,7 @@ import Pudu.Type.Check.Reflection
   ( checkBuildCall, checkSequenceElement, fieldCallee, reflectedParameters )
 import Pudu.Type.Check.Bound (checkBounds)
 import Pudu.Type.Check.Iteration (iterationElement)
-import Pudu.Type.Check.Subscript (builtinMultiIndex, indexedByMember, subscriptType)
+import Pudu.Type.Check.Subscript (indexedType, multiIndexedType)
 import Pudu.Type.Check.Safety
   ( checkComptimeCall
   , dottedName
@@ -76,11 +76,10 @@ import Pudu.Type.Check.Rule
   , binaryType
   , enclosingFunctionType
   , enclosingReturnType
+  , openedForEntry
   , instantiateWith
   , callType
-  , elementType
   , rangeType
-  , sliceType
   , literalType
   , memberType
   , nameType
@@ -92,7 +91,9 @@ import Pudu.Type.Check.Rule
   , unaryType
   )
 import Pudu.Type.Check.Propagation (reportRedundantPropagation)
+import Pudu.Type.Check.Argument (checkArguments)
 import Pudu.Type.Check.Attribute (checkAttributeRead)
+import Pudu.Type.Check.Deferred (settleWaits)
 import Pudu.Type.Check.Static (checkStaticArguments)
 import Pudu.Type.Check.Place
   ( admitLending
@@ -104,7 +105,9 @@ import Pudu.Type.Check.Place
   )
 import Pudu.Type.Check.Expression.Control
   ( aroundLoop
+  , answerSpan
   , checkArms
+  , joinTypes
   , lambdaType
   , literalIndex
   )
@@ -116,7 +119,6 @@ import Pudu.Type.Value
   ( Type (..)
   , boolType
   , callbackRecordMembers
-  , integerType
   , monotype
   , nullableLoanInputs
   )
@@ -209,6 +211,24 @@ callbackGroupInput names at actual = do
       (Just ("supply " <> Text.intercalate ", " names))
     pure ErrorType
 
+functionLiteral
+  :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> [Type] -> Function -> Checker Type
+functionLiteral around declared rigid =
+  lambdaType
+    (aroundParameter around declared rigid)
+    (aroundBlock around declared rigid)
+    (checkExpression around declared rigid)
+    declared
+    rigid
+
+{-| A function literal checked with the input types its context gives. -}
+literalAgainst
+  :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> [Type] -> Span -> Function -> Checker Type
+literalAgainst around declared rigid given at value = do
+  typeValue <- functionLiteral around declared rigid given value
+  recordExpression at =<< zonk typeValue
+  pure typeValue
+
 inferExpression
   :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> Span -> Expression -> Checker Type
 inferExpression around declared rigid spanValue expression = case expression of
@@ -242,13 +262,14 @@ inferExpression around declared rigid spanValue expression = case expression of
     checkAssignment operator left
     binaryType spanValue operator leftType rightType
   CallExpression callee arguments -> do
+    let written = zip (map locatedSpan arguments)
     admitLending arguments
     checkComptimeCall spanValue callee
     dispatched <- traitQualifiedCall (expressionChecker around) declared rigid callee arguments
     case dispatched of
       Just (calleeType, argumentTypes) -> do
         checkLending calleeType Nothing arguments argumentTypes
-        callType spanValue calleeType argumentTypes
+        callType spanValue calleeType (written argumentTypes)
       Nothing -> do
         let direct = CheckExpression $ \scope parameters operand ->
               checkExpressionUse (locatedSpan operand == locatedSpan callee && directName callee)
@@ -261,17 +282,18 @@ inferExpression around declared rigid spanValue expression = case expression of
             checkBuildCall (checkExpression around) declared rigid spanValue shape callback
           _ -> do
             let nullable = nullableLoanInputs calleeType
-            argumentTypes <- if null nullable
-              then mapM (checkExpression around declared rigid) arguments
-              else mapM (checkNullableArgument around declared rigid nullable) (zip [0 ..] arguments)
+            argumentTypes <- checkArguments
+              (checkNullableArgument around declared rigid nullable)
+              (literalAgainst around declared rigid)
+              calleeType arguments
             case (callbackRecordMembers calleeType, arguments, argumentTypes) of
               (Just members, [argument], [actual]) -> do
                 handlers <- callbackGroupInput members (locatedSpan argument) actual
-                callType spanValue calleeType [handlers]
+                callType spanValue calleeType [(locatedSpan argument, handlers)]
               _ -> do
                 checkLending calleeType receiver arguments argumentTypes
                 checkAttributeRead declared callee arguments
-                result <- callType spanValue calleeType argumentTypes
+                result <- callType spanValue calleeType (written argumentTypes)
                 checkStaticArguments declared callee result arguments
                 pure result
   MemberExpression target member -> do
@@ -301,28 +323,17 @@ inferExpression around declared rigid spanValue expression = case expression of
   IndexExpression target index -> do
     targetType <- checkExpression around declared rigid target
     indexType <- checkExpression around declared rigid index
-    resolvedTarget <- zonk targetType
-    resolvedIndex <- zonk indexType
-    if indexedByMember resolvedTarget
-      then subscriptType spanValue resolvedTarget [(locatedSpan index, indexType)]
-      else case resolvedIndex of
-        NominalType "Range" _ -> sliceType spanValue targetType
-        _ -> do
-          _ <- unify (locatedSpan index) integerType indexType
-          elementType spanValue (literalIndex index) targetType
+    indexedType spanValue targetType (locatedSpan index, indexType) (literalIndex index)
   MultiIndexExpression target indices -> do
     targetType <- checkExpression around declared rigid target
     indexTypes <- mapM (checkExpression around declared rigid) indices
-    resolvedTarget <- zonk targetType
-    if indexedByMember resolvedTarget
-      then subscriptType spanValue resolvedTarget (zip (map locatedSpan indices) indexTypes)
-      else builtinMultiIndex spanValue resolvedTarget (length indices)
+    multiIndexedType spanValue targetType (zip (map locatedSpan indices) indexTypes)
   TryExpression target -> do
     checkpoint <- integerLiteralCheckpoint
     targetType <- checkExpression around declared rigid target
     finalizeIntegerLiteralsSince checkpoint
     resolvedTarget <- zonk targetType
-    declaredResult <- enclosingReturnType selfName
+    declaredResult <- enclosingReturnType selfName >>= openedForEntry
     tryType spanValue resolvedTarget declaredResult
   AwaitExpression target -> do
     checkpoint <- integerLiteralCheckpoint
@@ -338,15 +349,11 @@ inferExpression around declared rigid spanValue expression = case expression of
   TupleExpression members -> TupleTypeValue <$> mapM (checkExpression around declared rigid) members
   ArrayExpression members -> do
     elementTypes <- mapM (checkExpression around declared rigid) members
-    inferredElementType <- case elementTypes of
-      [] -> freshVariable
-      first : rest -> foldM (unify spanValue) first rest
+    inferredElementType <- joinTypes (zip (map locatedSpan members) elementTypes)
     pure (NominalType "Array" [inferredElementType])
   SetExpression members -> do
     elementTypes <- mapM (checkExpression around declared rigid) members
-    inferredElementType <- case elementTypes of
-      [] -> freshVariable
-      first : rest -> foldM (unify spanValue) first rest
+    inferredElementType <- joinTypes (zip (map locatedSpan members) elementTypes)
     pure (NominalType "Set" [inferredElementType])
   MacroCall _ _ -> pure ErrorType
   ComptimeForExpression loop -> do
@@ -357,14 +364,7 @@ inferExpression around declared rigid spanValue expression = case expression of
         report "E3090" spanValue "a compile-time loop outside a derive needs derive instantiation"
           (Just "move the loop into a derive definition")
         pure ErrorType
-  LambdaExpression value ->
-    lambdaType
-      (aroundParameter around declared rigid)
-      (aroundBlock around declared rigid)
-      (checkExpression around declared rigid)
-      declared
-      rigid
-      value
+  LambdaExpression value -> functionLiteral around declared rigid [] value
   ScopeExpression body -> do
     (asynchronous, _) <- enclosingFunctionType selfName
     unless asynchronous $
@@ -393,7 +393,7 @@ inferExpression around declared rigid spanValue expression = case expression of
         pure UnitTypeValue
       Just branch -> do
         elseType <- checkExpression around declared rigid branch
-        unified <- unify spanValue thenType elseType
+        unified <- unify (answerSpan branch) thenType elseType
         validateIntegerLiteralsSince branchCheckpoint
         resolvedThen <- zonk thenType
         resolvedElse <- zonk elseType
@@ -404,7 +404,7 @@ inferExpression around declared rigid spanValue expression = case expression of
   IfLetExpression pattern' subject thenBlock elseBranch -> do
     subjectCheckpoint <- integerLiteralCheckpoint
     borrowed <- checkExpression around declared rigid subject
-    subjectType <- throughBorrow borrowed
+    subjectType <- throughBorrow (locatedSpan subject) borrowed
     subjectEnd <- integerLiteralCheckpoint
     branchCheckpoint <- integerLiteralCheckpoint
     thenType <- inTypeScopeWith $ do
@@ -414,7 +414,7 @@ inferExpression around declared rigid spanValue expression = case expression of
       Nothing -> pure UnitTypeValue
       Just branch -> do
         elseType <- checkExpression around declared rigid branch
-        unified <- unify spanValue thenType elseType
+        unified <- unify (answerSpan branch) thenType elseType
         resolvedThen <- zonk thenType
         resolvedElse <- zonk elseType
         case (resolvedThen, resolvedElse) of
@@ -433,9 +433,9 @@ inferExpression around declared rigid spanValue expression = case expression of
         pattern that binds by value from a borrowed subject is an ownership
         question, and ownership checking is where it belongs — not here, where
         the only available answer would be to refuse the match entirely. -}
-    subjectType <- throughBorrow borrowed
+    subjectType <- throughBorrow (locatedSpan scrutinee) borrowed
     subjectEnd <- integerLiteralCheckpoint
-    result <- checkArms (checkExpression around declared rigid) declared rigid spanValue subjectType arms
+    result <- checkArms (checkExpression around declared rigid) declared rigid subjectType arms
     finalizeIntegerLiteralsBetween subjectCheckpoint subjectEnd
     resolvedSubject <- zonk subjectType
     checkExhaustive declared spanValue resolvedSubject arms
@@ -448,7 +448,7 @@ inferExpression around declared rigid spanValue expression = case expression of
   WhileLetExpression label pattern' subject body -> do
     subjectCheckpoint <- integerLiteralCheckpoint
     borrowed <- checkExpression around declared rigid subject
-    subjectType <- throughBorrow borrowed
+    subjectType <- throughBorrow (locatedSpan subject) borrowed
     subjectEnd <- integerLiteralCheckpoint
     _ <- inTypeScopeWith $ do
       bindPattern declared rigid pattern' subjectType
@@ -485,8 +485,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     iteratedCheckpoint <- integerLiteralCheckpoint
     iteratedType <- checkExpression around declared rigid iterated
     finalizeIntegerLiteralsSince iteratedCheckpoint
-    resolved <- zonk iteratedType
-    element <- iterationElement spanValue resolved
+    element <- iterationElement spanValue iteratedType
     _ <- inTypeScope $ do
       bindPattern declared rigid binder element
       aroundLoop label UnitTypeValue False (aroundDiscardedBlock around declared rigid body)
@@ -574,6 +573,7 @@ checkComptimeLoop around declared rigid (Located _ loop) = do
     recordExpression (locatedSpan (comptimeForElement loop)) element
     bindName (locatedValue (comptimeForElement loop)) (monotype element)
     _ <- aroundBlock around declared rigidHere (comptimeForBody loop)
+    settleWaits
     dischargeObligations
     pure ()
   pure UnitTypeValue

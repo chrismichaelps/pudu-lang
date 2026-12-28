@@ -1,0 +1,51 @@
+module View.Home.Try
+
+import Std.Html.Build as H
+import Std.Option as Option
+import Art.Icon as Icon
+import Service.Playground.Examples as Examples
+import View.Masthead as Masthead
+import View.Playground as Playground
+import View.Syntax as Syntax
+
+/// The examples offered on the home page, by the names the playground keeps
+/// them under.
+const OFFERED: Array[Str] = ["hello", "shapes", "errors", "concurrency"]
+
+/// A program to change and run without leaving the page.
+///
+/// The form is the playground's own: without a script it posts the program
+/// there. The script paints the program as it is typed and shows its output
+/// under it instead.
+export fn section(examples: &Examples.Examples) -> H.Node {
+  let offered = OFFERED.map(|slug: Str| Option.unwrapOr(Examples.find(examples, slug), Examples.first(examples)))
+  let opened = offered[0]
+  H.section().class("try page-width").id("try").holding([
+      H.h2().says("Why Pudu?"),
+      H.form().class("try-form").action(Playground.PAGE_PATH).method("post").at("data-run", Playground.RUN_API_PATH).holding([
+          H.div().class("try-bar").holding([
+              H.nav().class("try-tabs").label("Example programs").holding(tabs(&offered)),
+              H.button().submit().class("try-action").at("formaction", Playground.SHARED_PATH).at("formmethod", "get").holding([H.nothing().raw(Icon.icon(Icon.Code)), H.span().says("Open in Playground")]),
+              H.button().submit().class("try-action try-run").name("action").value("run").holding([H.nothing().raw(Icon.icon(Icon.Run)), H.span().says("Run")])
+            ]),
+          H.div().class("try-code").holding([
+              H.pre().class("try-highlight").at("aria-hidden", "true").holding([H.code().holding(Syntax.pudu(opened.source))]),
+              H.labelFor().at("for", "try-source").class("skip").says("Program"),
+              H.textarea().id("try-source").name("code").class("try-source").at("wrap", "off").at("spellcheck", "false").at("autocapitalize", "off").at("autocomplete", "off").at("autocorrect", "off").required().says("\n" + opened.source)
+            ]),
+          H.div().class("try-output").at("aria-live", "polite")
+        ]),
+      H.p().class("section-actions").holding([H.a().class("button button-large").href(Masthead.START_PATH).says("Get started")])
+    ])
+}
+
+/// One tab for each example: a link to it in the playground, carrying the
+/// program for the script to put in place.
+fn tabs(offered: &Array[Examples.Example]) -> Array[H.Node] {
+  var links: Array[H.Node] = []
+  for example in offered {
+    let link = H.a().href(Playground.examplePath(example.slug)).title(example.summary).at("data-source", example.source).says(example.title)
+    links = links.push(if links.isEmpty() { link.at("aria-current", "true") } else { link })
+  }
+  links
+}

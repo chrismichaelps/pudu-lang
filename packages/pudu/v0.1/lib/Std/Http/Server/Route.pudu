@@ -5,6 +5,7 @@ import Std.Http as Http
 import Std.Http.Multipart as Multipart
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Reply {text}
+import Std.List as List
 import Std.Map as Map
 import Std.Option as Option
 import Std.Url as Url
@@ -22,13 +23,16 @@ import Std.Url as Url
 /// handler that needs a header the router did not look at still has one. What
 /// is added is the part routing produced: the path with its query removed, the
 /// values a pattern captured, and the query read once rather than by every
-/// handler that wants a parameter.
+/// handler that wants a parameter. `arriving` is the body of a request whose
+/// route reads it while it arrives, and then the message holds none.
 export type Request = {
   message: Http.Request,
   path: Str,
   params: Map[Str, Str],
   query: Map[Str, Str],
-  peer: Str
+  peer: Str,
+  @since("0.1.6")
+  arriving: Option[Http.Arriving]
 }
 
 /// What a handler is: a request in, a response out, and nothing else.
@@ -46,11 +50,14 @@ export type Handler = fn(Request) -> Http.Response
 /// hook that ran before could only edit the request, never stop it.
 export type Middleware = fn(Request, Handler) -> Http.Response
 
-/// One route: a method, a pattern, and what answers it.
+/// One route: a method, a pattern, and what answers it. `arriving` is the most
+/// bytes of a body the handler reads while it arrives.
 export type Route = {
   method: Http.Method,
   pattern: Str,
-  handler: Handler
+  handler: Handler,
+  @since("0.1.6")
+  arriving: Option[Int]
 }
 
 /// Where requests are sent, and what answers the ones nothing matched.
@@ -66,7 +73,7 @@ export type Router = {
 /// wrapping it in itself once per route puts the last route written outermost,
 /// which reads backwards and nests one level deeper for every route added.
 export fn on(method: Http.Method, pattern: Str, handler: Handler) -> Route {
-  Route{method: method, pattern: pattern, handler: handler}
+  Route{method: method, pattern: pattern, handler: handler, arriving: None}
 }
 
 /// A route answering GET on a path.
@@ -124,13 +131,7 @@ export fn joining(first: &Router, second: &Router) -> Router {
 export fn under(prefix: Str, routes: &Array[Route]) -> Array[Route] {
   var moved: Array[Route] = []
   for entry in routes {
-    moved = moved.push(
-      Route {
-        method: entry.method,
-        pattern: joinPattern(prefix, entry.pattern),
-        handler: entry.handler
-      }
-    )
+    moved = moved.push(Route{..entry, pattern: joinPattern(prefix, entry.pattern)})
   }
   moved
 }
@@ -146,6 +147,71 @@ export fn withFallback(base: &Router, handler: Handler) -> Router {
   Router{routes: base.routes, fallback: handler}
 }
 
+/// A handler with steps around it, the first of the list outermost.
+@since("0.1.6")
+export fn stepped(steps: &Array[Middleware], handler: Handler) -> Handler {
+  var next = handler
+  var index = steps.length() - 1
+  while index >= 0 {
+    let outer = steps[index]
+    let inner = next
+    next = fn(request: Request) -> Http.Response { outer(request, inner) }
+    index = index - 1
+  }
+  next
+}
+
+/// Steps around one route, or around every route of a router.
+///
+/// The first of the list is the outermost. A second call wraps what the first
+/// one made, so the steps of an outer group run before those of a group inside
+/// it. A step runs once a route is chosen: it reads what the pattern captured,
+/// and a request no route of the group answers does not reach it.
+@since("0.1.6")
+export trait Stepping {
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self
+}
+
+impl Stepping for Route {
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self {
+    Route{..*self, handler: stepped(steps, self.handler)}
+  }
+}
+
+impl Stepping for Router {
+  /// What answers an unmatched request is left as it is.
+  fn through(self: &Self, steps: &Array[Middleware]) -> Self {
+    Router{..*self, routes: self.routes.map(fn(entry: Route) -> Route => entry.through(steps))}
+  }
+}
+
+/// A route whose handler reads the body while it arrives.
+@since("0.1.6")
+export trait Receiving {
+  /// The handler is asked once the head of the request is read, and
+  /// `Std.Http.Server.Upload` reads the rest, no more than `most` bytes. The
+  /// limit takes the place of the server's own.
+  fn receiving(self: &Self, most: Int) -> Self
+}
+
+impl Receiving for Route {
+  fn receiving(self: &Self, most: Int) -> Self { Route{..*self, arriving: Some(if most < 0 { 0 } else { most })} }
+}
+
+/// Says how many bytes of a body the route of a request reads while they
+/// arrive, or nothing when the body is read before the route is asked. A router
+/// with no such route answers nothing at all.
+@since("0.1.6")
+export fn receivers(target: &Router) -> Option[fn(Http.Method, Str) -> Option[Int]] {
+  if !List.any(&target.routes, fn(entry: Route) -> Bool { Option.isSome(&entry.arriving) }) { return None }
+  let held = arranged(target)
+  Some(fn(method: Http.Method, path: Str) -> Option[Int] {
+      let found = matching(&held.places, &piecesOf(path))
+      let first = firstFor(&held, &found, &method)?
+      held.routes[first].arriving
+    })
+}
+
 /// The pieces of a path, with empty ones dropped.
 /// A path is the same place whether it was written with a trailing separator
 /// or without, so both come apart the same way.
@@ -157,43 +223,132 @@ fn piecesOf(path: Str) -> Array[Str] {
   found
 }
 
-/// Whether a pattern matches a path, and what it captured.
+/// What may follow one place in a pattern: the literal pieces, the place after a
+/// `:name`, the routes that end here, and the routes whose `*rest` begins here.
+/// A route is its position in the router, and a place is its position in the tree.
+type Place = {
+  literals: Map[Str, Int],
+  capture: Option[Int],
+  ending: Array[Int],
+  remaining: Array[Int]
+}
+
+/// The routes of a router with their patterns taken apart once, and the routes
+/// that take each path a pattern writes out in full.
+type Arranged = {
+  places: Array[Place],
+  written: Map[Str, Array[Int]],
+  patterns: Array[Array[Str]],
+  capturing: Array[Bool],
+  routes: Array[Route],
+  fallback: Handler
+}
+
+fn emptyPlace() -> Place { Place{literals: mapOf([]), capture: None, ending: [], remaining: []} }
+
+fn arranged(target: &Router) -> Arranged {
+  var places = [emptyPlace()]
+  var patterns: Array[Array[Str]] = []
+  for route in target.routes {
+    let pieces = piecesOf(route.pattern)
+    places = placed(places, &pieces, patterns.length())
+    patterns = patterns.push(pieces)
+  }
+  var written: Array[(Str, Array[Int])] = []
+  var capturing: Array[Bool] = []
+  for pieces in patterns {
+    let takes = captures(&pieces)
+    capturing = capturing.push(takes)
+    if !takes { written = written.push(("/" + pieces.join("/"), matching(&places, &pieces))) }
+  }
+  Arranged {
+    places: places,
+    written: mapOf(written),
+    patterns: patterns,
+    capturing: capturing,
+    routes: target.routes,
+    fallback: target.fallback
+  }
+}
+
+/// Whether a pattern takes any piece from the path.
+fn captures(pattern: &Array[Str]) -> Bool {
+  for piece in pattern {
+    if piece.startsWith(":") || piece.startsWith("*") { return true }
+  }
+  false
+}
+
+/// The tree with one more route in it. What a pattern holds after `*rest` is
+/// never read, since the rest takes every piece that is left.
+fn placed(tree: Array[Place], pieces: &Array[Str], route: Int) -> Array[Place] {
+  var places = tree
+  var at = 0
+  for piece in pieces {
+    let here = places[at]
+    if piece.startsWith("*") {
+      places[at] = Place{..here, remaining: here.remaining.push(route)}
+      return places
+    }
+    let capturing = piece.startsWith(":")
+    match if capturing { here.capture } else { here.literals.get(piece) } {
+      case Some(next) => { at = next }
+      case None => {
+        let next = places.length()
+        places[at] = if capturing {
+          Place{..here, capture: Some(next)}
+        } else {
+          Place{..here, literals: here.literals.insert(piece, next)}
+        }
+        places = places.push(emptyPlace())
+        at = next
+      }
+    }
+  }
+  places[at] = Place{..places[at], ending: places[at].ending.push(route)}
+  places
+}
+
+/// Every route whose pattern takes the path. A literal and a capture may both
+/// lead on from one place, so every place the path can be at is followed.
+fn matching(places: &Array[Place], given: &Array[Str]) -> Array[Int] {
+  var found: Array[Int] = []
+  var reached = [0]
+  for piece in given {
+    var following: Array[Int] = []
+    for at in reached {
+      let here = places[at]
+      if here.remaining.length() > 0 { found = found.concat(here.remaining) }
+      if let Some(next) = here.literals.get(piece) { following = following.push(next) }
+      if let Some(next) = here.capture { following = following.push(next) }
+    }
+    if following.length() == 0 { return found }
+    reached = following
+  }
+  for at in reached { found = found.concat(places[at].remaining).concat(places[at].ending) }
+  found
+}
+
+/// What a pattern captures from a path it takes.
 ///
-/// A piece written `:name` matches one piece and captures it with its percent
-/// escapes read back, so `/users/Ana%20Paz` captures `Ana Paz`. A piece written
-/// `*name` matches every remaining piece and captures them joined exactly as
-/// written: read back, an escaped slash would become a separator, and a caller
-/// serving files would see `..` it never matched. Anything else matches itself.
-fn matchPattern(pattern: Str, path: Str) -> Option[Map[Str, Str]] {
-  let wanted = piecesOf(pattern)
-  let given = piecesOf(path)
+/// A piece written `:name` captures one piece with its percent escapes read
+/// back, so `/users/Ana%20Paz` captures `Ana Paz`. A piece written `*name`
+/// captures every remaining piece joined exactly as written: read back, an
+/// escaped slash would become a separator, and a caller serving files would see
+/// `..` it never matched.
+fn capturedBy(wanted: &Array[Str], given: &Array[Str]) -> Map[Str, Str] {
   var captured: Array[(Str, Str)] = []
   var index = 0
-  var matched = true
-  var rest = false
-  while index < wanted.length() && matched && !rest {
-    let piece = wanted[index]
+  for piece in wanted {
     if piece.startsWith("*") {
-      captured = captured.push((piece.drop(1), joinFrom(&given, index)))
-      rest = true
-    } else {
-      if index >= given.length() {
-        matched = false
-      } else {
-        if piece.startsWith(":") {
-          captured = captured.push((piece.drop(1), Url.decodeSegment(given[index])))
-        } else {
-          if piece != given[index] { matched = false }
-        }
-      }
+      return mapOf(captured.push((piece.drop(1), joinFrom(given, index))))
+    }
+    if piece.startsWith(":") {
+      captured = captured.push((piece.drop(1), Url.decodeSegment(given[index])))
     }
     index = index + 1
   }
-  if matched && (rest || wanted.length() == given.length()) {
-    Some(mapOf(captured))
-  } else {
-    None
-  }
+  mapOf(captured)
 }
 
 fn joinFrom(pieces: &Array[Str], from: Int) -> Str {
@@ -219,43 +374,82 @@ export fn queryOf(target: Str) -> Map[Str, Str] {
   if mark < 0 { mapOf([]) } else { mapOf(Url.parseQuery(target.drop(mark + 1))) }
 }
 
-/// Send a request through a router.
+/// Send one request through a router.
 ///
 /// A path that matches a route written for another method answers that the
 /// method is not allowed rather than that the path is not there. The two are
 /// different to a client: one is a mistake in the request, and the other says
-/// the thing does not exist.
+/// the thing does not exist. A caller with many requests asks `dispatching`
+/// once instead.
 export fn dispatch(target: &Router, request: Request) -> Http.Response {
-  var answer: Option[Http.Response] = None
-  var pathExists = false
-  var index = 0
-  while index < target.routes.length() && Option.isNone(&answer) {
-    let candidate = target.routes[index]
-    let captured = matchPattern(candidate.pattern, request.path)
-    if let Some(params) = captured {
-      if candidate.method == request.message.method {
-        answer = Some(candidate.handler(withParams(&request, params)))
-      } else {
-        pathExists = true
-      }
-    }
-    index = index + 1
-  }
-  if let Some(response) = answer {
-    response
-  } else {
-    if pathExists { methodNotAllowed() } else { target.fallback(request) }
-  }
+  answered(&arranged(target), request)
 }
 
-fn withParams(request: &Request, params: Map[Str, Str]) -> Request {
-  Request {
-    message: request.message,
-    path: request.path,
-    params: params,
-    query: request.query,
-    peer: request.peer
+/// The handler that sends every request through a router.
+///
+/// The routes are arranged here, once, so a request reads the pieces of its own
+/// path whatever the number of routes.
+@since("0.1.5")
+export fn dispatching(target: &Router) -> Handler {
+  let held = arranged(target)
+  fn(request: Request) -> Http.Response => answered(&held, request)
+}
+
+/// A route written for `HEAD` answers it; otherwise the route for `GET` does,
+/// since a client may ask for the head of anything it may get, and the server
+/// leaves the body out of what it sends.
+fn answered(held: &Arranged, request: Request) -> Http.Response {
+  let (found, given) = match held.written.get(request.path) {
+    case Some(routes) => (routes, [])
+    case None => {
+      let pieces = piecesOf(request.path)
+      (matching(&held.places, &pieces), pieces)
+    }
   }
+  let method = request.message.method
+  var chosen = firstFor(held, &found, &method)
+  if Option.isNone(&chosen) && method == Http.Head { chosen = firstFor(held, &found, &Http.Get) }
+  if let Some(first) = chosen {
+    // A path written out in full was not taken apart to find its routes.
+    let params = if !held.capturing[first] {
+      mapOf([])
+    } else if given.isEmpty() {
+      capturedBy(&held.patterns[first], &piecesOf(request.path))
+    } else {
+      capturedBy(&held.patterns[first], &given)
+    }
+    return held.routes[first].handler(withParams(&request, params))
+  }
+  if found.length() > 0 { methodNotAllowed(held, &found) } else { held.fallback(request) }
+}
+
+/// The earliest of the matching routes written for a method.
+fn firstFor(held: &Arranged, found: &Array[Int], method: &Http.Method) -> Option[Int] {
+  var first = held.routes.length()
+  for index in found {
+    if index < first && held.routes[index].method == *method { first = index }
+  }
+  if first < held.routes.length() { Some(first) } else { None }
+}
+
+fn withParams(request: &Request, params: Map[Str, Str]) -> Request { Request{..*request, params: params} }
+
+/// The address of whoever sent a request, without the port of its connection.
+///
+/// A client opens each connection from another port, so what counts or remembers
+/// clients asks for this and not for `peer`.
+@since("0.1.6")
+export fn addressOf(request: &Request) -> Str { withoutPort(request.peer) }
+
+/// An address without its port, `192.0.2.1:4711` or `[2001:db8::1]:4711`.
+@since("0.1.6")
+export fn withoutPort(written: Str) -> Str {
+  if written.startsWith("[") {
+    let closing = written.indexOf("]")
+    return if closing < 0 { written } else { written.slice(1, closing) }
+  }
+  let mark = written.indexOf(":")
+  if mark < 0 || written.drop(mark + 1).contains(":") { written } else { written.take(mark) }
 }
 
 /// The response a request nothing matched receives.
@@ -263,7 +457,18 @@ export fn notFoundHandler(request: Request) -> Http.Response {
   text(404, "no route for " + request.path)
 }
 
-fn methodNotAllowed() -> Http.Response { text(405, "that method is not allowed here") }
+/// A refusal naming the methods the path does answer.
+fn methodNotAllowed(held: &Arranged, found: &Array[Int]) -> Http.Response {
+  var names: Array[Str] = []
+  for index in found {
+    let method = held.routes[index].method
+    let name = Http.methodName(&method)
+    if !names.contains(name) { names = names.push(name) }
+    if method == Http.Get && !names.contains("HEAD") { names = names.push("HEAD") }
+  }
+  let answer = text(405, "that method is not allowed here")
+  Http.Response{..answer, headers: answer.headers.push(("Allow", names.join(", ")))}
+}
 
 /// A captured piece of the path, or nothing when the pattern captured none.
 export fn param(request: &Request, name: Str) -> Option[Str] { request.params.get(name) }

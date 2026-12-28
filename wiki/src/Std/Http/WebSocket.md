@@ -32,6 +32,7 @@ Also exported: `DEFAULT_MAX_PAYLOAD` (1 MiB), `DEFAULT_MAX_FRAGMENTS`, `Opcode`,
   **A:** A stream of tiny fragments can exhaust memory even when each is small, so the fragment count is capped separately.
 - **Q:** Is the upgrade request validated?
   **A:** Yes. The handshake is checked against cross-site WebSocket hijacking before the connection is accepted.
+- **Q:** Mask a payload with a key that is not four bytes? **A:** No; the payload is answered as given. A four-byte key is combined through `bytesXor`, so the payload is copied once rather than once per eight bytes. (2026-12-25, refs #1365).
 
 ## Referenced by
 

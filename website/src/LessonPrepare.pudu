@@ -1,0 +1,53 @@
+module LessonPrepare
+
+import Std.Env as Env
+import Std.Io as Io
+import Std.List as List
+import Std.Option as Option
+import Domain.Lesson as Lesson
+import Service.Lessons as Lessons
+import Service.Lessons.Preparing as Preparing
+
+const RECORDINGS_PATH: Str = "website/data/lessons.json"
+
+/// Turns finished recordings into what the site streams, and rewrites what the
+/// pages say about them.
+///
+/// `lesson-prepare <recordings> <output>`: `<recordings>` holds one directory
+/// for each lesson, `01-first-program`, with its recording, captions, cover,
+/// and description. ffmpeg does the encoding.
+fn main() -> Int {
+  let recordings = Option.unwrapOr(Env.at(0), "")
+  let output = Option.unwrapOr(Env.at(1), "")
+  if recordings.isEmpty() || output.isEmpty() { return refused("usage: lesson-prepare <recordings> <output>") }
+  match prepareAll(recordings, output) {
+    case Ok(_) => 0
+    case Err(reason) => refused("lesson-prepare: " + reason)
+  }
+}
+
+fn prepareAll(recordings: Str, output: Str) -> Result[(), Str] {
+  var held: Array[Lesson.Recording] = []
+  for directory in List.sorted(&Io.list(recordings)?) {
+    if let Some(slug) = slugOf(directory) {
+      let recording = Preparing.prepare(recordings + "/" + directory, output, slug)?
+      let _said = Io.writeLine(slug + " " + recording.version + " " + Lesson.clock(recording.seconds))
+      held = held.push(recording)
+    }
+  }
+  if held.isEmpty() { return Err(recordings + " holds no lessons") }
+  Io.write(RECORDINGS_PATH, Preparing.document(&held, Lessons.SCHEMA_VERSION))
+}
+
+/// `first-program` for `01-first-program`, or nothing for a directory whose
+/// name does not begin with a number.
+fn slugOf(directory: Str) -> Option[Str] {
+  let number = directory.split("-")[0]
+  let _ordered = number.toInt()?
+  Some(directory.drop(number.length() + 1))
+}
+
+fn refused(reason: Str) -> Int {
+  let _said = Io.writeErrorLine(reason)
+  1
+}

@@ -205,6 +205,7 @@ Read arguments, detect the render style once, dispatch to the session, checker, 
 ## Edge Cases
 
 - `pudu check` with no files is a usage error rather than a silent success.
+- The last line counts the suites that passed, the assertions held in them, and the checks that did not hold in the others. A part that counts nothing is left out. The checks themselves are named by `Test.report` ([[Std Test]]), above the line of their file.
 - `pudu test` with no matching test files reports that zero test suites were discovered and exits with an informative message.
 - `pudu init` on an existing package reports that `pudu.toml` already exists and refuses modification.
 - Directory-derived package names are normalized to the lowercase ASCII/hyphen grammar; a name
@@ -256,7 +257,7 @@ packaging logic of its own: the tool is a Pudu program using the standard librar
   **A:** Search standard directory paths `test/`, `tests/`, and `test-fixtures/` for `.pudu` files, or allow specific test file targets.
   _Rationale:_ Standardizes project discovery without requiring rigid test manifests.
 - **Q:** How are assertion counts and outcomes communicated by `pudu test`?
-  **A:** Each test file is evaluated via `evaluateProgramEntry`. An integer exit code represents the count of assertions held. A panic, exception, or runtime error is treated as a test failure. The CLI prints individual test progress, passed assertion counts, total elapsed count, and exits with 0 on all tests passing, or non-zero if any test failed.
+  **A:** Each test file is evaluated via `evaluateProgramEntryPlaced`, which is `evaluateProgramEntry` with the place text of [[Diagnostic Calls]] added. An integer exit code represents the count of assertions held. A panic, exception, or runtime error is treated as a test failure. The CLI prints individual test progress, passed assertion counts, total elapsed count, and exits with 0 on all tests passing, or non-zero if any test failed.
 - **Q:** What does `pudu init` generate?
   **A:** It creates a canonical `pudu.toml` with identity, version, language, source, and package
   metadata; a runnable application or a root-owned library with `--lib`; a test, README, and
@@ -271,6 +272,16 @@ packaging logic of its own: the tool is a Pudu program using the standard librar
   bootstrap compiler until the separately governed self-hosting milestone; it is not part of an
   initialized project's source or build workflow.
 - **Q:** Put the expansion logic in the executable? **A:** No; [[Derive Expansion Output]] owns it and the executable dispatches.
+
+## Command help routing (#1275)
+
+`--help` or `-h` directly after a command prints that command's help on standard output with status 0.
+After a program path the option belongs to the program. A known command given no argument says so,
+prints its help on standard error and exits with status 1. A single argument ending in `.pudu` opens
+the prompt on that file when the file exists, as `pudu [repl] [file]` states. Otherwise the command
+prints "pudu: cannot find <file>" and exits with status 1. `pudu repl <file>` applies the same check and the same message. A lone `--` or `-` is passed through as an
+argument. Arguments that no command takes print one message from `refusedCommand`: a known command
+name lists its forms, and any other name names the nearest command, not the whole help screen. Every rule above is read from the table in [[CLI Usage]].
 
 ## Referenced by
 
@@ -305,6 +316,16 @@ cache compatibility cannot be established from its version string.
 - **Q:** Why scope watched child processes using `bracket`? **A:** Unhandled watcher exits, signals, or rapid crashes could leave orphaned zombie background processes holding TCP ports or file locks. `bracket` guarantees `terminateProcess` and `waitForProcess` run on every restart and exit.
 - **Q:** Why debounce with a 100ms settling loop in `pudu watch`? **A:** Editors and build tools frequently write temporary files, touch files, or perform multi-stage saves. Checking that timestamps and file sizes remain unchanged across 100ms prevents spurious mid-save recompilation.
 - **Q:** Why track symlink ancestors during watch directory walks? **A:** Recursive directory symlinks can induce infinite loops and stack exhaustion in tree walkers. Canonicalizing paths and maintaining an ancestor `Set` stops circular traversals immediately.
+
+## Window programs (#1341)
+
+`runBundled` asks [[Eval Collection]] for a small allocation area before it does any other work when
+[[Pudu Bundle]]'s `showsWindow` finds the window module in the bundle. The request runs a minor
+collection, so the smaller area is in force before the modules are materialised or compiled. A bundle
+without the module keeps the linked area.
+
+Resolved Grill Log: **Q:** Why before materialising the modules? **A:** Memory a large area has touched
+stays with the process, so the request must come before any work that would touch it.
 
 ## Products onto named runtimes (#352)
 
@@ -473,3 +494,31 @@ mobile names keep building libraries and applications ([[Native Mobile Targets]]
   The suffix is a platform record field, so no name is compared.
 - **Q:** Why no `--cc` flag? **A:** A compiler choice would become part of the build contract.
   `PUDU_CC` already exists as the documented input, and the guard makes a wrong choice fail.
+
+## Options switched off (#1254)
+
+`pudu check`, `pudu lint` and `pudu fmt` read their options through [[Cli Options]], so `-/-name`
+switches a long option off and still checks its name and value. `pudu fmt` accepts `--check` and
+`--stdout` after a path, and refuses both together. Resolved Grill Log: an option kept on a command
+line is validated when it is written, so the error appears then and not when it is switched on.
+`pudu fmt` reports a file that cannot be read or decoded, still formats the other files, and exits
+with status 1; that file is left as it was. It replaces a file by renaming a finished copy into place
+([[Cli Replace]]). Cited as #1259.
+
+## Clean verdicts (#1258)
+
+Resolved Grill Log: `check` asks for a verdict before compiling and prints the same line for a file
+that was clean before, so an unchanged file is answered without parsing or checking it. _Rationale:_
+the answer is the one the last clean run recorded, and a changed input is a miss. _Rejected:_ a
+separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdict are compiled concurrently through [[Cli Judge]], and their results appear in the order of the files.
+
+## Failure call trace (#1336)
+
+`pudu run`, `pudu test` and `pudu explain` print the calls a run-time failure passed through on standard error, after the diagnostic. The text comes from [[Diagnostic Calls]]; a failure with fewer than two calls prints nothing extra. Argument values are not printed. Native programs do not print the trace yet. The run and the test runner also pass the program the place text through `evaluateProgramEntryPlaced`, so a contained failure reports where it happened.
+
+Resolved 2026-12-24, refs #1336: the trace is printed by the command line rather than by the renderer, so the diagnostic text itself is unchanged for every other caller.
+
+## Image start (#1349)
+
+- `pudu` runs start through [[Compiler Image]]: `startProgram` for a program path and `startBundled` for a bundle, instead of compiling directly. `buildProgram` calls `recordBundled` after the compile so a bundle built from the program keeps its image.
+- `compileBundledProgram` is no longer imported here; it is called from [[Compiler Image]].

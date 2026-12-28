@@ -41,6 +41,35 @@ owner able to release the mutex normally.
 
 An open channel keeps its backing ring buffer allocated when `count` drops to zero (resetting `first = 0`), eliminating per-message `malloc`/`free` churn on steady-state producer/consumer channels, and keeps `room` a power of two (`1`, `4`, `8`, ...) so ring indexing uses single-cycle `& (room - 1)` bitmasking instead of integer division. Closing an empty channel or draining a closed channel frees `channel->items` immediately.
 
+## Who is woken (#1442)
+
+Each object keeps its own queues, described in [[Native Host State]].
+
+| Change | Woken |
+|---|---|
+| An item is sent | one receiver |
+| An item is taken | one sender |
+| The channel is closed | every receiver and sender |
+| A lock is released | one thread that waits to take it |
+| A lock starts closing | every thread that waits to take it |
+| A closing lock is released | every closer |
+| A thread ends | every thread that joins it |
+
+One change makes room for one thread, so waking one is enough: a thread that finds its item or lock
+already taken waits again, and the next change wakes the next. Setting a cell wakes no one, because
+nothing waits on a cell.
+
+- **Q:** Can waking one lose a message? **A:** No. A receiver sleeps only when the channel is empty, and
+  each item sent wakes one sleeping receiver. A receiver whose wait ends as it is woken looks at the
+  channel once more before it gives up.
+
+## Parallel programs (#1292)
+
+In a program emitted with `PUDU_PARALLEL` a thread runs Pudu code at the same
+time as the others. Channel operations hold the gate lock only for the host call
+itself; a wait releases the lock and sleeps in the queue of what it waits for. Threads of
+any other program still take turns through the run gate. See [[Native Share Counts]].
+
 ## Referenced by
 
-[[Native Host Runtime]] · [[Native Host Services]]
+[[Native Host Runtime]] · [[Native Host Services]] · [[Native Share Counts]]

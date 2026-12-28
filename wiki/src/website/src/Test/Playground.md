@@ -14,7 +14,7 @@ aliases: [Playground Test]
 ## Purpose and interface
 
 Executable test suite for the playground. `main` returns the exit status of `Test.report` over a suite of
-83 assertions, run with `Test.run`.
+87 assertions, run with `Test.run`.
 
 The assertions cover:
 
@@ -28,6 +28,7 @@ The assertions cover:
 - Language server conversation: framed messages, trigger context, and answers read from the transcript.
 - Remote runner: busy, throttled, garbage, and unreachable responses, and the runner's secret.
 - Sandbox: a hello program, output and deadline bounds, and refusal when isolation is unavailable.
+- Native runs: refusal when the playground does not offer them, at the service and at the sandbox, and passing one on when it does, where the passed-on run must succeed.
 
 Sandbox runs use the script at `website/playground/sandbox.sh` with isolation set to `none`, and the
 compiler named by `PUDU` or `pudu`.

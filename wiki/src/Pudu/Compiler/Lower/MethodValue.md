@@ -54,6 +54,10 @@ makes for a written `toText()` call. _Rejected:_ admitting every scalar member
 - **Q:** Why does an open template keep its receiver independent of the unit instantiation?
   **A:** A call with a different callback or seed then selects a copy of the template. The receiver is not rebuilt for each instantiation.
 
+## Tuple parts and array items (#1408, #1409)
+
+When a method is read as a value, a member carrying a trait reads that trait's method and a plain built-in name reads the built-in, as a call does (#1409).
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[src/Pudu/Compiler/_MOC]]

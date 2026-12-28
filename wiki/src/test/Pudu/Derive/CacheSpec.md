@@ -24,6 +24,11 @@ invalidate; source relocation preserves an interface key; ordinary runtime body
 edits preserve their body-free interface key. Import-closure cases cover diamonds,
 cycles, absent modules, unused runtime branches and derive/constant roots.
 
+A shared-cache property stores a strategy module through a program that only imports it, then
+runs programs that derive with it against the same cache, alternating the two. Each derive program
+must answer its implementation and the plain program its own, in every order: the stored module
+serves the plain program and does not strip the implementation from a later derive.
+
 A complete temporary program folds a transitive ordinary helper call into a
 consumer constant. Cold/warm runs agree, and a same-length/same-timestamp helper
 body edit changes the warm result to the exact fresh result. Check diagnostics,

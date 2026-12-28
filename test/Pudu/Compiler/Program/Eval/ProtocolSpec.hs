@@ -16,6 +16,7 @@ testProtocolEvaluation = do
   htmlBuild <- runEntry "test-fixtures/stdlib/UsesHtmlBuild.pudu"
   httpAll <- runEntry "test-fixtures/stdlib/UsesHttpAll.pudu"
   routeAll <- runEntry "test-fixtures/stdlib/UsesRouteAll.pudu"
+  routeSteps <- runEntry "test-fixtures/stdlib/UsesRouteSteps.pudu"
   wireAll <- runEntry "test-fixtures/stdlib/UsesDbProtocolAll.pudu"
   cursorAll <- runEntry "test-fixtures/stdlib/UsesCursorAll.pudu"
   urlAll <- runEntry "test-fixtures/stdlib/UsesUrlAll.pudu"
@@ -35,6 +36,11 @@ testProtocolEvaluation = do
   lookupTables <- runEntry "test-fixtures/stdlib/UsesLookupTables.pudu"
   printers <- runEntry "test-fixtures/stdlib/UsesOut.pudu"
   shaping <- runEntry "test-fixtures/stdlib/UsesFmt.pudu"
+  shapingLaws <- runEntry "test-fixtures/stdlib/UsesFmtLaws.pudu"
+  graphemes <- runEntry "test-fixtures/stdlib/UsesGrapheme.pudu"
+  graphemeCases <- runEntry "test-fixtures/stdlib/UsesGraphemeCases.pudu"
+  normalForms <- runEntry "test-fixtures/stdlib/UsesNormal.pudu"
+  normalCases <- runEntry "test-fixtures/stdlib/UsesNormalCases.pudu"
   byteSequences <- runEntry "test-fixtures/stdlib/UsesBytes.pudu"
   separated <- runEntry "test-fixtures/stdlib/UsesCsv.pudu"
   configured <- runEntry "test-fixtures/stdlib/UsesToml.pudu"
@@ -42,15 +48,18 @@ testProtocolEvaluation = do
   messaged <- runEntry "test-fixtures/stdlib/UsesHttpMessageReplyAll.pudu"
   protocol <- runEntry "test-fixtures/stdlib/UsesHttp.pudu"
   serving <- runEntry "test-fixtures/stdlib/UsesHttpServer.pudu"
+  servingOpen <- runEntry "test-fixtures/stdlib/UsesHttpServerOpen.pudu"
   fetched <- runEntry "test-fixtures/stdlib/UsesHttpClient.pudu"
   secured <- runEntry "test-fixtures/stdlib/UsesTls.pudu"
   lasting <- runEntry "test-fixtures/stdlib/UsesSocket.pudu"
   endpoints <- runEntry "test-fixtures/stdlib/UsesNet.pudu"
+  flow <- runEntry "test-fixtures/stdlib/UsesServerFlow.pudu"
   uploaded <- runEntry "test-fixtures/stdlib/UsesMultipart.pudu"
   posted <- runEntry "test-fixtures/stdlib/UsesMail.pudu"
   smtping <- runEntry "test-fixtures/stdlib/UsesSmtp.pudu"
   compressedGzip <- runEntry "test-fixtures/stdlib/UsesGzip.pudu"
   floatMath <- runEntry "test-fixtures/stdlib/UsesFloatMath.pudu"
+  mathRange <- runEntry "test-fixtures/stdlib/UsesMathRange.pudu"
   intMap <- runEntry "test-fixtures/stdlib/UsesIntMap.pudu"
   intSet <- runEntry "test-fixtures/stdlib/UsesIntSet.pudu"
   bloomFilter <- runEntry "test-fixtures/stdlib/UsesBloomFilter.pudu"
@@ -87,6 +96,8 @@ testProtocolEvaluation = do
   exportedSpans <- runEntry "test-fixtures/stdlib/UsesOtlp.pudu"
   commandLines <- runEntry "test-fixtures/stdlib/UsesArgs.pudu"
   overflowGuards <- runEntry "test-fixtures/stdlib/UsesOverflowGuards.pudu"
+  servedFiles <- runEntry "test-fixtures/stdlib/UsesServerFiles.pudu"
+  heldServices <- runEntry "test-fixtures/stdlib/UsesHttpService.pudu"
   pure $ conjoin
     [ counterexample "watched application refresh preserves ordinary responses" (appReload === Just "0")
     , counterexample "concurrent application requests retain every measurement" (appMeasurements === Just "0")
@@ -121,6 +132,12 @@ testProtocolEvaluation = do
     , counterexample
         "a spec carries its width, fill, alignment, sign, and grouping"
         (shaping === Just "47")
+    -- Placement and numerals keep their laws over bodies, widths and the ends of the range.
+    , counterexample "no law of shaping is broken" (shapingLaws === Just "0")
+    , counterexample "texts are split, measured and placed by columns" (graphemes === Just "0")
+    , counterexample "every published cluster boundary is found" (graphemeCases === Just "0")
+    , counterexample "normal forms keep their laws and stated values" (normalForms === Just "0")
+    , counterexample "every published normal form is reached" (normalCases === Just "0")
     {-| A byte sequence answers for what it holds, and the two formats that
         travel as text answer against their own published vectors rather than
         against each other: a round trip through an encoder and its own decoder
@@ -149,13 +166,23 @@ testProtocolEvaluation = do
         more than the peer will ever send ends rather than waiting. -}
     , counterexample
         "a connection carries a message and the reply comes back"
-        (endpoints === Just "26")
+        (endpoints === Just "27")
+    {-| Bodies written while they are sent, files, lists of events and
+        WebSocket conversations, read off the connection by a client of its
+        own, and both kinds of open answer ended by stopping the server. -}
+    , counterexample "a body written while it is sent arrives framed, and an open one ends with its server"
+        (flow === Just "30")
     {-| Routing, the chain of steps, and the method that carries its terms in
         its own body are checked by calling the handler directly; a request
         arriving and a reply going back are checked over a real socket. -}
     , counterexample
         "a server routes, wraps, and answers over a connection"
         (serving === Just "39")
+    {-| Quiet connections beyond the starting workers, requests sent together
+        or split across writes, and the framing of each kind of answer. -}
+    , counterexample
+        "a server keeps many connections open and answers every request on one"
+        (servingOpen === Just "15")
     {-| That a client bounds what a request may cost and where it may go: an
         address the network trusts is refused unless the caller named it, and
         refused again at every redirect rather than only at the first, since a
@@ -229,6 +256,9 @@ testProtocolEvaluation = do
         "IEEE-754 trigonometry, exponentials, logarithms, roots, low-level binary GCD, and edge cases"
         (floatMath === Just "20")
     , counterexample
+        "integer functions answer every result that fits, at the edges of their types"
+        (mathRange === Just "[0, 0, 0, 0, 0]")
+    , counterexample
         "IntMap Patricia Trie inserts, queries, deletes, unions, differences, sorts, and signed/boundary edge cases"
         (intMap === Just "17")
     , counterexample
@@ -242,7 +272,7 @@ testProtocolEvaluation = do
         (diffOps === Just "14")
     , counterexample
         "Mime parses media types, parameters, 60+ extensions, and negotiates HTTP Accept headers"
-        (mimeType === Just "15")
+        (mimeType === Just "28")
     , counterexample
         "BitVector dense 64-bit word packed bitwise AND/OR/XOR/NOT, popcount, and trailing-zero scan"
         (bitVector === Just "10")
@@ -299,7 +329,7 @@ testProtocolEvaluation = do
         up and says so rather than running. -}
     , counterexample
         "patterns compile, match, capture, replace, and finish in linear time"
-        (regexEngine === Just "36")
+        (regexEngine === Just "37")
     {-| What can be checked from inside one process: that the platform can hear
         a request to stop, and that a program nobody has asked to stop says so.
         Whether an actual signal reaches a running program is checked by
@@ -401,7 +431,7 @@ testProtocolEvaluation = do
         reading it as an option takes that away. -}
     , counterexample
         "a command line's long, short, joined, clustered, and ended forms all read"
-        (commandLines === Just "20")
+        (commandLines === Just "26")
     {-| A configuration file, in the shapes the format actually holds: every
         base a whole number is written in, a fractional one kept as its text
         rather than rounded into a binary float, sections and repeated
@@ -498,7 +528,10 @@ testProtocolEvaluation = do
         wrongly. -}
     , counterexample
         "a request reaches the route written for its method, and no other"
-        (routeAll === Just "36")
+        (routeAll === Just "53")
+    , counterexample
+        "steps go around one route or a group, the first outermost"
+        (routeSteps === Just "13")
     {-| Every export of the cursor module, each read checked for the value and
         for the cursor that follows it. A reader answering the right number
         without moving on would pass a check that looked only at the value,
@@ -552,4 +585,8 @@ testProtocolEvaluation = do
         bound where it is read. -}
     , counterexample "an oversized number read from outside refuses rather than stopping the program"
         (overflowGuards === Just "7")
+    , counterexample "files are sent whole, in part and conditionally, and uploads reach the disk in pieces"
+        (servedFiles === Just "53")
+    , counterexample "connections are used again and a failing service is left alone until it recovers"
+        (heldServices === Just "62")
     ]

@@ -9,10 +9,12 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import Pudu.Doc (DocEntry (..), DocIndex (..))
+import Pudu.Doc.Kind (KindFacts (..), kindFacts)
 import Pudu.Eval.Operator (builtinMethodNamesFor)
+import Pudu.Frontend.Expand.Template.Builtin (BuiltinTemplate (..), builtinTemplates)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText, moduleQualifier)
+import Pudu.Frontend.Syntax.Name (ModuleName, generatedName, moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
   ( Declaration (..)
   , Expression
@@ -31,8 +33,9 @@ import Pudu.Lsp.Json (Json (..), lookupField, textOf)
 import Pudu.Lsp.MethodOwner (declaredOn, receiverOwners)
 import Pudu.Lsp.PatternCompletion (PatternCandidate (..), patternCandidates)
 import Pudu.Lsp.Protocol (positionOf)
+import Pudu.Lsp.Quotation (Quotation (..), quotationAt, unquoted)
 import Pudu.Lsp.Receiver (MemberSite (..), memberSiteAt, receiverType)
-import Pudu.Lsp.Repair (Repair (..), closedPrefix, closedPrefixWith, elsewhereBlanked, lineBounds, mostComplete, withoutRange)
+import Pudu.Lsp.Repair (Repair (..), aloneOnLine, closedPrefix, closedPrefixWith, elsewhereBlanked, lineBounds, mostComplete, withoutRange)
 import Pudu.Lsp.Shapes (RecordShape (..), renderTypeSyntaxUnfolding, syntheticRecords, unfoldSyntheticInText)
 import Pudu.Lsp.SignatureHelp (activeParamInfo, findCall)
 import Pudu.Semantic.Prelude (wiredInTypeNames)
@@ -41,6 +44,7 @@ import Pudu.Semantic.ScopeIndex (visibleAt)
 import Pudu.Semantic.Symbol (Namespace (..), Symbol (..), SymbolOrigin (..))
 import Pudu.Source (spanStart, unOffset)
 import Pudu.Type (Type (..), narrowestAt, renderType, typeAt)
+import Pudu.TuplePart (tuplePartNames)
 import Pudu.Type.Value (NominalId (..), Scheme (..), nominalKey)
 
 {-| Completions from the analysis already held, repairing nothing. A request
@@ -144,14 +148,14 @@ typeCompletions known parsed parameters =
            | symbol <- maybe [] resolutionSymbols (analysisResolution known)
            , symbolNamespace symbol == TypeSpace
            , symbolOrigin symbol `elem` [ModuleOrigin, ImportOrigin]
-           , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
+           , not (generatedName (symbolName symbol))
            ]
         <> [ simpleItem qualifier 9 ("module " <> moduleNameText (locatedValue (importModule imported)))
            | Located _ imported <- moduleImports parsed
            , null (importItems imported)
            , let qualifier = maybe (moduleQualifier (locatedValue (importModule imported))) locatedValue (importAlias imported)
            ]
-        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
+        <> builtinTemplateItems
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
         <> map keywordItem ["extends", "infer", "only", "without", "keyof", "typeof"]
     )
@@ -164,48 +168,9 @@ typeCompletions known parsed parameters =
       <> Text.intercalate ", " [locatedValue (templateParamName p) | Located _ p <- templateParams tmpl]
       <> "]"
 
-builtinTemplateItems :: [(Text, Text)]
+builtinTemplateItems :: [Json]
 builtinTemplateItems =
-  [ ("Partial", "template Partial[T]")
-  , ("WrapOption", "template WrapOption[T]")
-  , ("DeepOptional", "template DeepOptional[T]")
-  , ("DeepRequired", "template DeepRequired[T]")
-  , ("MakeOptional", "template MakeOptional[T, #{keys}]")
-  , ("MakeRequired", "template MakeRequired[T, #{keys}]")
-  , ("Readonly", "template Readonly[T]")
-  , ("Mutable", "template Mutable[T]")
-  , ("DeepReadonly", "template DeepReadonly[T]")
-  , ("DeepMutable", "template DeepMutable[T]")
-  , ("SetReadonly", "template SetReadonly[T, #{keys}]")
-  , ("SetMutable", "template SetMutable[T, #{keys}]")
-  , ("FieldOf", "template FieldOf[T, #{field}]")
-  , ("Merge", "template Merge[A, B]")
-  , ("OmitNever", "template OmitNever[T]")
-  , ("DeepOmit", "template DeepOmit[T, #{keys}]")
-  , ("DeepPick", "template DeepPick[T, #{keys}]")
-  , ("ReturnType", "template ReturnType[F]")
-  , ("Params", "template Params[F]")
-  , ("SyncFn", "template SyncFn[F]")
-  , ("AsyncFn", "template AsyncFn[F]")
-  , ("PureFn", "template PureFn[F]")
-  , ("RouteParams", "template RouteParams[\"/path/:param\"]")
-  , ("PrefixKeys", "template PrefixKeys[T, \"prefix_\"]")
-  , ("SuffixKeys", "template SuffixKeys[T, \"_suffix\"]")
-  , ("SnakeKeys", "template SnakeKeys[T]")
-  , ("CamelKeys", "template CamelKeys[T]")
-  , ("QueryParams", "template QueryParams[\"a,b\"]")
-  , ("TupleConcat", "template TupleConcat[A, B]")
-  , ("TuplePush", "template TuplePush[T, X]")
-  , ("TupleUnshift", "template TupleUnshift[X, T]")
-  , ("TupleReverse", "template TupleReverse[T]")
-  , ("TupleHead", "template TupleHead[T]")
-  , ("TupleTail", "template TupleTail[T]")
-  , ("TupleInit", "template TupleInit[T]")
-  , ("TupleLast", "template TupleLast[T]")
-  , ("TupleZip", "template TupleZip[A, B]")
-  , ("Packed", "template Packed[T]")
-  , ("VariantPayload", "template VariantPayload[S, #{Variant}]")
-  ]
+  [simpleItem name 22 (builtinHeader found) | (name, found) <- Map.toList builtinTemplates]
 
 distinctItems :: [Json] -> [Json]
 distinctItems = go Set.empty
@@ -230,10 +195,19 @@ distinctItems = go Set.empty
 completionRepaired :: (Text -> IO Analysis) -> IO [Text] -> Documents -> Json -> IO Json
 completionRepaired analyse modules documents parameters = case located documents parameters of
   Nothing -> pure (completionAt documents parameters)
-  Just (value, offset)
+  Just (value, offset) | SuppressedContext <- syntaxContext value offset -> pure (JsonArray [])
+  -- Text holds no name; an interpolation completes as the expression in it.
+  Just (value, offset) -> case quotationAt (analysisText value) offset of
+    Just QuotedText -> pure (JsonArray [])
+    Just (QuotedHole quote hole) -> do
+      bare <- analyse (unquoted (analysisText value) quote hole offset)
+      completeAt bare offset
+    Nothing -> completeAt value offset
+ where
+  completeAt value offset
     | Just typed <- triggeredBy parameters
     , typed `elem` ["{", ",", "("]
-    , not (listsNames (syntaxContext value offset)) ->
+    , not (listsNames (syntaxContext value offset)) =
         if typed `elem` ["(", ","] && isJust (findCall (analysisTokens value) (analysisText value) offset)
           then do
             -- Inside a call, only auto-popup crisp type/borrow-matched arguments
@@ -241,18 +215,17 @@ completionRepaired analyse modules documents parameters = case located documents
             let smart = smartCallCompletions value value offset offset
             pure (JsonArray (inOrder smart))
           else pure (JsonArray [])
-  Just (value, offset) -> case syntaxContext value offset of
-    ImportContext site@(ImportSelection path _) -> do
-      -- The document does not parse while a selection is written, so its
-      -- program never reached the module; a two-line program that imports
-      -- it does.
-      probe <- analyse ("module ImportProbe\nimport " <> path <> "\n")
-      pure (JsonArray (importCompletions [] value probe offset site))
-    ImportContext site -> do
-      catalog <- modules
-      pure (JsonArray (importCompletions catalog value value offset site))
-    context -> repaired value offset context
- where
+    | otherwise = case syntaxContext value offset of
+        ImportContext site@(ImportSelection path _) -> do
+          -- The document does not parse while a selection is written, so its
+          -- program never reached the module; a two-line program that imports
+          -- it does.
+          probe <- analyse ("module ImportProbe\nimport " <> path <> "\n")
+          pure (JsonArray (importCompletions [] value probe offset site))
+        ImportContext site -> do
+          catalog <- modules
+          pure (JsonArray (importCompletions catalog value value offset site))
+        context -> repaired value offset context
   complete written (known, agrees) offset = completionFrom [] written known agrees offset
   repaired value offset context =
     let content = analysisText value
@@ -266,7 +239,7 @@ completionRepaired analyse modules documents parameters = case located documents
           Just blanked -> [Repair blanked offset, finish blanked]
           Nothing -> []
      in case (memberSiteAt tokens offset, context) of
-          (Just site@(MemberSite dotOffset _), _)
+          (Just site@(MemberSite dotOffset receiver), _)
             | typesReceiver value -> pure (complete value (value, offset) offset)
             | otherwise ->
                 attempt typesReceiver
@@ -274,6 +247,7 @@ completionRepaired analyse modules documents parameters = case located documents
                     , Repair (Text.take dotOffset content <> Text.drop lineEnd content) dotOffset
                     , closedPrefix tokens content dotOffset
                     ]
+                      <> aloneOnLine tokens content receiver
                       <> elsewhere (\blanked -> closedPrefix tokens blanked dotOffset)
                   )
            where
@@ -344,7 +318,7 @@ scopeCompletions written known agrees before cursorOffset =
         <> imported
         <> map preludeItem preludeItems
         <> map keywordItem keywords
-        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
+        <> builtinTemplateItems
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
     )
  where
@@ -352,7 +326,7 @@ scopeCompletions written known agrees before cursorOffset =
   (scoped, position) = case analysisResolution written of
     Just resolution -> (Just resolution, before)
     Nothing -> (analysisResolution known, min agrees before)
-  symbols = maybe [] resolutionSymbols scoped
+  symbols = filter (not . generatedName . symbolName) (maybe [] resolutionSymbols scoped)
   byId = Map.fromList [(symbolId symbol, symbol) | symbol <- symbols]
   visible = maybe [] (\resolution -> visibleAt (resolutionScopes resolution) position) scoped
   startOf symbol = maybe maxBound (unOffset . spanStart) (symbolSpan symbol)
@@ -376,8 +350,7 @@ scopeCompletions written known agrees before cursorOffset =
   fileEntries =
     [ entry
     | entry <- indexEntries (analysisFileIndex known)
-    , not (isMember (docKind entry))
-    , not ("__PuduTemplate_" `Text.isPrefixOf` docName entry)
+    , not (factMember (kindFacts (docKind entry)))
     ]
   declared = Set.fromList (map docName fileEntries)
   declarations =
@@ -386,7 +359,6 @@ scopeCompletions written known agrees before cursorOffset =
          | symbol <- symbols
          , symbolOrigin symbol `elem` [ModuleOrigin, VariantOrigin]
          , not (Set.member (symbolName symbol) declared)
-         , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
          ]
   imported =
     [simpleItem alias 9 ("module " <> moduleNameText owner) | (alias, owner) <- qualifiers]
@@ -405,7 +377,7 @@ scopeCompletions written known agrees before cursorOffset =
     , entry <- indexEntries (analysisProgramIndex known)
     , docModule entry == owner
     , docName entry == name
-    , not (isMember (docKind entry))
+    , not (factMember (kindFacts (docKind entry)))
     ]
 
 {-| Smart call-argument suggestions: when the cursor is inside a function call
@@ -468,13 +440,6 @@ labelOf :: Json -> Maybe Text
 labelOf item = case lookupField "label" item of
   Just (JsonText label) -> Just label
   _ -> Nothing
-
-isMember :: DocKind -> Bool
-isMember kind = case kind of
-  DocDerive _ -> True
-  DocMethod _ -> True
-  DocTraitMethod _ -> True
-  _ -> False
 
 simpleItem :: Text -> Int -> Text -> Json
 simpleItem label kind detail =
@@ -567,6 +532,7 @@ fieldCompletions value typeValue = case throughReferenceType typeValue of
          in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntaxUnfolding synth substitutions written)
             | (name, mutable, written) <- recordFields shape
             ]
+  TupleTypeValue parts -> [simpleItem name 5 (renderType part) | (name, part) <- zip tuplePartNames parts]
   _ -> []
 
 throughReferenceType :: Type -> Type

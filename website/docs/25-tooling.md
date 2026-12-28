@@ -7,7 +7,7 @@ Everything is one command: `pudu`. It checks, runs, tests, formats, and document
 | Command | Does |
 | --- | --- |
 | `pudu run <file>` | compiles a program and runs its `main` |
-| `pudu run --watch <file>` | runs it again whenever a source file changes |
+| `pudu run --watch <file>` | runs it again whenever a source file it uses changes |
 | `pudu run --watch --also <path> <file>` | also runs it again when anything under a path changes — pages, data, styles |
 | `pudu check <file>...` | compiles files and reports diagnostics without running them |
 | `pudu test [path]...` | discovers and runs test programs |
@@ -89,6 +89,8 @@ Every diagnostic has a code, such as `E3033` for calling a member a module does 
 ## Watching a program
 
 `pudu run --watch` starts a program again each time a `.pudu` file under its project changes, and each `--also` path adds everything under it: a site's pages, data, and stylesheets. The program is told it is being watched: `PUDU_WATCH` counts its starts from 1, and `PUDU_WATCH_CHANGED` names the files that changed before this start, one per line. A service can pass that on — this site's pages reload themselves when the count moves, and take new styles in place when a stylesheet is all that changed — with nothing to configure.
+
+A source that does not compile leaves the running program as it is, and its errors are printed in the terminal. The errors are also written to the file that `PUDU_WATCH_PROBLEM` names, so a page served through `Std.App.Reload` shows them over itself until the source compiles again. A source the program does not use starts nothing, except a file under an `--also` path or a `pudu.toml`. A service's listening port stays open between starts, so a request sent while it starts again waits for the new start instead of being refused.
 
 ## Compiled modules are kept
 

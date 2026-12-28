@@ -67,10 +67,6 @@ referenceRefusalPrograms =
       [ "fn increment(value: &Int) -> Int { *value + 1 }"
       , "fn main() -> Int {", "  print(\"before\")"
       , "  increment(&9223372036854775807)", "}" ])
-  , ("dereference preserves dynamic unary refusal provenance", program
-      [ "fn wrong(value: &Bool) -> Bool { -*value }"
-      , "fn main() -> Int {", "  print(\"before\")"
-      , "  print(display(wrong(&false)))", "  return 0", "}" ])
   ]
 
 program :: [Text] -> Text

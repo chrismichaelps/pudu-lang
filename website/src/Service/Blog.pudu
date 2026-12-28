@@ -1,0 +1,113 @@
+module Service.Blog
+
+import Std.List as List
+import Domain.Article as Articles
+import Domain.Post as Posts
+import Error as SiteError
+import PuduLangDocgen as Docgen
+import PuduLangDocgen.Markdown.FrontMatter as FrontMatter
+import Service.Folder as Folder
+
+/// The posts of the blog, newest first.
+export type Blog = { posts: Array[Posts.Post] }
+
+/// The address posts are published under, without its opening slash.
+const FOLDER: Str = "blog/"
+
+/// Where the repository keeps the posts.
+const DIRECTORY: Str = "website/blog/"
+
+/// The entries every post's header has.
+const DATE: Str = "date"
+const CATEGORY: Str = "category"
+const COVER: Str = "cover"
+
+/// How many words a reader takes in each minute.
+const WORDS_PER_MINUTE: Int = 200
+
+/// The posts a directory holds, as they are written, oldest first.
+export fn read(directory: Str) -> Result[Array[Articles.Source], SiteError.SiteError] {
+  match Folder.read(directory, FOLDER, DIRECTORY) {
+    case Ok(sources) => Ok(sources)
+    case Err(path) => Err(SiteError.PostsUnreadable(path))
+  }
+}
+
+/// The blog written in `sources`, each post with the article published from it.
+///
+/// A post whose header does not say when it was published, what it is about, or
+/// what its cover reads stops the site from starting, naming the file.
+export fn among(sources: &Array[Articles.Source], articles: &Array[Articles.Article]) -> Result[Blog, SiteError.SiteError] {
+  var posts: Array[Posts.Post] = []
+  for source in *sources {
+    match postOf(&source, articles) {
+      case Ok(post) => { posts = posts.push(post) }
+      case Err(reason) => { return Err(SiteError.PostInvalid(source.file + ": " + reason)) }
+    }
+  }
+  Ok(Blog{posts: List.reversed(&posts)})
+}
+
+/// The post at an address, when there is one.
+export fn find(blog: &Blog, slug: Str) -> Option[Posts.Post] { List.find(&blog.posts, |post: Posts.Post| post.article.address == FOLDER + slug) }
+
+/// The posts of one category, or every post when none is given.
+export fn filed(blog: &Blog, category: Option[Posts.CategoryKind]) -> Array[Posts.Post] {
+  match category {
+    case Some(kind) => blog.posts.filter(|post: Posts.Post| post.category == kind)
+    case None => blog.posts
+  }
+}
+
+/// The newest post of each category, newest first.
+export fn newest(blog: &Blog) -> Array[Posts.Post] {
+  var seen: Set[Posts.CategoryKind] = setOf([])
+  var found: Array[Posts.Post] = []
+  for post in blog.posts {
+    if seen.contains(post.category) { continue }
+    seen = seen.insert(post.category)
+    found = found.push(post)
+  }
+  found
+}
+
+/// Up to `count` other posts to read after one: its own category's first, then
+/// the newest of the rest.
+export fn after(blog: &Blog, opened: &Posts.Post, count: Int) -> Array[Posts.Post] {
+  let others = blog.posts.filter(|post: Posts.Post| post.article.address != opened.article.address)
+  let near = others.filter(|post: Posts.Post| post.category == opened.category)
+  near.concat(others.filter(|post: Posts.Post| post.category != opened.category)).slice(0, count)
+}
+
+/// The addresses of the blog's pages.
+export fn paths(blog: &Blog) -> Array[Str] { blog.posts.map(|post: Posts.Post| Posts.path(&post)) }
+
+fn postOf(source: &Articles.Source, articles: &Array[Articles.Article]) -> Result[Posts.Post, Str] {
+  let header = match FrontMatter.split(source.text) {
+    case Ok(found) => found
+    case Err(problem) => { return Err(problem[1]) }
+  }
+  let entries = mapOf(header.meta)
+  let date = entry(&entries, DATE)?
+  if !Posts.isDate(date) { return Err("its date is written like 2026-12-17, not " + date) }
+  let slug = entry(&entries, CATEGORY)?
+  let cover = entry(&entries, COVER)?
+  match (Posts.categoryOf(slug), Articles.find(articles, source.address)) {
+    case (Some(category), Some(article)) => Ok(Posts.Post{article: article, category: category, date: date, cover: cover, minutes: minutesOf(&header.lines)})
+    case (None, _) => Err("there is no category named " + slug)
+    case (_, None) => Err("it was not published")
+  }
+}
+
+fn entry(entries: &Map[Str, Docgen.Meta], name: Str) -> Result[Str, Str] {
+  match entries.get(name) {
+    case Some(Docgen.Text(value)) => Ok(value)
+    case _ => Err("its header has no " + name)
+  }
+}
+
+/// How long a text takes to read, in whole minutes, and never less than one.
+fn minutesOf(lines: &Array[FrontMatter.Line]) -> Int {
+  let words = List.fold(lines, |held: Int, line: FrontMatter.Line| held + line.text.split(" ").filter(|word: Str| !word.isEmpty()).length(), 0)
+  1 + words / WORDS_PER_MINUTE
+}

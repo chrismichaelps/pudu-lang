@@ -8,9 +8,11 @@ import Data.Word (Word64)
 import Numeric (showHex)
 import Control.Exception (IOException, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
-import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort, sortOn)
+import Data.Either (isRight)
+import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
+import Pudu.Eval.Collection (allocateSparinglyFromNow)
 import Pudu.Eval.Confinement (confine)
 import qualified Pudu.Cli.RuntimePack as Pack
 import Pudu.Version (identityText, versionText)
@@ -19,7 +21,10 @@ import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
 import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
-import Pudu.Cli.Watch (ordinaryWatch, watchOptions, watchProgram)
+import Pudu.Cli.TestRun (SuiteFile (..), TestRequest (..), puduFilesUnder, rememberLibrary, rememberPass, runTests, testArguments, testFileLine, testUsage)
+import Pudu.Eval.Outside (forgetOutside, reachedOutside)
+import Pudu.Cli.Usage (commandHelp, refusedCommand, unknownOption)
+import Pudu.Cli.Watch (Looked (..), ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
 import Data.Text (Text)
 import qualified Data.Map.Strict as Map
@@ -56,6 +61,7 @@ import Pudu.Bundle
   , writeBundled
   , writeBundledOnto
   , sharesSources
+  , showsWindow
   )
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Frame (lowerFrames)
@@ -63,12 +69,14 @@ import Pudu.Compiler.Entry (entryName, entryRefusals)
 import Pudu.Compiler.Library (libraryRoots)
 import Pudu.Core.Frame (FrameFault (..))
 import Pudu.Cli.Memory (withMemoryFailure)
+import Pudu.Compiler.Image (recordBundled, startBundled, startProgram)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
 import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target.Desktop (DesktopPlatform (..), DesktopTarget (..), desktopTargetNamed, desktopTargetNames)
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
+import Pudu.Cli.Prepare (prepareLibrary)
 import Pudu.Cli.Progress
   ( BuildPipeline
   , failPipelineStep
@@ -99,11 +107,14 @@ import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, progra
 import Pudu.Compiler.Manifest (Manifest (..), NativePluginConfig (..), collectNativePluginsFor, emptyManifest, emptyNativePluginConfig, findManifestRoot, manifestAppEntries, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (Module, moduleSpan)
+import Pudu.Cli.Options (OptionForm (..), readOptions)
+import Pudu.Cli.Replace (replaceFile)
+import Pudu.Cli.Judge (judgeFiles)
+import Pudu.Compiler.Verdict (Verdicts, openVerdicts, recordClean)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
   , compileProgramCached
-  , compileBundledProgram
   , programDependencies
   , programFolded
   , programIntegerKinds
@@ -111,10 +122,10 @@ import Pudu.Compiler.Program
   , rootCompileResult
   )
 import Pudu.Eval (EvalOutcome (..))
-import Pudu.Eval.Program (evaluateProgramEntryFolded, evaluateProgramTalliedFolded)
+import Pudu.Eval.Program (evaluateProgramEntryPlaced, evaluateProgramTalliedFolded)
 import Pudu.Eval.Render (renderValue)
 import Pudu.Eval.Value (Value (..))
-import Pudu.Doc (DocIndex, indexEntries, renderEntryLines)
+import Pudu.Doc (DocIndex, indexEntries, renderEntryLines, withoutRepeats)
 import Pudu.Derive.Expand (expansionText)
 import Pudu.Format (FormatResult (..), formatSource)
 import Pudu.Lsp.Server (runServer)
@@ -122,6 +133,7 @@ import Pudu.Doc.Json (encodeIndex)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan, hasErrors)
+import Pudu.Diagnostic.Calls (renderCalls, renderPlace)
 import Pudu.Diagnostic.Render
   ( RenderStyle (..)
   , defaultRenderConfig
@@ -129,7 +141,7 @@ import Pudu.Diagnostic.Render
   , renderSummary
   )
 import Pudu.Repl (ReplOptions (..), runRepl)
-import Pudu.Source (SourceName (..), Span, newSource, sourceName, spanSource)
+import Pudu.Source (Source, SourceName (..), Span, newSource, sourceDigest, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
 import System.Environment (getArgs, getEnvironment, lookupEnv, withArgs)
 import System.Process
@@ -208,10 +220,11 @@ useEveryCore = do
     them away from it. -}
 runBundled :: Bundle -> IO ()
 runBundled bundle = withSystemTempDirectory "pudu-bundle" $ \root -> do
+  when (showsWindow bundle) allocateSparinglyFromNow
   style <- detectStyle
   entry <- materialise root bundle
   cache <- bundledCache bundle
-  program <- compileBundledProgram cache entry
+  program <- startBundled cache entry
   runCompiledProgram style program
 
 {-| The products a bundle carries, when the compiler that made them is this
@@ -243,15 +256,20 @@ runCommand = do
   style <- detectStyle
   case arguments of
     [] -> startRepl style Nothing
-    ("repl" : rest) -> startRepl style (listToPath rest)
-    ("check" : paths) -> checkPaths style paths
+    (command : asked : _)
+      | asked `elem` helpOptions, Just help <- commandHelp (Text.pack command) -> TextIO.putStrLn help
+    [path] | takeExtension path == ".pudu" -> openInRepl style path
+    ["repl"] -> startRepl style Nothing
+    ("repl" : path : _) -> openInRepl style path
+    ("check" : rest) -> withOptions (readOptions "pudu check" noOptions rest) (needsPaths "check" (checkPaths style) . snd)
     ("doctor" : rest) -> runDoctor rest
-    ["expand", path] -> expandProgram style path
+    ("prepare" : programs) -> refuseOptions "prepare" programs >> prepareLibrary programs
+    ["expand", path] -> takesPaths "expand" [path] (mapM_ (expandProgram style))
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
-      Right (also, path, carried) -> watchProgram (ordinaryWatch also path carried)
+      Right (also, path, carried) -> watchProgram (ordinaryWatch (checkWatched style) also path carried)
       Left problem -> hPutStrLn stderr ("pudu run: " <> problem) >> exitFailure
-    ("run" : path : "--watch" : carried) -> watchProgram (ordinaryWatch [] path carried)
+    ("run" : path : "--watch" : carried) -> watchProgram (ordinaryWatch (checkWatched style) [] path carried)
     {-| What follows the program's path belongs to the program.
 
         A bundle is the program, so its arguments are its own and nothing
@@ -265,9 +283,7 @@ runCommand = do
       runProgramNative style path carried
     ("run" : path : carried) -> withArgs carried (runProgram style path)
     ("explain" : path : carried) -> withArgs carried (explainProgram style path)
-    ("run" : []) -> do
-      hPutStrLn stderr "pudu run: no file given"
-      exitFailure
+    [command] | command `elem` ["run", "explain", "expand", "api"] -> missingArgument command
     ("build" : asked) -> case buildArguments asked of
       Left problem -> do
         hPutStrLn stderr ("pudu build: " <> problem)
@@ -276,7 +292,13 @@ runCommand = do
     ("ios" : rest) -> runIosCommand style rest
     ("android" : rest) -> runAndroidCommand style rest
     ("plugin" : rest) -> runPluginCommand rest
-    ("test" : paths) -> testPaths style paths
+    ("test" : rest) -> case testArguments rest of
+      Left problem -> do
+        hPutStrLn stderr ("pudu test: " <> problem <> "\n  " <> testUsage)
+        exitFailure
+      Right request ->
+        let shown = if requestColor request then ColorStyle else style
+         in runTests (shown == ColorStyle) request (runTestFile shown)
     ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. The empty
@@ -304,22 +326,44 @@ runCommand = do
           Just name -> runPluginCommand ["init", name]
           Nothing -> hPutStrLn stderr "pudu init --plugin: provide a plugin name (e.g. pudu init --plugin my-plugin)" >> exitFailure
     ("lsp" : _) -> runServer
-    ("fmt" : "--check" : paths) -> formatPaths CheckOnly paths
-    ("fmt" : "--stdout" : paths) -> formatPaths ToStdout paths
-    ("fmt" : paths) -> formatPaths InPlace paths
+    ("fmt" : rest) -> withOptions (formatOptions rest) (\(mode, paths) -> needsPaths "fmt" (formatPaths mode) paths)
     ("api" : "--json" : paths) -> apiPaths paths
     ("api" : "check" : "--baseline" : baseline : paths) -> apiCheckPaths baseline paths
-    ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
-    ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
-    ("doc" : paths) -> documentPaths TextOutput paths
+    ("doc" : "--json" : paths) -> takesPaths "doc" paths (documentPaths JsonOutput)
+    ("doc" : "--html" : paths) -> takesPaths "doc" paths (documentPaths HtmlOutput)
+    ("doc" : paths) -> takesPaths "doc" paths (documentPaths TextOutput)
     (flag : _) | flag `elem` ["-v", "-V", "-version", "--version", "version"] ->
       TextIO.putStrLn versionLine
-    (flag : _) | flag `elem` ["-h", "-help", "--help", "help"] ->
+    (flag : _) | flag `elem` ("help" : "-help" : helpOptions) ->
       usage
-    (unknown : _) -> do
-      hPutStrLn stderr ("pudu: unknown command '" <> unknown <> "'")
-      usage
-      exitFailure
+    (unknown : _) -> TextIO.hPutStrLn stderr (refusedCommand (Text.pack unknown)) >> exitFailure
+
+helpOptions :: [String]
+helpOptions = ["-h", "--help"]
+
+{-| Run a command that takes one path or more and no further options. -}
+takesPaths :: String -> [FilePath] -> ([FilePath] -> IO ()) -> IO ()
+takesPaths command paths act
+  | null paths = missingArgument command
+  | otherwise = refuseOptions command paths >> act paths
+
+{-| Run a command whose options have been read on the paths left over. -}
+needsPaths :: String -> ([FilePath] -> IO ()) -> [FilePath] -> IO ()
+needsPaths command act paths
+  | null paths = missingArgument command
+  | otherwise = act paths
+
+refuseOptions :: String -> [FilePath] -> IO ()
+refuseOptions command paths =
+  forM_ (unknownOption (Text.pack command) (map Text.pack paths)) $ \report ->
+    TextIO.hPutStrLn stderr report >> exitFailure
+
+{-| Say that a command was given nothing to work on, and show its forms. -}
+missingArgument :: String -> IO ()
+missingArgument command = do
+  hPutStrLn stderr ("pudu " <> command <> ": no file given")
+  forM_ (commandHelp (Text.pack command)) (TextIO.hPutStrLn stderr)
+  exitFailure
 
 {-| Streamlined iOS developer workflow:
       pudu ios build [entry.pudu] [-o Out.app] [--release] [--emit-c out.c]
@@ -521,7 +565,7 @@ runIosAction style launch rest = case liveOption launch rest >>= \(live, given) 
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu ios run: failed to launch " <> bundleId)
         exitFailure
-      mapM_ (`followLive` entryPath) address
+      mapM_ (\screen -> followLive (checkWatched style) screen entryPath) address
  where
   parseIosArgs file out emitC udid rel js arguments = case arguments of
     [] -> Right (file, out, emitC, udid, rel, js)
@@ -653,7 +697,7 @@ runAndroidAction style launch rest = case liveOption launch rest >>= \(live, giv
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu android run: failed to launch " <> bundleId)
         exitFailure
-      mapM_ (`followLive` entryPath) address
+      mapM_ (\screen -> followLive (checkWatched style) screen entryPath) address
  where
   parseAndroidArgs file out emitC serial x86 js arguments = case arguments of
     [] -> Right (file, out, emitC, serial, x86, js)
@@ -699,11 +743,6 @@ packagePath live file chosen = case chosen of
   Just path -> pure path
   Nothing -> if live then liveApplicationPath file else pure file
 
-listToPath :: [String] -> Maybe FilePath
-listToPath values = case values of
-  path : _ -> Just path
-  [] -> Nothing
-
 runLint :: RenderStyle -> [String] -> IO ()
 runLint style arguments = do
   result <- lintCommand style arguments
@@ -711,6 +750,15 @@ runLint style arguments = do
   unless (Text.null (lintCommandStderr result))
     (TextIO.hPutStr stderr (lintCommandStderr result))
   if lintCommandSuccess result then exitSuccess else exitFailure
+
+{-| A file named alone, or after `repl`, opens in the session. One that is not there is refused,
+    so a mistyped name fails instead of opening an empty session. -}
+openInRepl :: RenderStyle -> FilePath -> IO ()
+openInRepl style path = do
+  exists <- doesFileExist path
+  if exists
+    then startRepl style (Just path)
+    else hPutStrLn stderr ("pudu: cannot find " <> path) >> exitFailure
 
 startRepl :: RenderStyle -> Maybe FilePath -> IO ()
 startRepl style initial =
@@ -726,14 +774,23 @@ compileReusing path = do
   cache <- openProductCache
   compileProgramCached cache path
 
+{-| What a watcher asks before it starts a program again: what the program is
+    made of, and the errors that keep it from running. -}
+checkWatched :: RenderStyle -> FilePath -> IO Looked
+checkWatched style path = do
+  program <- compileReusing path
+  let diagnostics = programDiagnostics program
+      shown chosen = renderProgramDiagnostics chosen program diagnostics
+  pure Looked
+    { lookedReads = Map.fromList [(unSourceName (sourceName source), sourceDigest source) | source <- programSources program]
+    , lookedProblem = if hasErrors diagnostics then Just (shown style, shown PlainStyle) else Nothing
+    }
+
 checkPaths :: RenderStyle -> [FilePath] -> IO ()
-checkPaths style paths
-  | null paths = do
-      hPutStrLn stderr "pudu check: no files given"
-      exitFailure
-  | otherwise = do
-      results <- mapM (checkOne style) paths
-      if or results then exitFailure else exitSuccess
+checkPaths style paths = do
+  verdicts <- openVerdicts
+  results <- judgeFiles verdicts checkPurpose paths (checkOne style verdicts) reportChecked
+  if or results then exitFailure else exitSuccess
 
 {-| Print the implementations the file's derive requests generate, or its
     diagnostics when it does not compile. -}
@@ -747,14 +804,27 @@ expandProgram style path = do
       exitFailure
     else expansionText program >>= TextIO.putStr
 
-checkOne :: RenderStyle -> FilePath -> IO Bool
-checkOne style path = do
+{-| What one file's check printed and whether it failed. -}
+data Checked = Checked !Text.Text !Bool
+
+checkOne :: RenderStyle -> Verdicts -> FilePath -> IO Checked
+checkOne style verdicts path = do
   program <- compileReusing path
+  recordClean verdicts checkPurpose path program
   let diagnostics = programDiagnostics program
-  unless (null diagnostics) $
-    TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
-  TextIO.putStrLn (Text.pack path <> ": " <> renderSummary diagnostics)
-  pure (hasErrors diagnostics)
+      shown = if null diagnostics then "" else renderProgramDiagnostics style program diagnostics <> "\n"
+  pure (Checked (shown <> summaryLine path (renderSummary diagnostics)) (hasErrors diagnostics))
+
+reportChecked :: FilePath -> Maybe Checked -> IO Bool
+reportChecked path checked = case checked of
+  Nothing -> False <$ TextIO.putStr (summaryLine path (renderSummary []))
+  Just (Checked shown failed) -> failed <$ TextIO.putStr shown
+
+summaryLine :: FilePath -> Text.Text -> Text.Text
+summaryLine path summary = Text.pack path <> ": " <> summary <> "\n"
+
+checkPurpose :: Text.Text
+checkPurpose = "check"
 
 {-| Compile a program and run its entry point.
 
@@ -828,7 +898,7 @@ runProgram style path = do
 {-| Run a program compiled through a given product cache. -}
 runProgramWith :: ProductCache -> RenderStyle -> FilePath -> IO ()
 runProgramWith cache style path = do
-  program <- compileProgramCached cache path
+  program <- startProgram cache path
   runCompiledProgram style program
 
 runCompiledProgram :: RenderStyle -> ProgramResult -> IO ()
@@ -845,7 +915,8 @@ runCompiledProgram style program = do
       Just parsed -> do
         requireEntry style program parsed
         outcome <-
-          evaluateProgramEntryFolded
+          evaluateProgramEntryPlaced
+            (renderPlace (sourcesByName program))
             (programFolded program)
             (programIntegerKinds program)
             (programDependencies program)
@@ -1274,6 +1345,7 @@ buildProgram style path target runtime pipeline = do
   startStep "Parse & typecheck"
   collecting <- openCollectingCache Map.empty
   program <- compileProgramCached collecting path
+  recordBundled collecting program
   products <- collectedEntries collecting
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $
@@ -1478,11 +1550,36 @@ reportResult value = case value of
   _ -> TextIO.putStrLn (renderValue value) >> exitSuccess
 
 renderRuntime :: RenderStyle -> ProgramResult -> Diagnostic -> Text
-renderRuntime style program value = renderProgramDiagnostics style program [value]
+renderRuntime style program value =
+  renderProgramDiagnostics style program [value] <> maybe "" ("\n" <>) (renderCalls (sourcesByName program) value)
+
+{-| What formatting one file came to. A file that could not be read as Pudu, or
+    could not be replaced, fails the command in every mode. -}
+data FormatOutcome = Unchanged | Changed | Unreadable
+  deriving stock (Eq, Show)
 
 {-| @Program.Cli.FormatMode — what `pudu fmt` does with what it produced. -}
 data FormatMode = InPlace | CheckOnly | ToStdout
   deriving stock (Eq, Show)
+
+formatOptions :: [String] -> Either Text.Text (FormatMode, [FilePath])
+formatOptions arguments = do
+  (modes, paths) <- readOptions "pudu fmt" formatModes arguments
+  case nub modes of
+    [] -> Right (InPlace, paths)
+    [mode] -> Right (mode, paths)
+    _ -> Left "pudu fmt: --check and --stdout cannot be used together"
+
+formatModes :: Map.Map Text.Text (OptionForm FormatMode)
+formatModes = Map.fromList [("--check", Switch CheckOnly), ("--stdout", Switch ToStdout)]
+
+noOptions :: Map.Map Text.Text (OptionForm ())
+noOptions = Map.empty
+
+withOptions :: Either Text.Text a -> (a -> IO ()) -> IO ()
+withOptions parsed run = case parsed of
+  Left problem -> TextIO.hPutStrLn stderr problem >> exitFailure
+  Right found -> run found
 
 {-| Format every named file.
 
@@ -1496,45 +1593,49 @@ data FormatMode = InPlace | CheckOnly | ToStdout
     work. `--check` changes nothing and exits non-zero when any file would
     change, which is the shape a continuous-integration step needs. -}
 formatPaths :: FormatMode -> [FilePath] -> IO ()
-formatPaths mode paths
-  | null paths = do
-      hPutStrLn stderr "pudu fmt: no files given"
-      exitFailure
-  | otherwise = do
-      expanded <- mapM expand paths
-      let files = concat [names | Right names <- expanded]
-          missing = [path | Left path <- expanded]
-      mapM_ (\path -> hPutStrLn stderr ("pudu fmt: " <> path <> ": no such file or directory")) missing
-      when (null files && null missing) $
-        hPutStrLn stderr "pudu fmt: no Pudu files under the given directories"
-      outcomes <- mapM formatOne (sort files)
-      case mode of
-        _ | not (null missing) -> exitFailure
-        CheckOnly | or outcomes -> exitFailure
-        _ -> pure ()
+formatPaths mode paths = do
+  expanded <- mapM expand paths
+  let files = concat [names | Right names <- expanded]
+      missing = [path | Left path <- expanded]
+  mapM_ (\path -> hPutStrLn stderr ("pudu fmt: " <> path <> ": no such file or directory")) missing
+  when (null files && null missing) $
+    hPutStrLn stderr "pudu fmt: no Pudu files under the given directories"
+  outcomes <- mapM formatOne (sort files)
+  case mode of
+    _ | not (null missing) -> exitFailure
+    _ | Unreadable `elem` outcomes -> exitFailure
+    CheckOnly | Changed `elem` outcomes -> exitFailure
+    _ -> pure ()
  where
   expand path = do
     isDirectory <- doesDirectoryExist path
     if isDirectory
-      then Right <$> collectPuduFiles path
+      then Right <$> puduFilesUnder path
       else do
         isFile <- doesFileExist path
         pure (if isFile then Right [path] else Left path)
   formatOne path = do
-    contents <- TextIO.readFile path
+    loaded <- try (TextIO.readFile path) :: IO (Either IOException Text.Text)
+    case loaded of
+      Left problem -> Unreadable <$ hPutStrLn stderr ("pudu fmt: cannot read " <> path <> ": " <> show problem)
+      Right contents -> formatText path contents
+  formatText path contents = do
     source <- newSource (SourceName (Text.pack path)) contents
     let result = formatSource source
         changed = formatChanged result
     unless (null (formatDiagnostics result)) $
       hPutStrLn stderr (Text.unpack (Text.pack path <> ": " <> renderSummary (formatDiagnostics result)))
-    case mode of
-      ToStdout -> TextIO.putStr (formatText' result)
-      CheckOnly ->
-        when changed (hPutStrLn stderr (path <> ": not formatted"))
-      InPlace -> do
-        when changed (TextIO.writeFile path (formatText' result))
-        when changed (putStrLn path)
-    pure changed
+    if hasErrors (formatDiagnostics result) then pure Unreadable else do
+      replaced <- case mode of
+        ToStdout -> Right () <$ TextIO.putStr (formatText' result)
+        CheckOnly -> Right () <$ when changed (hPutStrLn stderr (path <> ": not formatted"))
+        InPlace | changed -> do
+          written <- replaceFile path (formatText' result)
+          written <$ when (isRight written) (putStrLn path)
+        InPlace -> pure (Right ())
+      case replaced of
+        Left problem -> Unreadable <$ hPutStrLn stderr ("pudu fmt: cannot replace " <> path <> ": " <> show problem)
+        Right () -> pure (if changed then Changed else Unchanged)
 
 {-| @Program.Cli.DocOutput — who the index is being written for.
 
@@ -1552,17 +1653,13 @@ data DocOutput = TextOutput | JsonOutput | HtmlOutput
     and the entries that did check are still true. Errors are reported to
     stderr so the index on stdout stays machine-readable. -}
 documentPaths :: DocOutput -> [FilePath] -> IO ()
-documentPaths output paths
-  | null paths = do
-      hPutStrLn stderr "pudu doc: no files given"
-      exitFailure
-  | otherwise = do
-      (index, failed) <- indexPaths paths
-      case output of
-        JsonOutput -> TextIO.putStrLn (encodeIndex index)
-        HtmlOutput -> TextIO.putStr (renderSite index)
-        TextOutput -> mapM_ describe (indexEntries index)
-      if failed then exitFailure else exitSuccess
+documentPaths output paths = do
+  (index, failed) <- indexPaths paths
+  case output of
+    JsonOutput -> TextIO.putStrLn (encodeIndex index)
+    HtmlOutput -> TextIO.putStr (renderSite index)
+    TextOutput -> mapM_ describe (indexEntries index)
+  if failed then exitFailure else exitSuccess
  where
   describe entry = do
     mapM_ TextIO.putStrLn (renderEntryLines entry)
@@ -1583,98 +1680,15 @@ searchPaths query paths
         matches -> mapM_ (mapM_ TextIO.putStrLn . renderEntryLines . matchEntry) matches
       if failed then exitFailure else exitSuccess
 
-{-| Run every named test file, or discover them under standard directories.
-
-    Each test file is compiled and evaluated as a standalone program. A test
-    whose `main` returns an `Int` reports that many held assertions. A test
-    whose evaluation produces diagnostics is a failure regardless of the value,
-    because a program that panics during an assertion pass is not a passing
-    program.
-
-    The runner prints one line per file as it goes — the number held if it
-    passed, or the reason it did not — and a summary line at the end. Exit
-    status is 0 when every file passed, 1 otherwise. -}
-testPaths :: RenderStyle -> [FilePath] -> IO ()
-testPaths style paths = do
-  files <- discoverTestFiles paths
-  when (null files) $ do
-    hPutStrLn stderr "pudu test: no test files found"
-    exitFailure
-  ran <- mapM (uncurry (runTestFile style)) (sortOn fst files)
-  let results = [result | Just result <- ran]
-  when (null results) $ do
-    hPutStrLn stderr "pudu test: no test programs found; every file found is a library without main"
-    exitFailure
-  let passed = length (filter fst results)
-      total  = length results
-      assertions = sum (map snd results)
-  TextIO.putStrLn ""
-  TextIO.putStrLn (testSummaryLine passed total assertions)
-  if passed == total then exitSuccess else exitFailure
-
-{-| Resolve the file list for `pudu test`.
-
-    A path that names a directory is walked, and one that names a file is
-    taken as it stands. Naming a directory is what a reader does when they
-    mean "the tests in here", and reading it as a file to compile answers a
-    reasonable request with a compilation error about a directory.
-
-    When no path is given the runner looks in `test`, `tests`, and
-    `test-fixtures` — the three a project might use — and collects every
-    `.pudu` file beneath them.
-
-    Each file is paired with whether it was named. A named file must be a
-    program; a file found by walking a directory may be a helper library the
-    tests import, and is skipped when it has no entry. -}
-discoverTestFiles :: [FilePath] -> IO [(FilePath, Bool)]
-discoverTestFiles explicit
-  | not (null explicit) = concat <$> mapM fileOrDirectory explicit
-  | otherwise = map (, False) . concat <$> mapM collectPuduFiles standardTestDirs
-
-{-| The `.pudu` files a path stands for: those beneath it when it is a
-    directory, and the path itself, named, when it is not. -}
-fileOrDirectory :: FilePath -> IO [(FilePath, Bool)]
-fileOrDirectory path = do
-  isDirectory <- doesDirectoryExist path
-  if isDirectory then map (, False) <$> collectPuduFiles path else pure [(path, True)]
-
-standardTestDirs :: [FilePath]
-standardTestDirs = ["test", "tests", "test-fixtures"]
-
-collectPuduFiles :: FilePath -> IO [FilePath]
-collectPuduFiles root = do
-  exists <- doesDirectoryExist root
-  if exists then walk root else pure []
- where
-  walk dir = do
-    entries <- listDirectory dir
-    let fullPaths = map (dir </>) entries
-    (files, dirs) <- partitionPaths fullPaths
-    let puduFiles = filter isPuduFile files
-    nested <- concat <$> mapM walk dirs
-    pure (puduFiles <> nested)
-
-partitionPaths :: [FilePath] -> IO ([FilePath], [FilePath])
-partitionPaths = go [] []
- where
-  go files dirs remaining = case remaining of
-    []     -> pure (files, dirs)
-    p : ps -> do
-      isDir <- doesDirectoryExist p
-      if isDir
-        then go files (p : dirs) ps
-        else go (p : files) dirs ps
-
-isPuduFile :: FilePath -> Bool
-isPuduFile path = takeExtension path == ".pudu"
-
 {-| Compile and evaluate one test file, printing progress as it goes.
 
     A test passes when it compiles without errors, evaluates to an `IntValue`,
     and produces no runtime diagnostics. The integer is the assertion count.
-    A library found by walking a directory is skipped and counts as nothing. -}
-runTestFile :: RenderStyle -> FilePath -> Bool -> IO (Maybe (Bool, Int))
-runTestFile style path named = do
+    A library found by walking a directory is skipped and counts as nothing.
+    A suite that passed answers how many checks held, and one that failed how
+    many did not. -}
+runTestFile :: RenderStyle -> Verdicts -> SuiteFile -> IO (Maybe (Bool, Int))
+runTestFile style verdicts (SuiteFile path named _) = do
   program <- compileReusing path
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $
@@ -1695,17 +1709,24 @@ runTestFile style path named = do
               pure (Just (False, 0))
           | otherwise -> do
               TextIO.putStrLn (testFileLine path "SKIP" "a library without main")
+              rememberLibrary verdicts path program
               pure Nothing
         [] -> Just <$> do
+          forgetOutside
           outcome <-
-            evaluateProgramEntryFolded
+            evaluateProgramEntryPlaced
+              (renderPlace (sourcesByName program))
               (programFolded program)
               (programIntegerKinds program)
               (programDependencies program)
               entryName
               parsed
           mapM_ (TextIO.putStrLn . renderRuntime style program) (outcomeDiagnostics outcome)
-          classifyOutcome path outcome
+          judged@(held, count) <- classifyOutcome path outcome
+          outside <- reachedOutside
+          when (held && count > 0 && not outside) $
+            rememberPass verdicts path count program
+          pure judged
 
 {-| What a suite's answer says about it.
 
@@ -1714,7 +1735,7 @@ runTestFile style path named = do
     so does a suite of two that passed — so a suite that stops asserting
     halfway looks exactly like a shorter one. The sign carries it instead: a
     suite that had checks fail answers the negative of how many, which no
-    passing suite can answer. `Std.Test.done` writes that, and names the
+    passing suite can answer. `Std.Test.report` answers that, and names the
     checks that did not hold on its way out.
 
     Answering nothing at all is a failure rather than an empty pass. A suite
@@ -1729,8 +1750,8 @@ classifyOutcome path outcome
       Just (IntValue _ n)
         | n < 0 -> do
             let failed = fromInteger (negate n)
-            TextIO.putStrLn (testFileLine path "FAIL" (plural failed "check" <> " did not hold"))
-            pure (False, 0)
+            TextIO.putStrLn (testFileLine path "FAIL" (show failed <> (if failed == 1 then " check" else " checks") <> " did not hold"))
+            pure (False, failed)
         | n == 0 -> do
             TextIO.putStrLn (testFileLine path "FAIL" "held nothing")
             pure (False, 0)
@@ -1744,21 +1765,6 @@ classifyOutcome path outcome
       Nothing -> do
         TextIO.putStrLn (testFileLine path "FAIL" "no value returned")
         pure (False, 0)
-
-{-| A count and the word for it, with the ending the count calls for. -}
-plural :: Int -> String -> String
-plural count word = show count <> " " <> word <> (if count == 1 then "" else "s")
-
-testFileLine :: FilePath -> String -> String -> Text
-testFileLine path status detail =
-  Text.pack ("  " <> status <> "  " <> takeFileName path <> "  " <> detail)
-
-testSummaryLine :: Int -> Int -> Int -> Text
-testSummaryLine passed total assertions =
-  Text.pack
-    ( show passed <> "/" <> show total <> " suites passed, "
-      <> show assertions <> " assertions held"
-    )
 
 data InitMode = InitApp | InitLib | InitMobile | InitPlugin
   deriving stock (Eq)
@@ -1788,7 +1794,7 @@ initProject target identity library = do
 indexPaths :: [FilePath] -> IO (DocIndex, Bool)
 indexPaths paths = do
   indexed <- mapM one paths
-  pure (mconcat (map fst indexed), or (map snd indexed))
+  pure (withoutRepeats (mconcat (map fst indexed)), or (map snd indexed))
  where
   one path = do
     program <- compileProgram path
@@ -1801,7 +1807,7 @@ renderProgramDiagnostics :: RenderStyle -> ProgramResult -> [Diagnostic] -> Text
 renderProgramDiagnostics style program =
   Text.intercalate "\n" . map renderOne
  where
-  sources = Map.fromList [(sourceName source, source) | source <- programSources program]
+  sources = sourcesByName program
   renderOne value = case Map.lookup (spanSource (diagnosticSpan value)) sources of
     Nothing ->
       -- A diagnostic about the project rather than a module — its manifest or
@@ -1810,6 +1816,9 @@ renderProgramDiagnostics style program =
       "error[" <> diagnosticCodeText (diagnosticCode value) <> "]: " <> diagnosticMessage value
         <> "\n  --> " <> unSourceName (spanSource (diagnosticSpan value))
     Just source -> renderDiagnosticsWithSources (defaultRenderConfig style) sources source [value]
+
+sourcesByName :: ProgramResult -> Map.Map SourceName Source
+sourcesByName program = Map.fromList [(sourceName source, source) | source <- programSources program]
 
 {-| Colour is used only for an interactive terminal, and never when NO_COLOR is
     set, so piped and redirected output stays plain. -}

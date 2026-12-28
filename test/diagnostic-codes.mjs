@@ -20,6 +20,7 @@ import process from "node:process";
 const root = process.argv[2] ?? (existsSync("packages/pudu/v0.1/src") ? "packages/pudu/v0.1/src" : "src");
 
 const shared = new Map([
+  ["E2001", "a second declaration of one name, from name resolution and from the templates a module declares"],
   ["E1064", "an attribute not admitted here: the parser refuses derives and attribute declarations, the checker refuses per-kind placement"],
   ["E2011", "an unresolved type, raised by resolution and matched by the removal ledger before it is rewritten to E3114"],
   ["E2013", "a name an import list asks for and the module does not export, matched by the removal ledger before it is rewritten to E3114"],
@@ -69,6 +70,7 @@ const shared = new Map([
   ["W3002", "an unreachable statement, retained by lint policy and output"],
   ["W3003", "an unused failure channel, retained by lint policy and output"],
   ["W3004", "a computed value discarded by an expression statement, retained by lint policy and output"],
+  ["W3008", "a member of a value whose type nothing states, retained by lint policy and output"],
   ["W5001", "an unreachable match arm, retained by lint policy and output"],
   ["W7027", "a resource released by teardown, retained by lint policy and output"],
   ["W7101", "a redundant Boolean comparison, reported by lint and retained by its policy registry"],

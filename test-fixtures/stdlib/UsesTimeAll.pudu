@@ -113,5 +113,20 @@ export fn main() -> Int {
     held = held + 1
   }
 
+  // The interchange form allows an offset and a fraction of a second.
+  if interchange("2021-01-01T01:00:00+01:00") == EPOCH_2021 { held = held + 1 }
+  if interchange("2020-12-31T18:30:00.123456-05:30") == EPOCH_2021 + 123 { held = held + 1 }
+  if interchange("2021-01-01T00:00:00") == -1 && interchange("2021-01-01T00:00:00.Z") == -1 { held = held + 1 }
+  if Time.toRfc3339Millis(&Time.instantOf(1500)) == "1970-01-01T00:00:01.500Z"
+    && Time.toRfc3339Millis(&Time.instantOf(0)) == "1970-01-01T00:00:00.000Z" {
+    held = held + 1
+  }
+  if interchange(Time.toRfc3339Millis(&Time.instantOf(-7))) == -7 { held = held + 1 }
+
   held
+}
+
+/// The milliseconds interchange text names, or minus one when it is refused.
+fn interchange(text: Str) -> Int {
+  Result.unwrapOr(Result.map(Time.fromRfc3339(text), fn(i: Time.Instant) -> Int => Time.toMillis(&i)), -1)
 }

@@ -7,9 +7,12 @@ module Pudu.Type.Interface.Graph
   , consumerNames
   , consumerTraits
   , contributesTo
+  , implementersOf
   , emptyImportTypes
   , emptyInterfaceGraph
   , graphDeclared
+  , graphDefaults
+  , graphDerived
   , graphInstalled
   , graphInterfaces
   , graphOrder
@@ -57,6 +60,7 @@ import Pudu.Type.Interface
   , interfaceModule
   , interfacePrivateDeclarations
   )
+import Pudu.Type.Interface.Derived (derivedTraits)
 import Pudu.Type.Value (NominalId, Type (..), canonicalNominal)
 
 {-| Everything about a module graph's interfaces that does not depend on which
@@ -100,6 +104,8 @@ data InterfaceGraph = InterfaceGraph
       methods only for traits it can see, so an interface implementing none of
       them has nothing to give it and is passed over unread. -}
   , graphImplemented :: ~(Map ModuleName (Set NominalId))
+  {-| The modules of the traits each type derives. -}
+  , graphDerived :: ~(Map NominalId (Set ModuleName))
   }
 
 {-| Two graphs are the same graph when they hold the same interfaces; every
@@ -128,6 +134,7 @@ prepareInterfaces interfaces =
     , graphDeclared = declared
     , graphInstalled = installGraph interfaces names declared
     , graphImplemented = implementedTraits interfaces names declared
+    , graphDerived = derivedTraits (Map.elems interfaces)
     }
  where
   declared = collectGraph (mapMaybe (`Map.lookup` interfaces) order) names
@@ -202,6 +209,13 @@ contributesTo imported value =
   owner = interfaceModule value
   graph = importedGraph imported
 
+{-| The interfaces that implement any of these traits, whoever imports whom. -}
+implementersOf :: Set NominalId -> ImportTypes -> [TypeInterface]
+implementersOf traits imported = filter implements (importedInterfaces imported)
+ where
+  implements value = not (Set.disjoint traits
+    (Map.findWithDefault Set.empty (interfaceModule value) (graphImplemented (importedGraph imported))))
+
 dependencyOrder :: Map ModuleName TypeInterface -> [ModuleName]
 dependencyOrder interfaces = reverse (snd (foldl visit (Set.empty, []) (Map.elems interfaces)))
  where
@@ -248,6 +262,7 @@ importsFor graph consumer =
     , importedGraph = graph
     , importedConsumer = Just owner
     , importedLifecycle = noSettings
+    , importedEntry = Nothing
     }
  where
   owner = locatedValue (moduleName consumer)
@@ -286,12 +301,14 @@ data ImportTypes = ImportTypes
   , importedConsumer :: !(Maybe ModuleName)
   {-| Consumer manifest lifecycle settings. -}
   , importedLifecycle :: !LifecycleSettings
+  {-| The function whose statements are a prompt's entries, when there is one. -}
+  , importedEntry :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 emptyImportTypes :: ImportTypes
 emptyImportTypes =
-  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing noSettings
+  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing noSettings Nothing
 
 data ImportPiece = ImportPiece
   { pieceNames :: !(Map Text NominalId)
@@ -300,6 +317,9 @@ data ImportPiece = ImportPiece
   , pieceQualifiers :: !(Set Text)
   }
 
+{-| A whole-module import binds its qualifier as a name. When the module exports
+    a type of that very name, the bare qualifier stands for it, unless the
+    language has a type of the name. -}
 importOne :: Import -> TypeInterface -> ImportPiece
 importOne value found =
   ImportPiece
@@ -316,7 +336,8 @@ importOne value found =
   qualifier = maybe (moduleQualifier (interfaceModule found)) locatedValue (importAlias value)
   visible name = Set.null selected || Set.member name selected
   namesFor (name, identity, _)
-    | Set.null selected = [(qualifier <> "." <> name, identity)]
+    | Set.null selected =
+        (qualifier <> "." <> name, identity) : [(name, identity) | name == qualifier, Map.notMember name builtinScope]
     | Set.member name selected = [(name, identity)]
     | otherwise = []
   valuesFor name

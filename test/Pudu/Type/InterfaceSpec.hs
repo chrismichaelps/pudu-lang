@@ -35,6 +35,7 @@ interfaceProperties =
   , ("trait defaults remain discoverable without bodies", testDefaults)
   , ("imported record fields expand later chained function aliases", testLateAliases)
   , ("a package alias cannot replace the HTTP server's Listener", testListenerIdentity)
+  , ("a bare name is the type of the module imported under it", testBareName)
   , ("a module's type named Map leaves the built-in Map elsewhere", testBuiltinScope)
   ]
 
@@ -62,6 +63,14 @@ testBuiltinScope = conjoin <$> mapM checkMode ["tree", "compiled"]
       , selectedResult === Just "0"
       , refused === ["E3001"]
       ]
+
+{-| Two other loaded modules, one of them in the standard library, declare a
+    type of the same name. -}
+testBareName :: IO Property
+testBareName = do
+  accepted <- codes "test-fixtures/barename/Main.pudu"
+  result <- runEntry "test-fixtures/barename/Main.pudu"
+  pure (conjoin [accepted === [], result === Just "\"pipe 2, 2, pipe 4, tap 3\""])
 
 testListenerIdentity :: IO Property
 testListenerIdentity = do

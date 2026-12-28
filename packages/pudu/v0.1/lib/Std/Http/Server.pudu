@@ -5,15 +5,14 @@ import Std.Bytes as ByteSeq
 import Std.Channel as Channel
 import Std.Concurrent as Concurrent
 import Std.Http as Http
-import Std.Http.Message as Message
-import Std.Http.Safe as Safe
+import Std.Http.Server.Arrival as Arrival
+import Std.Http.Server.Deliver as Deliver
+import Std.Http.Server.Intake as Intake
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Reply {text}
 import Std.Http.Server.Route as Route
-import Std.Http.Server.Route {dispatch}
 import Std.Io as Io
 import Std.Net as Net
-import Std.Net.Read as Read
 import Std.Option as Option
 import Std.Result as Result
 import Std.Signal as Signal
@@ -36,6 +35,7 @@ export type Server = {
   writeMillis: Int,
   drainMillis: Int,
   workers: Int,
+  connections: Int,
   queueCapacity: Int
 }
 
@@ -56,9 +56,23 @@ const HEAD_LIMIT: Int = 65536
 /// The largest body a request may carry before it is refused.
 const BODY_LIMIT: Int = 8388608
 
+/// The most connections a server holds open at once. A connection waiting for
+/// its next request holds a thread and little else.
+const OPEN_CONNECTIONS: Int = 1024
+
+/// The least time a kept connection waits for its next request, however full
+/// the server is.
+const IDLE_FLOOR_MILLIS: Int = 1000
+
+/// How long to wait before accepting again after a refusal, and how many
+/// refusals in a row end the server. A process short of descriptors gets them
+/// back as connections close.
+const ACCEPT_PAUSE_MILLIS: Int = 50
+const ACCEPT_REFUSALS: Int = 200
+
 /// A server over a router, with no middleware and the default limits.
 export fn server(base: &Route.Router) -> Server {
-  Server{router: *base, middleware: [], headLimit: HEAD_LIMIT, bodyLimit: BODY_LIMIT, readMillis: 30000, writeMillis: 30000, drainMillis: 10000, workers: 16, queueCapacity: 64}
+  Server{router: *base, middleware: [], headLimit: HEAD_LIMIT, bodyLimit: BODY_LIMIT, readMillis: 30000, writeMillis: 30000, drainMillis: 10000, workers: 16, connections: OPEN_CONNECTIONS, queueCapacity: 64}
 }
 
 /// The handler a server presents, with every step wrapped around it.
@@ -67,18 +81,17 @@ export fn server(base: &Route.Router) -> Server {
 /// request, and rebuilding it on each one would put the whole of the server's
 /// configuration inside its hot path.
 export fn handlerOf(target: &Server) -> Route.Handler {
-  let routed = target.router
-  var next: Route.Handler = fn(request: Route.Request) -> Http.Response {
-    contained(fn(asked: Route.Request) -> Http.Response { dispatch(&routed, asked) }, request)
-  }
-  var index = target.middleware.length() - 1
-  while index >= 0 {
-    let outer = target.middleware[index]
-    let inner = next
-    next = fn(request: Route.Request) -> Http.Response { outer(request, inner) }
-    index = index - 1
-  }
-  next
+  let routed = Route.dispatching(&target.router)
+  Route.stepped(&target.middleware, fn(request: Route.Request) -> Http.Response { contained(routed, request) })
+}
+
+/// The handler a connection meets: `handlerOf`, with a step that failed while
+/// running answered for like a handler that did.
+@since("0.1.6")
+export fn answering(target: &Server) -> Route.Handler {
+  let handle = handlerOf(target)
+  if target.middleware.isEmpty() { return handle }
+  fn(request: Route.Request) -> Http.Response { contained(handle, request) }
 }
 
 /// A handler's answer, or a 500 when the handler failed while running.
@@ -96,8 +109,10 @@ fn contained(handle: Route.Handler, request: Route.Request) -> Http.Response {
   let held: Sync.Cell[Option[Http.Response]] = Sync.cell(None)
   let asked = request
   let outcome = Result.mapErr(
-    Concurrent.attempt(fn() -> () { let _kept = Sync.set(&held, Some(handle(asked))) }),
-    fn(problem: Concurrent.ConcurrentError) -> Str { show(problem) }
+    Concurrent.attemptTraced(fn() -> () { let _kept = Sync.set(&held, Some(handle(asked))) }),
+    fn(problem: Concurrent.Failure) -> Str {
+      show(problem.reason) + (if problem.place.isEmpty() { "" } else { "\n" + problem.place })
+    }
   )
   let answer = Result.unwrapOr(Sync.get(&held), None)
   let _disposed = Sync.disposeCell(&held)
@@ -112,69 +127,26 @@ fn contained(handle: Route.Handler, request: Route.Request) -> Http.Response {
   }
 }
 
-/// The answer to a request whose handler failed, with the failure written to
-/// the error stream beside the request it belonged to.
+/// The answer to a request whose handler failed, with the failure and where it
+/// happened written to the error stream beside the request it belonged to.
 fn failedRequest(request: &Route.Request, reason: Str) -> Http.Response {
-  let _said = Io.writeErrorLine(
+  Io.writeErrorLine(
     "http: " + Http.methodName(&request.message.method) + " " + request.message.target
       + " from " + request.peer + " failed: " + reason
   )
-  withLength(&closing(&text(500, "internal server error")))
+  text(500, "internal server error")
 }
 
-/// A request built from what a connection carried, with whether its version
-/// keeps the connection open unless told otherwise, or the reason it was not
-/// one. The reason is a response rather than an error, because a server that
-/// was handed a malformed message is working correctly when it says so.
-fn readRequest(
-  connection: &Net.Connection,
-  headLimit: Int,
-  bodyLimit: Int,
-  readMillis: Int,
-  peer: Str
-) -> Result[(Route.Request, Bool), Http.Response] {
-  let expires = clock() + readMillis
-  let split = Read.until(connection, &ByteSeq.fromText("\r\n\r\n"), headLimit, expires)
-  if let Err(_) = split { return Err(badRequest("the head did not arrive")) }
-  let pair = Result.unwrapOr(split, (ByteSeq.empty(), ByteSeq.empty()))
-  let Ok(head) = ByteSeq.toText(&pair[0]) else { return Err(badRequest("the head is not UTF-8 text")) }
-  let parsed = Message.parseHead(head)
-  if let Err(problem) = parsed { return Err(badRequest(Message.explain(&problem))) }
-  let message = Result.unwrapOr(parsed, emptyRequest())
-  let framing = Safe.framing(&message.headers)
-  if let Err(problem) = framing { return Err(badRequest(Safe.explain(&problem))) }
-  let framingPair = Result.unwrapOr(framing, (0, false))
-  let needed = framingPair[0]
-  if framingPair[1] {
-    return Err(badRequest("this server does not read a chunked body"))
+/// How a server answers: its handler, and which requests it hands over before
+/// their body has arrived.
+type Answering = { handle: Route.Handler, receivers: Option[fn(Http.Method, Str) -> Option[Int]], bounds: Arrival.Bounds }
+
+fn answeringOf(target: &Server) -> Answering {
+  Answering {
+    handle: answering(target),
+    receivers: Route.receivers(&target.router),
+    bounds: Arrival.Bounds{head: target.headLimit, body: target.bodyLimit, readMillis: target.readMillis}
   }
-  if needed > bodyLimit { return Err(tooLarge()) }
-  let whole = if needed == 0 {
-    message
-  } else {
-    let carried = pair[1]
-    var payload = carried.take(needed)
-    if carried.length() < needed {
-      let more = Read.exactly(connection, needed - carried.length(), expires)
-      if let Err(_) = more { return Err(badRequest("the body did not arrive")) }
-      payload = carried.concat(Result.unwrapOr(more, ByteSeq.empty()))
-    }
-    // A body that is UTF-8 text arrives as text; any other body — an uploaded
-    // image, a compressed payload — arrives as its exact bytes, with the text body
-    // empty. `Route.bodyBytes` answers the bytes either way.
-    match ByteSeq.toText(&payload) {
-      case Ok(body) => Http.Request{..message, body: body, binaryBody: None}
-      case Err(_) => Http.Request{..message, body: "", binaryBody: Some(payload)}
-    }
-  }
-  let request = Route.Request {
-    message: whole,
-    path: Route.pathOf(whole.target),
-    params: mapOf([]),
-    query: Route.queryOf(whole.target),
-    peer: peer
-  }
-  Ok((request, Http.keepsAlive(&Message.requestVersion(head))))
 }
 
 /// Serve one connection: read a request, answer it, and say whether the
@@ -186,52 +158,58 @@ fn readRequest(
 /// body ends without the connection closing to tell it.
 export fn serveConnection(target: &Server, connection: &Net.Connection) -> Bool {
   let peer = Result.unwrapOr(Net.peerOf(connection), "")
-  serveWith(target, connection, handlerOf(target), peer)
+  let held = answeringOf(target)
+  Option.isSome(&serveWith(target, connection, &held, &ByteSeq.empty(), target.readMillis, peer, fn() -> Bool { false }))
 }
 
-fn serveWith(target: &Server, connection: &Net.Connection, handle: Route.Handler, peer: Str) -> Bool {
-  let read = readRequest(connection, target.headLimit, target.bodyLimit, target.readMillis, peer)
-  if let Err(refusal) = read {
-    let _sent = sendResponse(connection, &withLength(&closing(&refusal)), target.writeMillis)
-    false
-  } else {
-    let pair = Result.unwrapOr(read, (emptyServerRequest(), false))
-    let request = pair[0]
-    // The route is already contained inside the chain; the chain needs it
-    // again only when it holds middleware of its own that could fail.
-    let answer = if target.middleware.length() == 0 { handle(request) } else { contained(handle, request) }
-    let keeping = wantsKeepAlive(&request.message, pair[1])
-    let framed = withLength(&answer)
-    let selected = if request.message.method == Http.Head { Http.Response{..framed, body: "", binaryBody: None} } else { framed }
-    let finished = if keeping { selected } else { closing(&selected) }
-    let sent = sendResponse(connection, &finished, target.writeMillis)
-    keeping && Result.isOk(&sent)
+/// Serve one request, and answer what arrived after it while the connection may
+/// carry another. A client may send its next request before the answer to this
+/// one, so those bytes begin the next read.
+fn serveWith(
+  target: &Server,
+  connection: &Net.Connection,
+  how: &Answering,
+  arrived: &Bytes,
+  idleMillis: Int,
+  peer: Str,
+  stopping: fn() -> Bool
+) -> Option[Bytes] {
+  let closing = Deliver.Terms{headOnly: false, chunks: true, keeping: false, writeMillis: target.writeMillis, stopping: stopping}
+  match Arrival.read(connection, &how.bounds, how.receivers, arrived, idleMillis, peer) {
+    case Err(refusal) => {
+      let _sent = Deliver.deliver(connection, &refusal.answer, &ByteSeq.empty(), &closing)
+      if refusal.sending { Intake.linger(connection) }
+      None
+    }
+    case Ok(read) => answered(connection, how.handle, &read, &closing)
   }
 }
 
-/// Write a response, having first refused one that could not be written.
-///
-/// A line break in a header value would end the header and begin whatever
-/// followed it, which is a response this program did not write. A response
-/// carrying one is replaced rather than escaped: escaping guesses at an intent
-/// no legitimate value has.
-fn sendResponse(connection: &Net.Connection, answer: &Http.Response, millis: Int) -> Result[(), Net.NetError] {
-  if answer.status.reason.contains("\r") || answer.status.reason.contains("\n") || answer.status.code < 100 || answer.status.code > 599 {
-    return Net.sendWithin(connection, &Message.renderResponseBytes(&withLength(&text(500, "invalid response status"))), millis)
+/// Answer a request that was read. A connection whose body was not read to its
+/// end carries no other request, since the rest of it is still on the way.
+fn answered(connection: &Net.Connection, handle: Route.Handler, read: &Arrival.Arrival, closing: &Deliver.Terms) -> Option[Bytes] {
+  let request = read.request
+  let answer = handle(request)
+  let settled = Option.andThen(read.intake, fn(intake: Intake.Intake) -> Option[Bytes] { Intake.behind(&intake) })
+  let whole = Option.isNone(&read.intake) || Option.isSome(&settled)
+  let keeping = whole && wantsKeepAlive(&request.message.headers, read.keeping) && wantsKeepAlive(&answer.headers, true)
+  let after = Option.unwrapOr(settled, read.after)
+  let terms = Deliver.Terms{..*closing, headOnly: request.message.method == Http.Head, chunks: read.keeping, keeping: keeping}
+  let kept = Deliver.deliver(connection, &answer, &after, &terms)
+  if let Some(intake) = read.intake {
+    let consumed = Option.isSome(&Intake.behind(&intake))
+    Intake.finish(&intake)
+    if !consumed { Intake.linger(connection) }
   }
-  if let Err(_) = Safe.headersWritable(&answer.headers) {
-    Net.sendWithin(connection, &Message.renderResponseBytes(&withLength(&text(500, "the response could not be written"))), millis)
-  } else {
-    Net.sendWithin(connection, &Message.renderResponseBytes(answer), millis)
-  }
+  if kept { Some(after) } else { None }
 }
 
-/// Whether the connection stays open after this request: what its
-/// `Connection` header asks, else the default of the version it was sent in.
+/// Whether the connection stays open after a request, by what the `Connection`
+/// header of the request or of its answer asks, else the default of the version it was sent in.
 /// HTTP/1.0 closes unless asked to stay open, and a client of it waits for the
 /// close to know the response is over.
-fn wantsKeepAlive(message: &Http.Request, byDefault: Bool) -> Bool {
-  for entry in message.headers {
+fn wantsKeepAlive(headers: &Array[(Str, Str)], byDefault: Bool) -> Bool {
+  for entry in *headers {
     if entry[0].toLower() == "connection" {
       let asked = entry[1].trim().toLower()
       if asked == "close" { return false }
@@ -239,35 +217,6 @@ fn wantsKeepAlive(message: &Http.Request, byDefault: Bool) -> Bool {
     }
   }
   byDefault
-}
-
-fn closing(answer: &Http.Response) -> Http.Response {
-  Http.Response {
-    binaryBody: answer.binaryBody, status: answer.status,
-    headers: answer.headers.push(("Connection", "close")),
-    body: answer.body
-  }
-}
-
-/// A response stating its own length.
-///
-/// Added here rather than left to a handler, because a response without it
-/// leaves the client reading until the connection closes: the body arrives,
-/// but only after a wait that looks like the server being slow.
-fn withLength(answer: &Http.Response) -> Http.Response {
-  var headers: Array[(Str, Str)] = []
-  for entry in answer.headers {
-    let name = entry[0].toLower()
-    if name != "content-length" && name != "transfer-encoding" { headers = headers.push(entry) }
-  }
-  let code = answer.status.code
-  if code < 200 || code == 204 || code == 304 {
-    return Http.Response{..*answer, headers: headers, body: "", binaryBody: None}
-  }
-  if code == 205 {
-    return Http.Response{..*answer, headers: headers.push(("Content-Length", "0")), body: "", binaryBody: None}
-  }
-  Http.Response{..*answer, headers: headers.push(("Content-Length", show(Http.responseBytes(answer).length())))}
 }
 
 /// Start listening, and answer what is needed to stop.
@@ -339,63 +288,108 @@ export fn stopOnSignal(running: &Running) -> Bool {
 /// loop to come round, long enough that an idle server is not busy asking.
 const SIGNAL_POLL_MILLIS: Int = 50
 
-/// Accept connections into a bounded queue consumed by a fixed worker pool.
+/// What the workers of one running server share.
+type Shared = {
+  server: Server,
+  queue: Channel.Channel[Net.Connection],
+  stopping: Sync.Cell[Bool],
+  /// Connections accepted and not finished with.
+  open: Sync.AtomicInt,
+  /// How many may be open: the server's own bound, or fewer once the process
+  /// refused one more.
+  room: Sync.AtomicInt
+}
+
+/// Take connections from the queue until it closes, each for as long as its
+/// client keeps it.
+fn work(shared: &Shared) -> () {
+  let held = answeringOf(&shared.server)
+  loop {
+    let Ok(Some(connection)) = Channel.receive(&shared.queue) else { return () }
+    let peer = Result.unwrapOr(Net.peerOf(&connection), "")
+    var arrived = if stopped(shared) { None } else { Some(ByteSeq.empty()) }
+    var waits = shared.server.readMillis
+    while let Some(left) = arrived {
+      arrived = serveWith(&shared.server, &connection, &held, &left, waits, peer, fn() -> Bool { stopped(shared) })
+      if stopped(shared) { arrived = None }
+      waits = idleShare(shared)
+    }
+    let _closed = Net.close(&connection)
+    let _left = Sync.atomicIntFetchAdd(&shared.open, -1)
+  }
+}
+
+fn stopped(shared: &Shared) -> Bool { Result.unwrapOr(Sync.get(&shared.stopping), true) }
+
+/// How long a kept connection may wait for its next request: the read deadline
+/// while the server is empty, less as it fills, so a full server gets its room
+/// back from the clients that are asking nothing.
+fn idleShare(shared: &Shared) -> Int {
+  let whole = shared.server.readMillis
+  let room = Result.unwrapOr(Sync.atomicIntLoad(&shared.room), 1)
+  let free = room - Result.unwrapOr(Sync.atomicIntLoad(&shared.open), room)
+  let share = if free <= 0 { 0 } else { whole / room * free }
+  let floor = if whole < IDLE_FLOOR_MILLIS { whole } else { IDLE_FLOOR_MILLIS }
+  if share < floor { floor } else { share }
+}
+
+/// Accept connections, each served on a thread of its own.
 ///
-/// A connection is handled on its own thread, so one slow request does not
-/// hold up every other client. That is the difference between a server and a
-/// queue: without it, a handler that waits on a database stops the whole
-/// program for as long as it waits.
+/// One slow request does not hold up every other client. That is the
+/// difference between a server and a queue: without it, a handler that waits
+/// on a database stops the whole program for as long as it waits.
+///
+/// The server starts with its stated workers and starts another whenever a
+/// connection arrives and every worker holds one, up to the connections it may
+/// hold open. Past that, connections wait in a bounded queue.
 ///
 /// `limit` bounds how many connections are accepted before the loop ends, so a
 /// caller wanting one does not have to arrange to stop the server. A limit of
 /// zero or less accepts until the server is stopped.
 export fn run(target: &Server, running: &Running, limit: Int) -> Result[Int, ServerError] {
   let listener = running.listener
-  let stopping = running.stopping
-  let serving = *target
+  let first = if target.workers < 1 { 1 } else { target.workers }
+  let most = if target.connections < first { first } else { target.connections }
   let queue: Channel.Channel[Net.Connection] = Channel.channel(target.queueCapacity)
+  let shared = Shared {
+    server: *target,
+    queue: queue,
+    stopping: running.stopping,
+    open: Sync.atomicInt(0),
+    room: Sync.atomicInt(most)
+  }
   var workers: Array[Concurrent.Task] = []
   var failure: Option[ServerError] = None
-  var index = 0
-  let workerCount = if target.workers < 1 { 1 } else { target.workers }
-  while index < workerCount {
-    let started = Concurrent.start(fn() -> () {
-        let handle = handlerOf(&serving)
-        var receiving = true
-        while receiving {
-          match Channel.receive(&queue) {
-            case Ok(Some(connection)) => {
-              let peer = Result.unwrapOr(Net.peerOf(&connection), "")
-              var keeping = !Result.unwrapOr(Sync.get(&stopping), true)
-              while keeping {
-                keeping = serveWith(&serving, &connection, handle, peer)
-                  && !Result.unwrapOr(Sync.get(&stopping), true)
-              }
-              let _closed = Net.close(&connection)
-            }
-            case Ok(None) => { receiving = false }
-            case Err(_) => { receiving = false }
-          }
-        }
-      })
-    match started {
+  while workers.length() < first && Option.isNone(&failure) {
+    match Concurrent.start(fn() -> () { work(&shared) }) {
       case Ok(worker) => { workers = workers.push(worker) }
-      case Err(problem) => {
-        failure = Some(Other("worker startup failed: " + show(problem)))
-        break
-      }
+      case Err(problem) => { failure = Some(Other("worker startup failed: " + show(problem))) }
     }
-    index = index + 1
   }
   var served = 0
+  var refusals = 0
   var going = Option.isNone(&failure)
   while going {
     match Net.accept(&listener) {
       case Err(problem) => {
-        if !Result.unwrapOr(Sync.get(&stopping), false) { failure = Some(Accept(show(problem))) }
-        going = false
+        refusals = refusals + 1
+        let asked = Result.unwrapOr(Sync.get(&running.stopping), false)
+        if asked || problem == Net.Closed || refusals > ACCEPT_REFUSALS {
+          if !asked { failure = Some(Accept(show(problem))) }
+          going = false
+        } else {
+          let open = Result.unwrapOr(Sync.atomicIntLoad(&shared.open), 0)
+          if open > 0 { let _lowered = Sync.atomicIntStore(&shared.room, open) }
+          let _paused = Concurrent.sleep(ACCEPT_PAUSE_MILLIS)
+        }
       }
       case Ok(connection) => {
+        refusals = 0
+        let open = Result.unwrapOr(Sync.atomicIntFetchAdd(&shared.open, 1), 0) + 1
+        if open > workers.length() && workers.length() < most {
+          // Without another worker the connection waits for one of these.
+          if let Ok(worker) = Concurrent.start(fn() -> () { work(&shared) }) { workers = workers.push(worker) }
+        }
         match Channel.send(&queue, connection) {
           case Err(problem) => {
             let _closed = Net.close(&connection)
@@ -444,24 +438,6 @@ export fn listenAndServe(
   served
 }
 
-fn badRequest(reason: Str) -> Http.Response { text(400, reason) }
-
-fn tooLarge() -> Http.Response { text(413, "the body is larger than this server accepts") }
-
-fn emptyRequest() -> Http.Request {
-  Http.Request{method: Http.Get, target: "/", headers: [], body: "", binaryBody: None}
-}
-
-fn emptyServerRequest() -> Route.Request {
-  Route.Request {
-    message: emptyRequest(),
-    path: "/",
-    params: mapOf([]),
-    query: mapOf([]),
-    peer: ""
-  }
-}
-
 /// A step that writes a line about every request once its answer is known.
 ///
 /// Given as an example of the shape as much as for its own sake: it calls on,
@@ -492,6 +468,7 @@ export trait Configuring {
   fn withReadDeadline(self: &Self, millis: Int) -> Self
   fn withWriteDeadline(self: &Self, millis: Int) -> Self
   fn withWorkers(self: &Self, count: Int, capacity: Int) -> Self
+  fn withConnections(self: &Self, most: Int) -> Self
   fn withDrainDeadline(self: &Self, millis: Int) -> Self
 }
 
@@ -516,13 +493,17 @@ impl Configuring for Server {
     Server{..*self, writeMillis: if millis < 1 { 1 } else { millis }}
   }
 
-  /// Bound both active connection consumers and queued accepted connections.
+  /// Bound both the connections served at once and those accepted and waiting.
   fn withWorkers(self: &Self, count: Int, capacity: Int) -> Self {
-    Server {
-      ..*self,
-      workers: if count < 1 { 1 } else { count },
-      queueCapacity: if capacity < 1 { 1 } else { capacity }
-    }
+    let bound = if count < 1 { 1 } else { count }
+    Server{..*self, workers: bound, connections: bound, queueCapacity: if capacity < 1 { 1 } else { capacity }}
+  }
+
+  /// Bound how many connections are open at once; the workers a server starts
+  /// with stay as they are, and it starts more as connections arrive.
+  @since("0.1.6")
+  fn withConnections(self: &Self, most: Int) -> Self {
+    Server{..*self, connections: if most < 1 { 1 } else { most }}
   }
 
   /// Bound how long draining in-flight connections may take at shutdown.

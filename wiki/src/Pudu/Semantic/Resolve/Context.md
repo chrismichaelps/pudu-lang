@@ -30,10 +30,12 @@ data ResolverProducts = ResolverProducts
   , producedDiagnostics :: ![Diagnostic]
   }
 newtype Resolver a
-runResolver     :: Resolver a -> ResolverProducts
+runResolver     :: Maybe Text -> Resolver a -> ResolverProducts
 inScope         :: Resolver a -> Resolver ()
 inScopeOver     :: Maybe (Int, Int) -> Resolver a -> Resolver ()
 visibleAfter    :: Int -> Resolver a -> Resolver a
+bindsAgain      :: Text -> Resolver Bool
+replacingFrom   :: Int -> Resolver a -> Resolver a
 insideLoop      :: Maybe (Located Text) -> Resolver a -> Resolver a
 outsideLoops    :: Resolver a -> Resolver a
 resolveLoopTarget :: Text -> Span -> Maybe (Located Text) -> Resolver ()
@@ -61,7 +63,7 @@ resolveTypeName  :: Span -> Text -> Resolver ()
   throughout its frame. `runResolver` publishes them as `producedScopes`.
 - `inScope` pushes a lexical frame for the duration of an action and pops it on exit. A nested scope's declarations cannot leak outward, which is the structural guarantee that makes `let x = x` see the outer binding.
 - `declareBuiltin` binds a wired-in name at `BuiltinOrigin` with `Private` visibility; `declarePreludeName` binds a prelude name at `PreludeOrigin`. The origin distinction is what lets a module declaration shadow a prelude name without conflict or warning while a wired-in name is never displaced.
-- `declareNamed` is the general introduction path. It delegates to `introduce`, which reports a same-frame duplicate as `E2001` with the earlier declaration attached as a related span, and an outer shadow as `W2001` only when the displaced binding is one the language warns about — a `var`, parameter, import, or type name. An immutable local shadowing another immutable local is silent and legal.
+- `declareNamed` is the general introduction path. It delegates to `introduce`, which reports a same-frame duplicate as `E2001` with the earlier declaration attached as a related span, and an outer shadow as `W2001` only when the displaced binding is one the language warns about — a `var`, parameter, import, or type name. An immutable local shadowing another immutable local is silent and legal. So is a binding written in another file, which reaches a module inside a copy of an imported function ([[Expand Template]]): its author had no view of the names it shares.
 - `recordVariantSymbol` records the candidate under its declaring type and installs the first bare alias. A repeated variant in that type reports E2001; a different owner adds a candidate without a duplicate-declaration error.
 - `resolveValueName` selects the lexical value first. A variant alias with multiple owner candidates reports `E2012` once with every candidate span. Other values resolve normally; an absent value falls through to the type namespace, which is how a qualified path such as `Outcome.Ok` reaches its declaring type. An unresolved value name reports `E2010`.
 - `resolveExpressionName` is the stricter value-position operation. It accepts only a value binding;
@@ -71,6 +73,7 @@ resolveTypeName  :: Span -> Text -> Resolver ()
 - `resolveTypeName` looks in the type namespace only; an unresolved type name reports `E2011`. There is no value-to-type fallthrough, because a type position never names a value.
 - `freshId` is the sole source of `SymbolId` values, so every symbol has a unique identity and every reference points at exactly one symbol.
 - A recovered `InvalidDeclaration`, `InvalidExpression`, or `InvalidPattern` never reaches these primitives, so a parse error cannot produce a second resolution diagnostic for the same defect.
+- `replacingFrom offset` marks one statement whose binding may replace an earlier binding of the same name. `introduceSymbol` skips the duplicate-declaration diagnostic for an earlier symbol that starts before that offset. `bindsAgain` admits this only in the function named by `runResolver`'s first argument, which is the prompt's session function; an ordinary program keeps the diagnostic.
 
 ### Linkage
 

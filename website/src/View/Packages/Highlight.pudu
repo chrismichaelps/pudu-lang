@@ -20,10 +20,10 @@ fn isWordPart(c: Char) -> Bool { isWordStart(c) || (c >= '0' && c <= '9') }
 fn isDigit(c: Char) -> Bool { c >= '0' && c <= '9' }
 
 fn wordKind(word: Str, previous: Str) -> Str {
-  if KEYWORDS.contains(word) { return "tk-keyword" }
-  if previous == "fn" { return "tk-function" }
+  if KEYWORDS.contains(word) { return "tok-keyword" }
+  if previous == "fn" { return "tok-function" }
   let first = word.chars()[0]
-  if first >= 'A' && first <= 'Z' { "tk-type" } else { "" }
+  if first >= 'A' && first <= 'Z' { "tok-type" } else { "" }
 }
 
 /// The tokens of one line of Pudu: comments, text literals, numbers,
@@ -39,7 +39,7 @@ export fn tokens(source: Str) -> Array[Token] {
     if c == '/' && index + 1 < chars.length() && chars[index + 1] == '/' {
       if !plain.isEmpty() { found = found.push(Token{text: plain, kind: ""}) }
       plain = ""
-      found = found.push(Token{text: source.drop(index), kind: "tk-comment"})
+      found = found.push(Token{text: source.drop(index), kind: "tok-comment"})
       index = chars.length()
     } else if c == '"' {
       if !plain.isEmpty() { found = found.push(Token{text: plain, kind: ""}) }
@@ -53,14 +53,14 @@ export fn tokens(source: Str) -> Array[Token] {
         }
       }
       let stop = if end > chars.length() { chars.length() } else { end }
-      found = found.push(Token{text: source.slice(index, stop), kind: "tk-string"})
+      found = found.push(Token{text: source.slice(index, stop), kind: "tok-string"})
       index = stop
     } else if isDigit(c) && (index == 0 || !isWordPart(chars[index - 1])) {
       if !plain.isEmpty() { found = found.push(Token{text: plain, kind: ""}) }
       plain = ""
       var end = index
       while end < chars.length() && (isWordPart(chars[end]) || chars[end] == '.') { end = end + 1 }
-      found = found.push(Token{text: source.slice(index, end), kind: "tk-number"})
+      found = found.push(Token{text: source.slice(index, end), kind: "tok-number"})
       index = end
     } else if isWordStart(c) {
       var end = index

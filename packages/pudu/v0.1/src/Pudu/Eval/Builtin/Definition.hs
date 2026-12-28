@@ -63,6 +63,7 @@ data Builtin
   | OpenWriterBuiltin
   | OpenAppenderBuiltin
   | ReadChunkBuiltin
+  | SeekReaderBuiltin
   | WriteChunkBuiltin
   | FlushWriterBuiltin
   | CloseHandleBuiltin
@@ -74,6 +75,7 @@ data Builtin
   | SocketSendWithinBuiltin
   | SocketReceiveBuiltin
   | SocketReceiveWithinBuiltin
+  | SocketAwaitBuiltin
   | SocketCloseBuiltin
   | SocketPeerBuiltin
   | SocketPortBuiltin
@@ -95,11 +97,13 @@ data Builtin
   | TlsSendWithinBuiltin
   | TlsReceiveBuiltin
   | TlsReceiveWithinBuiltin
+  | TlsAwaitBuiltin
   | TlsCloseBuiltin
   | TlsCloseWithinBuiltin
   | TlsPeerBuiltin
   | SpawnThreadBuiltin
   | AttemptActionBuiltin
+  | AttemptTracedBuiltin
   | JoinThreadBuiltin
   | SleepBuiltin
   | ChannelOpenBuiltin
@@ -202,6 +206,8 @@ data Builtin
   | BufferWriteU64Builtin
   | BufferScanU64Builtin
   | BufferCopyBuiltin
+  | BytesXorBuiltin
+  | BytesJoinBuiltin
   | BufferSizeBuiltin
   | TextByteSizeBuiltin
   | TextByteSliceBuiltin
@@ -341,6 +347,7 @@ builtinName value = case value of
   OpenWriterBuiltin -> "openWriter"
   OpenAppenderBuiltin -> "openAppender"
   ReadChunkBuiltin -> "readChunk"
+  SeekReaderBuiltin -> "seekReader"
   WriteChunkBuiltin -> "writeChunk"
   FlushWriterBuiltin -> "flushWriter"
   CloseHandleBuiltin -> "closeHandle"
@@ -352,6 +359,7 @@ builtinName value = case value of
   SocketSendWithinBuiltin -> "socketSendWithin"
   SocketReceiveBuiltin -> "socketReceive"
   SocketReceiveWithinBuiltin -> "socketReceiveWithin"
+  SocketAwaitBuiltin -> "socketAwait"
   SocketCloseBuiltin -> "socketClose"
   SocketPeerBuiltin -> "socketPeer"
   SocketPortBuiltin -> "socketPort"
@@ -373,11 +381,13 @@ builtinName value = case value of
   TlsSendWithinBuiltin -> "tlsSendWithin"
   TlsReceiveBuiltin -> "tlsReceive"
   TlsReceiveWithinBuiltin -> "tlsReceiveWithin"
+  TlsAwaitBuiltin -> "tlsAwait"
   TlsCloseBuiltin -> "tlsClose"
   TlsCloseWithinBuiltin -> "tlsCloseWithin"
   TlsPeerBuiltin -> "tlsPeer"
   SpawnThreadBuiltin -> "spawnThread"
   AttemptActionBuiltin -> "attemptAction"
+  AttemptTracedBuiltin -> "attemptTracedAction"
   JoinThreadBuiltin -> "joinThread"
   SleepBuiltin -> "sleepMillis"
   ChannelOpenBuiltin -> "channelOpen"
@@ -501,6 +511,8 @@ builtinName value = case value of
   BufferWriteU64Builtin -> "bufferWriteU64"
   BufferScanU64Builtin -> "bufferScanU64"
   BufferCopyBuiltin -> "bufferCopy"
+  BytesXorBuiltin -> "bytesXor"
+  BytesJoinBuiltin -> "bytesJoin"
   BufferSizeBuiltin -> "bufferSize"
   TextByteAtBuiltin -> "textByteAt"
   TextByteSizeBuiltin -> "textByteSize"

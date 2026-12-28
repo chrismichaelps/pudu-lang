@@ -13,7 +13,7 @@ textRuntimeParts =
       , "typedef struct { size_t count, used, capacity; unsigned char bytes[]; } pudu_text_owner;"
       , "typedef struct { const unsigned char *bytes; size_t length; pudu_text_owner *owner; } pudu_text;"
       , "static inline void pudu_text_release(pudu_text text) {"
-      , "  if (text.owner != NULL && --text.owner->count == 0) free(text.owner);"
+      , "  if (text.owner != NULL && pudu_unshare(text.owner->count)) free(text.owner);"
       , "}"
       ])
   , ("text_slot_store",
@@ -31,7 +31,7 @@ textRuntimeParts =
       ])
   , ("text_retain",
       [ "static inline pudu_text pudu_text_retain(pudu_text text) {"
-      , "  if (text.owner != NULL) text.owner->count += 1;"
+      , "  if (text.owner != NULL) pudu_share(text.owner->count);"
       , "  return text;"
       , "}"
       ])
@@ -96,10 +96,10 @@ textRuntimeParts =
       , "     place: no other view reaches past used, so the free bytes are"
       , "     unclaimed. A later append from the same left finds used moved and"
       , "     copies instead. */"
-      , "  int growing = left.owner != NULL && left.bytes + left.length == left.owner->bytes + left.owner->used;"
-      , "  if (growing && right.length <= left.owner->capacity - left.owner->used) {"
-      , "    memcpy(left.owner->bytes + left.owner->used, right.bytes, right.length);"
-      , "    left.owner->used += right.length;"
+      , "  int growing = left.owner != NULL && left.bytes + left.length == left.owner->bytes + pudu_claimed(left.owner->used);"
+      , "  size_t used = growing ? (size_t)(left.bytes - left.owner->bytes) + left.length : 0;"
+      , "  if (growing && right.length <= left.owner->capacity - used && pudu_claim(left.owner->used, used, used + right.length)) {"
+      , "    memcpy(left.owner->bytes + used, right.bytes, right.length);"
       , "    return pudu_text_retain((pudu_text){left.bytes, length, left.owner});"
       , "  }"
       , "  if (left.length == 1 && right.length == 1) {"

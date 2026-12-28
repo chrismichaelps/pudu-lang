@@ -10,6 +10,8 @@ module Pudu.Semantic.Resolve.Context
   , inScope
   , inScopeOver
   , visibleAfter
+  , bindsAgain
+  , replacingFrom
   , insideLoop
   , outsideLoops
   , recordVariantSymbol
@@ -62,7 +64,7 @@ import Pudu.Semantic.Symbol
   , SymbolOrigin (..)
   , isShadowWarned
   )
-import Pudu.Source (Span, spanStart, unOffset)
+import Pudu.Source (Span, sameSpanSource, spanStart, unOffset)
 
 {-| @Semantic.Resolve.Products — everything one resolution run produced -}
 data ResolverProducts = ResolverProducts
@@ -72,9 +74,9 @@ data ResolverProducts = ResolverProducts
   , producedScopes :: !ScopeIndex
   }
 
-runResolver :: Resolver a -> ResolverProducts
-runResolver (Resolver action) =
-  let (_, finalState) = action initialState
+runResolver :: Maybe Text -> Resolver a -> ResolverProducts
+runResolver rebinds (Resolver action) =
+  let (_, finalState) = action initialState{stateRebinds = rebinds}
    in ResolverProducts
         { producedSymbols = reverse (stateSymbolsRev finalState)
         , producedReferences = reverse (stateReferencesRev finalState)
@@ -234,6 +236,18 @@ visibleAfter offset action = do
   Resolver $ \state -> ((), state{stateVisibleAfter = previous})
   pure result
 
+{-| Whether the named function's own statements may bind a name again. -}
+bindsAgain :: Text -> Resolver Bool
+bindsAgain name = Resolver $ \state -> (stateRebinds state == Just name, state)
+
+{-| Resolve one statement that may replace what an earlier statement bound. -}
+replacingFrom :: Int -> Resolver a -> Resolver a
+replacingFrom offset action = do
+  previous <- Resolver $ \state -> (stateReplaceable state, state{stateReplaceable = Just offset})
+  result <- action
+  Resolver $ \state -> ((), state{stateReplaceable = previous})
+  pure result
+
 declareBuiltin :: Namespace -> Text -> Resolver ()
 declareBuiltin namespace name =
   introduce namespace BuiltinOrigin Private False name Nothing
@@ -275,11 +289,18 @@ introduceSymbol symbol = do
   previous <- insertSymbol symbol
   recordSymbol symbol
   recordBinding origin symbol
+  replaceable <- Resolver $ \state -> (stateReplaceable state, state)
+  let replaced earlier = maybe False id ((<) . unOffset . spanStart <$> symbolSpan earlier <*> replaceable)
   case (previous, spanValue) of
+    (Just earlier, Just _) | replaced earlier -> pure ()
     (Just earlier, Just here) -> duplicateDeclaration name here (symbolSpan earlier)
     _ -> case (shadowed, spanValue) of
-      (Just outer, Just here) | isShadowWarned outer -> shadowWarning name here
+      (Just outer, Just here) | isShadowWarned outer, sharesSource outer here -> shadowWarning name here
       _ -> pure ()
+ where
+  {-| A copy made from another module's function binds names its author chose
+      without this module's in view. -}
+  sharesSource outer here = maybe True (sameSpanSource here) (symbolSpan outer)
 
 {-| Distinct owners share a spelling without redeclaring the bare alias. -}
 recordVariantSymbol :: Text -> Located Text -> Resolver ()

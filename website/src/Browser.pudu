@@ -1,0 +1,29 @@
+module Browser
+
+import Std.Html as Html
+import Std.Io as Io
+import Service.Catalog as Catalog
+import Service.Search as Search
+import View.Suggest as Suggest
+
+/// The search index as the page hands it over.
+const INDEX: Str = "search-index.txt"
+
+/// Answers one query with the markup of its matches.
+///
+/// This is the program behind the search dialog. It is built for the browser by
+/// `website/browser/build.sh` and ranks with the module the site's own search
+/// page uses, so both list the same declarations in the same order.
+fn main() -> Int {
+  let query = match Io.readLineOrEnd() {
+    case Ok(Some(line)) => line
+    case _ => { return 1 }
+  }
+  match Catalog.loadSearch(INDEX) {
+    case Ok(catalog) => {
+      let _written = Io.writeLine(Html.render(&Suggest.matches(&Search.index(&catalog.entries), query)))
+      0
+    }
+    case Err(_) => 1
+  }
+}

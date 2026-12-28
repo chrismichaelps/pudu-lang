@@ -99,7 +99,28 @@ boundary, and `cbits/pudu_vm.c`. Consumed only by [[Eval Loop Kernel]].
   with the same threshold and span, unconditionally when effects are not
   admitted, so constant evaluation refuses exactly as before.
 
+## Engine allowance (#1325)
+
+Loops and self-calling functions run through [[Eval Vm Engine]]. A run starts with an allowance (`Steps` of
+`firstSteps`, or `UntilStopped` for a large input; see that page). A run that exhausts a `Steps` allowance runs
+again with `UntilStopped`. Only a folding run keeps its constant step limit. While a run is `UntilStopped`, the
+asking thread can be interrupted, and the run stops at its next back edge or call.
+
+Resolved 2026-12-24, refs #1325.
+
+- **Q:** Why start with a counted allowance instead of the patient call? **A:** A counted run is cheap to enter,
+  and most loops end inside the first allowance. The patient call is taken only by a run that needs it. See
+  [[Eval Vm Engine]].
+
 ## Referenced by
 
-[[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Step]] ·
+[[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Step]] · [[Eval Vm Engine]] ·
 [[Performance Constitution]] · [[Backend Performance Delivery]]
+
+## Lowered call trace (#1336)
+
+`vmWithin` holds the calls the unboxed machine is currently inside. A function inlined into its caller pushes a call record for its name and site, and `vmSpans` stores each recorded span together with that list, so a faulting instruction of a body lowered in place reports the calls around it.
+
+## Declaring scope (#1353)
+
+- A bounded `Int` helper inlined into a region reads the names of its body in the scope where the helper was declared, as [[Eval Vm Tagged Call]] does. A loop in another module cannot change what the helper calls.

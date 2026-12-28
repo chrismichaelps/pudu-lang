@@ -1,6 +1,6 @@
 {-| @Eval.TypeWitness — lexical type witnesses and structural implementation parameter binding. -}
 module Pudu.Eval.TypeWitness
-  ( witnessOf, selectTypes, withSelf, selectImplementation, witnessMethod ) where
+  ( witnessOf, selectTypes, withSelf, withTarget, selectImplementation, witnessMethod ) where
 
 import Control.Monad (foldM)
 import Data.List (nub, sort)
@@ -31,14 +31,38 @@ witnessOf (Located _ written) = case written of
     Nothing -> pure (TypeWitnessValue Text.empty [])
 
 withSelf :: Value -> Closure -> Closure
-withSelf witness closure = closure{closureWitnesses = ("Self", witness) : closureWitnesses closure}
+withSelf witness closure =
+  closure{closureWitnesses = ("Self", witness) : filter ((/= "Self") . fst) (closureWitnesses closure)}
 
-{-| An already matched implementation leaves only method-local explicit parameters. -}
+{-| `Self` as the implementation's target names it, for a method reached by the
+    type's name, with the implementation's parameters bound as given. -}
+withTarget :: Map.Map Text Value -> ImplementationHead -> Closure -> Closure
+withTarget bindings metadata = withSelf (closedWitness bindings (headTarget metadata))
+
+{-| The witness of a type whose only names are declared types and the bound
+    parameters. -}
+closedWitness :: Map.Map Text Value -> Located TypeSyntax -> Value
+closedWitness bindings (Located _ written) = case written of
+  NamedType (ModuleName (name NonEmpty.:| [])) arguments | Just bound <- Map.lookup name bindings ->
+    case bound of
+      TypeWitnessValue owner held -> TypeWitnessValue owner (held <> map (closedWitness bindings) arguments)
+      other -> other
+  _ -> case witnessShape written of
+    Just (owner, arguments) -> TypeWitnessValue owner (map (closedWitness bindings) arguments)
+    Nothing -> TypeWitnessValue Text.empty []
+
+{-| An already matched implementation leaves only method-local explicit
+    parameters. One still to be matched names its `Self` by those chosen. -}
 selectTypes :: [Value] -> Closure -> Closure
 selectTypes [] closure = closure
-selectTypes chosen closure = closure
-  { closureWitnesses = zip parameters chosen <> closureWitnesses closure }
+selectTypes chosen closure = targeted closure
+  { closureWitnesses = bound <> closureWitnesses closure }
  where
+  bound = zip parameters chosen
+  targeted = case closureImplementation closure of
+    Just metadata@ImplementationHead{headSelection = PendingHead}
+      | any ((== "Self") . fst) (closureWitnesses closure) -> withTarget (Map.fromList bound) metadata
+    _ -> id
   written = map (locatedValue . typeParamName . locatedValue) (functionTypeParams (closureFunction closure))
   parameters = case closureImplementation closure of
     Just ImplementationHead{headSelection = SelectedHead, headParameters} -> drop (length headParameters) written

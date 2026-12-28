@@ -9,12 +9,12 @@ import Pudu.Diagnostic (hasErrors)
 import Pudu.Doc
   ( DocEntry (..)
   , DocIndex (..)
-  , DocKind (..)
-  , DeriveDoc (..)
   , entrySignature
   , entriesFor
   )
 import Pudu.Doc.Json (encodeIndex, escapeJson)
+import Pudu.Doc.Kind (DeriveDoc (..), DocKind (..))
+import Pudu.Doc.KindSpec (kindProperties)
 import Pudu.Doc.LifecycleSpec (testDocLifecycle)
 import Pudu.Doc.Query (Query (..), parseQuery)
 import Pudu.Doc.Search (Match (..), searchText)
@@ -38,7 +38,7 @@ docProperties =
   , ("the documentation site contains source text safely", testSiteSafety)
   , ("the checked graph retains authored derive headers without bindings", testDeriveHeaders)
   , ("lifecycle reaches documentation, hover and completion", testDocLifecycle)
-  ]
+  ] <> kindProperties
 
 {-| The whole point of building the index from the checker: a declaration with
     no written types is still described, and one with written types is described

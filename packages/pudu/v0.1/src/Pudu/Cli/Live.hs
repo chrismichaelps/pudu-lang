@@ -15,7 +15,7 @@ module Pudu.Cli.Live
 import Control.Exception (bracket)
 import qualified Data.ByteString as ByteString
 import qualified Network.Socket as Socket
-import Pudu.Cli.Watch (WatchPlan (..), ordinaryWatch, watchProgram)
+import Pudu.Cli.Watch (Looked, WatchPlan (..), ordinaryWatch, watchProgram)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, getHomeDirectory, removeDirectoryRecursive)
 import System.Entropy (getEntropy)
 import System.Exit (ExitCode (ExitFailure))
@@ -69,13 +69,9 @@ liveApplicationPath file = do
 screenClosed :: ExitCode
 screenClosed = ExitFailure 75
 
-{-| Runs the program for the screen at `address`, again after every save. A
-    start takes about a tenth of a second, so the watcher looks often enough
-    not to dominate it. -}
-followLive :: LiveAddress -> FilePath -> IO ()
-followLive address path = watchProgram (ordinaryWatch [] path [])
+{-| Runs the program for the screen at `address`, again after every save. -}
+followLive :: (FilePath -> IO Looked) -> LiveAddress -> FilePath -> IO ()
+followLive check address path = watchProgram (ordinaryWatch check [] path [])
   { watchBindings = [liveBinding address]
-  , watchLook = 50000
-  , watchSettle = 25000
   , watchAgain = Just screenClosed
   }

@@ -1,0 +1,13 @@
+module Test.Sheets
+
+import Std.Bytes as Bytes
+import Std.Result as Result
+import Service.Assets as Assets
+
+/// A stylesheet as the site serves it, or nothing when a layer is missing.
+export fn served(name: Str) -> Str {
+  match Assets.read(name) {
+    case Some(asset) => Result.unwrapOr(Bytes.toText(&asset.content), "")
+    case None => ""
+  }
+}

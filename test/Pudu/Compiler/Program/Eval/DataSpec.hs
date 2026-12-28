@@ -21,6 +21,7 @@ testDataEvaluation = do
   bitSetInvariants <- runEntry "test-fixtures/stdlib/UsesBitSet.pudu"
   buffers <- runEntry "test-fixtures/stdlib/UsesBuffer.pudu"
   mobileViews <- runEntry "test-fixtures/stdlib/UsesMobileView.pudu"
+  mobileNative <- runEntry "test-fixtures/stdlib/UsesMobileNativeFull.pudu"
   mobileNavigation <- runEntry "test-fixtures/stdlib/UsesMobileNavigation.pudu"
   mobileRefresh <- runEntry "test-fixtures/stdlib/UsesMobileRefresh.pudu"
   mobileMemo <- runEntry "test-fixtures/stdlib/UsesMobileMemo.pudu"
@@ -53,6 +54,7 @@ testDataEvaluation = do
   columnVectors <- runEntry "test-fixtures/stdlib/UsesColumn.pudu"
   hashed <- runEntry "test-fixtures/stdlib/UsesHashMap.pudu"
   dbRows <- runEntry "test-fixtures/stdlib/UsesDbRow.pudu"
+  itemReads <- runEntry "test-fixtures/stdlib/UsesItemReads.pudu"
   listAll <- runEntry "test-fixtures/stdlib/UsesListAll.pudu"
   mapAll <- runEntry "test-fixtures/stdlib/UsesMapAll.pudu"
   setAll <- runEntry "test-fixtures/stdlib/UsesSetAll.pudu"
@@ -63,7 +65,10 @@ testDataEvaluation = do
   nonEmptyAndTwoKeyed <- runEntry "test-fixtures/stdlib/UsesNonEmptyMultiKeyAll.pudu"
   cachedAndPrefixed <- runEntry "test-fixtures/stdlib/UsesLruCachePrefixTrieAll.pudu"
   pure $ conjoin
-    [ {-| Every export of the list module against a stated answer, naming the
+    [ counterexample
+        ("the laws of reading an array's items and a tuple's parts: " <> show itemReads)
+        (itemReads === Just "0")
+    , {-| Every export of the list module against a stated answer, naming the
           whole result rather than its length, so a function that answers the
           right shape with the wrong contents fails here. -}
       counterexample
@@ -141,7 +146,7 @@ testDataEvaluation = do
           wrong. -}
       counterexample
         "reading columns, rows, nulls and mistyped values out of a result set"
-        (dbRows === Just "25")
+        (dbRows === Just "32")
     , counterexample
         "a sequence that cannot be empty, a queue with two ends, a heap, and a graph"
         (structures === Just "87")
@@ -205,6 +210,8 @@ testDataEvaluation = do
         (buffers === Just "27")
     , counterexample "the native view stream builds, changes and reads events"
         (mobileViews === Just "30")
+    , counterexample "every native mobile request and event keeps its words, refusals included"
+        (mobileNative === Just "101")
     {-| Pushes, pops, sheets and their user reports: a pop the program applies
         must not resend the navigation, and one it refuses must. -}
     , counterexample "the native navigation stream pushes, pops and dismisses without echo"

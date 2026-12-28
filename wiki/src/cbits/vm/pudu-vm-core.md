@@ -73,8 +73,8 @@ drops the last item in place; an empty array stays empty. The dispatch table is 
 `PUDU_OP_STR_CONCAT` (68) joins two string registers into the destination. When the left string ends at the
 arena's top, the right bytes are appended in place through `pudu_arena_extend`, and the result shares the left
 bytes. Otherwise both strings are copied into new bytes from `pudu_arena_bytes`. A join longer than the 32-bit
-length reports out of memory, and so does a region whose arena has no room; that region runs again with twice
-the arena. See [[pudu-vm-arena]] and [[pudu-vm-isa]].
+length reports out of memory, and so does a region whose arena has no room; that region runs again with the
+arena grown eightfold (#1363). See [[pudu-vm-arena]] and [[pudu-vm-isa]].
 
 ## CALL window check (#1212)
 
@@ -98,3 +98,42 @@ contains the opcode, as they do for other extended opcodes. See [[pudu-vm-isa]] 
 
 Resolved 2026-12-15, refs #1216: the capacity follows the push growth rule so that a push after the copy stays
 inside the copy's storage.
+
+## BYTES_AT and VARIANT_EQ handlers (#1354)
+
+`PUDU_OP_BYTES_AT` (70) reads the index as an unsigned value, so an index below zero fails the same single
+comparison as an index at or past the length. A failing index writes a variant with tag 0 and a zero payload word;
+a passing index writes tag 1 and the byte. Both handlers are direct labels in the computed-goto table and cases in
+the extended switch.
+
+`PUDU_OP_VARIANT_EQ` (71) compares the tag and the payload word of its two operands and writes a Bool. It is exact
+only for payloads whose equality is the bit pattern, which the planner guarantees by leaving floats to the evaluator.
+A payload word of a variant that holds nothing is always zero, so the comparison needs no kind.
+
+## Engine entries: limit and running (#1325)
+
+Every engine entry takes two more arguments:
+
+| Argument | Meaning |
+|---|---|
+| `limit` | back edges and calls the run may take; negative for no count |
+| `running` | a word the caller sets to 0 to stop the run, or NULL for a run that cannot be stopped |
+
+When the count is spent, or `running` reads 0 at a back edge or a call, the run ends with fault 7. The
+evaluator reaches the entries only through [[Eval Vm Engine]], which chooses the values. The JIT modes that
+read `running` are described in [[pudu-vm-jit]].
+
+## Nested place handlers
+
+VIEW_ITEM, KEEP_ITEM and OWN_ITEM check the index against the array's length, then read the slot through one shared
+helper. The helper copies the slot into the destination, clears the mark for a keep, and for an own first separates the
+storage of an unmarked slot and marks the slot. VIEW_FIELD, KEEP_FIELD and OWN_FIELD do the same with the field position
+as the index. PUT_ITEM and PUT_FIELD store the source register into the slot and mark it.
+
+ARRAY_COPY now handles a record as well as an array. Both use one separation routine. The routine gives the array or
+record storage of its own, and clears the mark of each item in both copies, because each item's storage is then reached
+from two slots. A record keeps its length as its capacity, since a record does not grow.
+
+Resolved 2026-12-25. Separation clears the marks in both copies, not only the copy: the original slot's items are still
+reached from the register that keeps the old storage, so a mark left there would let a write through one copy reach the
+other.

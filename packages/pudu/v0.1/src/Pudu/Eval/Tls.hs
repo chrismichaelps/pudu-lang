@@ -15,6 +15,7 @@
     asked for is the name that must be proven. -}
 module Pudu.Eval.Tls
   ( TlsStore
+  , awaitTls
   , closeTlsAt
   , closeTlsAtWithin
   , closeTlsStore
@@ -42,7 +43,8 @@ import qualified Network.Socket as Net
 import qualified Network.TLS as Tls
 import qualified Network.TLS.Extra.Cipher as Cipher
 import Pudu.Eval.Io (IoOutcome (..), trySynchronous)
-import Pudu.Eval.Socket (SocketStore, takeSocket)
+import Pudu.Eval.Listener (ownSocket)
+import Pudu.Eval.Socket (SocketStore, readableWithin, takeSocket)
 import qualified System.Timeout as Timeout
 import qualified System.X509 as X509
 
@@ -107,7 +109,7 @@ secureConnectWithin store host port millis = mask_ $ do
       (IoDone <$> remember store secured) `onException` Net.close (securedSocket secured)
  where
   openSecured address =
-    bracketOnError (Net.openSocket address) Net.close $ \socket -> do
+    bracketOnError (ownSocket (Net.openSocket address)) Net.close $ \socket -> do
       Net.connect socket (Net.addrAddress address)
       trust <- X509.getSystemCertificateStore
       context <- Tls.contextNew socket (parameters trust)
@@ -167,6 +169,11 @@ receiveTlsWithin store token count millis
             Right (Just chunk)
               | ByteString.null chunk -> pure (IoDone Nothing)
               | otherwise -> pure (IoDone (Just chunk))
+
+{-| Wait until something arrives, taking nothing. What arrives may be the
+    protocol's own, such as the far end's goodbye. -}
+awaitTls :: TlsStore -> Int -> Integer -> IO (IoOutcome Bool)
+awaitTls store token millis = withSecured store token $ \secured -> readableWithin (securedSocket secured) millis
 
 {-| The name this connection was opened against, which is the name that was
     proven rather than whatever the certificate happened to offer. -}

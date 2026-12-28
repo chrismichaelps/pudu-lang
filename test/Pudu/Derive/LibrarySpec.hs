@@ -28,6 +28,7 @@ deriveLibraryProperties =
   , ("derived Show renders names and fields in declaration order", runs "StdShow"
       "\"Point{x: 1, label: \\\"a\\\"} Box{held: Some(Point{x: 1, label: \\\"a\\\"})} Dot Circle(1.5) Rect{w: 2, h: 3} Node([Leaf, Node([])])\"")
   , ("derived JSON round-trips with renames, skips, defaults and located refusals", runs "StdJson" jsonExpected)
+  , ("defaults are literals of the field's type, and a named payload follows a record's rules", runs "StdJsonDefaults" jsonDefaultsExpected)
   , ("derived rows read named, renamed and nullable columns strictly", runs "StdRow"
       "\"7AdaNone1.5 Err(WrongKind(\\\"id\\\", \\\"Int64\\\"))\"")
   , ("builds construct records and variants, stopping at the first Err", runs "Builders"
@@ -39,6 +40,8 @@ deriveLibraryProperties =
   , ("a static member answers its own owner rather than its first argument's", runs "StaticMember" "\"3abc\"")
   , ("an inferred type argument selects through an imported trait", runs "InferredSelection"
       "\"1\\\"s\\\"\\\"s\\\"[true]{\\\"x\\\":1,\\\"y\\\":2}\"")
+  , ("a strategy from another module reaches implementations written by hand and inherited defaults", runs "HandWritten"
+      "\"row size too big, row seal sealed, row inner too big, count too big;row seal sealed;sealed;too big;sealed\"")
   , ("derived Show escapes quote characters as their literals do", runs "ShowChars"
       "\"Marks{quote: '\\\\'', double: '\\\\\\\"', line: '\\\\n', text: \\\"it's\\\"}\"")
   , ("field callbacks answer only what their construction can hold", refuses "BuildEscape"
@@ -73,6 +76,17 @@ jsonExpected = Text.concat
   , "expected a variant name, found \\\"Square\\\"\\n"
   , "{\\\"items\\\":[{\\\"sku\\\":\\\"z\\\",\\\"qty\\\":1}],\\\"next\\\":2} ok\\n"
   , "{\\\"Node\\\":[[{\\\"Leaf\\\":[]},{\\\"Node\\\":[[]]}]]} ok\""
+  ]
+
+jsonDefaultsExpected :: Text
+jsonDefaultsExpected = Text.concat
+  [ "\"Settings{retries: 3, workers: 4, offset: -2, active: true, name: \\\"Ana\\\", word: \\\"true\\\", none: \\\"null\\\", quoted: \\\"q\\\", ratio: 1.0, limit: Some(2), label: None, steps: [1, 2], cached: 9}\\n"
+  , "Settings{retries: 1, workers: 4, offset: -2, active: true, name: \\\"Leo\\\", word: \\\"true\\\", none: \\\"null\\\", quoted: \\\"q\\\", ratio: 1.0, limit: Some(2), label: None, steps: [1, 2], cached: 9}\\n"
+  , "Resize{width: 1, height: 5, note: None, depth: 8}\\n"
+  , "at Resize.w: expected an integer, found nothing\\n"
+  , "Move(1, 2)at Move.1: expected an integer, found nothing\\n"
+  , "Move(3, 4)at Resize: expected an object, found a listat Move: expected a list or an object, found a number\\n"
+  , "Player{last: Quit} at steps[0]: expected an integer, found a boolean in its default\""
   ]
 
 fixture :: String -> FilePath

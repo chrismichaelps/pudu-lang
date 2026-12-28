@@ -65,6 +65,11 @@ testServiceEvaluation = do
   cached <- runEntry "test-fixtures/stdlib/UsesCache.pudu"
   contracts <- runEntry "test-fixtures/stdlib/UsesAppContractsAll.pudu"
   wiring <- runEntry "test-fixtures/stdlib/UsesAppWiringAll.pudu"
+  sharedStores <- runEntry "test-fixtures/stdlib/UsesSharedStore.pudu"
+  signedIn <- runEntry "test-fixtures/stdlib/UsesOidc.pudu"
+  typedSettings <- runEntry "test-fixtures/stdlib/UsesTyped.pudu"
+  queuedJobs <- runEntry "test-fixtures/stdlib/UsesJobs.pudu"
+  testedApps <- runEntry "test-fixtures/stdlib/UsesTestClient.pudu"
   pure $ conjoin
     [ {-| Checked against a server written in the fixture that speaks the wire
           protocol, so what the client sends is observable: that a value is sent
@@ -128,7 +133,7 @@ testServiceEvaluation = do
         up when one of them refuses to. -}
     , counterexample
         "an application is a value that starts and stops in a written order"
-        (wired === Just "68")
+        (wired === Just "69")
     {-| That placing text in a page cannot place markup in one: a script
         written into text renders as that text, a quote inside an attribute
         does not end the value and start another, and the ampersand is written
@@ -161,7 +166,7 @@ testServiceEvaluation = do
         (deepRenderers === Just "15")
     , counterexample
         "a native canvas clips and blends into exact bounded pixels"
-        (canvas === Just "43")
+        (canvas === Just "47")
     , counterexample
         "declarative layout places exact frames, names every control, and repaints only damage"
         (layout === Just "49")
@@ -198,7 +203,7 @@ testServiceEvaluation = do
         encoded ascent, and an address only the server can reach. -}
     , counterexample
         "the web layer refuses what it is supposed to refuse"
-        (refused === Just "86")
+        (refused === Just "95")
     {-| That what a schema change should do is decided without a database: a
         migration edited after it was applied stops everything, because both
         databases report the same version from then on and nothing later can
@@ -513,4 +518,14 @@ testServiceEvaluation = do
     , counterexample
         "events, the API description, and calendar jobs connect through the application"
         (wiring === Just "11160404")
+    , counterexample "sessions, caches and limits agree between instances of a service"
+        (sharedStores === Just "148")
+    , counterexample "a sign-in with a provider is checked end to end and keys are renewed"
+        (signedIn === Just "70")
+    , counterexample "settings and requests are read as types, with every problem named"
+        (typedSettings === Just "33")
+    , counterexample "jobs survive a restart, are tried again and are buried in the end"
+        (queuedJobs === Just "54")
+    , counterexample "an application answers its test client as it answers a connection"
+        (testedApps === Just "44")
     ]

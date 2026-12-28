@@ -76,16 +76,6 @@ stoppingBuiltinRefusalPrograms =
       , " 300 })))"
       , "  0"
       , "}" ])
-  , ("panic with a non-text argument refuses after the argument", program
-      [ "fn main() -> Int {"
-      , "  print(\"a\")"
-      , "  panic({ print(\"b\")"
-      , " 5 })"
-      , "}" ])
-  , ("panic with no argument refuses with help", program
-      [ "fn main() -> Int {"
-      , "  panic()"
-      , "}" ])
   , ("panic through an annotated binding names the call", program
       [ "fn main() -> Int {"
       , "  print(show(convertInteger))"

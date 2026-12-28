@@ -33,8 +33,8 @@ constructed for an untyped conversion. See [[Native Stopping Builtins]].
 
 ## Arguments that are not one Str (#633)
 
-Checking does not type panic (#634), so `panic(5)` and `panic()` reach
-lowering. They run their arguments, then refuse E7007 "panic" with help
+Checking types panic as `fn(Str) -> Never` (#634), so `panic(5)` and `panic()` are
+reported before lowering. Lowering keeps the refusal for the same shape: it runs the arguments, then refuses E7007 "panic" with help
 "panic takes one string argument", directly or through a value
 (wrongPanicBody), as the interpreter does.
 

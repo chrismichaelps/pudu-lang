@@ -37,6 +37,26 @@ defaultParameterSuccessPrograms =
       , "  0"
       , "}" ]
     , "12\n3\nz\n1\n", "")
+  , ("constants read each other in any order and a returned closure keeps its type argument", program
+      [ "type Reader = { read: fn(Int) -> Int }"
+      , "trait Make { fn make() -> Self }"
+      , "type Thing = { value: Int }"
+      , "impl Make for Thing { fn make() -> Thing { Thing{value: 7} } }"
+      , "const READER: Reader = Reader{read: fn(value: Int) -> Int { value + OFFSET }}"
+      , "const TOTAL: Int = doubled()"
+      , "const OFFSET: Int = STEP * 4"
+      , "const STEP: Int = 10"
+      , "fn doubled() -> Int { OFFSET * 2 }"
+      , "fn helper[A: Make]() -> A { A.make() }"
+      , "fn viaHelper[A: Make]() -> fn() -> A { fn() -> A { helper[A]() } }"
+      , "fn main() -> Int {"
+      , "  print(display((READER.read)(2)))"
+      , "  print(display(TOTAL))"
+      , "  let made: fn() -> Thing = viaHelper()"
+      , "  print(display(made().value))"
+      , "  0"
+      , "}" ]
+    , "42\n80\n7\n", "")
   , ("owned defaults and nested defaulted calls release their values", program
       [ "type Point = { x: Int, y: Int }"
       , "const ORIGIN: Point = Point{x: 0, y: 0}"

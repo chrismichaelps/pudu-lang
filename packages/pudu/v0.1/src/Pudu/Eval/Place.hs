@@ -21,6 +21,7 @@ module Pudu.Eval.Place
   , placeOf
   , plainPlace
   , readPlace
+  , returnLoan
   , storePlace
   , storeName
   , withFrameKeeping
@@ -151,6 +152,13 @@ storePlace (Place spanValue root steps) value = do
         abortAt (Just spanValue) "E7001"
           ("an element of a " <> valueKind current <> " cannot be assigned") Nothing
 
+{-| Hand a lent place its final value. The owner kept the value for the whole
+    call, and the checker refuses replacing a value that needs drop through a
+    reference, so nothing is dropped here. -}
+returnLoan :: Place -> Value -> Evaluator ()
+returnLoan (Place spanValue root []) value = overwriteName spanValue root value
+returnLoan place value = storePlace place value
+
 storeName :: Span -> Text -> Value -> Evaluator ()
 {-# INLINE storeName #-}
 storeName spanValue root value = do
@@ -160,6 +168,11 @@ storeName spanValue root value = do
   when releasing $ do
     owned <- ownedName root
     when owned (lookupName root >>= mapM_ dropNow)
+  overwriteName spanValue root value
+
+overwriteName :: Span -> Text -> Value -> Evaluator ()
+{-# INLINE overwriteName #-}
+overwriteName spanValue root value = do
   stored <- updateExisting root value
   if stored
     then pure ()

@@ -5,6 +5,7 @@ module Pudu.Frontend.ParserExpression.PrecedenceSpec
   , testLineLeadingOperators
   , testPrecedence
   , testPrecedenceBands
+  , testReferencePairs
   ) where
 
 import Data.Text (Text)
@@ -26,9 +27,22 @@ precedenceProperties :: [(String, IO Property)]
 precedenceProperties =
   [ ("binary precedence and associativity are explicit", testPrecedence)
   , ("closed binary vocabulary parses exhaustively", testBinaryVocabulary)
+  , ("a reference to a prefixed operand opens an expression", testReferencePairs)
   , ("every precedence band binds as the grammar states", testPrecedenceBands)
   , ("an operator that cannot begin an expression continues the line above", testLineLeadingOperators)
   ]
+
+testReferencePairs :: IO Property
+testReferencePairs = do
+  pairs <- traverse parse ["&-a", "&*a", "f(&-a, &*b)", "[&-a]", "a &- &-b", "x[..&-a]"]
+  spelled <- traverse parse ["&(-a)", "&(*a)", "f(&(-a), &(*b))", "[&(-a)]", "a &- &(-b)", "x[..&(-a)]"]
+  between <- traverse parse ["a &- b", "a&-b", "a &* b", "a &*b"]
+  missing <- parse "&+a"
+  pure $ conjoin
+    [ counterexample "the short spelling is the long one" (map validShape pairs === map validShape spelled)
+    , counterexample "between operands it wraps" (map validShape between === ["(a&-b)", "(a&-b)", "(a&*b)", "(a&*b)"])
+    , counterexample "no operand has a plus prefix" (codes missing === ["E1040"])
+    ]
 
 testLineLeadingOperators :: IO Property
 testLineLeadingOperators = do

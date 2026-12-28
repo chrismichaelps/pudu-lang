@@ -520,8 +520,8 @@ testGenericTraitDefaults = do
     [ counterexample "method syntax gives the default the implementation's argument"
         (methodCall === [])
     , counterexample "so does the trait-qualified form" (qualifiedCall === [])
-    , counterexample "and the default's result is still checked, once per member"
-        (wrongResult === ["E3001", "E3001"])
+    , counterexample "and the default's result is still checked, and one place reported once"
+        (wrongResult === ["E3001"])
     , counterexample "an implementation parameter named like the trait's stays its own"
         (sharedName === [])
     , counterexample "a default returning a type built from Self chains" (chained === [])

@@ -1,0 +1,72 @@
+module Art.Device
+
+import Std.Order {Ord}
+import Std.Show {Show}
+
+/// How much of an application its platforms share: `Whole` is everything,
+/// `Pieces` all but the parts each platform brings, and `Logic` what lies
+/// under two interfaces of their own.
+export type SceneKind = Whole | Pieces | Logic derives Show, Ord
+
+/// Who writes a part: the shared program, or each platform.
+type Owner = Shared | Platform derives Show, Ord
+
+/// A part of a phone's screen: how far down it starts, and how tall it is.
+type Part = { top: Int, height: Int }
+
+/// The parts of a screen from the top: its title, its picture, two lines of
+/// text, and its button.
+const PARTS: Array[Part] = [
+  Part{top: 40, height: 20},
+  Part{top: 70, height: 84},
+  Part{top: 164, height: 12},
+  Part{top: 184, height: 12},
+  Part{top: 208, height: 30}
+]
+
+/// Who owns each part in each scene, in the order of `PARTS`.
+const SCENES: Map[SceneKind, Array[Owner]] = mapOf([
+    (Whole, [Shared, Shared, Shared, Shared, Shared]),
+    (Pieces, [Shared, Platform, Shared, Shared, Shared]),
+    (Logic, [Platform, Platform, Platform, Platform, Platform])
+  ])
+
+const FILLS: Map[Owner, Str] = mapOf([(Shared, "#5b74f0"), (Platform, "#e0a13c")])
+
+/// Where each phone stands, and the platform it is.
+const PHONES: Array[(Int, Str)] = [(40, "iOS"), (260, "Android")]
+const WIDTH: Int = 160
+const INSET: Int = 16
+
+/// Every scene, drawn while the site is compiled.
+const DRAWN: Map[SceneKind, Str] = mapOf(SCENES.entries().map(|drawn: (SceneKind, Array[Owner])| (drawn[0], drawing(drawn[1]))))
+
+/// Two phones over the program they share: what is shared in the accent
+/// colour, and what a platform brings in amber.
+export fn scene(kind: SceneKind) -> Str {
+  match DRAWN.get(kind) {
+    case Some(markup) => markup
+    case None => ""
+  }
+}
+
+fn drawing(owners: Array[Owner]) -> Str {
+  let phones = PHONES.map(|placed: (Int, Str)| phone(placed[0], placed[1], &owners)).join("")
+  "<svg class=\"scene\" viewBox=\"0 0 460 372\" aria-hidden=\"true\">" + phones + "<path d=\"M40 306H420V364H40Z\" fill=\"" + fillOf(Shared) + "\"/><text x=\"230\" y=\"341\" text-anchor=\"middle\" fill=\"#fff\">Shared Pudu code</text></svg>"
+}
+
+fn phone(left: Int, name: Str, owners: &Array[Owner]) -> Str {
+  var parts = ""
+  for at in 0..PARTS.length() {
+    parts = parts + "<rect x=\"" + show(left + INSET) + "\" y=\"" + show(PARTS[at].top) + "\" width=\"" + show(WIDTH - 2 * INSET) + "\" height=\"" + show(PARTS[at].height) + "\" rx=\"4\" fill=\"" + fillOf(owners[at]) + "\"/>"
+  }
+  let middle = left + WIDTH / 2
+  "<path d=\"M" + show(middle) + " 284V306\" stroke=\"" + fillOf(Shared) + "\" stroke-width=\"3\"/><rect x=\"" + show(left) + "\" y=\"4\" width=\"" + show(WIDTH) + "\" height=\"280\" rx=\"22\" fill=\"#19191c\" stroke=\"#6a6b72\" stroke-width=\"2\"/><path d=\"M" + show(middle - 18) + " 20H" + show(middle + 18) + "\" stroke=\"#6a6b72\" stroke-width=\"5\" stroke-linecap=\"round\"/>" + parts + "<text x=\"" + show(middle) + "\" y=\"268\" text-anchor=\"middle\" fill=\"#b4b4b8\">" + name + "</text>"
+}
+
+fn fillOf(owner: Owner) -> Str {
+  match FILLS.get(owner) {
+    case Some(fill) => fill
+    case None => "none"
+  }
+}

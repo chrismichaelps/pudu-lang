@@ -5,7 +5,7 @@
   "start_url": "/",
   "display": "browser",
   "background_color": "#ffffff",
-  "theme_color": "#263f86",
+  "theme_color": "#27282c",
   "icons": [
     { "src": "/assets/pudu-lang-icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/assets/pudu-lang-icon-512.png", "sizes": "512x512", "type": "image/png" }

@@ -661,7 +661,7 @@ public final class PuduBridge {
   static void watchHeading(boolean active) { PuduTools.watchHeading(active); }
   static void geocode(int tag, String address) { PuduTools.geocode(tag, address); }
   static void reverseGeocode(int tag, int latMicro, int lonMicro) { PuduTools.reverseGeocode(tag, latMicro, lonMicro); }
-  static void bgTask(int tag, int minIntervalSec, int flags, String taskId) { PuduTools.bgTask(tag, minIntervalSec, flags, taskId); }
+  static void bgTask(int tag, int minIntervalSec, int flags, String taskId) { PuduJob.schedule(tag, minIntervalSec, flags, taskId); }
   static void launchIntent(int tag, int targetCode, String action, String uri) { PuduTools.launchIntent(tag, targetCode, action, uri); }
   static void clipQuery(int tag, boolean readImage) { PuduTools.clipQuery(tag, readImage); }
   static void clipSetImage(String path) { PuduTools.clipSetImage(path); }
@@ -669,7 +669,7 @@ public final class PuduBridge {
   static void quickActions(String payload) { PuduHardware.quickActions(payload); }
   static void speechListen(int tag, boolean active, String locale) { PuduHardware.speechListen(tag, active, locale); }
   static void geofence(int latMicro, int lonMicro, int radiusMeters, int flags, String regionId) {
-    PuduHardware.geofence(latMicro, lonMicro, radiusMeters, flags, regionId);
+    PuduFence.watch(latMicro, lonMicro, radiusMeters, flags, regionId);
   }
   static void bleScan(boolean active, String serviceUuid) { PuduHardware.bleScan(active, serviceUuid); }
   static void nfcScan(int tag, String prompt) { PuduHardware.nfcScan(tag, prompt); }

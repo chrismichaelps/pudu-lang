@@ -745,7 +745,7 @@ fn parseClass(chars: &Array[Char], state: Build) -> Result[(Array[Inst], Build),
       } else if escaped == 'D' || escaped == 'W' || escaped == 'S' {
         return Err(NegatedShorthandInClass(index))
       } else {
-        let literal = escapedChar(escaped)?
+        let literal = escapedChar(escaped, index)?
         ranges = ranges.push((Char.ord(literal), Char.ord(literal)))
       }
       index = index + 2
@@ -818,7 +818,7 @@ fn parseEscape(chars: &Array[Char], state: Build) -> Result[(Array[Inst], Build)
   if marker == 'z' {
     return Ok(([AtTextEnd], advanced(state, 2)))
   }
-  let literal = escapedChar(marker)?
+  let literal = escapedChar(marker, state.pos)?
   Ok(([MatchChar(literal)], advanced(state, 2)))
 }
 
@@ -834,8 +834,8 @@ fn classInstruction(state: Build, negated: Bool, ranges: &Array[(Int, Int)]) -> 
 ///
 /// A letter with no meaning is refused rather than read as itself, because a
 /// pattern that writes `\q` is more likely to have meant something this module
-/// does not do than to have meant the letter q.
-fn escapedChar(marker: Char) -> Result[Char, RegexError] {
+/// does not do than to have meant the letter q. `at` is where the backslash is.
+fn escapedChar(marker: Char, at: Int) -> Result[Char, RegexError] {
   if marker == 'n' { return Ok('\n') }
   if marker == 't' { return Ok('\t') }
   if marker == 'r' { return Ok('\r') }
@@ -843,7 +843,7 @@ fn escapedChar(marker: Char) -> Result[Char, RegexError] {
   if marker == 'v' { return Ok('\u{b}') }
   if marker == '0' { return Ok('\u{0}') }
   if Char.isAlphanumeric(marker) {
-    return Err(UnknownEscape(0))
+    return Err(UnknownEscape(at))
   }
   Ok(marker)
 }

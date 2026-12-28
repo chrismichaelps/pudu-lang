@@ -28,9 +28,11 @@ hostServicePrograms =
       , "    let numbers = [1, 2]"
       , "    let _ = print(display(numbers[5]))"
       , "  })))"
+      , "  print(show(attemptTracedAction(fn() -> () { let _ = print(display(10 / zero)) })))"
+      , "  print(show(attemptTracedAction(fn() -> () {})))"
       , "  0"
       , "}" ]
-    , "inside\nOk(())\nErr(\"division by zero\")\nErr(\"deep\")\nOk(())\nErr(\"index out of range\")\n" )
+    , "inside\nOk(())\nErr(\"division by zero\")\nErr(\"deep\")\nOk(())\nErr(\"index out of range\")\nErr((\"division by zero\", \"\"))\nOk(())\n" )
   , ( "stream endpoints: listening, connecting, echoing, budgets and closed tokens", program
       [ "fn echo(listener: Int) -> () {"
       , "  match tcpAccept(listener) { case Ok(peer) => {"
@@ -73,7 +75,7 @@ hostServicePrograms =
       , "        case Err(why) => print(why) }"
       , "      match server { case Ok(token) => print(show(joinThread(token)))"
       , "        case Err(why) => print(why) }"
-      , "      match tcpConnectWithin(\"127.0.0.1\", port, 2000) { case Ok(idle) => print(show(socketReceiveWithin(idle, 4, 30)) + show(socketReceive(idle, 4)) + show(socketClose(idle)))"
+      , "      match tcpConnectWithin(\"127.0.0.1\", port, 2000) { case Ok(idle) => print(show(socketAwait(idle, 30)) + show(socketAwait(idle, 0)) + show(socketReceiveWithin(idle, 4, 30)) + show(socketAwait(idle, 0)) + show(socketReceive(idle, 4)) + show(socketClose(idle)))"
       , "        case Err(why) => print(why) }"
       , "      print(show(socketClose(listener)) + show(tcpAccept(listener)))"
       , "    }"
@@ -81,7 +83,7 @@ hostServicePrograms =
       , "  0"
       , "}"
       ]
-    , "Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Ok(Some(0x))Ok(())Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\ntrue1\ntruetrueOk(())\nhello!.Err(\"operation timed out\")Err(\"the endpoint is closed\")Ok(())Ok(())\nOk(())\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Ok(())\nOk(())Err(\"the endpoint is closed\")\n" )
+    , "Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Ok(Some(0x))Ok(())Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")\ntrue1\ntruetrueOk(())\nhello!.Err(\"operation timed out\")Err(\"the endpoint is closed\")Ok(())Ok(())\nOk(())\nOk(false)Ok(false)Err(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the endpoint is closed\")Ok(())\nOk(())Err(\"the endpoint is closed\")\n" )
   , ( "gzip and bare streams: round trips, levels, limits and refusals", program
       [ "fn back(packed: Result[Bytes, Str], bare: Bool) -> Str {"
       , "  match packed { case Ok(found) => match (if bare { inflateRaw(found, 1000000) } else { gzipDecompress(found, 1000000) }) { case Ok(plain) => match plain.toText() { case Some(text) => display(text.length()) + \":\" + text.take(12)"
@@ -235,7 +237,7 @@ hostServicePrograms =
       , ""
       , "fn main() -> Int {"
       , "  print(show(tlsSend(7, \"ab\".toBytes())) + show(tlsSendWithin(7, \"a\".toBytes(), 0)) + show(tlsReceive(7, 4)) + show(tlsReceive(7, 0)) + show(tlsReceiveWithin(7, -1, 5)) + show(tlsReceiveWithin(7, 4, 0)))"
-      , "  print(show(tlsPeer(7)) + show(tlsClose(7)) + show(tlsCloseWithin(7, 0)) + show(tlsUpgradeWithin(7, \"localhost\", 50)) + show(tlsConnectWithin(\"127.0.0.1\", 1, 0)))"
+      , "  print(show(tlsPeer(7)) + show(tlsAwait(7, 0)) + show(tlsClose(7)) + show(tlsCloseWithin(7, 0)) + show(tlsUpgradeWithin(7, \"localhost\", 50)) + show(tlsConnectWithin(\"127.0.0.1\", 1, 0)))"
       , "  match tcpListen(\"127.0.0.1\", 0, 4) { case Ok(silent) => {"
       , "      print(show(tlsConnectWithin(\"127.0.0.1\", portOf(silent), 60)))"
       , "      match tcpConnect(\"127.0.0.1\", portOf(silent)) { case Ok(plain) => {"
@@ -261,7 +263,7 @@ hostServicePrograms =
       , "  0"
       , "}"
       ]
-    , "Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Ok(Some(0x))Ok(Some(0x))Err(\"the secured connection is closed\")\nErr(\"the secured connection is closed\")Ok(())Ok(())Err(\"the plain connection is closed\")Err(\"operation timed out\")\nErr(\"operation timed out\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the plain connection is closed\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")Ok(())\nOk(())\nOk(())\n" )
+    , "Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Err(\"the secured connection is closed\")Ok(Some(0x))Ok(Some(0x))Err(\"the secured connection is closed\")\nErr(\"the secured connection is closed\")Err(\"the secured connection is closed\")Ok(())Ok(())Err(\"the plain connection is closed\")Err(\"operation timed out\")\nErr(\"operation timed out\")\nErr(\"operation timed out\")Err(\"the endpoint is closed\")Err(\"the plain connection is closed\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")\nOk(())\nErr(\"HandshakeFailed Error_EOF\")Ok(())\nOk(())\nOk(())\n" )
   ]
 
 program :: [Text] -> Text

@@ -17,6 +17,7 @@ import Pudu.Compiler.Program.CacheSpec
   , testCacheInvalidation
   , testFoldedConstants
   , testImportedConstants
+  , testMisplacedEntries
   , testProductPublication
   )
 import Pudu.Compiler.Program.GraphSpec
@@ -46,18 +47,20 @@ import Pudu.Compiler.Program.LanguageSpec
   )
 import Pudu.Compiler.Program.StdlibSpec (testResolutionFreshness, testStandardLibrary)
 import Pudu.Compiler.Program.ReflectionSpec (reflectionProgramProperties)
+import Pudu.Compiler.Program.ReuseSpec (reuseProperties)
 import Pudu.Compiler.Program.TypeBoundarySpec
   ( testQualifiedTypeNames
   , testReplLoadContext
   , testTypeNamesAreNotValues
   )
+import Pudu.Compiler.Program.KeptSpec (keptProperties)
 import Pudu.Compiler.Program.ViewSpec (viewProperties)
 import Test.QuickCheck (Property)
 
 {-| Aggregated properties covering dependency graph discovery, interfaces,
     type boundaries, foreign crossings, and standard library evaluation. -}
 programProperties :: [(String, IO Property)]
-programProperties = reflectionProgramProperties <> viewProperties <>
+programProperties = reflectionProgramProperties <> reuseProperties <> viewProperties <> keptProperties <>
   [ ("program compilation resolves imported trait methods", testImportedMethods)
   , ("program compilation preserves module privacy and trait scope", testImportFailures)
   , ("program discovery diagnoses missing and mismatched modules", testDiscoveryFailures)
@@ -72,6 +75,7 @@ programProperties = reflectionProgramProperties <> viewProperties <>
   , ("compiler publication bounds executable products and retains analysis", testProductPublication)
   , ("stored products are never reused for changed input", testCacheInvalidation)
   , ("damaged stored products fall back and are replaced", testCacheCorruption)
+  , ("a stored product under another name is compiled again", testMisplacedEntries)
   , ("folded constants are bound at link instead of evaluated again", testFoldedConstants)
   , ("imported constants fold with their checked module scopes", testImportedConstants)
   , ("a type re-exported under its own name stays one type", testAliasedReexport)

@@ -93,11 +93,11 @@ immediate calls do: self unifies before it is removed, and default arity survive
 
 - **This is over the 500-line default deliberately.** It is a table of closed rules — the operator types, the built-in method types, the literal types — thirty-seven of them, none over about forty lines, sharing nothing but the shape of the answer. Cutting it in half puts half a table in each of two files, which is harder to read than one table and no easier to change. The limit is there to stop a module holding several subjects; this one holds a list.
 
-- **Bitwise operators are typed apart.** `|`, `&` and `^` dispatch to [[Type Check Bitwise]] before the shared unify fallthrough, so a `Bool` or other non-integer operand is `E3119` and never reaches the backends, which previously stopped at run time with `E7001`.
+- **Operands are held to their operator's class.** After its operands unify, an operator asks [[Type Check Operand]] whether it is defined on their type. Any other operand is `E3119`.
 
 ### Linkage
 
-- **Requires:** [[Float Literal]], [[Integer Literal]], [[Semantic Prelude]], [[Type Env]], [[Type Unify]], [[Type Value]], [[Syntax Tree]], [[Type Check Bitwise]].
+- **Requires:** [[Float Literal]], [[Integer Literal]], [[Semantic Prelude]], [[Type Env]], [[Type Unify]], [[Type Value]], [[Syntax Tree]], [[Type Check Operand]].
 - **Consumed by:** [[Type Check]].
 
 `instantiate` is `instantiateAs True`. `instantiateAs :: Bool -> Span -> Scheme -> Checker Type` records the instantiation when its Bool is True, keyed by the reference's span, with the type chosen for each parameter in the scheme's order. `instantiateWith`, which takes caller-written type arguments, records too. The constructor branch of `bindingType` calls `instantiateAs False`, so a constructor records nothing. `chosenTypes` leaves out the `Self` parameter, which is a trait member's receiver and is handled by the receiver move rules.
@@ -142,6 +142,7 @@ DEPTH 0.50 (MEDIUM). It isolates the closed rules from the walk that applies the
 
 ## Grill Log
 
+- **Q:** Why not search the program's methods at run time? **A:** Because the answer would depend on modules the reader never imported and could differ from the checked type. _Rationale:_ checking records which trait answers and the engines read that name, so each engine computes what was checked. _Rejected:_ a run-time lookup of every method the program declares under a built-in name.
 - **Q:** How does `namespaceMemberType` find `Shape.Dot`? **A:** By the written key, and failing that by the canonical key of the type the qualifier names in this module, which is where variants are bound (#536).
 
 - **Q:** Type membership by calling `Set.contains`? **A:** No. _Rationale:_ surface operators are
@@ -169,7 +170,7 @@ DEPTH 0.50 (MEDIUM). It isolates the closed rules from the walk that applies the
 - **Q:** Record a trait member's `Self`? **A:** No; the owner the call names settles it.
 - **Q:** Why are constructors and `Self` not recorded? **A:** A constructor keeps what it is given whole, so the instantiation does not discard a value needing drop. `Self` is the receiver, which the move rules already track. _Rationale:_ recording either would ask the instantiation check to decide something the move rules decide at the use.
 
-- **Q:** Why is `|`, `&` or `^` on two `Bool` values refused rather than admitted as logic? **A:** Bitwise operators take integers only, and the refusal is a typed `E3119` at the operator. _Rationale:_ the checker admitted `Bool` before and both backends then stopped at run time with `E7001`, so a program checked and failed later. The help names the logical operator to write (`||`, `&&`, or `!=` for exclusive or). The rule lives in [[Type Check Bitwise]] because this module is over the reviewable size. _Rejected:_ admitting `Bool` in the bitwise table; a generic operator-overloading hook.
+- **Q:** Where is it decided which types an operator takes? **A:** In [[Type Check Operand]], one table for every operator. This module only unifies the operands and names the operator. _Rejected:_ a branch per operator here, which left the arithmetic operators unchecked while the bitwise ones were checked.
 
 ## Carrier of `?` in function literals (#678)
 
@@ -179,6 +180,14 @@ already typed `Option[T]` makes the result `Option[_]` and yields `T`; any other
 the `Result` default. A declared result still decides alone. Grill Log — **Q:** Add bidirectional
 checking for literals instead? **A:** That is a larger checker change; reading an already-known
 operand carrier removes a case that could only fail, and changes no program that checked before.
+
+## Tuple parts and array items (#1408, #1409)
+
+A tuple's `first` and `second` are checked as its parts, and a missing part is `E3005` (#1408). `first` and `last` join the built-in method names, and `at`, `first` and `last` on an array are typed as answering `Option` of the element (#1408).
+
+A method a trait declares for a built-in type, under a built-in method name, is checked by `declaredOnBuiltin`: it asks whether the program declares `Type.member` for a built-in nominal type with a provider in scope, and if so the call is typed by `methodType`. `methodType` records the provider with `recordProvider`, so checking writes the trait into the member's name. Where no such trait is in scope, the plain built-in name keeps its built-in type (#1409).
+
+Resolved Grill Log (#1277): a call's arguments carry the place each is written, and `?` in a prompt entry uses a fresh carrier when the function result is the entry's. _Rationale:_ a mismatch belongs to the argument that does not fit, and each entry stands alone. _Rejected:_ marking the whole call; one carrier shared across entries.
 
 ## Referenced by
 
@@ -247,3 +256,11 @@ and can give the same export diagnostic for empty and populated namespaces.
 ## Numeric method typing (#1218)
 
 `memberType` types a member of Int or Float64 from the method table through its signature, so arguments and answers are checked the same way for both receivers. `builtinMethodNames` lists the Int and Float64 method names from the table.
+
+## Member typing on open receivers and joined elements (#1255, #1256)
+
+`memberType` queues a member of an open variable through `addMemberWait` instead of answering an unchecked fresh variable. `join` requires `Str` or `dynamic` elements: an open element type becomes `Str`, a `dynamic` element is accepted because it may hold text that only the running program knows (`join` stops with `E7001` when a member does not hold text), and any other element type is refused with `E3121`, whose help is to turn each element into text with `.map(fn(each) => each.toText())`.
+
+Resolved Grill Log. Typing `join` from its separator alone accepted arrays that stop the program when it runs.
+
+Resolved Grill Log. Q: Why are `dynamic` elements accepted? A: A `dynamic` element that holds text joins today, and refusing it would reject a working program.

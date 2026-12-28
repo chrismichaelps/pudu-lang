@@ -242,7 +242,7 @@ testHotRedefinition = do
     , counterexample "redefined function replaces in place and evaluates" (valueOf res2 === "15")
     , counterexample "context only has one add declaration"
         (length (filter (Text.isInfixOf "add") (contextSummary (resultSession fn2))) === 1)
-    , counterexample "redefined let binding replaces in place and evaluates" (valueOf resX === "42")
-    , counterexample "context only has one x binding"
-        (length (filter (Text.isInfixOf "x") (contextSummary (resultSession let2))) === 1)
+    , counterexample "a binding made again evaluates to the later value" (valueOf resX === "42")
+    , counterexample "both bindings stay, because a later one may read an earlier one"
+        (length (filter (Text.isInfixOf "x") (contextSummary (resultSession let2))) === 2)
     ]

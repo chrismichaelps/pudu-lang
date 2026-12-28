@@ -12,6 +12,9 @@ export const SECTIONS: Array[Section] = [
   Section{id: "core", title: "Core values", lead: "The types every program uses: optional values, results, characters, comparisons, and the traits behind them.", modules: [
       "Std.Option", "Std.Result", "Std.Bool", "Std.Char", "Std.Tuple", "Std.Function", "Std.Order", "Std.Show", "Std.Meta", "Std.Num", "Std.Mappable", "Std.Index"
     ] },
+  Section{id: "types", title: "Types from types", lead: "Templates that compute one type from another, and the attributes that record when a declaration arrived and whether it is stable.", modules: [
+      "Std.Types", "Std.Lifecycle"
+    ] },
   Section{id: "text", title: "Text", lead: "Searching, building, parsing, and formatting text.", modules: [
       "Std.Text", "Std.Fmt", "Std.Regex", "Std.Glob", "Std.Diff", "Std.Intern", "Std.Semver", "Std.Uuid", "Std.Validate", "Std.Human", "Std.StringView"
     ] },
@@ -19,22 +22,22 @@ export const SECTIONS: Array[Section] = [
       "Std.Math", "Std.Decimal", "Std.Bits", "Std.Random", "Std.Column", "Std.Stats", "Std.Lanes"
     ] },
   Section{id: "collections", title: "Collections", lead: "Arrays, maps, sets, and the specialised structures for when the ordinary ones are not the right shape. Collections never change in place: every operation answers a new value.", modules: [
-      "Std.List", "Std.Map", "Std.Set", "Std.Iter", "Std.NonEmpty", "Std.Deque", "Std.Heap", "Std.HashMap", "Std.SortedMap", "Std.LinkedMap", "Std.FlatMap", "Std.IntMap", "Std.IntSet", "Std.EnumMap", "Std.BiMap", "Std.MultiMap", "Std.MultiKeyMap", "Std.Tree", "Std.PrefixTrie", "Std.Graph", "Std.DisjointSet", "Std.FenwickTree", "Std.IntervalTree", "Std.RingBuffer", "Std.LruCache", "Std.BitSet", "Std.BitVector", "Std.BloomFilter", "Std.RadixSort", "Std.Sort", "Std.Span", "Std.MdSpan", "Std.Memory"
+      "Std.List", "Std.Map", "Std.Set", "Std.Iter", "Std.NonEmpty", "Std.Deque", "Std.Heap", "Std.HashMap", "Std.SortedMap", "Std.LinkedMap", "Std.FlatMap", "Std.IntMap", "Std.IntSet", "Std.EnumMap", "Std.BiMap", "Std.MultiMap", "Std.MultiKeyMap", "Std.Tree", "Std.PrefixTrie", "Std.Graph", "Std.DisjointSet", "Std.FenwickTree", "Std.IntervalTree", "Std.RingBuffer", "Std.SlotMap", "Std.LruCache", "Std.BitSet", "Std.BitVector", "Std.BloomFilter", "Std.RadixSort", "Std.Sort", "Std.Span", "Std.MdSpan", "Std.Memory"
     ] },
   Section{id: "system", title: "Files, processes, and time", lead: "Everything that talks to the machine a program runs on.", modules: [
       "Std.Io", "Std.Fs", "Std.Path", "Std.Env", "Std.Args", "Std.Process", "Std.Signal", "Std.Time", "Std.Log", "Std.Out", "Std.Term", "Std.Cron", "Std.Trace"
     ] },
   Section{id: "formats", title: "Data formats", lead: "Reading and writing the formats programs exchange.", modules: [
-      "Std.Json", "Std.Csv", "Std.Toml", "Std.Yaml", "Std.Xml", "Std.Mime", "Std.Dotenv"
+      "Std.Json", "Std.Json.Pointer", "Std.Json.Patch", "Std.Csv", "Std.Toml", "Std.Yaml", "Std.Xml", "Std.MessagePack", "Std.Mime", "Std.Dotenv"
     ] },
   Section{id: "bytes", title: "Bytes, hashing, and compression", lead: "Binary data, encodings, non-cryptographic hashes, and archives.", modules: [
-      "Std.Bytes", "Std.Buffer", "Std.ByteOrder", "Std.Hex", "Std.Base32", "Std.Pem", "Std.Varint", "Std.Adler32", "Std.Murmur3", "Std.SipHash", "Std.Checksum", "Std.Compress.Gzip", "Std.Archive.Tar", "Std.Archive.Zip", "Std.Binary"
+      "Std.Bytes", "Std.Buffer", "Std.ByteOrder", "Std.Hex", "Std.Base32", "Std.Pem", "Std.Varint", "Std.Adler32", "Std.Murmur3", "Std.SipHash", "Std.Checksum", "Std.Compress.Gzip", "Std.Compress.Codec", "Std.Archive.Tar", "Std.Archive.Zip", "Std.Binary"
     ] },
   Section{id: "web", title: "Networking and the web", lead: "Sockets, TLS, HTTP clients and servers, HTML, scripts and styles built as values, and mail.", modules: [
       "Std.Net", "Std.Tls", "Std.Url", "Std.Http", "Std.Html", "Std.Site", "Std.Ip", "Std.Mail", "Std.Web.Script", "Std.Web.Style"
     ] },
   Section{id: "applications", title: "Applications and databases", lead: "The pieces a service is assembled from: configuration, health, sessions, jobs, and SQL databases.", modules: [
-      "Std.App", "Std.Db", "Std.Crypto", "Std.RateLimiter", "Std.Auth.Jwt", "Std.Auth.OAuth"
+      "Std.App", "Std.Db", "Std.Crypto", "Std.RateLimiter", "Std.Auth.Jwt", "Std.Auth.OAuth", "Std.Auth.Oidc", "Std.Auth.SignIn", "Std.Auth.Keys", "Std.Auth.Bearer", "Std.Auth.ClientProof"
     ] },
   Section{id: "concurrency", title: "Concurrency", lead: "Parallel workers, the channels between them, and the state they share.", modules: [
       "Std.Concurrent", "Std.Channel", "Std.Sync"
@@ -53,6 +56,16 @@ export const SECTIONS: Array[Section] = [
     ] }
 ]
 
+/// The section a module belongs to: its own, or its nearest family's.
+export fn sectionOf(moduleName: Str) -> Option[Section] {
+  let parts = moduleName.split(".")
+  for shorter in 0..parts.length() {
+    let family = parts.slice(0, parts.length() - shorter).join(".")
+    for section in SECTIONS { if section.modules.contains(family) { return Some(section) } }
+  }
+  None
+}
+
 /// One sentence for each module a section opens with.
 export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Option", "A value that may be absent: Some(value) or None."),
@@ -65,6 +78,8 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Show", "Rendering values as text."),
     ("Std.Meta", "Reading a type's fields and variants while compiling, for writing derives."),
     ("Std.Num", "The traits behind arithmetic."),
+    ("Std.Types", "Templates that pick, merge, and reshape record, sum, tuple, and function types."),
+    ("Std.Lifecycle", "Attributes recording a declaration's first release, stability, and replacement."),
     ("Std.Mappable", "Containers whose values can be replaced."),
     ("Std.Index", "The traits behind `[]`: reading and writing a container by key."),
     ("Std.Text", "Searching, splitting, trimming, and reading numbers from text."),
@@ -105,6 +120,7 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.FenwickTree", "Prefix sums that update in place of a rebuild."),
     ("Std.IntervalTree", "Finding the intervals that overlap a point or range."),
     ("Std.RingBuffer", "Fixed-capacity circular buffers."),
+    ("Std.SlotMap", "Items under keys that never find a later item."),
     ("Std.LruCache", "Caches that discard the least recently used entry."),
     ("Std.BitSet", "Sparse sets of numeric identifiers."),
     ("Std.BitVector", "Dense vectors of bits."),
@@ -121,10 +137,13 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Log", "Structured, levelled logging."),
     ("Std.Out", "Printing values with a chosen layout."),
     ("Std.Json", "JSON documents and JSON Lines."),
+    ("Std.Json.Pointer", "The address of one value in a document."),
+    ("Std.Json.Patch", "Patches, merge patches and differences of documents."),
     ("Std.Csv", "CSV, read one record at a time."),
     ("Std.Toml", "TOML configuration."),
     ("Std.Yaml", "YAML documents."),
     ("Std.Xml", "XML documents and their attributes."),
+    ("Std.MessagePack", "MessagePack values, read and written as bytes."),
     ("Std.Mime", "Media types and their parameters."),
     ("Std.Bytes", "Byte arrays, slices, hex, and base64."),
     ("Std.Buffer", "Contiguous, fixed-length byte buffers."),
@@ -145,6 +164,7 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Murmur3", "The MurmurHash3 hash."),
     ("Std.SipHash", "The SipHash keyed hash."),
     ("Std.Compress.Gzip", "Gzip compression and decompression."),
+    ("Std.Compress.Codec", "Gzip members read and written as plain bytes, with their checksum."),
     ("Std.Archive.Tar", "Reading and writing tar archives."),
     ("Std.Archive.Zip", "Reading and writing zip archives."),
     ("Std.Net", "TCP sockets: listening, connecting, reading, and writing."),
@@ -164,9 +184,14 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Web.Style", "CSS built as values: rules, selectors, and properties."),
     ("Std.Auth.Jwt", "Signing and verifying JSON Web Tokens."),
     ("Std.Auth.OAuth", "Authorization-code sign-in with PKCE and token refresh."),
+    ("Std.Auth.Oidc", "What an OpenID provider publishes, and checking the identity it states."),
+    ("Std.Auth.SignIn", "Signing people in with a provider, from the redirect to the session."),
+    ("Std.Auth.Keys", "A provider's signing keys, fetched again when they change."),
+    ("Std.Auth.Bearer", "Accepting a provider's access tokens on a route."),
+    ("Std.Auth.ClientProof", "How an application proves itself to a provider."),
     ("Std.Android", "Calling Java through JNI from an Android application."),
     ("Std.Mail", "Email addresses, messages, and SMTP delivery."),
-    ("Std.App", "An application as a value: settings, stages, health, sessions, and jobs."),
+    ("Std.App", "An application as a value: settings, stages, health, sessions, jobs, and a client to test it with."),
     ("Std.Db", "SQL for SQLite and PostgreSQL: queries, migrations, and stores."),
     ("Std.Crypto", "Hashes, message authentication, key derivation, and encryption."),
     ("Std.RateLimiter", "Token-bucket rate limiting."),

@@ -4,6 +4,7 @@ module Std.Http.Server.Guard
 import Std.App.Audit as Audit
 import Std.App.Trace as Trace
 import Std.Channel as Channel
+import Std.Concurrent.Breaker as Breaker
 import Std.Concurrent as Concurrent
 import Std.Http as Http
 import Std.Http.Safe as Safe
@@ -106,7 +107,7 @@ export fn protectedHeaders() -> Route.Middleware {
     if secureConnection(&request) {
       if !hasHeader(&headers, TRANSPORT_HEADER[0]) { headers = headers.push(TRANSPORT_HEADER) }
     }
-    Http.Response{binaryBody: answer.binaryBody, status: answer.status, headers: headers, body: answer.body}
+    Http.Response{stream: answer.stream, binaryBody: answer.binaryBody, status: answer.status, headers: headers, body: answer.body}
   }
 }
 
@@ -118,7 +119,7 @@ export fn shared(sharing: &Sharing) -> Route.Middleware {
     if let Some(origin) = Route.header(&request, "origin") {
       if listed(&permitted.origins, origin) {
         Http.Response {
-          binaryBody: answer.binaryBody, status: answer.status,
+          stream: answer.stream, binaryBody: answer.binaryBody, status: answer.status,
           headers: sharingHeaders(&answer.headers, &permitted, origin),
           body: answer.body
         }
@@ -177,12 +178,12 @@ export fn sameSiteOnly() -> Route.Middleware {
 export fn identified() -> Route.Middleware {
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
     let identity = identityOf(&request)
-    let answer = next(request)
+    let answer = next(carrying(request, identity))
     if hasHeader(&answer.headers, IDENTITY_HEADER) {
       answer
     } else {
       Http.Response {
-        binaryBody: answer.binaryBody, status: answer.status,
+        stream: answer.stream, binaryBody: answer.binaryBody, status: answer.status,
         headers: answer.headers.push((IDENTITY_HEADER, identity)),
         body: answer.body
       }
@@ -192,13 +193,24 @@ export fn identified() -> Route.Middleware {
 
 /// The identity a request carries, or one made for it.
 export fn identityOf(request: &Route.Request) -> Str {
-  if let Some(carried) = Route.header(request, "x-request-id") {
+  if let Some(carried) = Route.header(request, IDENTITY_HEADER) {
     // A value from outside is written into a header, so it is held to what a
     // header may hold rather than trusted for having arrived.
     if let Ok(_) = Safe.headerWritable(IDENTITY_HEADER, carried) { carried } else { madeIdentity() }
   } else {
     madeIdentity()
   }
+}
+
+/// The request with its identity in its own header, so all that runs after
+/// reads the one that was chosen.
+fn carrying(request: Route.Request, identity: Str) -> Route.Request {
+  if Route.header(&request, IDENTITY_HEADER) == Some(identity) { return request }
+  var headers = [(IDENTITY_HEADER, identity)]
+  for entry in request.message.headers {
+    if entry[0].toLower() != IDENTITY_HEADER.toLower() { headers = headers.push(entry) }
+  }
+  Route.Request{..request, message: Http.Request{..request.message, headers: headers}}
 }
 
 /// An identity for a request that arrived without one.
@@ -212,14 +224,14 @@ fn madeIdentity() -> Str { show(clock()) }
 export fn quiet(report: fn(Str) -> ()) -> Route.Middleware {
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
     let identity = identityOf(&request)
-    let answer = next(request)
+    let answer = next(carrying(request, identity))
     if answer.status.code >= 500 {
       report(
         identity + " " + Http.methodName(&request.message.method) + " " + request.path + " -> "
           + show(answer.status.code) + ": " + answer.body
       )
       Http.Response {
-        binaryBody: None, status: answer.status,
+        stream: None, binaryBody: None, status: answer.status,
         headers: [(IDENTITY_HEADER, identity)],
         body: FAILURE_TEXT
       }
@@ -237,7 +249,7 @@ export fn quiet(report: fn(Str) -> ()) -> Route.Middleware {
 export fn redirect(code: Int, target: Str, permitted: &Array[Str]) -> Http.Response {
   if let Ok(allowed) = Safe.redirectTarget(target, permitted) {
     Http.Response {
-      binaryBody: None, status: Http.Status{code: code, reason: Http.reasonFor(code)},
+      stream: None, binaryBody: None, status: Http.Status{code: code, reason: Http.reasonFor(code)},
       headers: [("Location", allowed)],
       body: ""
     }
@@ -295,7 +307,7 @@ export fn traced(recordedWhenNew: Bool) -> Route.Middleware {
       answer
     } else {
       Http.Response {
-        binaryBody: answer.binaryBody, status: answer.status,
+        stream: answer.stream, binaryBody: answer.binaryBody, status: answer.status,
         headers: answer.headers.push(Trace.asHeader(&following)),
         body: answer.body
       }
@@ -334,7 +346,8 @@ export fn rateLimitedTracking(maxRequests: Int, windowSeconds: Int, peers: Int) 
   let state: Sync.Cell[Cache.LruCache[Str, RateWindow]] = Sync.cell(Cache.withCapacity(bound))
 
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
-    let peerKey = if request.peer.length() > 0 { request.peer } else { "client" }
+    let address = Route.addressOf(&request)
+    let peerKey = if address.isEmpty() { "client" } else { address }
     let now = clock() / 1000
 
     let decision = Sync.withLock(&lock, fn() -> Int {
@@ -400,56 +413,19 @@ export fn boundedConcurrency(maxInflight: Int) -> Route.Middleware {
 
 /// Circuit breaker middleware protecting downstream dependencies from cascading failure.
 ///
-/// Trips open when consecutive 5xx errors reach `failureThreshold`, fast-failing with 503
-/// for `resetTimeoutSeconds` before permitting a half-open probe request.
+/// After `failureThreshold` 5xx answers in a row it answers 503 for
+/// `resetTimeoutSeconds`, then lets one request try whether the handler is back.
 export fn circuitBreaker(failureThreshold: Int, resetTimeoutSeconds: Int) -> Route.Middleware {
-  let lock = Sync.mutex()
-  let stateCell = Sync.cell((0, 0))
-
+  let breaker = Breaker.breaker(&Breaker.afterFailures(failureThreshold, resetTimeoutSeconds * 1000))
   fn(request: Route.Request, next: Route.Handler) -> Http.Response {
-    let now = clock() / 1000
-
-    let check = Sync.withLock(&lock, fn() -> (Bool, Int) {
-        let st = Result.unwrapOr(Sync.get(&stateCell), (0, 0))
-        let failures = st[0]
-        let openedAt = st[1]
-
-        if failures >= failureThreshold {
-          let elapsed = now - openedAt
-          if elapsed < resetTimeoutSeconds {
-            var retry = resetTimeoutSeconds - elapsed
-            if retry <= 0 { retry = 1 }
-            (false, retry)
-          } else {
-            (true, 0)
-          }
-        } else {
-          (true, 0)
-        }
-      })
-
-    let outcome = Result.unwrapOr(check, (true, 0))
-    if !outcome[0] {
-      Reply.serviceUnavailable(outcome[1])
-    } else {
-      let answer = next(request)
-      let isFailure = answer.status.code >= 500
-
-      let _update = Sync.withLock(&lock, fn() -> () {
-          let st = Result.unwrapOr(Sync.get(&stateCell), (0, 0))
-          if isFailure {
-            let updatedFailures = st[0] + 1
-            let opened = if updatedFailures >= failureThreshold { now } else { st[1] }
-            let _s = Sync.set(&stateCell, (updatedFailures, opened))
-          } else {
-            let _s = Sync.set(&stateCell, (0, 0))
-          }
-        })
-
-      answer
+    match Breaker.run(&breaker, fn() -> Http.Response { next(request) }, serverFault) {
+      case Ok(answer) => answer
+      case Err(millis) => Reply.serviceUnavailable((millis + 999) / 1000)
     }
   }
 }
+
+fn serverFault(answer: &Http.Response) -> Bool { answer.status.code >= 500 }
 
 /// Request deadline middleware enforcing an execution time budget.
 ///

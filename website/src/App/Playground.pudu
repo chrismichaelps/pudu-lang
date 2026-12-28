@@ -31,7 +31,7 @@ export fn registrations(kinds: &Messages.Kinds, playground: &Playground.Playgrou
         Ok(())
       }),
     Registration.handler(&kinds.run, fn(command: Messages.RunProgram, _context: Context.Context) -> Messaging.Outcome[Messages.Ran, Messages.Problem] {
-        Ok(Messages.Ran{outcome: Playground.run(&held, command.source, command.action, command.reader), wait: 0})
+        Ok(Messages.Ran{outcome: Playground.run(&held, command.source, command.action, command.arguments, command.reader), wait: 0})
       }),
     Registration.behavior(&kinds.ask, fn(command: Messages.AskQuestion, context: Context.Context, next: Request.Next[Messages.Asked, Messages.Problem]) -> Messaging.Outcome[Messages.Asked, Messages.Problem] {
         let wait = waitingFor(&held, &questions, command.reader)

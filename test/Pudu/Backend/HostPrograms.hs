@@ -69,7 +69,46 @@ hostLibraryPrograms =
 
 hostSuccessPrograms :: [(String, Text, Text)]
 hostSuccessPrograms = hostCountedPrograms <>
-  [ ( "every float kernel, direct and as a value", program
+  [ ( "threads of one program meet at a named pipe", program
+      [ "fn receives(path: Str) -> () {"
+      , "  match openReader(path) {"
+      , "    case Ok(handle) => {"
+      , "      print(show(readChunk(handle, 4)))"
+      , "      print(show(readChunk(handle, 4)))"
+      , "      print(show(closeHandle(handle)))"
+      , "    }"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "}"
+      , "fn sends(path: Str) -> () {"
+      , "  match openWriter(path) {"
+      , "    case Ok(handle) => {"
+      , "      let _sent = writeChunk(handle, bytesOf([65, 66, 67, 68]))"
+      , "      let _closed = closeHandle(handle)"
+      , "    }"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "}"
+      , "fn main() -> Int {"
+      , "  let base = temporaryPath()"
+      , "  let path = (if base.endsWith(\"/\") { base.take(base.length() - 1) } else { base }) + \"/pudu-pipe-\" + display(clockNanos())"
+      , "  match spawnProgram(\"mkfifo\", [path]) {"
+      , "    case Ok(made) => print(show(childWait(made)))"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "  match spawnThread(fn() -> () { receives(path) }) {"
+      , "    case Ok(reader) => {"
+      , "      sends(path)"
+      , "      let _joined = joinThread(reader)"
+      , "    }"
+      , "    case Err(why) => print(why)"
+      , "  }"
+      , "  print(show(removeFile(path)))"
+      , "  0"
+      , "}"
+      ]
+    , "Ok(0)\nOk(Some(0x41424344))\nOk(None)\nOk(())\nOk(())\n" )
+  , ( "every float kernel, direct and as a value", program
       [ "fn main() -> Int {"
       , "  print(display(floatSqrt(2.0)) + \" \" + display(floatRound(floatCbrt(27.0) * 1048576.0) / 1048576.0) + \" \" + display(floatFloor(-1.5)) + \" \" + display(floatCeil(-1.5)) + \" \" + display(floatTrunc(-1.5)) + \" \" + display(floatRound(2.5)))"
       , "  print(display(floatSin(0.0)) + \" \" + display(floatCos(0.0)) + \" \" + display(floatTan(0.0)) + \" \" + display(floatAsin(0.0)) + \" \" + display(floatAcos(1.0)) + \" \" + display(floatAtan(0.0)) + \" \" + display(floatAtan2(0.0, 1.0)))"
@@ -318,6 +357,11 @@ hostCountedPrograms =
       , "  print(shown(root, show(permissionsOf(at(\"a.txt\"))) + show(permissionsOf(root)) + show(setPermissionsOf(at(\"a.txt\"), 1)) + show(permissionsOf(at(\"a.txt\"))) + show(setPermissionsOf(at(\"a.txt\"), 3)) + show(setPermissionsOf(at(\"none\"), 3)) + show(permissionsOf(at(\"none\")))))"
       , "  print(shown(root, show(createSymbolicLink(\"a.txt\", at(\"link\"))) + show(createSymbolicLink(\"a.txt\", at(\"link\"))) + show(pathIsSymbolicLink(at(\"link\"))) + show(pathIsSymbolicLink(at(\"a.txt\"))) + show(pathIsSymbolicLink(at(\"none\")))))"
       , "  print(shown(root, show(canonicalPath(at(\"none\"))) + display(canonicalPath(at(\"deep/../link\")) == canonicalPath(at(\"a.txt\"))) + show(fileSize(at(\"none\")))))"
+      , "  print(shown(root, show(modifiedTime(at(\"none\")))))"
+      , "  match modifiedTime(at(\"a.txt\")) { case Ok(changed) => print(display(changed > now() - 600000 && changed <= now() + 1000))"
+      , "    case Err(why) => print(why) }"
+      , "  match executablePath() { case Ok(path) => print(display(fileExists(path)))"
+      , "    case Err(why) => print(why) }"
       , "  match createTemporaryFile(root, \"pre.fix\") { case Ok(path) => print(display(path.startsWith(root + \"/pre.fix\")) + display(path.endsWith(\".tmp\")) + display(fileExists(path)) + show(fileSize(path)) + show(removeFile(path)))"
       , "    case Err(why) => print(why) }"
       , "  print(shown(root, show(createTemporaryFile(at(\"none\"), \"p\"))))"
@@ -328,6 +372,10 @@ hostCountedPrograms =
       , "  match openAppender(at(\"h.bin\")) { case Ok(handle) => print(display(handle) + show(writeChunk(handle, bytesOf([68]))) + show(closeHandle(handle)))"
       , "    case Err(why) => print(why) }"
       , "  match openReader(at(\"h.bin\")) { case Ok(handle) => print(display(handle) + show(readChunk(handle, 3)) + show(readChunk(handle, 0)) + show(readChunk(handle, -1)) + show(readChunk(handle, 10)) + show(readChunk(handle, 10)) + show(writeChunk(handle, bytesOf([1]))) + show(flushWriter(handle)) + show(closeHandle(handle)) + show(readChunk(handle, 1)))"
+      , "    case Err(why) => print(why) }"
+      , "  match openReader(at(\"h.bin\")) { case Ok(handle) => print(show(seekReader(handle, 2)) + show(readChunk(handle, 1)) + show(seekReader(handle, 0)) + show(readChunk(handle, 1)) + show(seekReader(handle, 9)) + show(readChunk(handle, 1)) + show(seekReader(handle, -1)) + show(closeHandle(handle)) + show(seekReader(handle, 0)))"
+      , "    case Err(why) => print(why) }"
+      , "  match openAppender(at(\"h.bin\")) { case Ok(handle) => print(show(seekReader(handle, 0)) + show(closeHandle(handle)))"
       , "    case Err(why) => print(why) }"
       , "  print(shown(root, show(openReader(root)) + show(openWriter(root)) + show(openAppender(at(\"none/x\"))) + show(openReader(at(\"none\")))))"
       , "  let reader = readFile"
@@ -344,7 +392,7 @@ hostCountedPrograms =
       , "  0"
       , "}"
       ]
-    , "Ok(())Err(\"ROOT: createDirectory: already exists (File exists)\")\nOk(())Ok(\"hello\\nworld\\n\")Err(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")Err(\"ROOT/a.txt/x: openFile: inappropriate type (Not a directory)\")\nOk(())Ok(16)Err(\"ROOT: withFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: withFile: does not exist (No such file or directory)\")\ntruetruefalsetruefalse\nOk(())Err(\"ROOT/bad.txt: hGetContents: invalid argument (cannot decode byte sequence starting from 255)\")Err(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(())Ok(())Err(\"ROOT/a.txt/no: createDirectory: inappropriate type (Not a directory)\")Err(\"ROOT/a.txt: createDirectory: already exists (File exists)\")\nOk([\"er\"])Err(\"ROOT/a.txt: getDirectoryContents:openDirStream: inappropriate type (Not a directory)\")Err(\"ROOT/none: getDirectoryContents:openDirStream: does not exist (No such file or directory)\")\nErr(\"ROOT/deep: removeDirectory: unsatisfied constraints (Directory not empty)\")Ok(())Err(\"ROOT/none: removeDirectory: does not exist (No such file or directory)\")Err(\"ROOT/a.txt: removeDirectory: inappropriate type (Not a directory)\")\nOk(())Err(\"renamePath:rename 'ROOT/a.txt' to 'ROOT/c.txt': does not exist (No such file or directory)\")Ok(())\nOk(3)Ok(11)Ok(())Ok(1)Ok(())Err(\"ROOT/none: setPermissions:getFileStatus: does not exist (No such file or directory)\")Err(\"ROOT/none: getPermissions:getFileStatus: does not exist (No such file or directory)\")\nOk(())Err(\"createFileLink:createSymbolicLink 'a.txt' to 'ROOT/link': already exists (File exists)\")Ok(true)Ok(false)Err(\"ROOT/none: pathIsSymbolicLink:getSymbolicLinkStatus: does not exist (No such file or directory)\")\nErr(\"ROOT/none: canonicalPath: does not exist\")trueErr(\"ROOT/none: getFileSize:getFileStatus: does not exist (No such file or directory)\")\ntruetruetrueOk(0)Ok(())\nErr(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(1)\nOk(())Err(\"the handle was opened for writing\")Ok(())Ok(3)Ok(())Ok(())Err(\"the handle is closed\")Err(\"the handle is closed\")\n2Ok(())Ok(())\n3Ok(Some(0x414243))Ok(Some(0x))Ok(Some(0x))Ok(Some(0x44))Ok(None)Err(\"the handle was opened for reading\")Ok(())Ok(())Err(\"the handle is closed\")\nErr(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT: openFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: openFile: does not exist (No such file or directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")\nOk(\"hello\\nworld\\nmore\")true<builtin readFile>\nOk(())\nOk(())\nOk(())\nOk(())\nErr(\"ROOT/deep: removeLink\nOk(())Ok(())Ok(())false\n" ) ]
+    , "Ok(())Err(\"ROOT: createDirectory: already exists (File exists)\")\nOk(())Ok(\"hello\\nworld\\n\")Err(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")Err(\"ROOT/a.txt/x: openFile: inappropriate type (Not a directory)\")\nOk(())Ok(16)Err(\"ROOT: withFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: withFile: does not exist (No such file or directory)\")\ntruetruefalsetruefalse\nOk(())Err(\"ROOT/bad.txt: hGetContents: invalid argument (cannot decode byte sequence starting from 255)\")Err(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(())Ok(())Err(\"ROOT/a.txt/no: createDirectory: inappropriate type (Not a directory)\")Err(\"ROOT/a.txt: createDirectory: already exists (File exists)\")\nOk([\"er\"])Err(\"ROOT/a.txt: getDirectoryContents:openDirStream: inappropriate type (Not a directory)\")Err(\"ROOT/none: getDirectoryContents:openDirStream: does not exist (No such file or directory)\")\nErr(\"ROOT/deep: removeDirectory: unsatisfied constraints (Directory not empty)\")Ok(())Err(\"ROOT/none: removeDirectory: does not exist (No such file or directory)\")Err(\"ROOT/a.txt: removeDirectory: inappropriate type (Not a directory)\")\nOk(())Err(\"renamePath:rename 'ROOT/a.txt' to 'ROOT/c.txt': does not exist (No such file or directory)\")Ok(())\nOk(3)Ok(11)Ok(())Ok(1)Ok(())Err(\"ROOT/none: setPermissions:getFileStatus: does not exist (No such file or directory)\")Err(\"ROOT/none: getPermissions:getFileStatus: does not exist (No such file or directory)\")\nOk(())Err(\"createFileLink:createSymbolicLink 'a.txt' to 'ROOT/link': already exists (File exists)\")Ok(true)Ok(false)Err(\"ROOT/none: pathIsSymbolicLink:getSymbolicLinkStatus: does not exist (No such file or directory)\")\nErr(\"ROOT/none: canonicalPath: does not exist\")trueErr(\"ROOT/none: getFileSize:getFileStatus: does not exist (No such file or directory)\")\nErr(\"ROOT/none: getModificationTime:getFileStatus: does not exist (No such file or directory)\")\ntrue\ntrue\ntruetruetrueOk(0)Ok(())\nErr(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(1)\nOk(())Err(\"the handle was opened for writing\")Ok(())Ok(3)Ok(())Ok(())Err(\"the handle is closed\")Err(\"the handle is closed\")\n2Ok(())Ok(())\n3Ok(Some(0x414243))Ok(Some(0x))Ok(Some(0x))Ok(Some(0x44))Ok(None)Err(\"the handle was opened for reading\")Ok(())Ok(())Err(\"the handle is closed\")\nOk(())Ok(Some(0x43))Ok(())Ok(Some(0x41))Ok(())Ok(None)Err(\"a file has no position before its start\")Ok(())Err(\"the handle is closed\")\nErr(\"the handle was opened for writing\")Ok(())\nErr(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT: openFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: openFile: does not exist (No such file or directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")\nOk(\"hello\\nworld\\nmore\")true<builtin readFile>\nOk(())\nOk(())\nOk(())\nOk(())\nErr(\"ROOT/deep: removeLink\nOk(())Ok(())Ok(())false\n" ) ]
 
 {-| Programs whose async entry ends in a failure: standard output keeps what
     was printed, the failure is reported on standard error, and the exit

@@ -1,0 +1,402 @@
+@since("0.1.6")
+module Std.App.TestClient
+
+import Std.App as App
+import Std.App.TestClient.Jar as Jar
+import Std.App.TestClient.Line as Line
+import Std.Bytes as ByteSeq
+import Std.Http as Http
+import Std.Http.Safe as Safe
+import Std.Http.Server.Deliver as Deliver
+import Std.Http.Server.Intake as Intake
+import Std.Http.Server.Reply as Reply
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Http.Server.Talk as Talk
+import Std.Http.Sse as Sse
+import Std.Json as Json
+import Std.Option as Option
+import Std.Result as Result
+import Std.Sync as Sync
+import Std.Time as Time
+import Std.Url as Url
+
+/// One browser of an application, calling it with every step it is served
+/// with and no port. A request meets what it would meet on a connection: the
+/// same steps, the same limits, the same answer to a handler that fails.
+///
+/// `limit` is how long, in milliseconds, a body written while it is sent may
+/// go on before it is told that the server is stopping.
+export type Client = {
+  handle: Route.Handler,
+  receivers: Option[fn(Http.Method, Str) -> Option[Int]],
+  bodyLimit: Int,
+  headers: Array[(Str, Str)],
+  peer: Str,
+  limit: Int,
+  gate: Sync.Mutex,
+  jar: Sync.Cell[Jar.Jar]
+}
+
+/// A request to make.
+export type Call = { method: Http.Method, target: Str, headers: Array[(Str, Str)], body: Bytes }
+
+/// What the application answered. `ended` says whether the body is whole, and
+/// why it is not.
+export type Answer = { status: Int, headers: Array[(Str, Str)], body: Bytes, ended: Result[(), Str] }
+
+/// A piece of a form that carries files.
+export type Piece
+  = Field(Str, Str)
+  | File(Str, Str, Str, Bytes)
+
+/// What a browser says of itself with a request a page of the application
+/// makes. A request names `Sec-Fetch-Site` itself to come from another site.
+const BROWSER: Array[(Str, Str)] = [("Host", "localhost"), ("Sec-Fetch-Site", "same-origin")]
+
+/// Where a client believes the application is. Its cookies are sent as over
+/// TLS, so one marked `Secure` comes back.
+const ORIGIN: Str = "https://localhost"
+
+const PEER: Str = "127.0.0.1:50000"
+
+const LIMIT: Int = 10000
+
+/// The most redirects one call follows.
+const REDIRECTS: Int = 10
+
+/// The most bytes of a body handed to a route at once.
+const PIECE_BYTES: Int = 16384
+
+const BOUNDARY: Str = "pudu-test-client-boundary-7f3a91c4"
+
+const EVENT_LIMITS: Sse.Limits = Sse.defaultLimits()
+
+/// A client of an application, with no cookies. The application's stages are
+/// not started; `running` starts them.
+export fn over(target: &App.App) -> Result[Client, App.AppError] { Ok(ofServer(&App.serverOf(target)?)) }
+
+/// A client of a server that is not listening.
+export fn ofServer(target: &Server.Server) -> Client {
+  Client {
+    handle: Server.answering(target),
+    receivers: Route.receivers(&target.router),
+    bodyLimit: target.bodyLimit,
+    headers: BROWSER,
+    peer: PEER,
+    limit: LIMIT,
+    gate: Sync.mutex(),
+    jar: Sync.cell(Jar.empty())
+  }
+}
+
+/// Start the application's stages, run `action` with a client of it, and stop
+/// them, whatever the action answered.
+export fn running[T](target: &App.App, action: fn(Client) -> T) -> Result[T, App.AppError] {
+  let client = over(target)?
+  let coming = App.start(target)
+  if let Some((stage, reason)) = coming.failure { return Err(App.StageFailed(stage, reason)) }
+  let answer = action(client)
+  let leaving = App.stop(target)
+  if let Some((stage, reason)) = leaving.failure { return Err(App.StopFailed(stage, reason)) }
+  Ok(answer)
+}
+
+/// A GET request for `target`, a path with its query.
+export fn get(target: Str) -> Call { on(Http.Get, target) }
+
+/// A POST request for `target`, a path with its query.
+export fn post(target: Str) -> Call { on(Http.Post, target) }
+
+/// A PUT request for `target`, a path with its query.
+export fn put(target: Str) -> Call { on(Http.Put, target) }
+
+/// A PATCH request for `target`, a path with its query.
+export fn patch(target: Str) -> Call { on(Http.Patch, target) }
+
+/// A DELETE request for `target`, a path with its query.
+export fn delete(target: Str) -> Call { on(Http.Delete, target) }
+
+/// A request with nothing in it yet.
+export fn on(method: Http.Method, target: Str) -> Call {
+  Call{method: method, target: target, headers: [], body: ByteSeq.empty()}
+}
+
+/// What a request carries. A body names its media type.
+export trait Carrying {
+  fn header(self: &Self, name: Str, value: Str) -> Self
+  fn bearer(self: &Self, token: Str) -> Self
+  fn bytes(self: &Self, mediaType: Str, content: Bytes) -> Self
+  fn text(self: &Self, content: Str) -> Self
+  fn json[T: Json.Encode](self: &Self, value: T) -> Self
+  fn form(self: &Self, fields: &Array[(Str, Str)]) -> Self
+  /// A form that carries files.
+  fn upload(self: &Self, pieces: &Array[Piece]) -> Self
+}
+
+impl Carrying for Call {
+  fn header(self: &Self, name: Str, value: Str) -> Self { Call{..*self, headers: self.headers.push((name, value))} }
+
+  fn bearer(self: &Self, token: Str) -> Self { self.header("Authorization", Http.bearerAuth(token)) }
+
+  fn bytes(self: &Self, mediaType: Str, content: Bytes) -> Self {
+    Call{..*self, headers: Http.setHeader(&self.headers, "Content-Type", mediaType), body: content}
+  }
+
+  fn text(self: &Self, content: Str) -> Self { self.bytes("text/plain; charset=utf-8", content.toBytes()) }
+
+  fn json[T: Json.Encode](self: &Self, value: T) -> Self {
+    self.bytes("application/json", Json.encode(&value.encode()).toBytes())
+  }
+
+  fn form(self: &Self, fields: &Array[(Str, Str)]) -> Self {
+    self.bytes("application/x-www-form-urlencoded", Http.renderForm(fields).toBytes())
+  }
+
+  fn upload(self: &Self, pieces: &Array[Piece]) -> Self {
+    let written = pieces.map(fn(piece: Piece) -> Bytes { framed(&piece) }).push(("--" + BOUNDARY + "--\r\n").toBytes())
+    self.bytes("multipart/form-data; boundary=" + BOUNDARY, ByteSeq.join(&written))
+  }
+}
+
+fn framed(piece: &Piece) -> Bytes {
+  let (named, content) = match piece {
+    case Field(name, value) => ("name=" + quoted(name) + "\r\n", value.toBytes())
+    case File(name, filename, mediaType, held) =>
+    ("name=" + quoted(name) + "; filename=" + quoted(filename) + "\r\nContent-Type: " + mediaType + "\r\n", held)
+  }
+  ByteSeq.join(&[("--" + BOUNDARY + "\r\nContent-Disposition: form-data; " + named + "\r\n").toBytes(), content, "\r\n".toBytes()])
+}
+
+/// A name in quotes, written the way a browser writes one.
+fn quoted(name: Str) -> Str {
+  "\"" + name.replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A") + "\""
+}
+
+/// What a client does.
+export trait Calling {
+  /// Make one request and read its answer whole.
+  fn call(self: &Self, asked: &Call) -> Answer
+  /// `call` for a `GET`.
+  fn get(self: &Self, target: Str) -> Answer
+  /// Make a request and those its redirects ask for, up to ten, as long as
+  /// they stay in the application.
+  fn follow(self: &Self, asked: &Call) -> Answer
+  /// Make a request whose body is handed over as it is written. The client
+  /// leaves once `heard` answers `false`.
+  fn watch(self: &Self, asked: &Call, heard: fn(Bytes) -> Bool) -> Answer
+  /// Open a WebSocket and hold `run`'s end of the conversation, or the answer
+  /// that refused it.
+  fn converse(self: &Self, asked: &Call, run: fn(Talk.Talk) -> ()) -> Result[(), Answer]
+  /// The value of a cookie the client would send to `path`.
+  fn cookie(self: &Self, path: Str, name: Str) -> Option[Str]
+  /// Another browser of the same application, without cookies.
+  fn fresh(self: &Self) -> Self
+  /// The same browser, sending a header with every request.
+  fn sending(self: &Self, name: Str, value: Str) -> Self
+  /// The same browser, calling from another address.
+  fn from(self: &Self, address: Str) -> Self
+  /// The same browser, waiting `millis` for a body written while it is sent.
+  fn waiting(self: &Self, millis: Int) -> Self
+}
+
+impl Calling for Client {
+  fn call(self: &Self, asked: &Call) -> Answer { self.watch(asked, fn(_chunk: Bytes) -> Bool { true }) }
+
+  fn get(self: &Self, target: Str) -> Answer { self.call(&on(Http.Get, target)) }
+
+  fn follow(self: &Self, asked: &Call) -> Answer {
+    var next = *asked
+    var answer = self.call(asked)
+    var hops = 0
+    while hops < REDIRECTS {
+      let Some(after) = redirected(&next, &answer) else { return answer }
+      next = after
+      answer = self.call(&next)
+      hops = hops + 1
+    }
+    answer
+  }
+
+  fn watch(self: &Self, asked: &Call, heard: fn(Bytes) -> Bool) -> Answer {
+    let answer = answered(self, asked)
+    let head = asked.method == Http.Head || !Http.allowsBody(&answer.status)
+    if head { return answerOf(&answer, ByteSeq.empty(), Ok(())) }
+    match answer.stream {
+      case Some(Http.Produced(producer)) => produced(self, &answer, producer, heard)
+      case Some(Http.Carried(_)) => answerOf(&answer, ByteSeq.empty(), Ok(()))
+      case None => {
+        let content = Deliver.payloadOf(&answer)
+        let _more = heard(content)
+        answerOf(&answer, content, Ok(()))
+      }
+    }
+  }
+
+  fn converse(self: &Self, asked: &Call, run: fn(Talk.Talk) -> ()) -> Result[(), Answer] {
+    let opening = Line.opening(asked.headers)
+    let answer = answered(self, &Call{..*asked, headers: opening})
+    let Some(Http.Carried(carrier)) = answer.stream else { return Err(answerOf(&answer, Http.responseBytes(&answer), Ok(()))) }
+    Result.mapErr(Line.held(carrier, run), fn(why: Str) -> Answer { answerOf(&answer, ByteSeq.empty(), Err(why)) })
+  }
+
+  fn cookie(self: &Self, path: Str, name: Str) -> Option[Str] {
+    for held in Jar.sent(&jarOf(self), path, nowMillis()) { if held.name == name { return Some(held.value) } }
+    None
+  }
+
+  fn fresh(self: &Self) -> Self { Client{..*self, gate: Sync.mutex(), jar: Sync.cell(Jar.empty())} }
+
+  fn sending(self: &Self, name: Str, value: Str) -> Self { Client{..*self, headers: Http.setHeader(&self.headers, name, value)} }
+
+  fn from(self: &Self, address: Str) -> Self { Client{..*self, peer: address} }
+
+  fn waiting(self: &Self, millis: Int) -> Self { Client{..*self, limit: millis} }
+}
+
+fn nowMillis() -> Int { Time.toMillis(&Time.currentInstant()) }
+
+fn jarOf(client: &Client) -> Jar.Jar { Result.unwrapOr(Sync.get(&client.jar), Jar.empty()) }
+
+/// What the application answers to a request, with its cookies kept. The body
+/// has not been read.
+fn answered(client: &Client, asked: &Call) -> Http.Response {
+  let path = Route.pathOf(asked.target)
+  let headers = headersOf(client, asked, path)
+  if !asked.target.startsWith("/") { return Reply.text(400, "a request asks for a path of the application") }
+  if let Err(problem) = Safe.headersWritable(&headers) { return Reply.text(400, Safe.explain(&problem)) }
+  let received = Option.andThen(client.receivers, fn(wanted: fn(Http.Method, Str) -> Option[Int]) -> Option[Int] { wanted(asked.method, path) })
+  let limit = Option.unwrapOr(received, client.bodyLimit)
+  if asked.body.length() > limit {
+    let (code, reason) = Intake.explained(&Http.TooLarge(limit))
+    return Reply.text(code, reason)
+  }
+  let handle = client.handle
+  let answer = Deliver.writable(&handle(requestOf(client, asked, headers, Option.isSome(&received))))
+  let jar = client.jar
+  let _kept = Sync.withLock(&client.gate, fn() -> () {
+      if let Ok(held) = Sync.get(&jar) { let _set = Sync.set(&jar, Jar.after(&held, &answer.headers, path, nowMillis())) }
+    })
+  answer
+}
+
+/// The headers of a request: the client's, the request's own over them, its
+/// cookies beside any it names itself, and the length of its body.
+fn headersOf(client: &Client, asked: &Call, path: Str) -> Array[(Str, Str)] {
+  let common = client.headers.filter(fn(entry: (Str, Str)) -> Bool { !Http.hasHeader(&asked.headers, entry[0]) })
+  var headers = common.concat(asked.headers.filter(fn(entry: (Str, Str)) -> Bool { entry[0].toLower() != Http.headerCookie() }))
+  let kept = Jar.sent(&jarOf(client), path, nowMillis())
+  let cookies = Http.headerValues(&asked.headers, Http.headerCookie()).concat(if kept.isEmpty() { [] } else { [Http.renderCookies(&kept)] })
+  if !cookies.isEmpty() { headers = headers.push(("Cookie", cookies.join("; "))) }
+  if asked.body.isEmpty() { headers } else { Http.setHeader(&headers, "Content-Length", show(asked.body.length())) }
+}
+
+fn requestOf(client: &Client, asked: &Call, headers: Array[(Str, Str)], receiving: Bool) -> Route.Request {
+  let bare = Http.Request{method: asked.method, target: asked.target, headers: headers, body: "", binaryBody: None}
+  let whole = match asked.body.toText() {
+    case Some(content) => Http.Request{..bare, body: content}
+    case None => Http.Request{..bare, binaryBody: Some(asked.body)}
+  }
+  Route.Request {
+    message: if receiving { bare } else { whole },
+    path: Route.pathOf(asked.target),
+    params: mapOf([]),
+    query: Route.queryOf(asked.target),
+    peer: client.peer,
+    arriving: if receiving { Some(arrivingOf(asked.body)) } else { None }
+  }
+}
+
+/// A body that arrives a piece at a time.
+fn arrivingOf(body: Bytes) -> Http.Arriving {
+  let left = Sync.cell(body)
+  Http.Arriving {
+    length: Some(body.length()),
+    next: fn() -> Result[Option[Bytes], Http.ArrivalError] {
+      let held = Result.mapErr(Sync.get(&left), fn(problem: Sync.SyncError) -> Http.ArrivalError { Http.Broken(show(problem)) })?
+      if held.isEmpty() { return Ok(None) }
+      let _kept = Sync.set(&left, held.drop(PIECE_BYTES))
+      Ok(Some(held.take(PIECE_BYTES)))
+    }
+  }
+}
+
+/// Read a body while it is written, up to the length its answer states.
+fn produced(client: &Client, answer: &Http.Response, producer: Http.Producer, heard: fn(Bytes) -> Bool) -> Answer {
+  let until = clock() + client.limit
+  let stated = Http.contentLength(&answer.headers)
+  let taken: Sync.Cell[Array[Bytes]] = Sync.cell([])
+  let size = Sync.cell(0)
+  let left = Sync.cell(false)
+  let gate = Sync.mutex()
+  let keep = fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+    if Result.unwrapOr(Sync.get(&left), true) { return Err(Http.Gone("the test has left")) }
+    if clock() >= until { return Err(Http.Stopping) }
+    if chunk.isEmpty() { return Ok(()) }
+    let after = Result.unwrapOr(Sync.get(&size), 0) + chunk.length()
+    if let Some(count) = stated { if after > count { return Err(Http.Overrun(count)) } }
+    let _kept = Sync.set(&taken, Result.unwrapOr(Sync.get(&taken), []).push(chunk))
+    let _counted = Sync.set(&size, after)
+    if !heard(chunk) { let _gone = Sync.set(&left, true) }
+    Ok(())
+  }
+  let sink = Http.Sink {
+    write: fn(chunk: Bytes) -> Result[(), Http.WriteError] {
+      Result.unwrapOr(Sync.withLock(&gate, fn() -> Result[(), Http.WriteError] { keep(chunk) }), Err(Http.Gone("the body has ended")))
+    },
+    stopping: fn() -> Bool { clock() >= until }
+  }
+  let outcome = Deliver.contained(fn() -> Result[(), Str] { producer(sink) })
+  let body = ByteSeq.join(&Result.unwrapOr(Sync.get(&taken), []))
+  let short = match stated {
+    case Some(count) => body.length() != count
+    case None => false
+  }
+  answerOf(answer, body, if Result.isOk(&outcome) && short { Err("the body is shorter than its stated length") } else { outcome })
+}
+
+fn answerOf(answer: &Http.Response, body: Bytes, ended: Result[(), Str]) -> Answer {
+  Answer{status: answer.status.code, headers: answer.headers, body: body, ended: ended}
+}
+
+/// The request a redirect asks for, or `None` when the answer is no redirect
+/// or leads out of the application.
+fn redirected(asked: &Call, answer: &Answer) -> Option[Call] {
+  let status = Http.status(answer.status)
+  if !Http.isRedirect(&status) || answer.status == 304 { return None }
+  let place = Url.resolve(ORIGIN + asked.target, Http.header(&answer.headers, "location")?.trim())?
+  if !place.startsWith(ORIGIN + "/") { return None }
+  let target = place.drop(ORIGIN.length())
+  let mark = target.indexOf("#")
+  let next = Call{..*asked, target: if mark < 0 { target } else { target.take(mark) }}
+  if Http.keepsMethodOnRedirect(&status) { return Some(next) }
+  let unbodied = next.headers.filter(fn(entry: (Str, Str)) -> Bool { entry[0].toLower() != "content-type" })
+  Some(Call{..next, method: if asked.method == Http.Head { Http.Head } else { Http.Get }, headers: unbodied, body: ByteSeq.empty()})
+}
+
+/// What a test reads of an answer.
+export trait Reading {
+  /// The first header under a name, whatever its case.
+  fn header(self: &Self, name: Str) -> Option[Str]
+  /// The body as text; empty when it is not text.
+  fn text(self: &Self) -> Str
+  /// The body as a `T`, or what is wrong with it.
+  fn json[T: Json.Decode](self: &Self) -> Result[T, Str]
+  /// The server-sent events in the body.
+  fn events(self: &Self) -> Result[Array[Sse.Event], Str]
+}
+
+impl Reading for Answer {
+  fn header(self: &Self, name: Str) -> Option[Str] { Http.header(&self.headers, name) }
+
+  fn text(self: &Self) -> Str { Option.unwrapOr(self.body.toText(), "") }
+
+  fn json[T: Json.Decode](self: &Self) -> Result[T, Str] {
+    let held = Result.mapErr(Json.decode(self.text()), fn(problem: Json.JsonError) -> Str { Json.explain(&problem) })?
+    Result.mapErr(T.decode(&held), fn(problem: Json.DecodeError) -> Str { Json.explainDecode(&problem) })
+  }
+
+  fn events(self: &Self) -> Result[Array[Sse.Event], Str] {
+    Result.mapErr(Sse.parseStream(self.text(), &EVENT_LIMITS), fn(problem: Sse.SseError) -> Str { show(problem) })
+  }
+}

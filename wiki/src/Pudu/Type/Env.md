@@ -61,6 +61,7 @@ The exported signatures are the module header's export list.
 - `withoutLoops` clears the loop stack for a function body, mirroring [[Resolve Context]]: a closure defined in a loop is not inside it.
 - `DeclaredTypes` carries `declaredStaticFunctions :: Set NominalId`: the sum types declared `@static_function`, keyed by declaration identity so an import alias cannot hide one. [[Type Check Static]] reads it to refuse a constructor argument that is not a module-level function's name.
 - Diagnostics use the `E3xxx` family and name the expected type first, because that is the one the reader declared. Coverage diagnostics use `E5xxx`, and a warning is available for rules that are advisory rather than prohibitive.
+- An operand whose type is still open is kept as an `OperandUse` (`keepOperand`) and taken once, in source order, when inference has finished (`takeOperands`). See [[Type Check Operand]].
 - Each integer literal receives a fresh variable plus its mathematical value and optional suffix-selected type. A type-variable creation frontier lets a semantic construct select only constraints created within its own walk or operand range. Validation checks solved constraints while retaining unresolved ones; forced finalization additionally defaults unresolved constraints to `Int`. Body finalization drains the remainder, and final products rewrite tooling types through the completed substitution.
 
 - **A variant's declared field names are held apart from its payload types.** A variant is present in `declaredVariantFields` only when its declaration gave names; one that gave none is absent rather than present and empty, because writing `Circle{}` for a positional variant is a different mistake from leaving a field out.
@@ -130,9 +131,9 @@ DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 
 ## Declared attributes
 
-`DeclaredTypes` carries `declaredAttributes`, the name-to-parameters map that [[Type Check Attribute]] reads. The map is program-wide, so a declaration in any loaded module governs uses in every module.
+`DeclaredTypes` carries `declaredAttributes :: Map Text (Map ModuleName [AttributeParameter])`, every declaration of a name keyed by the module that declares it, and `declaredOwnAttributes :: Map Text [AttributeParameter]`, the declarations of the module being checked. [[Type Check Attribute]] reads both. This is not one program-wide namespace: two modules may declare one name with different arguments.
 
-`emptyDeclared` starts `declaredAttributes` with the lifecycle schemas owned by `Std.Lifecycle` (`lifecycleSchemas` in [[Lifecycle Constants]]), and `declaredAttributeOwners` maps each of them to that module. Every module therefore sees the five lifecycle attributes without importing `Std.Lifecycle`.
+`emptyDeclared` starts `declaredAttributes` with the lifecycle schemas declared by `Std.Lifecycle` (`lifecycleSchemas` in [[Lifecycle Constants]]). Every module therefore sees the five lifecycle attributes without importing `Std.Lifecycle`.
 
 ## Grill Log
 
@@ -162,6 +163,8 @@ DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 - **Q:** May a nested construct finalize every pending literal? **A:** No; it records the next type-variable identity and selects only constraints in the required creation range. Even within that range, branch/result validation retains unsolved constraints for an enclosing context. _Rationale:_ an annotated `if` or `match`, and an expression used beside another literal, must not default before its outer context is applied. _Rejected:_ global finalization at each diagnostic boundary; count-based stack slicing that nested settlement can invalidate; carrying unresolved shape diagnostics to module end.
 - **Q:** Why record every instantiation rather than only static selections? **A:** Ownership checking must see every type a generic value was used at, however it was reached. _Rationale:_ a function value, a qualified name, or a method's type parameter reaches a generic without a call shape a check could read. _Rejected:_ inspecting call shapes, which misses function values, qualified names and method parameters.
 - **Q:** How are generated record names shown in a type mismatch? **A:** Through [[Readable]], as their fields. Refs #1173.
+
+Resolved Grill Log (#1277): literal variables are recorded in the checker state and a join with one inherits the record; the prompt's entry function and its result are kept for the duration of its body. _Rationale:_ both facts span expressions of one check. _Rejected:_ inferring either from a later binding alone.
 
 ## Referenced by
 
@@ -363,3 +366,9 @@ keep these facts local to this module's analysis.
 The checker state gains `producedMoves` and `producedOwned`; `recordMoves` stores the ownership walk's two span sets with the other products. `recordMethodReceiver` stores whether a selected method takes its receiver by value, and `recordExpression` on a pattern binder gives the walk its type.
 
 Resolved Grill Log: facts belong to the same check that produced the types; no second lookup or runtime inference reconstructs them.
+
+## Member waits (#1255, #1256)
+
+`MemberWait` records a queued member: its span, receiver, name, and result type. `addMemberWait` queues one, and `takeMemberWaits` removes the queue so it can be settled and written back.
+
+Resolved Grill Log. Waits live in the checker state beside the other pending facts, so a settled member is typed by the same check that queued it.

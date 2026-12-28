@@ -172,8 +172,8 @@ testIdentity = conjoin
   , parseInstallSpec "@alice/json@1.2.3" === Right (SpecRegistry (Registered "alice" "json") (Just "1.2.3"))
   , parseInstallSpec "@alice/json@^1.2" === Right (SpecRegistry (Registered "alice" "json") (Just "^1.2"))
   , parseInstallSpec "../geometry" === Right (SpecPath "../geometry")
-  , parseInstallSpec "https://example.org/parser.git#v1" === Right (SpecGit "https://example.org/parser.git" (Just "v1"))
-  , parseInstallSpec "git+file:///tmp/lib" === Right (SpecGit "file:///tmp/lib" Nothing)
+  , parseInstallSpec "https://example.org/parser.git#v1" === Right (SpecGit "https://example.org/parser.git" (Just "v1") "")
+  , parseInstallSpec "git+file:///tmp/lib" === Right (SpecGit "file:///tmp/lib" Nothing "")
   , refused (parseInstallSpec "json")
   , refused (parseInstallSpec "@alice/json@")
   ]
@@ -250,18 +250,20 @@ releasesFrom table =
           Nothing -> Left (render package <> " is not a project")
           Just releases ->
             Right
-              [ ReleaseInfo v ("sha256:" <> version) dependencies "Root" False False
+              [ ReleaseInfo v ("sha256:" <> version) dependencies "Root" "" False False Nothing
               | (version, dependencies) <- releases
               , Right v <- [parseVersion version]
               ]
     }
  where
+  render (Member h n m) = "@" <> h <> "/" <> n <> "/" <> m
   render (Registered h n) = "@" <> h <> "/" <> n
   render (LocalName n) = n
 
 chosen :: Either Text [Node] -> Map.Map Text Text
 chosen (Right nodes) = Map.fromList [(name (nodeId n), nodeVersion n) | n <- nodes]
  where
+  name (Member h n m) = "@" <> h <> "/" <> n <> "/" <> m
   name (Registered h n) = "@" <> h <> "/" <> n
   name (LocalName n) = n
 chosen (Left _) = Map.empty
@@ -467,11 +469,11 @@ testDamagedCacheRefused = withGitLibrary $ \library project -> do
     Left problem -> pure (counterexample (Text.unpack problem) False)
     Right outcome -> do
       cache <- cacheRoot
-      keys <- listDirectory (cache </> "checkouts")
+      keys <- listDirectory (cache </> "trees")
       forM_ keys $ \key -> do
-        commits <- filter (notElem '.') <$> listDirectory (cache </> "checkouts" </> key)
+        commits <- filter (notElem '.') <$> listDirectory (cache </> "trees" </> key)
         forM_ commits $ \commit ->
-          TextIO.appendFile (cache </> "checkouts" </> key </> commit </> "src" </> "ShapesKit" </> "Area.pudu") "// injected\n"
+          TextIO.appendFile (cache </> "trees" </> key </> commit </> "src" </> "ShapesKit" </> "Area.pudu") "// injected\n"
       removeDirectoryRecursive (project </> "deps")
       again <- synchronise noRegistry defaultOptions project (gitManifest library) (outcomeLock outcome)
       installed <- doesFileExist (project </> "deps" </> "shapes-kit" </> "src" </> "ShapesKit" </> "Area.pudu")
@@ -526,7 +528,7 @@ testCredentials = withSystemTempDirectory "pudu-credentials" $ \root -> do
 testRecentReleases :: IO Property
 testRecentReleases = do
   let release text recent = case parseVersion text of
-        Right v -> [ReleaseInfo v ("sha256:" <> text) [] "Kit" False recent]
+        Right v -> [ReleaseInfo v ("sha256:" <> text) [] "Kit" "" False recent Nothing]
         Left _ -> []
       registry =
         noRegistry
@@ -556,11 +558,11 @@ testFailedInstallChangesNothing = withGitLibrary $ \library project -> do
       TextIO.appendFile installed "// edited\n"
       edited <- TextIO.readFile installed
       cache <- cacheRoot
-      keys <- listDirectory (cache </> "checkouts")
+      keys <- listDirectory (cache </> "trees")
       forM_ keys $ \key -> do
-        commits <- filter (notElem '.') <$> listDirectory (cache </> "checkouts" </> key)
+        commits <- filter (notElem '.') <$> listDirectory (cache </> "trees" </> key)
         forM_ commits $ \commit ->
-          TextIO.appendFile (cache </> "checkouts" </> key </> commit </> "src" </> "ShapesKit" </> "Area.pudu") "// injected\n"
+          TextIO.appendFile (cache </> "trees" </> key </> commit </> "src" </> "ShapesKit" </> "Area.pudu") "// injected\n"
       other <- pure (project </> ".." </> "extra")
       createDirectoryIfMissing True (other </> "src")
       TextIO.writeFile (other </> "src" </> "Extra.pudu") "module Extra\n"

@@ -46,6 +46,7 @@ testVmEscapeBounds :: IO Property
 - `testVmEscapeBounds`: writes canary sentinel bytes past `dst_cap` and asserts
   `pudu_vm_html_escape` and `pudu_vm_json_escape` return `-2` without writing
   past `dst_cap` on every undersized buffer.
+- Every direct call to the register entries passes the `limit` and `running` bounds.
 
 ## Resolved Grill Log
 

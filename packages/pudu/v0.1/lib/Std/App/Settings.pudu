@@ -1,0 +1,109 @@
+@since("0.1.6")
+module Std.App.Settings
+
+/// A configuration read as a type of the program's own.
+///
+/// A field `server.port` of the type is the setting of that name, whichever
+/// layer supplied it. Everything missing or malformed is reported together, so
+/// a deployment is corrected once rather than once a restart.
+
+import Std.App.Config as Config
+import Std.App.Typed.Texts as Texts
+import Std.Json as Json
+import Std.Json.Rules as Rules
+import Std.Option as Option
+
+/// One setting that is not what the type wants, and the layer that supplied
+/// it. The value is not kept: it may be a password in the wrong place.
+export type Mistake = {
+  key: Str,
+  source: Option[Config.Source],
+  expected: Str,
+  found: Str
+}
+
+/// Why a configuration did not read.
+export type SettingsError
+  = Undiscovered(Config.ConfigError)
+  | Mistaken(Array[Mistake])
+
+/// The settings of a type from the named document, the environment and the
+/// arguments, in that order, with the profile the invocation chose.
+///
+/// ## Examples
+///
+/// ```
+/// type Mailer = { host: Str, @default(587) @atMost(65535) port: Int, password: Secret.Secret }
+///   derives Json.Decode, Rules.Checked
+/// type Shop = { mailer: Mailer, @default(10) workers: Int } derives Json.Decode, Rules.Checked
+///
+/// let shop: Result[Shop, Settings.SettingsError] = Settings.load("shop.toml")
+/// ```
+export fn load[T: Json.Decode + Rules.Checked](file: Str) -> Result[T, SettingsError] {
+  match Config.empty().withProfile(Config.activeProfile()).withFile(file) {
+    case Ok(filed) => read(&consulting[T](&filed))
+    case Err(problem) => Err(Undiscovered(problem))
+  }
+}
+
+/// A configuration with every setting the type names looked for in the
+/// environment and the arguments. An application's own configuration knows the
+/// names in its document and its defaults, and this adds the type's.
+export fn consulting[T: Rules.Checked](settings: &Config.Config) -> Config.Config {
+  settings.consulting(&Texts.names(&T.shape()))
+}
+
+/// The settings of a type from a configuration already read.
+export fn read[T: Json.Decode + Rules.Checked](settings: &Config.Config) -> Result[T, SettingsError] {
+  let found: Result[T, Array[Json.DecodeError]] = Rules.read(&Texts.document(&T.shape(), &texts(settings)))
+  match found {
+    case Ok(value) => Ok(value)
+    case Err(problems) => Err(Mistaken(problems.map(fn(problem: Json.DecodeError) -> Mistake { located(settings, &problem) })))
+  }
+}
+
+/// Every problem on a line of its own, for a program saying why it will not
+/// start.
+export fn explain(problem: &SettingsError) -> Str {
+  match *problem {
+    case Undiscovered(reason) => Config.explain(&reason)
+    case Mistaken(mistakes) => mistakes.map(fn(mistake: Mistake) -> Str { line(&mistake) }).join("\n")
+  }
+}
+
+fn line(mistake: &Mistake) -> Str {
+  let wanted = "{mistake.key}: expected {mistake.expected}, found {mistake.found}"
+  match mistake.source {
+    case Some(layer) => wanted + " in the " + Config.sourceName(&layer)
+    case None => "{wanted}; set {mistake.key} or {Config.environmentName(mistake.key)}"
+  }
+}
+
+/// A list is one setting, so a problem inside it is under the list's name.
+fn located(settings: &Config.Config, problem: &Json.DecodeError) -> Mistake {
+  var key = ""
+  for step in problem.path {
+    if let Json.Key(name) = step { key = if key.isEmpty() { name } else { key + "." + name } }
+  }
+  Mistake{key: key, source: Config.sourceOf(settings, key), expected: problem.expected, found: problem.found}
+}
+
+/// A configuration's settings as texts. A list is written with commas.
+fn texts(settings: &Config.Config) -> Texts.Texts {
+  let held = *settings
+  Texts.Texts {
+    one: fn(key: Str) -> Option[Str] { Option.map(held.settings.get(key), |setting: Config.Setting| setting.value) },
+    many: fn(key: Str) -> Array[Str] {
+      match Config.list(&held, key) {
+        case Ok(pieces) => pieces
+        case Err(_) => []
+      }
+    },
+    begins: fn(prefix: Str) -> Bool {
+      for key in held.settings.keys() {
+        if key.startsWith(prefix) { return true }
+      }
+      false
+    }
+  }
+}

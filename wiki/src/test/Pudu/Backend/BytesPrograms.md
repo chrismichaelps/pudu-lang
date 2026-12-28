@@ -35,8 +35,7 @@ valid scalar UTF-8 boundary encodings and malformed continuation/truncation
 cases, NUL bytes, unsigned key ordering and retained slices of temporary
 concatenations. Explicit answers accompany interpreter comparisons.
 
-Byte failure cases also cover accepted unary and binary operators at runtime,
-preserving operand effects and exact diagnostic spans instead of E6001.
+Operators on bytes are held by [[Backend Operand Programs]].
 
 Frozen-byte cases cover invalid UTF-8, NUL, empty bytes, repeated reads,
 slicing and Bytes nested in tuples and records. Runtime reconstruction uses
