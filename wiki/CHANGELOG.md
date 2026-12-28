@@ -10,7 +10,7 @@ tags: [changelog]
 - The compiler and the test package are 0.1.6.
 - `packages/pudu/v0.1/release-notes/0.1.6.md` records the release.
 - The API catalogue is regenerated for 0.1.6.
-- The README and the website version copy name 0.1.6.
+- The README, the introduction and the website version copy name 0.1.6.
 - The release article is `website/blog/10-pudu-0-1-6.md`.
 
 ## Unreleased — What a service needs to run on several machines
