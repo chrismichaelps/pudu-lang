@@ -23,6 +23,7 @@ Publishes a release of the compiler, and proves one before it is merged.
   [[Package Binary]], which checks the binary's version and the API lifecycle and strips it. The checksum is verified, the archive is unpacked into a
   temporary directory, and its `bin/pudu` must report the version and run a program there with an
   empty environment, so the standard library is found beside the executable and not in the checkout.
+  The check refuses a checksum file that holds a carriage return, on every platform (#1502).
 - **Publish.** Only when the plan says release: the commit receives an annotated `vX.Y.Z` tag from
   the workflow's own identity, and a GitHub release is created from that tag with both archives,
   their checksums, and `packages/pudu/v0.1/release-notes/X.Y.Z.md` as its notes, marked pre-release

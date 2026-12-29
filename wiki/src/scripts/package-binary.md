@@ -30,7 +30,7 @@ built from the packaged compiler uses that stripped runtime. Stripping an alread
 is outside this packaging contract.
 
 The reproducible archive fixes gzip and entry times, ownership and modes; its SHA-256 file names the
-archive. [[Package Binary Tests]] verifies strip dispatch and refusal. Real optimized compiler checks
+archive. The checksum and `package.json` are written as exact bytes, so their lines end in a line feed on every platform. [[Package Binary Tests]] verifies strip dispatch and refusal. Real optimized compiler checks
 must also prove Mach-O validity, signature verification, native C/C++ calls, the reserved SQLite
 adapter, and execution after archive extraction. Unit dispatch tests alone do not establish those
 runtime properties.
@@ -56,6 +56,9 @@ archive checksum matches its `.sha256` sidecar.
 - **Q:** Strip in the build instead, with a linker flag? **A:** No. _Rationale:_ the local and test
   builds keep symbols for profiling and crash reports; only the distributed file is stripped.
   _Accepted:_ the packaging step owns what is shipped.
+- **Q:** Why write the checksum as bytes? **A:** Text mode ends the line in a carriage return and a
+  line feed on Windows, and `shasum -c` then reads the carriage return as part of the archive's name
+  (#1502).
 - **Q:** Skip stripping when the tool is missing? **A:** No. _Rationale:_ a release would silently
   double in size. _Accepted:_ refuse.
 - **Q:** Preserve every global symbol on macOS? **A:** No. `-u -r` retains the loader's undefined and

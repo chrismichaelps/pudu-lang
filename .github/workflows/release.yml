@@ -99,7 +99,9 @@ jobs:
           archive="$PWD/dist/packages/pudu-${{ needs.plan.outputs.version }}-${{ matrix.target }}.tar.gz"
           (cd dist/packages && python3 -c '
           import hashlib, pathlib, sys
-          expected, name = pathlib.Path(sys.argv[1]).read_text().strip().split()
+          line = pathlib.Path(sys.argv[1]).read_bytes()
+          assert b"\r" not in line, "the checksum line ends in a carriage return"
+          expected, name = line.decode().split()
           actual = hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest()
           assert actual == expected, f"{actual} != {expected}"
           ' "$(basename "$archive").sha256")
