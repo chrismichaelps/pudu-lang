@@ -58,6 +58,8 @@ rejection of new owners while a closer waits for another thread to release.
 
 The counted host program opens a reader and runs `seekReader` between `readChunk` calls. It covers a position past the end, a negative position and a seek on a closed handle. A second program seeks an appender, which is refused. The expected text is updated to the output of the new lines.
 
+`pipeProgram` runs a reader and a writer on two threads against one named pipe, with either of them arriving late, so the answer cannot depend on scheduling (#1504).
+
 ## Grill Log
 
 - **Q:** Why separate counted and library host programs? **A:** Counted programs check allocation, and library programs check the host interface, so each has its own list.

@@ -67,47 +67,60 @@ hostLibraryPrograms =
       , "  0", "}" ])
   ]
 
+{-| A reader and a writer on two threads of one program, each opening the same
+    pipe after its own delay in milliseconds. -}
+pipeProgram :: String -> Int -> Int -> (String, Text, Text)
+pipeProgram name readerDelay writerDelay =
+  ( name
+  , program
+    [ "fn receives(path: Str) -> () {"
+    , "  let _late = sleepMillis(" <> number readerDelay <> ")"
+    , "  match openReader(path) {"
+    , "    case Ok(handle) => {"
+    , "      print(show(readChunk(handle, 4)))"
+    , "      print(show(readChunk(handle, 4)))"
+    , "      print(show(closeHandle(handle)))"
+    , "    }"
+    , "    case Err(why) => print(why)"
+    , "  }"
+    , "}"
+    , "fn sends(path: Str) -> () {"
+    , "  let _late = sleepMillis(" <> number writerDelay <> ")"
+    , "  match openWriter(path) {"
+    , "    case Ok(handle) => {"
+    , "      let _sent = writeChunk(handle, bytesOf([65, 66, 67, 68]))"
+    , "      let _closed = closeHandle(handle)"
+    , "    }"
+    , "    case Err(why) => print(why)"
+    , "  }"
+    , "}"
+    , "fn main() -> Int {"
+    , "  let base = temporaryPath()"
+    , "  let path = (if base.endsWith(\"/\") { base.take(base.length() - 1) } else { base }) + \"/pudu-pipe-\" + display(clockNanos())"
+    , "  match spawnProgram(\"mkfifo\", [path]) {"
+    , "    case Ok(made) => print(show(childWait(made)))"
+    , "    case Err(why) => print(why)"
+    , "  }"
+    , "  match spawnThread(fn() -> () { receives(path) }) {"
+    , "    case Ok(reader) => {"
+    , "      sends(path)"
+    , "      let _joined = joinThread(reader)"
+    , "    }"
+    , "    case Err(why) => print(why)"
+    , "  }"
+    , "  print(show(removeFile(path)))"
+    , "  0"
+    , "}"
+    ]
+  , "Ok(0)\nOk(Some(0x41424344))\nOk(None)\nOk(())\nOk(())\n" )
+ where
+  number = Text.pack . show
+
 hostSuccessPrograms :: [(String, Text, Text)]
 hostSuccessPrograms = hostCountedPrograms <>
-  [ ( "threads of one program meet at a named pipe", program
-      [ "fn receives(path: Str) -> () {"
-      , "  match openReader(path) {"
-      , "    case Ok(handle) => {"
-      , "      print(show(readChunk(handle, 4)))"
-      , "      print(show(readChunk(handle, 4)))"
-      , "      print(show(closeHandle(handle)))"
-      , "    }"
-      , "    case Err(why) => print(why)"
-      , "  }"
-      , "}"
-      , "fn sends(path: Str) -> () {"
-      , "  match openWriter(path) {"
-      , "    case Ok(handle) => {"
-      , "      let _sent = writeChunk(handle, bytesOf([65, 66, 67, 68]))"
-      , "      let _closed = closeHandle(handle)"
-      , "    }"
-      , "    case Err(why) => print(why)"
-      , "  }"
-      , "}"
-      , "fn main() -> Int {"
-      , "  let base = temporaryPath()"
-      , "  let path = (if base.endsWith(\"/\") { base.take(base.length() - 1) } else { base }) + \"/pudu-pipe-\" + display(clockNanos())"
-      , "  match spawnProgram(\"mkfifo\", [path]) {"
-      , "    case Ok(made) => print(show(childWait(made)))"
-      , "    case Err(why) => print(why)"
-      , "  }"
-      , "  match spawnThread(fn() -> () { receives(path) }) {"
-      , "    case Ok(reader) => {"
-      , "      sends(path)"
-      , "      let _joined = joinThread(reader)"
-      , "    }"
-      , "    case Err(why) => print(why)"
-      , "  }"
-      , "  print(show(removeFile(path)))"
-      , "  0"
-      , "}"
-      ]
-    , "Ok(0)\nOk(Some(0x41424344))\nOk(None)\nOk(())\nOk(())\n" )
+  [ pipeProgram "threads of one program meet at a named pipe" 0 0
+  , pipeProgram "a named pipe's writer waits for a reader that comes late" 100 0
+  , pipeProgram "a named pipe's reader waits for a writer that comes late" 0 100
   , ( "every float kernel, direct and as a value", program
       [ "fn main() -> Int {"
       , "  print(display(floatSqrt(2.0)) + \" \" + display(floatRound(floatCbrt(27.0) * 1048576.0) / 1048576.0) + \" \" + display(floatFloor(-1.5)) + \" \" + display(floatCeil(-1.5)) + \" \" + display(floatTrunc(-1.5)) + \" \" + display(floatRound(2.5)))"

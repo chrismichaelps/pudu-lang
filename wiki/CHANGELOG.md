@@ -8,6 +8,7 @@ tags: [changelog]
 ## Unreleased — The site after 0.1.6
 
 - A folder's address in a package's source tab opens its README, its index or its first file. A README that links to a folder was a 404. See [[website Service LiveFiles]]. refs #1501
+- The interpreter waits for the other end of a named pipe when it opens one, as the native executable does, and a read that waits ends when the writer closes. A writer that came first was refused, and on macOS the reader never returned. See [[Eval Handle]]. refs #1504
 
 ## Unreleased — Release 0.1.6 pre-release
 
